@@ -665,6 +665,10 @@ msgstr "{folders, plural, other {# 个文件夹}}，{files, plural, other {# 个
 msgid "{formattedPrice}/mo"
 msgstr "{formattedPrice}/月"
 
+#: app/(app)/[emailAccountId]/search/SearchScreen.tsx
+msgid "{headingCount} results"
+msgstr "{headingCount} 条结果"
+
 #: components/assistant-chat/tools.tsx
 msgid "{hiddenCount, plural, one {+ # more sender not shown} other {+ # more senders not shown}}"
 msgstr "{hiddenCount, plural, other {另有 # 个发件人未显示}}"
@@ -934,6 +938,10 @@ msgstr "{unhandledCount, plural, other {你的收件箱中有 # 封未读邮件�
 #: app/(app)/[emailAccountId]/meetings/MeetingRecorderOnboarding.tsx
 msgid "{userEmail} connected"
 msgstr "{userEmail} 已连接"
+
+#: app/(app)/[emailAccountId]/search/SearchScreen.tsx
+msgid "{visibleCount, plural, one {# result} other {# results}}"
+msgstr "{visibleCount, plural, one {# 条结果} other {# 条结果}}"
 
 #. placeholder {0}: headingTotal.toLocaleString()
 #: app/(app)/[emailAccountId]/search/SearchScreen.tsx
@@ -5777,6 +5785,7 @@ msgstr "邮件量分布"
 #: app/(app)/[emailAccountId]/bulk-unsubscribe/BulkUnsubscribeDesktop.tsx
 #: app/(app)/[emailAccountId]/bulk-unsubscribe/BulkUnsubscribeSkeleton.tsx
 #: app/(app)/[emailAccountId]/bulk-unsubscribe/SenderPanel.tsx
+#: app/(app)/[emailAccountId]/projects/ProjectPage.tsx
 #: app/(app)/[emailAccountId]/search/SearchScreen.tsx
 #: app/(app)/[emailAccountId]/stats/ResponseTimeAnalytics.tsx
 #: components/app-navigation.ts
@@ -6200,6 +6209,10 @@ msgstr "每封需要回复的邮件都会生成一份草稿，用你的语气撰
 #: components/AddToProject.tsx
 msgid "Everyone in the project will see what you add."
 msgstr "项目中的每个人都会看到你添加的内容。"
+
+#: app/(app)/[emailAccountId]/projects/ProjectPage.tsx
+msgid "Everything"
+msgstr "全部"
 
 #: app/(app)/[emailAccountId]/mail/ShortcutsDialog.tsx
 msgid "Everything here works without the mouse."
@@ -6766,6 +6779,7 @@ msgstr "已归档 {filedCount, plural, other {# 个附件}}，{skippedCount, plu
 msgid "Filed {filedCount, plural, one {# attachment} other {# attachments}}:"
 msgstr "已归档 {filedCount, plural, other {# 个附件}}："
 
+#: app/(app)/[emailAccountId]/projects/ProjectPage.tsx
 #: app/(app)/[emailAccountId]/search/SearchScreen.tsx
 #: app/(app)/[emailAccountId]/storage/FilesScreen.tsx
 #: components/app-navigation.ts
@@ -6913,6 +6927,11 @@ msgstr "已为你起草跟进邮件"
 #: app/(app)/[emailAccountId]/channels/Channels.tsx
 msgid "Follow-up reminders"
 msgstr "跟进提醒"
+
+#. placeholder {0}: pageState.q
+#: app/(app)/[emailAccountId]/search/SearchScreen.tsx
+msgid "for “{0}”"
+msgstr "关于“{0}”"
 
 #: app/(app)/[emailAccountId]/assistant/AvailableActionsPanel.tsx
 msgid "For developers: trigger external integrations by sending email data to a custom URL"
@@ -8170,9 +8189,33 @@ msgstr "已加星标"
 msgid "Is unread"
 msgstr "未读"
 
+#: app/(app)/[emailAccountId]/projects/ItemRow.tsx
+msgid "It can't be shared here."
+msgstr "无法在此共享。"
+
 #: app/(app)/[emailAccountId]/meetings/MeetingDetail.tsx
 msgid "It is sitting in your drafts, addressed to the other attendees. Nothing was sent for you."
 msgstr "它在你的草稿箱中，收件人是其他参会者。我们没有替你发送任何内容。"
+
+#: app/(app)/[emailAccountId]/projects/ItemRow.tsx
+msgid "It is too large (over 100 MB)."
+msgstr "文件过大（超过 100 MB）。"
+
+#: app/(app)/[emailAccountId]/projects/ProjectPage.tsx
+msgid "It is too late to undo this"
+msgstr "已来不及撤销"
+
+#: app/(app)/[emailAccountId]/projects/ItemRow.tsx
+msgid "It took more than a day."
+msgstr "耗时超过一天。"
+
+#: app/(app)/[emailAccountId]/projects/ItemRow.tsx
+msgid "It was deleted or moved to the trash."
+msgstr "已被删除或移入回收站。"
+
+#: app/(app)/[emailAccountId]/projects/ItemRow.tsx
+msgid "Its mailbox or drive is no longer linked."
+msgstr "其邮箱或云盘已不再关联。"
 
 #: app/(app)/[emailAccountId]/clean/run/page.tsx
 msgid "Job not found"
@@ -10912,6 +10955,7 @@ msgid "Output deleted"
 msgstr "Output 已删除"
 
 #: app/(app)/[emailAccountId]/outputs/page.tsx
+#: app/(app)/[emailAccountId]/projects/ProjectPage.tsx
 #: components/app-navigation.ts
 msgid "Outputs"
 msgstr "Outputs"
@@ -11036,6 +11080,10 @@ msgstr "待处理的邀请（{0}）"
 #: components/BulkArchiveCards.tsx
 msgid "Pending..."
 msgstr "待处理..."
+
+#: app/(app)/[emailAccountId]/projects/ProjectPage.tsx
+msgid "People"
+msgstr "人员"
 
 #: app/(app)/[emailAccountId]/projects/PeopleTab.tsx
 msgid "People on the emails"
@@ -16320,16 +16368,3 @@ msgstr "你的口吻"
 #: app/(app)/[emailAccountId]/calendars/CreateBookingLinkDialog.tsx
 msgid "your-name"
 msgstr "your-name"
-
-#: app/(app)/[emailAccountId]/search/SearchScreen.tsx
-msgid "{visibleCount, plural, one {# result} other {# results}}"
-msgstr "{visibleCount, plural, one {# 条结果} other {# 条结果}}"
-
-#. placeholder {0}: pageState.q
-#: app/(app)/[emailAccountId]/search/SearchScreen.tsx
-msgid "for “{0}”"
-msgstr "关于“{0}”"
-
-#: app/(app)/[emailAccountId]/search/SearchScreen.tsx
-msgid "{headingCount} results"
-msgstr "{headingCount} 条结果"

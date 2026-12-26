@@ -665,6 +665,10 @@ msgstr "{folders, plural, one {# folder} few {# foldery} many {# folderów} othe
 msgid "{formattedPrice}/mo"
 msgstr "{formattedPrice}/mies."
 
+#: app/(app)/[emailAccountId]/search/SearchScreen.tsx
+msgid "{headingCount} results"
+msgstr "Wyniki: {headingCount}"
+
 #: components/assistant-chat/tools.tsx
 msgid "{hiddenCount, plural, one {+ # more sender not shown} other {+ # more senders not shown}}"
 msgstr "{hiddenCount, plural, one {+ Nie pokazano jeszcze nadawców: #} few {+ Nie pokazano jeszcze nadawców: #} many {+ Nie pokazano jeszcze nadawców: #} other {+ Nie pokazano jeszcze nadawców: #}}"
@@ -934,6 +938,10 @@ msgstr "{unhandledCount, plural, one {Masz # nieprzeczytany e-mail w skrzynce od
 #: app/(app)/[emailAccountId]/meetings/MeetingRecorderOnboarding.tsx
 msgid "{userEmail} connected"
 msgstr "Połączono: {userEmail}"
+
+#: app/(app)/[emailAccountId]/search/SearchScreen.tsx
+msgid "{visibleCount, plural, one {# result} other {# results}}"
+msgstr "{visibleCount, plural, one {# wynik} other {# wyniki}}"
 
 #. placeholder {0}: headingTotal.toLocaleString()
 #: app/(app)/[emailAccountId]/search/SearchScreen.tsx
@@ -5777,6 +5785,7 @@ msgstr "Rozkład liczby e-maili"
 #: app/(app)/[emailAccountId]/bulk-unsubscribe/BulkUnsubscribeDesktop.tsx
 #: app/(app)/[emailAccountId]/bulk-unsubscribe/BulkUnsubscribeSkeleton.tsx
 #: app/(app)/[emailAccountId]/bulk-unsubscribe/SenderPanel.tsx
+#: app/(app)/[emailAccountId]/projects/ProjectPage.tsx
 #: app/(app)/[emailAccountId]/search/SearchScreen.tsx
 #: app/(app)/[emailAccountId]/stats/ResponseTimeAnalytics.tsx
 #: components/app-navigation.ts
@@ -6200,6 +6209,10 @@ msgstr "Na każdy e-mail wymagający odpowiedzi powstaje szkic napisany w twoim 
 #: components/AddToProject.tsx
 msgid "Everyone in the project will see what you add."
 msgstr "Wszyscy w projekcie zobaczą to, co dodasz."
+
+#: app/(app)/[emailAccountId]/projects/ProjectPage.tsx
+msgid "Everything"
+msgstr "Wszystko"
 
 #: app/(app)/[emailAccountId]/mail/ShortcutsDialog.tsx
 msgid "Everything here works without the mouse."
@@ -6766,6 +6779,7 @@ msgstr "Zarchiwizowano {filedCount, plural, one {# załącznik} few {# załączn
 msgid "Filed {filedCount, plural, one {# attachment} other {# attachments}}:"
 msgstr "Zarchiwizowano {filedCount, plural, one {# załącznik} few {# załączniki} many {# załączników} other {# załącznika}}:"
 
+#: app/(app)/[emailAccountId]/projects/ProjectPage.tsx
 #: app/(app)/[emailAccountId]/search/SearchScreen.tsx
 #: app/(app)/[emailAccountId]/storage/FilesScreen.tsx
 #: components/app-navigation.ts
@@ -6913,6 +6927,11 @@ msgstr "Follow-up napisany za ciebie"
 #: app/(app)/[emailAccountId]/channels/Channels.tsx
 msgid "Follow-up reminders"
 msgstr "Przypomnienia o follow-upach"
+
+#. placeholder {0}: pageState.q
+#: app/(app)/[emailAccountId]/search/SearchScreen.tsx
+msgid "for “{0}”"
+msgstr "dla „{0}”"
 
 #: app/(app)/[emailAccountId]/assistant/AvailableActionsPanel.tsx
 msgid "For developers: trigger external integrations by sending email data to a custom URL"
@@ -8170,9 +8189,33 @@ msgstr "Oznaczone gwiazdką"
 msgid "Is unread"
 msgstr "Nieprzeczytane"
 
+#: app/(app)/[emailAccountId]/projects/ItemRow.tsx
+msgid "It can't be shared here."
+msgstr "Nie można tego tu udostępnić."
+
 #: app/(app)/[emailAccountId]/meetings/MeetingDetail.tsx
 msgid "It is sitting in your drafts, addressed to the other attendees. Nothing was sent for you."
 msgstr "Leży w twoich szkicach, zaadresowany do pozostałych uczestników. Nic nie zostało wysłane w twoim imieniu."
+
+#: app/(app)/[emailAccountId]/projects/ItemRow.tsx
+msgid "It is too large (over 100 MB)."
+msgstr "Jest za duży (ponad 100 MB)."
+
+#: app/(app)/[emailAccountId]/projects/ProjectPage.tsx
+msgid "It is too late to undo this"
+msgstr "Za późno na cofnięcie"
+
+#: app/(app)/[emailAccountId]/projects/ItemRow.tsx
+msgid "It took more than a day."
+msgstr "Trwało to dłużej niż dzień."
+
+#: app/(app)/[emailAccountId]/projects/ItemRow.tsx
+msgid "It was deleted or moved to the trash."
+msgstr "Został usunięty lub przeniesiony do kosza."
+
+#: app/(app)/[emailAccountId]/projects/ItemRow.tsx
+msgid "Its mailbox or drive is no longer linked."
+msgstr "Jego skrzynka lub dysk nie jest już połączony."
 
 #: app/(app)/[emailAccountId]/clean/run/page.tsx
 msgid "Job not found"
@@ -10912,6 +10955,7 @@ msgid "Output deleted"
 msgstr "Output usunięty"
 
 #: app/(app)/[emailAccountId]/outputs/page.tsx
+#: app/(app)/[emailAccountId]/projects/ProjectPage.tsx
 #: components/app-navigation.ts
 msgid "Outputs"
 msgstr "Outputs"
@@ -11036,6 +11080,10 @@ msgstr "Oczekujące zaproszenia ({0})"
 #: components/BulkArchiveCards.tsx
 msgid "Pending..."
 msgstr "Oczekiwanie..."
+
+#: app/(app)/[emailAccountId]/projects/ProjectPage.tsx
+msgid "People"
+msgstr "Osoby"
 
 #: app/(app)/[emailAccountId]/projects/PeopleTab.tsx
 msgid "People on the emails"
@@ -16320,16 +16368,3 @@ msgstr "Twój głos"
 #: app/(app)/[emailAccountId]/calendars/CreateBookingLinkDialog.tsx
 msgid "your-name"
 msgstr "twoje-imie"
-
-#: app/(app)/[emailAccountId]/search/SearchScreen.tsx
-msgid "{visibleCount, plural, one {# result} other {# results}}"
-msgstr "{visibleCount, plural, one {# wynik} other {# wyniki}}"
-
-#. placeholder {0}: pageState.q
-#: app/(app)/[emailAccountId]/search/SearchScreen.tsx
-msgid "for “{0}”"
-msgstr "dla „{0}”"
-
-#: app/(app)/[emailAccountId]/search/SearchScreen.tsx
-msgid "{headingCount} results"
-msgstr "Wyniki: {headingCount}"

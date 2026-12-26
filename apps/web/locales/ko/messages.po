@@ -665,6 +665,10 @@ msgstr "{folders, plural, one {폴더 #개} other {폴더 #개}}, {files, plural
 msgid "{formattedPrice}/mo"
 msgstr "{formattedPrice}/월"
 
+#: app/(app)/[emailAccountId]/search/SearchScreen.tsx
+msgid "{headingCount} results"
+msgstr "결과 {headingCount}개"
+
 #: components/assistant-chat/tools.tsx
 msgid "{hiddenCount, plural, one {+ # more sender not shown} other {+ # more senders not shown}}"
 msgstr "{hiddenCount, plural, one {+ 보낸 사람 #명 더 있음 (표시 안 됨)} other {+ 보낸 사람 #명 더 있음 (표시 안 됨)}}"
@@ -934,6 +938,10 @@ msgstr "{unhandledCount, plural, one {받은편지함에 읽지 않은 이메일
 #: app/(app)/[emailAccountId]/meetings/MeetingRecorderOnboarding.tsx
 msgid "{userEmail} connected"
 msgstr "{userEmail} 연결됨"
+
+#: app/(app)/[emailAccountId]/search/SearchScreen.tsx
+msgid "{visibleCount, plural, one {# result} other {# results}}"
+msgstr "{visibleCount, plural, one {#개 결과} other {#개 결과}}"
 
 #. placeholder {0}: headingTotal.toLocaleString()
 #: app/(app)/[emailAccountId]/search/SearchScreen.tsx
@@ -5777,6 +5785,7 @@ msgstr "이메일 수신량 분포"
 #: app/(app)/[emailAccountId]/bulk-unsubscribe/BulkUnsubscribeDesktop.tsx
 #: app/(app)/[emailAccountId]/bulk-unsubscribe/BulkUnsubscribeSkeleton.tsx
 #: app/(app)/[emailAccountId]/bulk-unsubscribe/SenderPanel.tsx
+#: app/(app)/[emailAccountId]/projects/ProjectPage.tsx
 #: app/(app)/[emailAccountId]/search/SearchScreen.tsx
 #: app/(app)/[emailAccountId]/stats/ResponseTimeAnalytics.tsx
 #: components/app-navigation.ts
@@ -6200,6 +6209,10 @@ msgstr "답장이 필요한 모든 이메일에 내 말투로 쓴 초안이 만�
 #: components/AddToProject.tsx
 msgid "Everyone in the project will see what you add."
 msgstr "프로젝트의 모든 사람이 추가한 내용을 볼 수 있습니다."
+
+#: app/(app)/[emailAccountId]/projects/ProjectPage.tsx
+msgid "Everything"
+msgstr "전체"
 
 #: app/(app)/[emailAccountId]/mail/ShortcutsDialog.tsx
 msgid "Everything here works without the mouse."
@@ -6766,6 +6779,7 @@ msgstr "{filedCount, plural, other {첨부 파일 #개 분류됨}}, {skippedCoun
 msgid "Filed {filedCount, plural, one {# attachment} other {# attachments}}:"
 msgstr "{filedCount, plural, other {첨부 파일 #개 분류됨}}:"
 
+#: app/(app)/[emailAccountId]/projects/ProjectPage.tsx
 #: app/(app)/[emailAccountId]/search/SearchScreen.tsx
 #: app/(app)/[emailAccountId]/storage/FilesScreen.tsx
 #: components/app-navigation.ts
@@ -6913,6 +6927,11 @@ msgstr "후속 메일 초안을 작성해 뒀어요"
 #: app/(app)/[emailAccountId]/channels/Channels.tsx
 msgid "Follow-up reminders"
 msgstr "후속 조치 알림"
+
+#. placeholder {0}: pageState.q
+#: app/(app)/[emailAccountId]/search/SearchScreen.tsx
+msgid "for “{0}”"
+msgstr "“{0}”에 대한 검색"
 
 #: app/(app)/[emailAccountId]/assistant/AvailableActionsPanel.tsx
 msgid "For developers: trigger external integrations by sending email data to a custom URL"
@@ -8170,9 +8189,33 @@ msgstr "별표 표시됨"
 msgid "Is unread"
 msgstr "읽지 않음"
 
+#: app/(app)/[emailAccountId]/projects/ItemRow.tsx
+msgid "It can't be shared here."
+msgstr "여기에서는 공유할 수 없습니다."
+
 #: app/(app)/[emailAccountId]/meetings/MeetingDetail.tsx
 msgid "It is sitting in your drafts, addressed to the other attendees. Nothing was sent for you."
 msgstr "다른 참석자 앞으로 작성된 초안이 임시 보관함에 있어요. 대신 발송된 것은 없어요."
+
+#: app/(app)/[emailAccountId]/projects/ItemRow.tsx
+msgid "It is too large (over 100 MB)."
+msgstr "너무 큽니다(100MB 초과)."
+
+#: app/(app)/[emailAccountId]/projects/ProjectPage.tsx
+msgid "It is too late to undo this"
+msgstr "실행 취소하기에는 너무 늦었습니다"
+
+#: app/(app)/[emailAccountId]/projects/ItemRow.tsx
+msgid "It took more than a day."
+msgstr "하루가 넘게 걸렸습니다."
+
+#: app/(app)/[emailAccountId]/projects/ItemRow.tsx
+msgid "It was deleted or moved to the trash."
+msgstr "삭제되었거나 휴지통으로 이동되었습니다."
+
+#: app/(app)/[emailAccountId]/projects/ItemRow.tsx
+msgid "Its mailbox or drive is no longer linked."
+msgstr "해당 메일함 또는 드라이브가 더 이상 연결되어 있지 않습니다."
 
 #: app/(app)/[emailAccountId]/clean/run/page.tsx
 msgid "Job not found"
@@ -10912,6 +10955,7 @@ msgid "Output deleted"
 msgstr "Output이 삭제되었습니다"
 
 #: app/(app)/[emailAccountId]/outputs/page.tsx
+#: app/(app)/[emailAccountId]/projects/ProjectPage.tsx
 #: components/app-navigation.ts
 msgid "Outputs"
 msgstr "Outputs"
@@ -11036,6 +11080,10 @@ msgstr "대기 중인 초대 ({0})"
 #: components/BulkArchiveCards.tsx
 msgid "Pending..."
 msgstr "대기 중..."
+
+#: app/(app)/[emailAccountId]/projects/ProjectPage.tsx
+msgid "People"
+msgstr "사람"
 
 #: app/(app)/[emailAccountId]/projects/PeopleTab.tsx
 msgid "People on the emails"
@@ -16320,16 +16368,3 @@ msgstr "내 말투"
 #: app/(app)/[emailAccountId]/calendars/CreateBookingLinkDialog.tsx
 msgid "your-name"
 msgstr "your-name"
-
-#: app/(app)/[emailAccountId]/search/SearchScreen.tsx
-msgid "{visibleCount, plural, one {# result} other {# results}}"
-msgstr "{visibleCount, plural, one {#개 결과} other {#개 결과}}"
-
-#. placeholder {0}: pageState.q
-#: app/(app)/[emailAccountId]/search/SearchScreen.tsx
-msgid "for “{0}”"
-msgstr "“{0}”에 대한 검색"
-
-#: app/(app)/[emailAccountId]/search/SearchScreen.tsx
-msgid "{headingCount} results"
-msgstr "결과 {headingCount}개"
