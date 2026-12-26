@@ -1,6 +1,6 @@
 import fs from "node:fs";
 import path from "node:path";
-import { describe, it } from "vitest";
+import { describe, expect, it } from "vitest";
 import { getAppNavigation, getMoreItems } from "./app-navigation";
 
 const APP_DIR = path.resolve(import.meta.dirname, "../app");
@@ -39,12 +39,23 @@ describe("navigation addresses", () => {
       // An action item opens a dialog instead of going to its address.
       .filter((item) => !("external" in item && item.external) && !item.action)
       .filter((item) => item.href?.startsWith("/"))
-      .filter((item) => !routes.some((route) => matchesRoute(route, item.href)))
+      .filter(
+        (item) => !routes.some((route) => matchesRoute(route, item.href ?? "")),
+      )
       .map((item) => `${item.name}: ${item.href}`);
 
     if (unserved.length > 0) {
       throw new Error(`No page.tsx serves:\n  ${unserved.join("\n  ")}`);
     }
+  });
+
+  it("does not count an address of one part as the page of a mailbox", () => {
+    const mailboxPage = ["[emailAccountId]"];
+    expect(matchesRoute(mailboxPage, "/download")).toBe(false);
+    expect(matchesRoute(mailboxPage, `/${ACCOUNT_ID}`)).toBe(true);
+    expect(
+      matchesRoute(["[emailAccountId]", "mail"], `/${ACCOUNT_ID}/mail`),
+    ).toBe(true);
   });
 });
 
@@ -69,9 +80,10 @@ function collectPageRoutes(dir: string, segments: string[] = []): string[][] {
 function matchesRoute(route: string[], href: string) {
   const parts = href.split("?")[0].split("/").filter(Boolean);
   if (parts.length !== route.length) return false;
-  return route.every(
-    (segment, index) =>
-      (segment.startsWith("[") && !segment.startsWith("[...")) ||
-      segment === parts[index],
+  return route.every((segment, index) =>
+    segment === "[emailAccountId]"
+      ? parts[index] === ACCOUNT_ID
+      : (segment.startsWith("[") && !segment.startsWith("[...")) ||
+        segment === parts[index],
   );
 }
