@@ -2196,6 +2196,10 @@ msgstr "Vuoi davvero rimuovere questo server? Verranno eliminati definitivamente
 msgid "Ask me anything"
 msgstr "Chiedimi qualsiasi cosa"
 
+#: app/(app)/settings/RavenDriveSection.tsx
+msgid "Ask your administrator"
+msgstr "Chiedi al tuo amministratore"
+
 #: app/(app)/accounts/page.tsx
 msgid "Ask your Microsoft 365 admin to approve {BRAND_NAME} for the Microsoft Graph permissions below, then try again."
 msgstr "Chiedi al tuo amministratore Microsoft 365 di approvare {BRAND_NAME} per le autorizzazioni di Microsoft Graph indicate qui sotto, poi riprova."
@@ -11284,6 +11288,14 @@ msgstr "Breve presentazione"
 msgid "Quickly clean up your inbox by archiving old emails"
 msgstr "Pulisci in fretta la tua posta in arrivo archiviando le vecchie email"
 
+#: app/(app)/settings/RavenDriveSection.tsx
+msgid "Raven Drive"
+msgstr "Raven Drive"
+
+#: app/(app)/settings/RavenDriveSection.tsx
+msgid "Raven Drive is being set up"
+msgstr "Raven Drive è in fase di configurazione"
+
 #: app/(app)/[emailAccountId]/compose/RavenDrivePickerDialog.tsx
 msgid "Raven Drive is being set up. Try again in a minute."
 msgstr "Raven Drive è in fase di configurazione. Riprova tra un minuto."
@@ -12941,6 +12953,10 @@ msgstr "Impostazione dell'archiviazione automatica per {count, plural, one {# mi
 #: app/(app)/organization/[organizationId]/teams/teamSpace.ts
 msgid "Setting up"
 msgstr "In configurazione"
+
+#: app/(app)/settings/RavenDriveSection.tsx
+msgid "Setting up is taking longer. It will finish on its own."
+msgstr "La configurazione richiede più tempo. Si completerà da sola."
 
 #: app/(app)/[emailAccountId]/automation/AutomationTabs.tsx
 #: app/(app)/[emailAccountId]/bulk-archive/BulkArchiveSettingsModal.tsx
@@ -15978,6 +15994,10 @@ msgstr "Il tuo provider di posta ha continuato a limitare le richieste, quindi i
 msgid "Your feedback helps us learn"
 msgstr "Il tuo feedback ci aiuta a imparare"
 
+#: app/(app)/settings/RavenDriveSection.tsx
+msgid "Your files are kept."
+msgstr "I tuoi file vengono conservati."
+
 #: app/(app)/[emailAccountId]/onboarding/StepEmailsSorted.tsx
 msgid "Your inbox, automatically sorted"
 msgstr "La tua posta in arrivo, ordinata automaticamente"
@@ -16009,6 +16029,10 @@ msgstr "Il tuo account Microsoft è connesso, ma a {BRAND_NAME} mancano uno o pi
 #: app/(app)/accounts/page.tsx
 msgid "Your new account has been linked."
 msgstr "Il tuo nuovo account è stato collegato."
+
+#: app/(app)/settings/RavenDriveSection.tsx
+msgid "Your own space for files."
+msgstr "Il tuo spazio personale per i file."
 
 #: components/EndTrialButton.tsx
 msgid "Your paid plan is active."

@@ -2196,6 +2196,10 @@ msgstr "이 서버를 제거할까요? 연결, 자격 증명, 도구가 영구�
 msgid "Ask me anything"
 msgstr "무엇이든 물어보세요"
 
+#: app/(app)/settings/RavenDriveSection.tsx
+msgid "Ask your administrator"
+msgstr "관리자에게 문의하세요"
+
 #: app/(app)/accounts/page.tsx
 msgid "Ask your Microsoft 365 admin to approve {BRAND_NAME} for the Microsoft Graph permissions below, then try again."
 msgstr "Microsoft 365 관리자에게 아래 Microsoft Graph 권한에 대해 {BRAND_NAME}을(를) 승인해 달라고 요청한 후 다시 시도해 주세요."
@@ -11284,6 +11288,14 @@ msgstr "간단한 소개"
 msgid "Quickly clean up your inbox by archiving old emails"
 msgstr "오래된 이메일을 보관해 받은편지함을 빠르게 정리하세요"
 
+#: app/(app)/settings/RavenDriveSection.tsx
+msgid "Raven Drive"
+msgstr "Raven Drive"
+
+#: app/(app)/settings/RavenDriveSection.tsx
+msgid "Raven Drive is being set up"
+msgstr "Raven Drive를 설정하는 중입니다"
+
 #: app/(app)/[emailAccountId]/compose/RavenDrivePickerDialog.tsx
 msgid "Raven Drive is being set up. Try again in a minute."
 msgstr "Raven Drive를 설정하는 중입니다. 잠시 후 다시 시도해 주세요."
@@ -12941,6 +12953,10 @@ msgstr "발신자 {count, plural, other {#명}}의 자동 보관 설정 중..."
 #: app/(app)/organization/[organizationId]/teams/teamSpace.ts
 msgid "Setting up"
 msgstr "설정 중"
+
+#: app/(app)/settings/RavenDriveSection.tsx
+msgid "Setting up is taking longer. It will finish on its own."
+msgstr "설정에 시간이 더 걸리고 있습니다. 자동으로 완료됩니다."
 
 #: app/(app)/[emailAccountId]/automation/AutomationTabs.tsx
 #: app/(app)/[emailAccountId]/bulk-archive/BulkArchiveSettingsModal.tsx
@@ -15978,6 +15994,10 @@ msgstr "이메일 제공업체가 요청을 계속 제한해서 불러오기가 
 msgid "Your feedback helps us learn"
 msgstr "의견은 저희가 배우는 데 도움이 돼요"
 
+#: app/(app)/settings/RavenDriveSection.tsx
+msgid "Your files are kept."
+msgstr "파일은 그대로 유지됩니다."
+
 #: app/(app)/[emailAccountId]/onboarding/StepEmailsSorted.tsx
 msgid "Your inbox, automatically sorted"
 msgstr "자동으로 정리되는 받은편지함"
@@ -16009,6 +16029,10 @@ msgstr "Microsoft 계정은 연결되었지만 {BRAND_NAME}에 필요한 Microso
 #: app/(app)/accounts/page.tsx
 msgid "Your new account has been linked."
 msgstr "새 계정이 연결되었어요."
+
+#: app/(app)/settings/RavenDriveSection.tsx
+msgid "Your own space for files."
+msgstr "나만의 파일 공간입니다."
 
 #: components/EndTrialButton.tsx
 msgid "Your paid plan is active."
