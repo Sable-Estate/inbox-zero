@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { withAuth } from "@/utils/middleware";
+import { isFullSearchDate } from "@/utils/search/search-words";
 import {
   type SearchItem,
   type SearchSourceEvent,
@@ -21,13 +22,9 @@ export type SearchStreamLine =
 
 const searchSourceSchema = z.enum(["mail", "chats", "files"]);
 
-const isoDateStringSchema = z
-  .string()
-  .trim()
-  .min(1)
-  .refine((value) => !Number.isNaN(new Date(value).getTime()), {
-    message: "Must be a valid ISO 8601 date",
-  });
+const isoDateStringSchema = z.string().trim().min(1).refine(isFullSearchDate, {
+  message: "Must be a full day or full time (ISO 8601)",
+});
 
 const searchQuerySchema = z.object({
   text: z.string().optional(),
@@ -37,6 +34,7 @@ const searchQuerySchema = z.object({
   sources: z.array(searchSourceSchema).optional(),
   limit: z.coerce.number().int().min(1).max(20).optional(),
   emailAccountIds: z.array(z.string().trim().min(1)).optional(),
+  thread: z.string().trim().min(1).optional(),
 });
 
 export const GET = withAuth("search", async (request) => {
@@ -97,6 +95,7 @@ export const GET = withAuth("search", async (request) => {
         sources: params.sources,
         limit: params.limit,
         emailAccountIds: params.emailAccountIds,
+        thread: params.thread,
         signal: abortController.signal,
         logger,
         onSourceResult: sendLine,
@@ -152,6 +151,7 @@ function parseSearchQueryParams(searchParams: URLSearchParams): {
   sources?: SearchSourceKind[];
   limit?: number;
   emailAccountIds?: string[];
+  thread?: string;
 } {
   const rawSources = parseListParam(searchParams.getAll("sources"));
   const rawAccountIds = parseListParam([
@@ -167,6 +167,7 @@ function parseSearchQueryParams(searchParams: URLSearchParams): {
     sources: rawSources,
     limit: searchParams.get("limit") ?? undefined,
     emailAccountIds: rawAccountIds,
+    thread: searchParams.get("thread") ?? undefined,
   });
 }
 

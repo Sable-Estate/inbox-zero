@@ -103,6 +103,20 @@ describe("searchEverything — mail, item shape, and deduplication", () => {
     );
   });
 
+  it("a person of only quotes or backslashes is no criterion", async () => {
+    const result = await searchEverything({
+      userId: "user_1",
+      person: ' "" \\\\ " ',
+      sources: ["mail"],
+      logger,
+    });
+
+    expect(result.items).toEqual([]);
+    expect(result.sources).toEqual([]);
+    expect(listMcpEmailAccounts).not.toHaveBeenCalled();
+    expect(createEmailProvider).not.toHaveBeenCalled();
+  });
+
   it("returns no items and asks no source when text, person, and dates are all empty", async () => {
     const result = await searchEverything({
       userId: "user_1",
@@ -851,6 +865,7 @@ describe("searchEverything — chats and files", () => {
     vi.mocked(searchStorageFiles).mockResolvedValue({
       files: [],
       nextCursor: undefined,
+      sources: [],
     });
   });
 
@@ -921,10 +936,14 @@ describe("searchEverything — chats and files", () => {
           sizeBytes: 42_000,
           modifiedAt: new Date("2026-03-11T14:00:00.000Z"),
           link: "https://drive.google.com/file/d/file-1/view",
+          fileId: "file-1",
+          owner: null,
+          sourceSenderName: null,
           sourceMessageId: "mail-1",
         },
       ],
       nextCursor: "cursor-next",
+      sources: [],
     });
 
     const result = await searchEverything({
@@ -1244,6 +1263,15 @@ describe("searchEverything — chats and files", () => {
   });
 
   it("never reads chats or files for another user's account id", async () => {
+    // Chats and files start without the mailbox list but are scoped by userId,
+    // so another user's account id reads nothing of theirs.
+    prisma.chatReadConnection.findMany.mockResolvedValue([]);
+    vi.mocked(searchStorageFiles).mockResolvedValue({
+      files: [],
+      nextCursor: undefined,
+      sources: [],
+    });
+
     const result = await searchEverything({
       userId: "user_1",
       text: "lease",
@@ -1253,9 +1281,21 @@ describe("searchEverything — chats and files", () => {
     });
 
     expect(result.items).toEqual([]);
-    expect(prisma.chatReadConnection.findMany).not.toHaveBeenCalled();
+    expect(prisma.chatReadConnection.findMany).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: {
+          emailAccountId: { in: ["acc_other_user"] },
+          emailAccount: { userId: "user_1" },
+        },
+      }),
+    );
+    expect(searchStorageFiles).toHaveBeenCalledWith(
+      expect.objectContaining({
+        userId: "user_1",
+        emailAccountId: "acc_other_user",
+      }),
+    );
     expect(searchChatMessages).not.toHaveBeenCalled();
-    expect(searchStorageFiles).not.toHaveBeenCalled();
     expect(createEmailProvider).not.toHaveBeenCalled();
   });
 
@@ -1275,6 +1315,9 @@ describe("searchEverything — chats and files", () => {
     const allFiles: Awaited<ReturnType<typeof searchStorageFiles>>["files"] = [
       {
         id: "third-newest-1",
+        fileId: "third-newest-1",
+        owner: null,
+        sourceSenderName: null,
         emailAccountId: thirdAccount.id,
         name: "Lease-third-1.pdf",
         source: "google",
@@ -1288,6 +1331,9 @@ describe("searchEverything — chats and files", () => {
       },
       {
         id: "third-newest-2",
+        fileId: "third-newest-2",
+        owner: null,
+        sourceSenderName: null,
         emailAccountId: thirdAccount.id,
         name: "Lease-third-2.pdf",
         source: "google",
@@ -1301,6 +1347,9 @@ describe("searchEverything — chats and files", () => {
       },
       {
         id: "work-file-1",
+        fileId: "work-file-1",
+        owner: null,
+        sourceSenderName: null,
         emailAccountId: workAccount.id,
         name: "Lease-work.pdf",
         source: "google",
@@ -1314,6 +1363,9 @@ describe("searchEverything — chats and files", () => {
       },
       {
         id: "home-file-1",
+        fileId: "home-file-1",
+        owner: null,
+        sourceSenderName: null,
         emailAccountId: homeAccount.id,
         name: "Lease-home.pdf",
         source: "microsoft",
@@ -1341,6 +1393,7 @@ describe("searchEverything — chats and files", () => {
         return {
           files: page,
           nextCursor: hasMore ? page.at(-1)?.id : undefined,
+          sources: [],
         };
       },
     );
@@ -1407,6 +1460,7 @@ describe("searchEverything — timeouts and source states", () => {
     vi.mocked(searchStorageFiles).mockResolvedValue({
       files: [],
       nextCursor: undefined,
+      sources: [],
     });
   });
 
@@ -1449,6 +1503,9 @@ describe("searchEverything — timeouts and source states", () => {
       files: [
         {
           id: "fast-file",
+          fileId: "fast-file",
+          owner: null,
+          sourceSenderName: null,
           emailAccountId: workAccount.id,
           name: "Lease.pdf",
           source: "raven_drive",
@@ -1462,6 +1519,7 @@ describe("searchEverything — timeouts and source states", () => {
         },
       ],
       nextCursor: undefined,
+      sources: [],
     });
 
     const settled: string[] = [];
@@ -1682,6 +1740,9 @@ describe("searchEverything — timeouts and source states", () => {
       files: [
         {
           id: "file-early",
+          fileId: "file-early",
+          owner: null,
+          sourceSenderName: null,
           emailAccountId: workAccount.id,
           name: "Lease.pdf",
           source: "google",
@@ -1695,6 +1756,7 @@ describe("searchEverything — timeouts and source states", () => {
         },
       ],
       nextCursor: undefined,
+      sources: [],
     });
 
     const arrivedSources: string[] = [];

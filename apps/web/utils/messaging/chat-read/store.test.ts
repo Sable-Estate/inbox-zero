@@ -66,6 +66,7 @@ async function seedConnectedAccount() {
     refreshToken: null,
     expiresAt: null,
     scopes: "channels:history,im:history",
+    logger,
   });
 
   const [conversationId] = await upsertChatConversations(connectionId, [
@@ -267,6 +268,69 @@ describe("chat read store", () => {
     expect(prisma.__store.messagingChannel[0]).toEqual(BOT_ROW);
   });
 
+  it("a different provider account starts empty while the same account keeps its rows", async () => {
+    const { prisma, connectionId } = await seedConnectedAccount();
+    const botBefore = snapshotStore(prisma.__store, "messagingChannel");
+
+    const same = await upsertChatReadConnection({
+      emailAccountId: "account-1",
+      provider: ChatReadProvider.SLACK,
+      workspaceId: "T_OWN_WORKSPACE",
+      workspaceName: "Renamed Workspace",
+      providerUserId: "U_OWNER",
+      accessToken: "new-token",
+      refreshToken: null,
+      expiresAt: null,
+      scopes: "channels:history",
+      logger,
+    });
+    expect(same.id).toBe(connectionId);
+    expect(prisma.__store.chatReadMessage).toHaveLength(2);
+
+    const replacement = await upsertChatReadConnection({
+      emailAccountId: "account-1",
+      provider: ChatReadProvider.SLACK,
+      workspaceId: "T_OWN_WORKSPACE",
+      workspaceName: "Own Workspace",
+      providerUserId: "U_REPLACEMENT",
+      accessToken: "replacement-token",
+      refreshToken: null,
+      expiresAt: null,
+      scopes: "channels:history",
+      logger,
+    });
+    expect(replacement.id).not.toBe(connectionId);
+    expect(prisma.__store.chatReadMessage).toHaveLength(0);
+    expect(prisma.__store.chatReadConversation).toHaveLength(0);
+    expect(snapshotStore(prisma.__store, "messagingChannel")).toBe(botBefore);
+  });
+
+  it("a stored empty Teams user id differs from a newly identified account", async () => {
+    const prisma = createMemoryChatReadPrisma();
+    prismaMock.current = prisma;
+    vi.mocked(releaseTeamsSubscription).mockResolvedValue(undefined);
+    const input = {
+      emailAccountId: "account-1",
+      provider: ChatReadProvider.TEAMS,
+      workspaceId: "tenant",
+      workspaceName: null,
+      providerUserId: null,
+      accessToken: "old-token",
+      refreshToken: null,
+      expiresAt: null,
+      scopes: "Chat.Read",
+      logger,
+    };
+    const old = await upsertChatReadConnection(input);
+    const replacement = await upsertChatReadConnection({
+      ...input,
+      providerUserId: "new-user",
+    });
+
+    expect(replacement.id).not.toBe(old.id);
+    expect(releaseTeamsSubscription).toHaveBeenCalledTimes(1);
+  });
+
   it("disconnect for one account cannot touch another account's data", async () => {
     const { prisma } = await seedConnectedAccount();
 
@@ -292,6 +356,7 @@ describe("chat read store", () => {
       refreshToken: null,
       expiresAt: null,
       scopes: "fixture-scope",
+      logger,
     });
     vi.mocked(releaseTeamsSubscription).mockRejectedValue(
       new Error("fixture subscription failure"),
@@ -402,6 +467,7 @@ describe("chat read store paging", () => {
       refreshToken: null,
       expiresAt: null,
       scopes: "channels:history",
+      logger,
     });
     const [conversationId] = await upsertChatConversations(connectionId, [
       {

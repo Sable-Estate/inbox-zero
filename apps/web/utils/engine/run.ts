@@ -7,7 +7,7 @@ import { registeredFeedSources } from "@/utils/engine/feed";
 import { runFullList } from "@/utils/engine/full-list";
 import {
   ensureEngineConnection,
-  LIVE_SOURCES_SQL,
+  liveSourcesSql,
   PERSON_ORG_SQL,
   retireConnection,
   retirePerson,
@@ -143,7 +143,7 @@ async function findWork(now: Date): Promise<Work[]> {
   const sameLink = Prisma.sql`l.source = c.source AND l.row_id = c."sourceRowId" AND l.account_hash = c."accountHash" AND l.user_id = p."userId"`;
 
   return await prisma.$queryRaw<Work[]>`
-    WITH live AS (${LIVE_SOURCES_SQL}),
+    WITH live AS (${liveSourcesSql()}),
     person_org AS (${PERSON_ORG_SQL})
     (SELECT 'retire_person' AS action, p.id AS id
       FROM "EnginePerson" p

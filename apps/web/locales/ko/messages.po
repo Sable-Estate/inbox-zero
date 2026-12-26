@@ -159,6 +159,11 @@ msgstr "{0, plural, one {보관해도 안전한 항목 #개} other {보관해도
 msgid "{0, plural, one {# sender} other {# senders}}"
 msgstr "{0, plural, one {보낸 사람 #명} other {보낸 사람 #명}}"
 
+#. placeholder {0}: output.sourceCount
+#: app/(app)/[emailAccountId]/outputs/OutputsList.tsx
+msgid "{0, plural, one {# source} other {# sources}}"
+msgstr "{0, plural, one {출처 #개} other {출처 #개}}"
+
 #. placeholder {0}: groupedByConfidence.low.length
 #: app/(app)/[emailAccountId]/quick-bulk-archive/BulkArchiveTab.tsx
 msgid "{0, plural, one {# to review} other {# to review}}"
@@ -780,6 +785,11 @@ msgstr "{senderCount, plural, one {보낸 사람 #명의 구독을 취소했어�
 msgid "{sendersCount, plural, one {# sender} other {# senders}}"
 msgstr "{sendersCount, plural, one {보낸 사람 #명} other {보낸 사람 #명}}"
 
+#. placeholder {0}: group.total.toLocaleString()
+#: app/(app)/[emailAccountId]/search/SearchScreen.tsx
+msgid "{shown} of about {0}"
+msgstr "{shown} / 약 {0}"
+
 #: app/(app)/[emailAccountId]/assistant/settings/SyncToExtensionSetting.tsx
 msgid "{skipped, plural, one {# already existed} other {# already existed}}"
 msgstr "{skipped, plural, one {#개는 이미 있었어요} other {#개는 이미 있었어요}}"
@@ -896,9 +906,10 @@ msgstr "{unhandledCount, plural, one {받은편지함에 읽지 않은 이메일
 msgid "{userEmail} connected"
 msgstr "{userEmail} 연결됨"
 
+#. placeholder {0}: headingTotal.toLocaleString()
 #: app/(app)/[emailAccountId]/search/SearchScreen.tsx
-msgid "{visibleCount, plural, one {# result} other {# results}}"
-msgstr "{visibleCount, plural, one {#개 결과} other {#개 결과}}"
+msgid "{visibleCount} of about {0}"
+msgstr "{visibleCount} / 약 {0}"
 
 #: app/(app)/[emailAccountId]/bulk-unsubscribe/UnsubscribeShareCard.tsx
 msgid "{yearlyEmails, plural, one {fewer email a year} other {fewer emails a year}}"
@@ -1856,6 +1867,14 @@ msgstr "AND"
 msgid "Annually"
 msgstr "연간"
 
+#: components/app-navigation.ts
+msgid "Answers from the assistant that you saved"
+msgstr "저장한 어시스턴트의 답변"
+
+#: app/(app)/[emailAccountId]/outputs/page.tsx
+msgid "Answers you saved. Each one keeps its sources."
+msgstr "저장한 답변입니다. 각 답변은 출처를 유지합니다."
+
 #: app/(app)/[emailAccountId]/mail/NewSplitDialog.tsx
 msgid "any"
 msgstr "모두"
@@ -2392,6 +2411,7 @@ msgstr "평균 응답"
 #: app/(app)/[emailAccountId]/mail/chats/ChatInbox.tsx
 #: app/(app)/[emailAccountId]/mail/MailSetupPanel.tsx
 #: app/(app)/[emailAccountId]/mail/NewSplitDialog.tsx
+#: app/(app)/[emailAccountId]/outputs/[outputId]/OutputDetail.tsx
 #: app/(app)/[emailAccountId]/storage/FileDetail.tsx
 #: components/SideNav.tsx
 msgid "Back"
@@ -2417,6 +2437,10 @@ msgstr ""
 #: components/assistant-chat/examples-dialog.tsx
 msgid "Back to personas"
 msgstr "페르소나로 돌아가기"
+
+#: app/(app)/[emailAccountId]/search/SearchScreen.tsx
+msgid "Back to search"
+msgstr "검색으로 돌아가기"
 
 #: lib/shortcuts/registry.ts
 msgid "Back to the app"
@@ -3985,10 +4009,12 @@ msgid "Copied"
 msgstr "복사됨"
 
 #: app/(app)/[emailAccountId]/mail/MessageSourceDialog.tsx
+#: app/(app)/[emailAccountId]/outputs/[outputId]/OutputDetail.tsx
 msgid "Copied to clipboard"
 msgstr "클립보드에 복사했어요"
 
 #: app/(app)/[emailAccountId]/mail/MessageSourceDialog.tsx
+#: app/(app)/[emailAccountId]/outputs/[outputId]/OutputDetail.tsx
 #: components/assistant-chat/tools.tsx
 msgid "Copy"
 msgstr "복사"
@@ -4236,6 +4262,10 @@ msgstr "이 검색을 완료하지 못했어요."
 msgid "Couldn't confirm delivery"
 msgstr "전달을 확인하지 못했어요"
 
+#: app/(app)/[emailAccountId]/outputs/[outputId]/OutputDetail.tsx
+msgid "Couldn't copy to clipboard"
+msgstr "클립보드에 복사하지 못했습니다"
+
 #: app/(app)/[emailAccountId]/mail/use-unsubscribe-sender.ts
 msgid "Couldn't disable auto archive for {senderName}"
 msgstr "{senderName}의 자동 보관을 끄지 못했어요"
@@ -4337,6 +4367,7 @@ msgid "Couldn't research this sender right now."
 msgstr "지금은 이 보낸 사람을 조사할 수 없어요."
 
 #: app/(app)/[emailAccountId]/mail/use-thread-actions.ts
+#: app/(app)/[emailAccountId]/outputs/[outputId]/OutputDetail.tsx
 msgid "Couldn't restore"
 msgstr "복원하지 못했어요"
 
@@ -4345,6 +4376,10 @@ msgstr "복원하지 못했어요"
 #: app/(app)/[emailAccountId]/mail/MailSplitTabs.tsx
 msgid "Couldn't save that"
 msgstr "저장하지 못했어요"
+
+#: components/assistant-chat/save-reply-button.tsx
+msgid "Couldn't save this answer"
+msgstr "이 답변을 저장하지 못했습니다"
 
 #: app/(app)/[emailAccountId]/mail/use-end-snooze.ts
 msgid "Couldn't snooze it again"
@@ -4424,12 +4459,20 @@ msgid "Create Category"
 msgstr "카테고리 만들기"
 
 #: utils/mcp/permission-label.ts
-msgid "Create drafts, organize mail and files, and manage rules"
-msgstr "초안 작성, 메일 및 파일 정리, 규칙 관리"
+#~ msgid "Create drafts, organize mail and files, and manage rules"
+#~ msgstr "초안 작성, 메일 및 파일 정리, 규칙 관리"
 
 #: utils/mcp/permission-label.ts
-msgid "Create drafts, organize mail, and manage rules"
-msgstr "초안 작성, 메일 정리, 규칙 관리"
+#~ msgid "Create drafts, organize mail, and manage rules"
+#~ msgstr "초안 작성, 메일 정리, 규칙 관리"
+
+#: utils/mcp/permission-label.ts
+msgid "Create drafts, save answers, organize mail and files, and manage rules"
+msgstr "초안 작성, 답변 저장, 메일과 파일 정리, 규칙 관리를 할 수 있습니다"
+
+#: utils/mcp/permission-label.ts
+msgid "Create drafts, save answers, organize mail, and manage rules"
+msgstr "초안 작성, 답변 저장, 메일 정리, 규칙 관리를 할 수 있습니다"
 
 #: app/(app)/[emailAccountId]/drive/AllowedFolders.tsx
 msgid "Create folder"
@@ -4651,6 +4694,7 @@ msgstr "정의"
 #: app/(app)/[emailAccountId]/mail/ThreadActionsMenu.tsx
 #: app/(app)/[emailAccountId]/mail/ThreadRowActions.tsx
 #: app/(app)/[emailAccountId]/meetings/MeetingDetail.tsx
+#: app/(app)/[emailAccountId]/outputs/[outputId]/OutputDetail.tsx
 #: app/(app)/[emailAccountId]/settings/DeleteSection.tsx
 #: app/(app)/accounts/page.tsx
 #: app/(app)/organization/[organizationId]/rules/OrgRules.tsx
@@ -6771,11 +6815,6 @@ msgstr "후속 메일 초안을 작성해 뒀어요"
 msgid "Follow-up reminders"
 msgstr "후속 조치 알림"
 
-#. placeholder {0}: pageState.q
-#: app/(app)/[emailAccountId]/search/SearchScreen.tsx
-msgid "for “{0}”"
-msgstr "“{0}”에 대한 검색"
-
 #: app/(app)/[emailAccountId]/assistant/AvailableActionsPanel.tsx
 msgid "For developers: trigger external integrations by sending email data to a custom URL"
 msgstr "개발자용: 이메일 데이터를 사용자 지정 URL로 보내 외부 연동을 실행해요"
@@ -6881,6 +6920,10 @@ msgstr "지난주 뉴스레터 12개를 찾았어요. 지금 보관할게요."
 msgid "Found in your sent mail"
 msgstr "보낸 메일에서 찾았어요"
 
+#: app/(app)/[emailAccountId]/search/SearchScreen.tsx
+msgid "Found inside"
+msgstr "내용에서 찾음"
+
 #: components/assistant-chat/message-part.tsx
 msgid "Found matching memories"
 msgstr "일치하는 메모리를 찾았어요"
@@ -6932,7 +6975,11 @@ msgstr "보낸 사람"
 msgid "from {0}"
 msgstr "{0}에서"
 
+#. placeholder {0}: data.appName
 #. placeholder {0}: file.sourceSenderName
+#. placeholder {0}: output.appName
+#: app/(app)/[emailAccountId]/outputs/[outputId]/OutputDetail.tsx
+#: app/(app)/[emailAccountId]/outputs/OutputsList.tsx
 #: app/(app)/[emailAccountId]/storage/FileRow.tsx
 msgid "From {0}"
 msgstr "{0} 님에게서"
@@ -6962,6 +7009,11 @@ msgstr "이메일에서"
 #: app/(app)/[emailAccountId]/storage/FilesScreen.tsx
 msgid "From sender"
 msgstr "보낸 사람"
+
+#: app/(app)/[emailAccountId]/outputs/[outputId]/OutputDetail.tsx
+#: app/(app)/[emailAccountId]/outputs/OutputsList.tsx
+msgid "From the assistant"
+msgstr "어시스턴트로부터"
 
 #. placeholder {0}: rule.from
 #: app/(app)/[emailAccountId]/assistant/ResultDisplay.tsx
@@ -7853,6 +7905,11 @@ msgstr "조직 통계에 내 분석 포함"
 #: app/(app)/[emailAccountId]/compose/ComposeAttachmentList.tsx
 msgid "Included from the message you are forwarding"
 msgstr "전달하는 메시지에서 가져온 내용"
+
+#. placeholder {0}: formatFreshnessTime(freshness.through)
+#: app/(app)/[emailAccountId]/search/SearchScreen.tsx
+msgid "Indexed up to {0}"
+msgstr "{0}까지 색인됨"
 
 #: app/(app)/[emailAccountId]/onboarding/StepWho.tsx
 msgid "Individual"
@@ -9112,6 +9169,24 @@ msgstr "일치한 이유"
 msgid "Matched rule:"
 msgstr "일치한 규칙:"
 
+#: app/(app)/[emailAccountId]/search/SearchScreen.tsx
+msgid "Matched the file name"
+msgstr "파일 이름 일치"
+
+#. placeholder {0}: why.name
+#: app/(app)/[emailAccountId]/search/SearchScreen.tsx
+msgid "Matched the label {0}"
+msgstr "라벨 {0} 일치"
+
+#. placeholder {0}: why.name
+#: app/(app)/[emailAccountId]/search/SearchScreen.tsx
+msgid "Matched the person {0}"
+msgstr "인물 {0} 일치"
+
+#: app/(app)/[emailAccountId]/search/SearchScreen.tsx
+msgid "Matched the title"
+msgstr "제목 일치"
+
 #: app/(app)/[emailAccountId]/assistant/FixWithChat.tsx
 msgid "Matched:"
 msgstr "일치:"
@@ -9925,6 +10000,10 @@ msgstr "아직 학습된 패턴이 없어요."
 msgid "No learned patterns yet"
 msgstr "아직 학습된 패턴이 없어요"
 
+#: app/(app)/[emailAccountId]/outputs/[outputId]/OutputDetail.tsx
+msgid "No longer available"
+msgstr "더 이상 사용할 수 없음"
+
 #: app/(app)/[emailAccountId]/search/SearchScreen.tsx
 msgid "No mailbox matches “{value}”."
 msgstr "“{value}”와(과) 일치하는 메일함이 없습니다."
@@ -10271,6 +10350,10 @@ msgstr "아직 아무것도 없어요. 이 탭에는 이 계정에 없는 라벨
 msgid "Nothing left to review"
 msgstr "검토할 항목이 없어요"
 
+#: app/(app)/[emailAccountId]/outputs/OutputsList.tsx
+msgid "Nothing saved yet. Ask the assistant something and press Save."
+msgstr "아직 저장된 것이 없습니다. 어시스턴트에게 물어보고 저장을 눌러보세요."
+
 #: app/(app)/[emailAccountId]/mail/ScheduledMailboxesList.tsx
 msgid "Nothing scheduled."
 msgstr ""
@@ -10368,6 +10451,10 @@ msgstr "오프라인 상태예요. 댓글을 게시하려면 다시 연결해 �
 #: components/email-list/ThreadDeliveryStatus.tsx
 msgid "Offline. Showing the last known status."
 msgstr "오프라인 상태예요. 마지막으로 확인된 상태를 표시하고 있어요."
+
+#: app/(app)/[emailAccountId]/search/SearchScreen.tsx
+msgid "Older email is still being indexed."
+msgstr "이전 이메일을 아직 색인 중입니다."
 
 #: app/(app)/[emailAccountId]/mail/NewSplitDialog.tsx
 msgid "Older than"
@@ -10476,6 +10563,7 @@ msgstr "내가 직접 켜는 것만"
 #: app/(app)/[emailAccountId]/setup/SetupContent.tsx
 #: app/(app)/[emailAccountId]/storage/FileDetail.tsx
 #: app/(app)/settings/SettingsContent.tsx
+#: components/assistant-chat/save-reply-button.tsx
 msgid "Open"
 msgstr "열기"
 
@@ -10652,6 +10740,11 @@ msgstr "AI가 이전에 연락한 적 없는 발신자의 콜드 아웃리치를
 msgid "Our email app with the AI assistant built in."
 msgstr "AI 어시스턴트가 내장된 이메일 앱이에요."
 
+#: app/(app)/[emailAccountId]/outputs/[outputId]/OutputDetail.tsx
+msgid "Output deleted"
+msgstr "Output이 삭제되었습니다"
+
+#: app/(app)/[emailAccountId]/outputs/page.tsx
 #: components/app-navigation.ts
 msgid "Outputs"
 msgstr "Outputs"
@@ -10875,6 +10968,7 @@ msgid "Please select at least one folder and describe how you organize files."
 msgstr "폴더를 하나 이상 선택하고 파일을 정리하는 방식을 설명해 주세요."
 
 #: app/(app)/[emailAccountId]/bulk-unsubscribe/UnsubscribeCelebrationDialog.tsx
+#: app/(app)/[emailAccountId]/outputs/[outputId]/OutputDetail.tsx
 #: components/ReferralDialog.tsx
 msgid "Please try again"
 msgstr "다시 시도해 주세요"
@@ -12053,6 +12147,7 @@ msgstr "토요일"
 #: app/(app)/[emailAccountId]/smart-categories/setup/SetUpCategories.tsx
 #: app/(app)/settings/MailboxAppearanceSetting.tsx
 #: components/assistant-chat/RenameChatDialog.tsx
+#: components/assistant-chat/save-reply-button.tsx
 #: components/BulkArchiveCards.tsx
 msgid "Save"
 msgstr "저장"
@@ -12099,6 +12194,7 @@ msgstr "스니펫 저장"
 msgid "Save up to 20%"
 msgstr "최대 20% 할인"
 
+#: components/assistant-chat/save-reply-button.tsx
 #: components/assistant-chat/tools.tsx
 msgid "Saved"
 msgstr "저장됨"
@@ -12993,6 +13089,7 @@ msgid "Show matched emails in your digest summary."
 msgstr "일치하는 이메일을 요약에 표시해요."
 
 #: app/(app)/[emailAccountId]/bulk-unsubscribe/BulkUnsubscribeSection.tsx
+#: app/(app)/[emailAccountId]/outputs/OutputsList.tsx
 msgid "Show more"
 msgstr "더 보기"
 
@@ -13266,6 +13363,10 @@ msgstr "Sort email in plain words"
 #: app/(app)/[emailAccountId]/bulk-archive/AutoCategorizationSetup.tsx
 msgid "Sorted automatically"
 msgstr "자동으로 분류됨"
+
+#: app/(app)/[emailAccountId]/outputs/[outputId]/OutputDetail.tsx
+msgid "Sources"
+msgstr "출처"
 
 #: app/(app)/[emailAccountId]/mail/FolderPicker.tsx
 #: app/(app)/[emailAccountId]/mail/mail-nav.ts
@@ -14784,6 +14885,10 @@ msgstr "발신자 구독 취소 중"
 msgid "Until {snoozedUntilLabel}"
 msgstr ""
 
+#: app/(app)/[emailAccountId]/outputs/[outputId]/OutputDetail.tsx
+msgid "Untitled"
+msgstr "제목 없음"
+
 #: app/(app)/[emailAccountId]/meetings/UpcomingMeetingsToggleList.tsx
 msgid "Up next"
 msgstr "다음 일정"
@@ -15592,6 +15697,10 @@ msgstr "어떤 탭을 사용하시겠어요?"
 msgid "Who they are, their company, and role"
 msgstr "누구인지, 소속 회사와 역할"
 
+#: app/(app)/[emailAccountId]/search/SearchScreen.tsx
+msgid "Whole conversation"
+msgstr "전체 대화"
+
 #: app/(app)/[emailAccountId]/assistant/FixWithChat.tsx
 msgid "Why should this rule have been applied? (optional)"
 msgstr "이 규칙이 적용되었어야 하는 이유는 무엇인가요? (선택)"
@@ -15960,3 +16069,16 @@ msgstr "내 말투"
 #: app/(app)/[emailAccountId]/calendars/CreateBookingLinkDialog.tsx
 msgid "your-name"
 msgstr "your-name"
+
+#: app/(app)/[emailAccountId]/search/SearchScreen.tsx
+msgid "{visibleCount, plural, one {# result} other {# results}}"
+msgstr "{visibleCount, plural, one {#개 결과} other {#개 결과}}"
+
+#. placeholder {0}: pageState.q
+#: app/(app)/[emailAccountId]/search/SearchScreen.tsx
+msgid "for “{0}”"
+msgstr "“{0}”에 대한 검색"
+
+#: app/(app)/[emailAccountId]/search/SearchScreen.tsx
+msgid "{headingCount} results"
+msgstr "결과 {headingCount}개"

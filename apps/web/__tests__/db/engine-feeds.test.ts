@@ -303,9 +303,10 @@ describe.skipIf(!process.env.RUN_DB_TESTS)("Engine store feeds", () => {
 
     const original = prisma.$queryRaw.bind(prisma);
     const raw = vi.spyOn(prisma, "$queryRaw");
-    raw.mockImplementation(async (...args: unknown[]) => {
-      if (JSON.stringify(args).includes(a.id)) throw new Error("made-up stop");
-      return await original(...(args as never));
+    raw.mockImplementation((query, ...values) => {
+      if (JSON.stringify([query, ...values]).includes(a.id))
+        throw new Error("made-up stop");
+      return original(query, ...values);
     });
     await file("drive-b", "after-failure", "after failure");
     await runStoreFeeds(clock, frozenClock());
@@ -539,5 +540,6 @@ async function cleanup() {
   await prisma.engineOutbox.deleteMany();
   await prisma.engineConnection.deleteMany();
   await prisma.enginePerson.deleteMany();
+  await prisma.chatReadConnection.deleteMany();
   await prisma.user.deleteMany({ where: { id: { in: users } } });
 }

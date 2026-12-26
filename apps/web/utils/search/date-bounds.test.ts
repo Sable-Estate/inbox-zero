@@ -204,6 +204,7 @@ describe("searchEverything date bounds across mail, chats, and files", () => {
       refreshToken: null,
       expiresAt: null,
       scopes: "channels:history",
+      logger: createTestLogger(),
     });
     const [conversationId] = await upsertChatConversations(connectionId, [
       {
