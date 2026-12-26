@@ -41,14 +41,15 @@ export const moveRavenDriveItemsAction = actionClient
   .inputSchema(driveMoveInput)
   .action(async ({ ctx, parsedInput }) => ({
     results: await Promise.all(
-      parsedInput.itemIds.map((itemId) =>
-        moveDriveItemForMcp({
+      parsedInput.itemIds.map(async (itemId) => {
+        const result = await moveDriveItemForMcp({
           ...ctx,
           ...parsedInput,
           itemId,
           taskId: parsedInput.taskIds?.[itemId],
-        }),
-      ),
+        });
+        return { ...result, completed: result.item.moved };
+      }),
     ),
   }));
 
