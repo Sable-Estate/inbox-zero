@@ -574,7 +574,7 @@ describe("filterIncompleteDraftActions", () => {
 });
 
 describe("pictures in AI-filled values", () => {
-  it("shows a picture as its alt text in a filled value and keeps template pictures", () => {
+  it("shows a picture as its alt text in a filled reply body and keeps template pictures", () => {
     const templatePicture =
       '<img src="https://template.example/logo.png" alt="Logo">';
     const actions = [
@@ -598,7 +598,7 @@ describe("pictures in AI-filled values", () => {
     });
 
     expect(result[0].content).toBe(`${templatePicture}\n\nSee chart graph`);
-    expect(result[1].content).toBe("See chart graph");
+    expect(result[1].content).toBe(`See ${reply.slice(4)}`);
   });
 });
 

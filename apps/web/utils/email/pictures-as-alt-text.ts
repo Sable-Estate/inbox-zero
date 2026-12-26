@@ -496,9 +496,50 @@ function findEdits(
 }
 
 function altText(scan: Scan, start: number, end: number, depth: number) {
-  if (depth >= MAX_DEPTH) return scan.source.slice(start, end);
+  if (depth >= MAX_DEPTH) return flatAltText(scan, start, end);
   const edits = findEdits(scan, start, end, depth + 1);
   return render(scan.source, start, end, edits, false);
+}
+
+// Past the depth limit: every picture inside shows as its own alt text, read
+// with a list of open pictures instead of nested calls.
+function flatAltText(scan: Scan, start: number, end: number) {
+  const { source, mask } = scan;
+  const open: { close: number; end: number }[] = [];
+  let result = "";
+  let from = start;
+
+  for (let at = start; at < end; ) {
+    const top = open[open.length - 1];
+    if (top && at === top.close) {
+      result += source.slice(from, at);
+      at = top.end;
+      from = at;
+      open.pop();
+      continue;
+    }
+    if (mask[at]) {
+      at++;
+      continue;
+    }
+    const code = source.charCodeAt(at);
+    if (code === BACKSLASH) {
+      at += 2;
+      continue;
+    }
+    if (code === BANG && source.charCodeAt(at + 1) === OPEN_BRACKET) {
+      const picture = readPicture(scan, at, top ? top.close : end);
+      if (picture && picture.end <= (top ? top.end : end)) {
+        result += source.slice(from, at);
+        open.push({ close: picture.altEnd, end: picture.end });
+        at = picture.altStart;
+        from = at;
+        continue;
+      }
+    }
+    at++;
+  }
+  return result + source.slice(from, end);
 }
 
 // A link around pictures keeps its address; one left with no text is dropped.

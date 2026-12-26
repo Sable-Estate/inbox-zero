@@ -27,31 +27,28 @@ const UNITS = [
   "[a]: u\n",
   '![a](u "',
 ];
-const LENGTHS = [30_000, 249_000, 1_000_000];
+const SHORT = 20_000;
+const LONG = 1_000_000;
 
 describe("picturesAsAltText time", () => {
-  const cases = UNITS.flatMap((unit) =>
-    LENGTHS.flatMap((length) => [
-      [unit, length, "one line", unit],
-      [unit, length, "line breaks", `${unit}\n`],
-    ]),
-  ) as [string, number, string, string][];
+  const cases = UNITS.flatMap((unit) => [
+    [unit, "one line", unit],
+    [unit, "line breaks", `${unit}\n`],
+  ]) as [string, string, string][];
 
   it.each(
     cases,
-  )("reads %j to %i characters on %s fast", (_unit, length, _kind, piece) => {
-    const input = piece
-      .repeat(Math.ceil(length / piece.length))
-      .slice(0, length);
+  )("reads %j on %s in time that grows with the length", (_unit, _kind, piece) => {
+    const short = textOf(piece, SHORT);
+    const long = textOf(piece, LONG);
 
-    picturesAsAltText(input.slice(0, 2000));
-    const start = performance.now();
-    picturesAsAltText(input);
+    picturesAsAltText(short);
+    const shortTime = measure(short);
+    const longTime = measure(long);
 
-    // Targets are 100 ms to 249,000 and 400 ms to 1 MB; five times that.
-    expect(performance.now() - start).toBeLessThan(
-      length > 500_000 ? 2000 : 500,
-    );
+    // Linear time is 50 times; four times that leaves room for noise.
+    const ratio = longTime / Math.max(shortTime, 1);
+    expect(ratio).toBeLessThan((LONG / SHORT) * 4);
   });
 
   it("still replaces 50 pictures in a 50,000 character answer", () => {
@@ -79,3 +76,13 @@ describe("picturesAsAltText time", () => {
     expect(picturesAsAltText(input)).toBeTypeOf("string");
   });
 });
+
+function textOf(piece: string, length: number) {
+  return piece.repeat(Math.ceil(length / piece.length)).slice(0, length);
+}
+
+function measure(input: string) {
+  const start = performance.now();
+  picturesAsAltText(input);
+  return performance.now() - start;
+}

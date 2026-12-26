@@ -3350,7 +3350,6 @@ msgstr "Haz clic para mostrar todos los remitentes"
 #: app/(app)/[emailAccountId]/calendars/ConfigureBookingLinkDialog.tsx
 #: app/(app)/[emailAccountId]/calendars/CreateBookingLinkDialog.tsx
 #: app/(app)/[emailAccountId]/mail/NewSplitDialog.tsx
-#: components/ai-elements/ai-text.tsx
 #: components/email-list/AttachmentPreview.tsx
 msgid "Close"
 msgstr "Cerrar"
@@ -3787,7 +3786,6 @@ msgstr "Conversación compartida por ti"
 msgid "Conversations"
 msgstr "Conversaciones"
 
-#: components/ai-elements/ai-text.tsx
 #: components/assistant-chat/tools.tsx
 msgid "Copied"
 msgstr "Copiado"
@@ -3819,7 +3817,6 @@ msgid "Copy email with details"
 msgstr "Copiar correo con detalles"
 
 #: app/(app)/[emailAccountId]/bulk-unsubscribe/UnsubscribeCelebrationDialog.tsx
-#: components/ai-elements/ai-text.tsx
 msgid "Copy link"
 msgstr "Copiar enlace"
 
@@ -9949,10 +9946,6 @@ msgstr "Abrir enlace de reserva"
 msgid "Open email"
 msgstr "Abrir correo"
 
-#: components/ai-elements/ai-text.tsx
-msgid "Open external link?"
-msgstr "¿Abrir enlace externo?"
-
 #: components/assistant-chat/tools.tsx
 msgid "Open in {providerName}"
 msgstr "Abrir en {providerName}"
@@ -9971,10 +9964,6 @@ msgstr "Abrir en el proveedor de correo"
 #: app/(app)/[emailAccountId]/mail/MailPreviewOverlay.tsx
 msgid "Open in reader"
 msgstr "Abrir en el lector"
-
-#: components/ai-elements/ai-text.tsx
-msgid "Open link"
-msgstr "Abrir enlace"
 
 #: app/(app)/early-access/page.tsx
 msgid "Open Mail"
@@ -14933,10 +14922,6 @@ msgstr "Recibirás un correo cada vez que archivemos algo. Responde para corregi
 #: app/(app)/[emailAccountId]/drive/ConnectDrive.tsx
 msgid "You'll need to create new folders for filing"
 msgstr "Tendrás que crear carpetas nuevas para el archivado"
-
-#: components/ai-elements/ai-text.tsx
-msgid "You're about to visit an external website."
-msgstr "Estás a punto de visitar un sitio web externo."
 
 #: app/(app)/[emailAccountId]/briefs/Onboarding.tsx
 msgid "You're all set! Enable meeting briefs to get started:"

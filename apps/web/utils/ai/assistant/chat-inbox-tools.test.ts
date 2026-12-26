@@ -1,3 +1,4 @@
+import { UNCHANGED_BODIES } from "@/utils/email/unchanged-bodies";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { asSchema } from "ai";
 import type { ParsedMessage } from "@/utils/types";
@@ -132,10 +133,30 @@ describe("chat inbox tools", () => {
       to: "recipient@example.com",
       subject: "Hello",
       messageHtml:
-        '<p>Hi <img src="https://pictures.example/a.png" alt="a cat"> <image src="https://pictures.example/b.png" alt="a dog"><script>x()</script></p>',
+        '<p>Hi <img src="https://pictures.example/a.png" alt="a cat"> <image src="https://pictures.example/b.png" alt="a dog"></p>',
     });
 
     expect(send.pendingAction.messageHtml).toBe("<p>Hi a cat a dog</p>");
+  });
+
+  it.each(
+    UNCHANGED_BODIES.map((body) => [body.name, body.html]),
+  )("prepares an email with %s letter for letter", async (_name, html) => {
+    prisma.emailAccount.findUnique.mockResolvedValue({
+      name: "Test User",
+      email: TEST_EMAIL,
+    } as any);
+
+    const send = await (
+      sendEmailTool({
+        email: TEST_EMAIL,
+        emailAccountId: "email-account-1",
+        provider: "google",
+        logger,
+      }).execute as any
+    )({ to: "recipient@example.com", subject: "Hello", messageHtml: html });
+
+    expect(send.pendingAction.messageHtml).toBe(html);
   });
 
   it("rejects sendEmail input when recipient has no email address", async () => {

@@ -309,3 +309,36 @@ function seeded(seed: number) {
     return state / 4_294_967_296;
   };
 }
+
+describe("picturesAsAltText past the depth limit", () => {
+  it("shows pictures nested 100 deep as text with no picture mark left", () => {
+    const depth = 100;
+    const input = `${"![".repeat(depth)}core${"](u)".repeat(depth)}`;
+
+    const output = picturesAsAltText(input);
+
+    expect(output).toBe("core");
+  });
+
+  it("keeps the text around pictures nested past the limit", () => {
+    const depth = 60;
+    const input = `${"![a ".repeat(depth)}core${" b](u)".repeat(depth)}`;
+
+    const output = picturesAsAltText(input);
+
+    expect(output).not.toContain("![");
+    expect(output).not.toContain("](u)");
+    expect(output).toContain("core");
+  });
+
+  it("shows pictures in links nested past the limit as text", () => {
+    const depth = 60;
+    const input = `${"[".repeat(depth)}![alt](https://pictures.example/a.png)${"](https://link.example/x)".repeat(depth)}`;
+
+    const output = picturesAsAltText(input);
+
+    expect(output).not.toContain("![");
+    expect(output).not.toContain("pictures.example");
+    expect(output).toContain("alt");
+  });
+});

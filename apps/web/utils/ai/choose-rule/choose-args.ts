@@ -244,16 +244,16 @@ export function combineActionsWithAiArgs(
       ) {
         const originalValue = action[field];
         if (typeof originalValue === "string") {
+          const isHtmlReplyBody =
+            field === "content" &&
+            HTML_REPLY_BODY_ACTION_TYPES.has(action.type);
           const filledVars = vars as Record<`var${number}`, string>;
-          const resolvedVars =
-            field === "content"
-              ? picturesAsAltTextInVars(filledVars)
-              : filledVars;
+          const resolvedVars = isHtmlReplyBody
+            ? escapeTemplateVars(picturesAsAltTextInVars(filledVars))
+            : filledVars;
           (updatedAction[field] as string) = mergeTemplateWithVars(
             originalValue,
-            field === "content" && HTML_REPLY_BODY_ACTION_TYPES.has(action.type)
-              ? escapeTemplateVars(resolvedVars)
-              : resolvedVars,
+            resolvedVars,
           );
         }
       }

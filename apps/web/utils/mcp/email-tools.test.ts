@@ -134,6 +134,26 @@ describe("MCP email tools", () => {
     });
   });
 
+  it("passes a body with a Markdown picture to the draft as written", async () => {
+    const createDraft = vi.fn().mockResolvedValue({ id: "draft-1" });
+    vi.mocked(createEmailProvider).mockResolvedValue({ createDraft } as never);
+    const body = "See ![a](https://x.example/y.png) here.";
+
+    await createDraftForMcp({
+      userId: "user_1",
+      to: "contact@example.com",
+      subject: "Pictures",
+      body,
+      logger,
+    });
+
+    expect(createDraft).toHaveBeenCalledWith({
+      to: "contact@example.com",
+      subject: "Pictures",
+      messageHtml: `<p>${body}</p>`,
+    });
+  });
+
   describe("reply and forward", () => {
     const original = message({
       headers: {

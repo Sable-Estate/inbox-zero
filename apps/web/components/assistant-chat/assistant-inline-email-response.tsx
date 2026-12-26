@@ -102,6 +102,7 @@ function shouldUnwrapParagraphChild(child: ReactNode) {
   const tagName = childProps.node?.tagName?.toLowerCase();
 
   if (tagName && assistantBlockTagNames.has(tagName)) return true;
+  if (tagName === "img") return true;
 
   return tagName === "code" && "data-block" in childProps;
 }

@@ -63,7 +63,7 @@ import { validateUserAndAiAccess } from "@/utils/user/validate";
 import { SafeError } from "@/utils/error";
 import { notifyMailboxChanged } from "@/utils/mailbox-push";
 import { picturesAsAltText } from "@/utils/email/pictures-as-alt-text";
-import { sanitizeAiHtml } from "@/utils/email/sanitize-ai-html";
+import { removeLoadingHtml } from "@/utils/email/remove-loading-html";
 
 const SEARCH_INBOX_MAX_RESULTS = 20;
 const SEARCH_INBOX_PAGE_TOKEN_PREFIX = "search:";
@@ -1537,7 +1537,7 @@ function createPendingSendEmailOutput(
       cc: input.cc || null,
       bcc: input.bcc || null,
       subject: input.subject,
-      messageHtml: sanitizeAiHtml(input.messageHtml),
+      messageHtml: removeLoadingHtml(input.messageHtml),
       from,
     },
   };
