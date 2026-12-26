@@ -141,7 +141,7 @@ export async function fetchGoogleCalendars(
   logger: Logger,
 ) {
   try {
-    const items: calendar_v3.Schema$Calendar[] = [];
+    const items: calendar_v3.Schema$CalendarListEntry[] = [];
     let pageToken: string | undefined;
     do {
       const response = await calendarClient.calendarList.list({
@@ -163,9 +163,11 @@ export async function fetchGoogleCalendars(
 
 // A calendar the person has hidden, or may only see as free/busy, is not read by
 // default. Switching it on by hand in settings is the one way it becomes read.
+// The index signature lets a bare calendar list row (or a partial one) pass.
 export function googleCalendarEnabled(calendar: {
   hidden?: boolean | null;
   accessRole?: string | null;
+  [key: string]: unknown;
 }): boolean {
   return !calendar.hidden && calendar.accessRole !== "freeBusyReader";
 }
