@@ -1,47 +1,93 @@
 #!/usr/bin/env node
-// Replaces several build-time placeholders in many files, reading and writing
-// each file once. Placeholders are applied one after another in the order
-// given, on the result of the one before, as running replace-placeholder.sh
-// once per placeholder does.
+// Finds the build-time NEXT_PUBLIC_ placeholders in the build output and
+// replaces them with the values of the environment variables they name.
+// Each file is read on its own, never all at once, and rewritten once with
+// every setting. Placeholders are applied one after another in sorted order,
+// on the result of the one before.
 //
-// Usage: node replace-placeholders-in-files.mjs <file-list> <placeholder>...
-// <file-list> holds NUL-separated paths. Each value is read from the
-// environment variable named by its placeholder.
+// A folder or file that cannot be read or written ends with exit code 1.
+//
+// Usage: node replace-placeholders-in-files.mjs (run from the repository root)
 
-import { readFileSync, writeFileSync } from "node:fs";
+import { readdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
 import { rewriteFlight, rewriteHtml } from "./replace-in-prerender.mjs";
 
-const [fileListPath, ...placeholders] = process.argv.slice(2);
-if (!fileListPath) {
-  console.error(
-    "Usage: replace-placeholders-in-files.mjs <file-list> <placeholder>...",
-  );
+const BUILD_OUTPUT_PATHS = ["apps/web/.next/", "apps/web/public/"];
+const PLACEHOLDER_PATTERN =
+  /http:\/\/NEXT_PUBLIC_[A-Z0-9_]+_PLACEHOLDER|NEXT_PUBLIC_[A-Z0-9_]+_PLACEHOLDER/g;
+
+try {
+  main();
+} catch (error) {
+  console.error(`Error: ${error instanceof Error ? error.message : error}`);
   process.exit(1);
 }
 
-const replacements = [];
-for (const placeholder of placeholders) {
-  const envName = placeholder.replace(/^http:\/\//, "").replace(/_PLACEHOLDER$/, "");
-  // Command substitution drops trailing newlines.
-  const value = (process.env[envName] ?? "").replace(/\n+$/, "");
-  if (placeholder === value) {
-    console.log(`Nothing to replace, the value is already set to ${value}.`);
-    continue;
+function main() {
+  const placeholders = new Set();
+  const filesWithPlaceholders = [];
+  for (const file of listFiles()) {
+    const found = readFileSync(file).toString("latin1").match(PLACEHOLDER_PATTERN);
+    if (!found) continue;
+    for (const placeholder of found) placeholders.add(placeholder);
+    filesWithPlaceholders.push(file);
   }
-  console.log(
-    value
-      ? `Replacing all statically built instances of ${placeholder} with ${value}.`
-      : `Replacing all statically built instances of ${placeholder} with an empty value.`,
-  );
-  replacements.push({ placeholder, value });
+
+  if (placeholders.size === 0) {
+    console.log("No NEXT_PUBLIC placeholder found in the build output, nothing to replace.");
+    return;
+  }
+
+  const replacements = [];
+  // Plain code unit order, the same as `sort -u` in the C locale for ASCII.
+  for (const placeholder of [...placeholders].sort()) {
+    const envName = placeholder
+      .replace(/^http:\/\//, "")
+      .replace(/_PLACEHOLDER$/, "");
+    // The shell dropped trailing newlines from command substitution.
+    const value = (process.env[envName] ?? "").replace(/\n+$/, "");
+    if (placeholder === value) {
+      console.log(`Nothing to replace, the value is already set to ${value}.`);
+      continue;
+    }
+    console.log(
+      value
+        ? `Replacing all statically built instances of ${placeholder} with ${value}.`
+        : `Replacing all statically built instances of ${placeholder} with an empty value.`,
+    );
+    replacements.push({ placeholder, value });
+  }
+  if (replacements.length === 0) return;
+
+  for (const file of filesWithPlaceholders) replaceInFile(file, replacements);
 }
 
-const files = readFileSync(fileListPath, "latin1").split("\0").filter(Boolean);
-for (const file of files) {
-  replaceInFile(Buffer.from(file, "latin1").toString());
+// Like grep -r on folders given on the command line: a missing folder is
+// skipped, a link to a folder is followed, links found inside are not.
+function* listFiles() {
+  for (const root of BUILD_OUTPUT_PATHS) {
+    let stats;
+    try {
+      stats = statSync(root);
+    } catch (error) {
+      if (error.code === "ENOENT") continue;
+      throw error;
+    }
+    if (stats.isDirectory()) yield* walk(root);
+    else if (stats.isFile()) yield root;
+  }
 }
 
-function replaceInFile(file) {
+function* walk(directory) {
+  const entries = readdirSync(directory, { withFileTypes: true });
+  for (const entry of entries) {
+    const path = `${directory}${entry.name}`;
+    if (entry.isDirectory()) yield* walk(`${path}/`);
+    else if (entry.isFile()) yield path;
+  }
+}
+
+function replaceInFile(file, replacements) {
   let content = readFileSync(file);
   const original = content;
   const isPrerender = file.endsWith(".rsc") || file.endsWith(".html");
