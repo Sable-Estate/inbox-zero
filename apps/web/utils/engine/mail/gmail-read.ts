@@ -4,7 +4,11 @@ import {
   withLocalMailSyncBudget,
 } from "@/utils/email/local-mail-sync-budget";
 import { extractErrorInfo } from "@/utils/gmail/retry";
-import type { MailRead } from "@/utils/engine/mail/pass-types";
+import {
+  isNetworkError,
+  MAX_NETWORK_STREAK,
+  type MailRead,
+} from "@/utils/engine/mail/pass-types";
 
 export const MESSAGES_PER_RESERVATION = 10;
 const PART_DEPTH = 5;
@@ -42,21 +46,36 @@ export async function readGmailMessages({
     },
     async (signal) => {
       const reads: MailRead<gmail_v1.Schema$Message>[] = [];
+      let streak = 0;
       for (const id of ids) {
+        if (streak >= MAX_NETWORK_STREAK) break;
         try {
           const { data } = await gmail.users.messages.get(
             { userId: "me", id, format: "full", fields: MESSAGE_FIELDS },
             { signal, retry: false, timeout: 30_000 },
           );
-          if (data.id !== id) throw new Error("Gmail returned another message");
-          reads.push({ id, gone: false, message: data });
+          streak = 0;
+          if (data.id !== id)
+            reads.push({
+              id,
+              gone: false,
+              failed: { error: new Error("Gmail returned another message") },
+            });
+          else reads.push({ id, gone: false, message: data });
         } catch (error) {
           const status = extractErrorInfo(error).status;
           if (status === 404) reads.push({ id, gone: true });
           // Only this message is at fault; the others are still read.
           else if (status === 400 || (status !== undefined && status >= 500))
             reads.push({ id, gone: false, failed: { status, error } });
-          else throw error;
+          else if (isNetworkError(error, status)) {
+            streak++;
+            reads.push({
+              id,
+              gone: false,
+              failed: { network: true, error },
+            });
+          } else throw error;
         }
       }
       return reads;

@@ -66,6 +66,7 @@ describe("searchStorageFiles", () => {
 
   beforeEach(() => {
     vi.clearAllMocks();
+    prisma.orgTeamMember.findMany.mockResolvedValue([]);
     prisma.storageFile.findMany.mockImplementation((async (args?: {
       where?: {
         deletedAt?: null;
@@ -222,7 +223,7 @@ describe("searchStorageFiles", () => {
   });
 
   it("returns the drives that have files, in label order, when asked", async () => {
-    prisma.storageFile.groupBy.mockResolvedValue([
+    vi.mocked(prisma.storageFile.groupBy).mockResolvedValue([
       { source: "box" },
       { source: "google" },
     ] as never);

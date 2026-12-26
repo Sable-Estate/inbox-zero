@@ -45,7 +45,7 @@ export function liveSourcesSql() {
       ${Prisma.raw(hash(`'calendar:' || cal.provider || ':' || lower(cal.email)`))}, NOT cal."isConnected"
     FROM "CalendarConnection" cal JOIN "EmailAccount" ea ON ea.id = cal."emailAccountId"
     UNION ALL
-    SELECT 'raven_drive', ea.id, ea."userId", ${Prisma.raw(hash(`'raven:' || ea.id`))}, false
+    SELECT DISTINCT 'raven_drive', ea.id, ea."userId", ${Prisma.raw(hash(`'raven:' || ea.id`))}, false
     FROM "StorageSyncState" s JOIN "EmailAccount" ea ON ea.id = s."emailAccountId"
     WHERE s.source = 'raven_drive'
   `;

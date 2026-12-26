@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { createScopedLogger } from "@/utils/logger";
 import prisma from "@/utils/__mocks__/prisma";
 import { syncStorageConnection } from "./sync";
@@ -14,7 +14,7 @@ const target = {
 describe("syncStorageConnection", () => {
   beforeEach(() => {
     vi.clearAllMocks();
-    prisma.storageSyncState.upsert.mockResolvedValue({} as never);
+    prisma.storageSyncState.createMany.mockResolvedValue({ count: 1 });
     prisma.storageSyncState.findUnique.mockResolvedValue({
       cursor: null,
     } as never);
@@ -24,6 +24,42 @@ describe("syncStorageConnection", () => {
     prisma.storageSyncState.updateMany.mockResolvedValue({ count: 1 });
     prisma.storageSyncState.update.mockResolvedValue({} as never);
     prisma.storageFile.updateMany.mockResolvedValue({ count: 0 });
+  });
+
+  describe("a failing run", () => {
+    afterEach(() => vi.restoreAllMocks());
+
+    it("logs and stores a foreign error by its name and code only", async () => {
+      const lines: string[] = [];
+      for (const level of ["log", "error", "warn", "info"] as const) {
+        vi.spyOn(console, level).mockImplementation((...args) => {
+          lines.push(args.map((arg) => JSON.stringify(arg) ?? "").join(" "));
+        });
+      }
+      const failure = Object.assign(
+        new Error("Could not read Secret Plan.pdf for sp-a@example.invalid"),
+        { code: "ECONNRESET" },
+      );
+      failure.stack = `Error: ${failure.message}\n    at made-up`;
+
+      const outcome = await syncStorageConnection({
+        target,
+        run: async () => {
+          throw failure;
+        },
+        logger: createScopedLogger("test"),
+      });
+
+      expect(outcome).toEqual({ status: "error" });
+      const stored = JSON.stringify(
+        prisma.storageSyncState.updateMany.mock.calls,
+      );
+      expect(stored).toContain("ECONNRESET");
+      expect(lines.length).toBeGreaterThan(0);
+      for (const text of [lines.join("\n"), stored]) {
+        expect(text).not.toMatch(/Secret Plan|example\.invalid/);
+      }
+    });
   });
 
   it("does not start a second scan while the first is blocked", async () => {
@@ -190,6 +226,7 @@ describe("syncStorageConnection", () => {
       data: {
         leaseToken: expect.any(String),
         leaseExpiresAt: expect.any(Date),
+        lastAttemptAt: expect.any(Date),
       },
     });
   });
@@ -209,6 +246,7 @@ describe("syncStorageConnection", () => {
     expect(prisma.storageFile.updateMany).toHaveBeenCalledWith({
       where: {
         connectionKey: "raven:account-1",
+        spaceId: null,
         deletedAt: null,
         lastSeenAt: { lt: expect.any(Date) },
       },

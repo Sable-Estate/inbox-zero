@@ -1,5 +1,6 @@
 import type { Prisma } from "@/generated/prisma/client";
 import type { EngineMailItem } from "@/generated/prisma/client";
+import { LocalMailSyncPausedError } from "@/utils/email/local-mail-sync-budget";
 import type { RunClock } from "@/utils/engine/run-clock";
 import type { EngineItem } from "@/utils/engine/types";
 
@@ -72,7 +73,8 @@ export type MailRead<M> =
   | {
       id: string;
       gone: false;
-      failed: { status?: number; error: unknown };
+      // `network`: no answer came at all (reset, name not found, fetch failed).
+      failed: { status?: number; network?: true; error: unknown };
       message?: undefined;
     }
   | { id: string; gone: false; failed?: undefined; message: M };
@@ -110,3 +112,17 @@ export type PassTools = {
     save: Commit,
   ): Promise<void>;
 };
+
+// After this many network errors in a row the rest of the call is left for the
+// next run, so a network that hangs cannot use up the whole run.
+export const MAX_NETWORK_STREAK = 3;
+
+// No answer from the provider at all: no status (the Graph client reports -1),
+// and not the budget's own pause. It is held against the message only once
+// another message was read after it.
+export function isNetworkError(error: unknown, status: number | undefined) {
+  return (
+    !(error instanceof LocalMailSyncPausedError) &&
+    (status === undefined || status < 0)
+  );
+}

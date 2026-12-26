@@ -320,6 +320,7 @@ export async function handleMcpServerRequest(
               )
             : undefined,
           limit: typeof args.limit === "number" ? args.limit : undefined,
+          thread: typeof args.thread === "string" ? args.thread : undefined,
           logger: toolLogger,
         }),
       ),

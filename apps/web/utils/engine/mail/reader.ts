@@ -12,16 +12,6 @@ import type { RunClock } from "@/utils/engine/run-clock";
 import { openAdapter } from "@/utils/engine/mail/adapters";
 import { deleteItems } from "@/utils/engine/mail/gmail-map";
 import {
-  claimReader,
-  failureWaitMs,
-  isLeaseGuardFailure,
-  LEASE_MS,
-  leaseGuard,
-  LeaseLost,
-  nextVersion,
-  type Lease,
-} from "@/utils/engine/mail/lease";
-import {
   BEFORE_MARGIN_MS,
   DUE,
   GIVE_UP_TRIES,
@@ -35,6 +25,14 @@ import {
   type Priority,
   type ReaderState,
 } from "@/utils/engine/mail/pass-types";
+import {
+  claimReader,
+  isLeaseGuardFailure,
+  leaseGuard,
+  LeaseLost,
+  nextVersion,
+  type Lease,
+} from "@/utils/engine/mail/lease";
 import { MESSAGES_PER_RESERVATION } from "@/utils/engine/mail/gmail-read";
 
 const logger = createScopedLogger("engine-mail");
@@ -208,7 +206,7 @@ class Pass implements PassTools {
     if (lastRead >= 0) await this.chargeHeld();
     const decided: MailRead<unknown>[] = [];
     reads.forEach((read, i) => {
-      if (read.failed && (read.failed.status ?? 0) >= 500 && i > lastRead)
+      if (read.failed && isHoldable(read.failed) && i > lastRead)
         this.held.set(read.id, {
           row: byId.get(read.id) as Row,
           error: read.failed.error,
@@ -566,4 +564,10 @@ class Pass implements PassTools {
     if (count === 0) throw new LeaseLost();
     lease.until = until;
   }
+}
+
+// A 5xx or a missing answer says little about the message until another one
+// is read after it.
+function isHoldable(failed: { status?: number; network?: true }) {
+  return failed.network === true || (failed.status ?? 0) >= 500;
 }

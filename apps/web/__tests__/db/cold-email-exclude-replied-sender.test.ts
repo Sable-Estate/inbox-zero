@@ -1,4 +1,12 @@
-import { beforeAll, beforeEach, describe, expect, test, vi } from "vitest";
+import {
+  afterAll,
+  beforeAll,
+  beforeEach,
+  describe,
+  expect,
+  test,
+  vi,
+} from "vitest";
 import { GroupItemType, SystemType } from "@/generated/prisma/enums";
 import { createTestLogger, getMockMessage } from "@/__tests__/helpers";
 
@@ -32,6 +40,12 @@ describe.skipIf(!RUN_DB_TESTS)(
         "@/utils/cold-email/exclude-replied-sender"
       ));
       ({ isColdEmail } = await import("@/utils/cold-email/is-cold-email"));
+    });
+
+    // The person must not outlive the file, a failure included: other files
+    // count the users in the database.
+    afterAll(async () => {
+      await prisma?.user.deleteMany({ where: { email: accountEmail } });
     });
 
     beforeEach(async () => {

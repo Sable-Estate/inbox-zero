@@ -64,7 +64,9 @@ describe("the next-page link Graph hands back", () => {
       isAllowedMessagesLink("https://graph.microsoft.com/v1.0/me/mailFolders"),
     ).toBe(false);
     expect(
-      isAllowedMessagesLink("https://graph.microsoft.com/v1.0/users/x/messages"),
+      isAllowedMessagesLink(
+        "https://graph.microsoft.com/v1.0/users/x/messages",
+      ),
     ).toBe(false);
     expect(isAllowedMessagesLink(undefined)).toBe(false);
     expect(isAllowedMessagesLink("not a url")).toBe(false);
@@ -129,7 +131,11 @@ describe("mail below Deleted Items and Junk Email", () => {
       clock,
     }).classify(folderId, "backfill");
   };
-  const folder = (id: string, parentFolderId: string, childFolderCount = 0) => ({
+  const folder = (
+    id: string,
+    parentFolderId: string,
+    childFolderCount = 0,
+  ) => ({
     id,
     parentFolderId,
     displayName: id,

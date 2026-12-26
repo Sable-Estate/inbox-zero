@@ -1,5 +1,6 @@
 import { Prisma } from "@/generated/prisma/client";
 import type { EngineSource } from "@/utils/engine/types";
+import { TEAM_SPACE_ACCESS_SQL } from "@/utils/storage-ledger/space-access";
 
 export const FILE_SOURCES = [
   "google_drive",
@@ -34,7 +35,10 @@ export function fileDifferencesQuery(
           'mime', f."mimeType",
           'size', f."sizeBytes"::float8,
           'container', CASE WHEN f."folderPath" IS NULL THEN NULL
-            ELSE jsonb_build_object('folder', f."folderPath") END,
+            ELSE jsonb_build_object('folder',
+              CASE WHEN f."spaceId" IS NOT NULL
+                THEN coalesce(f."spaceName", 'Shared Drive') || f."folderPath"
+                ELSE f."folderPath" END) END,
           'dates', jsonb_strip_nulls(jsonb_build_object(
             'created_at', ${dateSql(Prisma.raw('f."providerCreatedAt"'))},
             'updated_at', ${dateSql(Prisma.raw('f."providerModifiedAt"'))}
@@ -47,6 +51,7 @@ export function fileDifferencesQuery(
         true AS keep
       FROM "StorageFile" f
       WHERE f."connectionKey" = ${connectionKey} AND f."deletedAt" IS NULL
+        AND ${TEAM_SPACE_ACCESS_SQL}
     `,
   );
 }
@@ -78,5 +83,5 @@ export function differencesQuery(connectionId: string, liveRows: Prisma.Sql) {
 }
 
 export function dateSql(column: Prisma.Sql) {
-  return Prisma.sql`to_char(timezone('UTC', ${column}), 'YYYY-MM-DD"T"HH24:MI:SS.MS"Z"')`;
+  return Prisma.sql`to_char(${column}, 'YYYY-MM-DD"T"HH24:MI:SS.MS"Z"')`;
 }

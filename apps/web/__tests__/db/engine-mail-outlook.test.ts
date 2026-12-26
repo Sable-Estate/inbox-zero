@@ -625,7 +625,14 @@ describe.skipIf(!process.env.RUN_DB_TESTS)(
       });
       const row = () =>
         prisma.engineMailItem.findFirstOrThrow({ where: { messageId: "bad" } });
-      for (let i = 0; i < 45; i++) await step(5 * MINUTE);
+      // The others are read after it in every run, so its failures are its own.
+      for (let i = 0; i < 45; i++) {
+        await prisma.engineMailItem.updateMany({
+          where: { messageId: { startsWith: "u" } },
+          data: { due: 1 },
+        });
+        await step(5 * MINUTE);
+      }
       const given = await row();
       expect(given.tries).toBe(5);
       expect(given.due).toBe(0);
@@ -637,7 +644,12 @@ describe.skipIf(!process.env.RUN_DB_TESTS)(
       for (let i = 1; i <= 9; i++) a.add({ id: `u${i}` });
       await step();
       await step();
-      a.add({ id: "zlast" });
+      // Older than the change list's start: only ever read alone.
+      a.add({
+        id: "zlast",
+        received: clock.getTime() - 5 * 24 * HOUR(),
+        modified: clock.getTime() - 5 * 24 * HOUR(),
+      });
       await step();
       await step();
       a.failures.push({
@@ -651,7 +663,6 @@ describe.skipIf(!process.env.RUN_DB_TESTS)(
         data: { due: 1, tries: 0, nextTryAt: null },
       });
       for (let i = 0; i < 10; i++) await step(3 * HOUR());
-      throw new Error("DBG" + JSON.stringify(a.calls.filter((c) => c.url.includes("zlast")).length) + JSON.stringify(a.calls.slice(-6)) + JSON.stringify(await prisma.engineMailItem.findMany({select:{messageId:true,due:true,tries:true,seq:true}})));
       const last = await prisma.engineMailItem.findFirstOrThrow({
         where: { messageId: "zlast" },
       });
@@ -662,6 +673,88 @@ describe.skipIf(!process.env.RUN_DB_TESTS)(
           .visibleItems((await link()).id)
           .filter((i) => i.title?.startsWith("again")),
       ).toHaveLength(9);
+    });
+
+    const reset = () =>
+      Object.assign(new TypeError("fetch failed"), {
+        cause: Object.assign(new Error("read ECONNRESET"), {
+          code: "ECONNRESET",
+        }),
+      });
+    const isRead = (url: string) => /^\/me\/messages\/[^/?]+$/.test(url);
+
+    it("connection reset in the middle: the messages read before it are sent", async () => {
+      fill(a, 30);
+      let reads = 0;
+      a.beforeCall = ({ url }) => {
+        if (isRead(url) && ++reads > 5) throw reset();
+      };
+      await step();
+      await step();
+      expect((await engineIds()).length).toBeGreaterThanOrEqual(5);
+      expect(
+        await prisma.engineMailItem.count({ where: { tries: { gt: 0 } } }),
+      ).toBe(0);
+    });
+
+    it("only network errors, five runs long: no message is given up", async () => {
+      fill(a, 12);
+      await step();
+      await step();
+      await prisma.engineMailItem.updateMany({ data: { due: 1 } });
+      a.beforeCall = ({ url }) => {
+        if (isRead(url)) throw reset();
+      };
+      for (let i = 0; i < 6; i++) await step(3 * HOUR());
+      expect(
+        await prisma.engineMailItem.count({ where: { tries: { gt: 0 } } }),
+      ).toBe(0);
+      a.beforeCall = null;
+      for (let i = 0; i < 4; i++) await step(3 * HOUR());
+      expect(await prisma.engineMailItem.count({ where: { due: 1 } })).toBe(0);
+      expect(await engineIds()).toEqual(expectedIds(a));
+    });
+
+    it("one message that always resets among ten is given up after five tries, the nine are sent", async () => {
+      a.add({ id: "bad" });
+      for (let i = 1; i <= 9; i++) a.add({ id: `u${i}` });
+      await step();
+      await step();
+      a.beforeCall = ({ url }) => {
+        if (url === "/me/messages/bad") throw reset();
+      };
+      await prisma.engineMailItem.updateMany({
+        data: { due: 1, tries: 0, nextTryAt: null },
+      });
+      for (let i = 0; i < 45; i++) {
+        await prisma.engineMailItem.updateMany({
+          where: { messageId: { startsWith: "u" } },
+          data: { due: 1 },
+        });
+        await step(5 * MINUTE);
+      }
+      const bad = await prisma.engineMailItem.findFirstOrThrow({
+        where: { messageId: "bad" },
+      });
+      expect(bad.tries).toBe(5);
+      expect(bad.due).toBe(0);
+      expect(await engineIds()).toHaveLength(10);
+    });
+
+    it("an expired sign-in, a 403 and a 429 on a message stop the read at the first one", async () => {
+      fill(a, 12);
+      await step();
+      await step();
+      for (const status of [401, 403, 429]) {
+        await prisma.engineMailItem.updateMany({ data: { due: 1 } });
+        a.failures = [{ match: isRead, status, times: 1000 }];
+        const before = a.calls.filter((c) => isRead(c.url)).length;
+        await step(3 * HOUR());
+        expect(a.calls.filter((c) => isRead(c.url)).length - before).toBe(1);
+        expect(
+          await prisma.engineMailItem.count({ where: { tries: { gt: 0 } } }),
+        ).toBe(0);
+      }
     });
 
     it("an error of the mailbox is not an error of a message: the folder list failing gives up on no message; a short page with a link is not the end; a 404 of the mailbox deletes nothing", async () => {
@@ -731,11 +824,7 @@ function stopCheckAt(nth: number) {
   let seen = 0;
   a.beforeCall = () => {
     const last = a.calls.at(-1);
-    if (
-      last &&
-      checkCalls(a).includes(last) &&
-      ++seen === nth
-    )
+    if (last && checkCalls(a).includes(last) && ++seen === nth)
       throw new Crash();
   };
 }
