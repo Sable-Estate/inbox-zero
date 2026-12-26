@@ -569,6 +569,109 @@ describe("save_workflow", () => {
   });
 });
 
+describe("what the input gets wrong", () => {
+  const base = { name: "W", trigger: { type: "hand" }, steps: [findStep] };
+
+  it("counts a day named twice once", async () => {
+    await save("anna", {
+      ...base,
+      trigger: {
+        type: "schedule",
+        days: [1, 1],
+        time: "08:30",
+        timeZone: "Europe/Berlin",
+      },
+    });
+    expect(engine.saveRequests()[0].body).toMatchObject({
+      trigger: { days: [1] },
+    });
+  });
+
+  it("names the field and sends nothing", async () => {
+    expect(
+      await refusal(
+        save("anna", {
+          ...base,
+          trigger: { type: "schedule", days: [1], time: "8am", timeZone: "x" },
+        }),
+      ),
+    ).toMatch(/trigger/);
+    expect(
+      await refusal(
+        save("anna", {
+          ...base,
+          trigger: {
+            type: "schedule",
+            days: [1],
+            time: "08:30",
+            timeZone: "Nowhere/Land",
+          },
+        }),
+      ),
+    ).toMatch(/trigger/);
+    expect(await refusal(save("anna", { ...base, name: " " }))).toMatch(
+      /the name/,
+    );
+    expect(
+      await refusal(
+        save("anna", {
+          ...base,
+          steps: [findStep, { ...sendStep, to: ["not an address"] }],
+        }),
+      ),
+    ).toMatch(/Step 2/);
+    expect(
+      await refusal(
+        save("anna", { ...base, steps: [findStep, { ...sendStep, to: [] }] }),
+      ),
+    ).toMatch(/step 2/i);
+    expect(engine.saveRequests()).toHaveLength(0);
+  });
+
+  it("gives no project to a step id used again with another action", async () => {
+    const first = (await save("anna", { ...base, steps: [findStep] })) as {
+      id: string;
+    };
+    engine.latest(first.id)!.steps[0].subject_id = "proj-1";
+    await save("anna", {
+      workflowId: first.id,
+      version: 1,
+      ...base,
+      steps: [{ ...findStep, do: "ask" }],
+    });
+    expect(
+      (engine.saveRequests()[1].body as { steps: object[] }).steps[0],
+    ).not.toHaveProperty("subject_id");
+  });
+
+  it("gives a new sending step the mailbox the other steps use, else the first", async () => {
+    prisma.engineConnection.findFirst.mockResolvedValue({
+      id: "conn-first",
+      source: "gmail",
+    } as never);
+    const first = (await save("anna", {
+      ...base,
+      steps: [findStep, { ...sendStep, id: "b", to: ["me"] }],
+    })) as { id: string };
+    const stored = engine.latest(first.id)!;
+    stored.steps[1].connection_id = "conn-second";
+    stored.steps[1].source = "microsoft_mail";
+    await save("anna", {
+      workflowId: first.id,
+      version: 1,
+      ...base,
+      steps: [
+        findStep,
+        { ...sendStep, id: "b", to: ["me"] },
+        { do: "forward", instruction: "Pass on.", to: ["me"] },
+      ],
+    });
+    expect(
+      (engine.saveRequests()[1].body as { steps: object[] }).steps[2],
+    ).toMatchObject({ connection_id: "conn-second", source: "microsoft_mail" });
+  });
+});
+
 describe("list_workflows and read_workflow", () => {
   it("lists own and shared workflows, and never another person's", async () => {
     const mine = (await save("anna", {
@@ -627,12 +730,11 @@ describe("list_workflows and read_workflow", () => {
   });
 
   it("gives an empty list to a person the engine does not know yet", async () => {
-    expect(await listWorkflowsForMcp({ userId: "ben", logger })).toEqual({
-      workflows: [],
-    });
-    expect(await listWorkflowsForMcp({ userId: "nobody", logger })).toEqual({
-      workflows: [],
-    });
+    const empty = { workflows: [], message: "No workflows saved yet." };
+    expect(await listWorkflowsForMcp({ userId: "ben", logger })).toEqual(empty);
+    expect(await listWorkflowsForMcp({ userId: "nobody", logger })).toEqual(
+      empty,
+    );
   });
 
   it("reads the file text unchanged, with version, state and own", async () => {
@@ -654,6 +756,25 @@ describe("list_workflows and read_workflow", () => {
     });
     expect(result.text).toContain("## Lessons");
     expect(result.text).toContain("Find the invoice.");
+  });
+
+  it("answers with the notice, the app and copied_from, also for an own workflow", async () => {
+    const mine = (await save("anna", {
+      name: "Mine",
+      trigger: { type: "hand" },
+      steps: [findStep],
+    })) as { id: string };
+    const result = (await readWorkflowForMcp({
+      userId: "anna",
+      workflowId: mine.id,
+      logger,
+    })) as Record<string, unknown>;
+    expect(result).toMatchObject({
+      own: true,
+      app: "Test AI app",
+      copied_from: null,
+      notice: expect.stringMatching(/saved instructions/),
+    });
   });
 
   it("shows a colleague's workflow as not own, and hides it from anyone else", async () => {

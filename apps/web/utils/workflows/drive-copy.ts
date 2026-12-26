@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto";
 import { getEngineConfig } from "@/utils/engine/config";
 import {
   EngineHttpError,
@@ -7,6 +8,7 @@ import {
 import { getSubject } from "@/utils/engine/tags/apply";
 import type {
   EngineWorkflow,
+  WorkflowFile,
   WorkflowTrigger,
 } from "@/utils/engine/workflow-types";
 import { createScopedLogger, type Logger } from "@/utils/logger";
@@ -19,20 +21,25 @@ import {
   ownDrive,
 } from "@/utils/mcp/drive-folders";
 import { uploadToPds } from "@/utils/mcp/pds";
-import { acquireOwnedLock, clearOwnedLock } from "@/utils/redis/owned-lock";
+import {
+  acquireOwnedLock,
+  clearOwnedLock,
+  holdsOwnedLock,
+} from "@/utils/redis/owned-lock";
 
 /**
  * A readable copy of each of the person's own workflows in the "Workflows"
  * folder of their own Raven Drive space. The copy's file name ends with the
- * first 8 characters of the workflow id in brackets; that code is the only
+ * first 12 hexadecimal characters of the sha256 of the whole workflow id in brackets; that code is the only
  * thing that finds the copies of one workflow, so nothing is stored anywhere
  * else. Only files carrying the code are ever touched. Nothing here provisions
  * a drive or makes a share link, and a failure is only logged, as a code.
  */
 
 const FOLDER_NAME = "Workflows";
-const MAX_FILE_NAME = 255;
+const MAX_FILE_NAME = 255; // bytes in UTF-8
 const PAGE_SIZE = 100;
+const MARKER_REPEATED = "marker_repeated";
 const LOCK_TTL_SECONDS = 120;
 const LOCK_WAIT_STEP_MS = 1000;
 const LOCK_WAIT_LIMIT_MS = 30_000;
@@ -62,8 +69,8 @@ type Copy = { id: string; version: number };
 export async function copyWorkflowToDrive(input: CopyInput) {
   const logger = input.logger ?? defaultLogger;
   await guarded(logger, () =>
-    withDrive(input, logger, async (drive) => {
-      const written = await writeCopy(input, drive, logger);
+    withDrive(input, logger, async (drive, holdsLock) => {
+      const written = await writeCopy(input, drive, holdsLock, logger);
       logger.info("Workflow copy done", { code: written });
     }),
   );
@@ -72,12 +79,12 @@ export async function copyWorkflowToDrive(input: CopyInput) {
 export async function trashWorkflowCopy(input: CopyInput) {
   const logger = input.logger ?? defaultLogger;
   await guarded(logger, () =>
-    withDrive(input, logger, async () => {
+    withDrive(input, logger, async (_drive, holdsLock) => {
       const folderId = await findFolder(input, logger);
       if (!folderId) return;
       const copies = await listCopies(input, folderId, logger);
-      for (const copy of copies) await trash(input, copy.id, logger);
-      logger.info("Workflow copy trashed", { count: copies.length });
+      const trashed = await trashWhileLocked(input, copies, holdsLock, logger);
+      logger.info("Workflow copy trashed", { count: trashed });
     }),
   );
 }
@@ -104,24 +111,29 @@ export function describeWorkflowStart(trigger: WorkflowTrigger) {
 
 type Drive = Awaited<ReturnType<typeof ownDrive>>;
 
-async function writeCopy(input: CopyInput, drive: Drive, logger: Logger) {
+async function writeCopy(
+  input: CopyInput,
+  drive: Drive,
+  holdsLock: () => Promise<boolean>,
+  logger: Logger,
+) {
   const config = getEngineConfig();
   if (!config) return "engine_off";
   const subject = await getSubject(input.userId);
   if (!subject) return "no_person";
 
+  let file: WorkflowFile;
   let versions: EngineWorkflow[];
   try {
+    file = await readWorkflowFile(subject, input.workflowId);
     versions = (await listWorkflowVersions(subject, input.workflowId)).versions;
   } catch (error) {
     if (error instanceof EngineHttpError && error.status === 404)
       return "not_owner";
     throw error;
   }
-  const file = await readWorkflowFile(subject, input.workflowId);
-  const workflow =
-    versions.find((v) => v.version === file.version) ??
-    [...versions].sort((a, b) => b.version - a.version)[0];
+  // A save between the two reads makes the file's version the one to copy.
+  const workflow = versions.find((v) => v.version === file.version);
   if (!workflow) return "no_versions";
 
   const folderId =
@@ -141,14 +153,14 @@ async function writeCopy(input: CopyInput, drive: Drive, logger: Logger) {
     logger,
     sleepFn: input.sleepFn,
   });
-  for (const copy of copies) await trash(input, copy.id, logger);
+  await trashWhileLocked(input, copies, holdsLock, logger);
   return "written";
 }
 
 async function withDrive(
   input: CopyInput,
   logger: Logger,
-  work: (drive: Drive) => Promise<void>,
+  work: (drive: Drive, holdsLock: () => Promise<boolean>) => Promise<void>,
 ) {
   const account = await resolveMcpEmailAccount({
     userId: input.userId,
@@ -195,7 +207,7 @@ async function withDrive(
       emailAccountId: input.emailAccountId,
       fetchFn: input.fetchFn,
     });
-    await work(drive);
+    await work(drive, () => stillHolds(key, lockToken));
   } finally {
     await clearOwnedLock({ key, lockToken }).catch(() => false);
   }
@@ -211,7 +223,11 @@ async function guarded(logger: Logger, run: () => Promise<void>) {
 }
 
 function failureCode(error: unknown) {
-  const status = (error as { status?: unknown } | null)?.status;
+  const { status, code } = (error ?? {}) as {
+    status?: unknown;
+    code?: unknown;
+  };
+  if (code === MARKER_REPEATED) return MARKER_REPEATED;
   if (error instanceof EngineHttpError) return `engine_${error.status}`;
   if (typeof status === "number") return `drive_${status}`;
   return "copy_failed";
@@ -221,15 +237,9 @@ async function findFolder(
   input: CopyInput,
   logger: Logger,
 ): Promise<string | null> {
-  let marker: string | undefined;
-  do {
-    const page = await listPage(input, "root", marker, logger);
-    const folder = page.items.find(
-      (item) => item.kind === "folder" && item.name === FOLDER_NAME,
-    );
-    if (folder) return folder.id;
-    marker = page.nextMarker;
-  } while (marker);
+  for await (const item of eachItem(input, "root", logger)) {
+    if (item.kind === "folder" && item.name === FOLDER_NAME) return item.id;
+  }
   return null;
 }
 
@@ -253,16 +263,24 @@ async function listCopies(
     `, version (\\d+) \\(${escapeRegExp(codeOf(input.workflowId))}\\)\\.md$`,
   );
   const copies: Copy[] = [];
+  for await (const item of eachItem(input, folderId, logger)) {
+    const found = item.kind === "file" ? pattern.exec(item.name ?? "") : null;
+    if (found) copies.push({ id: item.id, version: Number(found[1]) });
+  }
+  return copies;
+}
+
+async function* eachItem(input: CopyInput, folderId: string, logger: Logger) {
+  const seen = new Set<string>();
   let marker: string | undefined;
   do {
     const page = await listPage(input, folderId, marker, logger);
-    for (const item of page.items) {
-      const found = item.kind === "file" ? pattern.exec(item.name ?? "") : null;
-      if (found) copies.push({ id: item.id, version: Number(found[1]) });
-    }
-    marker = page.nextMarker;
+    yield* page.items;
+    marker = page.nextMarker || undefined;
+    if (marker && seen.has(marker))
+      throw Object.assign(new Error("marker"), { code: MARKER_REPEATED });
+    if (marker) seen.add(marker);
   } while (marker);
-  return copies;
 }
 
 async function listPage(
@@ -283,6 +301,33 @@ async function listPage(
   // The drive says it is off or being set up instead of listing.
   if ("message" in result) throw Object.assign(new Error("off"), { status: 0 });
   return result;
+}
+
+// A job that lost its lock stops: the next save cleans up.
+async function trashWhileLocked(
+  input: CopyInput,
+  copies: Copy[],
+  holdsLock: () => Promise<boolean>,
+  logger: Logger,
+) {
+  let trashed = 0;
+  for (const copy of copies) {
+    if (!(await holdsLock())) {
+      logger.warn("Workflow copy left for the next save", {
+        code: "lock_lost",
+      });
+      break;
+    }
+    await trash(input, copy.id, logger);
+    trashed++;
+  }
+  return trashed;
+}
+
+async function stillHolds(key: string, lockToken: string | undefined) {
+  if (!lockToken) return true;
+  // Without Redis the job goes on, as it did when it took the lock.
+  return holdsOwnedLock({ key, lockToken }).catch(() => true);
 }
 
 async function trash(input: CopyInput, itemId: string, logger: Logger) {
@@ -321,16 +366,19 @@ function copyContent(workflow: EngineWorkflow, fileText: string) {
 function copyFileName(name: string, version: number, workflowId: string) {
   const suffix = `, version ${version} (${codeOf(workflowId)}).md`;
   const clean = blankUnsafe(name).trim() || "Workflow";
+  const room = MAX_FILE_NAME - Buffer.byteLength(suffix);
   let kept = "";
+  let bytes = 0;
   for (const character of clean) {
-    if (kept.length + character.length > MAX_FILE_NAME - suffix.length) break;
+    bytes += Buffer.byteLength(character);
+    if (bytes > room) break;
     kept += character;
   }
   return `${kept.trimEnd()}${suffix}`;
 }
 
 function codeOf(workflowId: string) {
-  return blankUnsafe(workflowId.slice(0, 8));
+  return createHash("sha256").update(workflowId).digest("hex").slice(0, 12);
 }
 
 function blankUnsafe(value: string) {

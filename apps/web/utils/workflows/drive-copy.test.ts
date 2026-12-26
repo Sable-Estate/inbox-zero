@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { FakeSavedWorkflowsEngine } from "@/__tests__/helpers/engine-fake-saved-workflows";
 
@@ -169,6 +170,10 @@ function run(id: string, extra: Record<string, unknown> = {}) {
   });
 }
 
+function code(id: string) {
+  return createHash("sha256").update(id).digest("hex").slice(0, 12);
+}
+
 function files() {
   return drive.liveFiles().map((f) => f.name);
 }
@@ -178,7 +183,7 @@ describe("copy of a workflow in Raven Drive", () => {
     const id = await makeWorkflow("Invoices", [find, reply]);
     await run(id);
     expect(drive.folders()).toEqual(["Workflows"]);
-    expect(files()).toEqual([`Invoices, version 1 (${id.slice(0, 8)}).md`]);
+    expect(files()).toEqual([`Invoices, version 1 (${code(id)}).md`]);
     const content = drive.liveFiles()[0].content!;
     expect(content).toContain("# Invoices");
     expect(content).toContain("Starts when you ask for it.");
@@ -194,7 +199,7 @@ describe("copy of a workflow in Raven Drive", () => {
     await run(id);
     await change(id, "Invoices");
     await run(id);
-    expect(files()).toEqual([`Invoices, version 2 (${id.slice(0, 8)}).md`]);
+    expect(files()).toEqual([`Invoices, version 2 (${code(id)}).md`]);
     expect(drive.trashedFiles()).toHaveLength(1);
   });
 
@@ -203,21 +208,22 @@ describe("copy of a workflow in Raven Drive", () => {
     await run(id);
     await change(id, "New name");
     await run(id);
-    expect(files()).toEqual([`New name, version 2 (${id.slice(0, 8)}).md`]);
+    expect(files()).toEqual([`New name, version 2 (${code(id)}).md`]);
   });
 
   it("blanks slashes and control characters in the name", async () => {
     const id = await makeWorkflow("A/B\\C\u0007D");
     await run(id);
-    expect(files()).toEqual([`A B C D, version 1 (${id.slice(0, 8)}).md`]);
+    expect(files()).toEqual([`A B C D, version 1 (${code(id)}).md`]);
   });
 
-  it("cuts a 300 character name with emoji to 255 without breaking the end", async () => {
+  it("cuts a 300 character name with emoji to 255 bytes without breaking the end", async () => {
     const id = await makeWorkflow(`${"😀a".repeat(150)}`);
     await run(id);
     const [name] = files();
-    expect(name.length).toBeLessThanOrEqual(255);
-    expect(name.endsWith(`, version 1 (${id.slice(0, 8)}).md`)).toBe(true);
+    expect(Buffer.byteLength(name)).toBeLessThanOrEqual(255);
+    expect(Buffer.byteLength(name)).toBeGreaterThan(245);
+    expect(name.endsWith(`, version 1 (${code(id)}).md`)).toBe(true);
     expect(name).not.toMatch(/[\uD800-\uDBFF](?![\uDC00-\uDFFF])/);
     expect(name).not.toMatch(/(?<![\uD800-\uDBFF])[\uDC00-\uDFFF]/);
   });
@@ -228,11 +234,11 @@ describe("copy of a workflow in Raven Drive", () => {
     const stale = await captureEngineAnswers(id);
     await change(id, "Invoices");
     await run(id);
-    expect(files()).toEqual([`Invoices, version 3 (${id.slice(0, 8)}).md`]);
+    expect(files()).toEqual([`Invoices, version 3 (${code(id)}).md`]);
 
     vi.stubGlobal("fetch", stale);
     await run(id);
-    expect(files()).toEqual([`Invoices, version 3 (${id.slice(0, 8)}).md`]);
+    expect(files()).toEqual([`Invoices, version 3 (${code(id)}).md`]);
     expect(drive.trashedFiles()).toHaveLength(0);
   });
 
@@ -280,13 +286,13 @@ describe("copy of a workflow in Raven Drive", () => {
     await run(id);
     const folder = drive.folderId("Workflows")!;
     for (let i = 0; i < 150; i++) drive.add(`stranger ${i}.txt`, folder);
-    drive.moveToEnd(`Invoices, version 1 (${id.slice(0, 8)}).md`);
+    drive.moveToEnd(`Invoices, version 1 (${code(id)}).md`);
     await change(id, "Invoices");
     await run(id);
     expect(
-      drive.liveFiles().filter((f) => f.name.includes(`(${id.slice(0, 8)})`)),
+      drive.liveFiles().filter((f) => f.name.includes(`(${code(id)})`)),
     ).toHaveLength(1);
-    expect(files()).toContain(`Invoices, version 2 (${id.slice(0, 8)}).md`);
+    expect(files()).toContain(`Invoices, version 2 (${code(id)}).md`);
     expect(files().filter((n) => n.startsWith("stranger"))).toHaveLength(150);
   });
 
@@ -309,6 +315,58 @@ describe("copy of a workflow in Raven Drive", () => {
       "My own file, version 1 (zzzzzzzz).md",
       "Someone else's notes.md",
     ]);
+  });
+
+  it("keeps the copies of two taken-over workflows apart, also after new versions", async () => {
+    engine.idPrefix = "wf-copy";
+    const a = await makeWorkflow("Alpha");
+    const b = await makeWorkflow("Beta");
+    await run(a);
+    await run(b);
+    await change(a, "Alpha");
+    await run(a);
+    await change(b, "Beta");
+    await run(b);
+    expect(files().sort()).toEqual([
+      `Alpha, version 2 (${code(a)}).md`,
+      `Beta, version 2 (${code(b)}).md`,
+    ]);
+    expect(code(a)).toMatch(/^[0-9a-f]{12}$/);
+    expect(code(a)).not.toBe(code(b));
+  });
+
+  it("copies the version the file read reports when a save comes between the reads", async () => {
+    const id = await makeWorkflow();
+    const real = engine.fetch;
+    vi.stubGlobal("fetch", (async (url: string, init?: RequestInit) => {
+      const answer = await real(url, init);
+      if (String(url).endsWith("/file")) await change(id, "Changed");
+      return answer;
+    }) as typeof fetch);
+    await run(id);
+    expect(files()).toEqual([`Invoices, version 1 (${code(id)}).md`]);
+    expect(drive.liveFiles()[0].content).toContain("# Invoices");
+  });
+
+  it("stops before the second removal when the lock is lost", async () => {
+    const id = await makeWorkflow();
+    await run(id);
+    const folder = drive.folderId("Workflows")!;
+    drive.add(`Old, version 0 (${code(id)}).md`, folder);
+    await change(id, "Invoices");
+    drive.onTrash = () => memory.store.delete("workflow-drive-copy:u1");
+    await run(id);
+    expect(drive.trashedFiles()).toHaveLength(1);
+    expect(lines.join("\n")).toContain("lock_lost");
+  });
+
+  it("stops with a code when the drive repeats a marker", async () => {
+    const id = await makeWorkflow();
+    await run(id);
+    drive.repeatMarker = true;
+    await run(id);
+    expect(lines.join("\n")).toContain("marker_repeated");
+    expect(drive.fileCreates).toBe(1);
   });
 
   it("makes no copy of a colleague's workflow or one that is gone", async () => {
@@ -409,6 +467,8 @@ class FakeDrive {
   fileCreates = 0;
   shareLinks = 0;
   down: number | null = null;
+  onTrash: (() => void) | null = null;
+  repeatMarker = false;
   private seq = 0;
   private readonly pending = new Map<string, Item>();
 
@@ -478,6 +538,8 @@ class FakeDrive {
           !i.trashed &&
           !this.pending.has(i.file_id),
       );
+      if (this.repeatMarker)
+        return { items: [], next_marker: String(body.marker ?? "1") };
       const start = Number(body.marker ?? 0);
       const page = all.slice(start, start + body.limit);
       return {
@@ -532,6 +594,7 @@ class FakeDrive {
     if (path.endsWith("/v2/recyclebin/trash")) {
       const item = this.items.find((i) => i.file_id === body.file_id);
       if (item) item.trashed = true;
+      this.onTrash?.();
       return {};
     }
     if (path.includes("share")) this.shareLinks++;

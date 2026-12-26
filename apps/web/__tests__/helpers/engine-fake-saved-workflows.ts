@@ -117,6 +117,8 @@ export class FakeSavedWorkflowsEngine {
   tags = new Map<string, { id: string; name: string; kind: string }[]>();
   // Answers this status to everything while set; 0 loses the connection.
   down: number | null = null;
+  // Ids start with this, as the ids of workflows taken over from a colleague do.
+  idPrefix = "wf";
   private seq = 0;
 
   makePersonKnown(personId: string) {
@@ -254,7 +256,8 @@ export class FakeSavedWorkflowsEngine {
     }
 
     this.known.add(who);
-    const workflowId = id ?? `wf-${++this.seq}-${randomLetters()}`;
+    const workflowId =
+      id ?? `${this.idPrefix}-${++this.seq}-${randomLetters()}`;
     const previous = id ? this.latest(id) : undefined;
     const sending = body.steps.filter((s) => SENDING.includes(s.do));
     const outgoing = sending.length > 0;
