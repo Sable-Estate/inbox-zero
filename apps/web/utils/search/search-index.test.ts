@@ -733,6 +733,56 @@ describe("searchEverything with the index on", () => {
     expect(result.totals.hasMore).toBe(true);
   });
 
+  it("a quoted person is asked of the index without the quotes", async () => {
+    liveMail([]);
+    await searchEverything({
+      userId: "user_1",
+      text: "harbor",
+      person: '"dana@harbor.example"',
+      sources: ["mail"],
+      logger,
+    });
+
+    expect(vi.mocked(searchEngine).mock.calls[0][1].filters?.people).toEqual([
+      "dana@harbor.example",
+    ]);
+  });
+
+  it("a conversation alone with the engine off says so instead of finding nothing", async () => {
+    vi.mocked(getEngineConfig).mockReturnValue(null);
+
+    await expect(
+      searchEverything({
+        userId: "user_1",
+        thread: "<x@harbor.example>",
+        logger,
+      }),
+    ).rejects.toThrow();
+  });
+
+  it("no total is claimed while a chosen mailbox may hide pages", async () => {
+    liveMail([]);
+    vi.mocked(searchEngine).mockResolvedValue(
+      indexResult({
+        groups: [{ source: "gmail", kind: "email", count: 4132 }],
+        next_cursor: "more",
+      }),
+    );
+
+    const result = await searchEverything({
+      userId: "user_1",
+      text: "harbor",
+      sources: ["mail"],
+      emailAccountIds: ["acc_work"],
+      logger,
+    });
+
+    const group = result.sources
+      .find((source) => source.id === "index")
+      ?.indexGroups?.find((g) => g.kind === "email");
+    expect(group).toMatchObject({ more: true, total: null });
+  });
+
   it("many files don't push mail out", async () => {
     liveMail([]);
     const base = indexResult().items[0];

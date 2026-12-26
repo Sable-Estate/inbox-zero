@@ -901,7 +901,7 @@ msgstr "{unhandledCount, plural, one {받은편지함에 읽지 않은 이메일
 msgid "{userEmail} connected"
 msgstr "{userEmail} 연결됨"
 
-#. placeholder {0}: moreGroups .reduce((sum, group) => sum + (group.total ?? 0), 0) .toLocaleString()
+#. placeholder {0}: headingTotal.toLocaleString()
 #: app/(app)/[emailAccountId]/search/SearchScreen.tsx
 msgid "{visibleCount} of about {0}"
 msgstr "{visibleCount} / 약 {0}"
@@ -11863,11 +11863,6 @@ msgstr "“{senderName}” 다시 구독"
 msgid "Result"
 msgstr "결과"
 
-#. placeholder {0}: pageState.q
-#: app/(app)/[emailAccountId]/search/SearchScreen.tsx
-msgid "results for “{0}”"
-msgstr "“{0}”에 대한 결과"
-
 #: app/(app)/[emailAccountId]/assistant/BulkRunRules.tsx
 #: app/(app)/[emailAccountId]/integrations/IntegrationRow.tsx
 msgid "Resume"
@@ -16005,3 +16000,16 @@ msgstr "내 말투"
 #: app/(app)/[emailAccountId]/calendars/CreateBookingLinkDialog.tsx
 msgid "your-name"
 msgstr "your-name"
+
+#: app/(app)/[emailAccountId]/search/SearchScreen.tsx
+msgid "{visibleCount, plural, one {# result} other {# results}}"
+msgstr "{visibleCount, plural, one {#개 결과} other {#개 결과}}"
+
+#. placeholder {0}: pageState.q
+#: app/(app)/[emailAccountId]/search/SearchScreen.tsx
+msgid "for “{0}”"
+msgstr "“{0}”에 대한 검색"
+
+#: app/(app)/[emailAccountId]/search/SearchScreen.tsx
+msgid "{headingCount} results"
+msgstr "결과 {headingCount}개"

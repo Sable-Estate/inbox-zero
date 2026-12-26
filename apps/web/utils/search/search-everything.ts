@@ -73,6 +73,7 @@ const SOURCE_TIMEOUT_MS = 8000;
 const INDEX_TIMEOUT_MS = 3000;
 const INDEX_PAGE_LIMIT = 500;
 const CONVERSATION_MAX_PAGES = 5;
+const CONVERSATION_BUDGET_MS = 8000;
 const FRESHNESS_WAIT_MS = 500;
 const INDEX_MAX_ROWS = 200;
 const DEFAULT_BUSY_RETRY_SECONDS = 30;
@@ -260,6 +261,17 @@ export async function searchEverything(
   input: SearchEverythingInput,
 ): Promise<SearchEverythingResult> {
   input.signal?.throwIfAborted();
+  if (
+    input.thread &&
+    !getEngineConfig() &&
+    !input.text?.trim() &&
+    !input.person?.trim() &&
+    !input.from &&
+    !input.to
+  ) {
+    // Nothing else to search by and no index to ask: say so, never "no results".
+    throw new SearchValidationError("The index is not available.");
+  }
   if (input.thread && getEngineConfig()) {
     return searchConversation(
       input.userId,
@@ -1005,7 +1017,7 @@ async function searchIndexSource({
   requestedSources,
   requestedAccountIds,
   textPredicate,
-  person,
+  person: rawPerson,
   from,
   to,
   cap,
@@ -1023,6 +1035,9 @@ async function searchIndexSource({
   signal?: AbortSignal;
   logger: Logger;
 }): Promise<SourceExecutionResult> {
+  // The engine compares words, so quotes and backslashes are not part of them.
+  const person =
+    rawPerson?.replace(/["\\]/g, " ").replace(/\s+/g, " ").trim() || undefined;
   const baseStatus = { id: "index", kind: "index" as const, label: "Index" };
   const off: SourceExecutionResult = {
     status: { ...baseStatus, state: "switched_off", count: 0, hasMore: false },
@@ -1172,10 +1187,14 @@ async function searchIndexSource({
             for (const row of pageRows) {
               if (isDriveRow(row)) {
                 const file = files.get(fileLedgerKey(row));
+                const modified = file?.providerModifiedAt?.getTime();
                 if (
                   !file ||
                   (requestedAccountIds &&
-                    !requestedAccountIds.has(file.emailAccountId))
+                    !requestedAccountIds.has(file.emailAccountId)) ||
+                  (modified !== undefined &&
+                    ((from && modified < from.getTime()) ||
+                      (to && modified > to.getTime())))
                 ) {
                   dropped = true;
                   continue;
@@ -1217,7 +1236,10 @@ async function searchIndexSource({
           shown: groupEntries.length,
           total: exhausted
             ? kept.length
-            : dropped || engineTotal === null
+            : dropped ||
+                engineTotal === null ||
+                requestedAccountIds ||
+                personWords.length > 0
               ? null
               : engineTotal,
           more: exhausted
@@ -1342,16 +1364,40 @@ async function searchConversation(
   let cursor: string | undefined;
   let hasMore = false;
   const connMap = new Map<string, string>();
+  const controller = new AbortController();
+  const deadlineAt = Date.now() + CONVERSATION_BUDGET_MS;
+  const onParentAbort = () => controller.abort(signal?.reason);
+  signal?.addEventListener("abort", onParentAbort, { once: true });
+  const timer = setTimeout(
+    () => controller.abort(new DOMException("Timed out", "TimeoutError")),
+    CONVERSATION_BUDGET_MS,
+  );
   for (let page = 0; page < CONVERSATION_MAX_PAGES; page++) {
-    const result = await searchEngine(
-      userId,
-      {
-        filters: { thread, kinds: ["email"], source: sourcesForKind("email") },
-        limit: INDEX_PAGE_LIMIT,
-        ...(cursor ? { cursor } : {}),
-      },
-      { signal },
-    );
+    let result: Awaited<ReturnType<typeof searchEngine>>;
+    try {
+      result = await raceIndexDeadline(
+        searchEngine(
+          userId,
+          {
+            filters: {
+              thread,
+              kinds: ["email"],
+              source: sourcesForKind("email"),
+            },
+            limit: INDEX_PAGE_LIMIT,
+            ...(cursor ? { cursor } : {}),
+          },
+          { signal: controller.signal },
+        ),
+        deadlineAt,
+        controller.signal,
+      );
+    } catch (error) {
+      // Pages already read are shown; only a silent first page is a failure.
+      if (page === 0 || signal?.aborted) throw error;
+      hasMore = true;
+      break;
+    }
     for (const c of result.connections) connMap.set(c.id, c.sourceRowId);
     for (const item of result.items) {
       const sourceRowId = connMap.get(item.connection_id);
@@ -1361,6 +1407,8 @@ async function searchConversation(
     hasMore = Boolean(cursor);
     if (!cursor) break;
   }
+  clearTimeout(timer);
+  signal?.removeEventListener("abort", onParentAbort);
   const accountRows = await prisma.emailAccount.findMany({
     where: { userId },
     select: { id: true, email: true },

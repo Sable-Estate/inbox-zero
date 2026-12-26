@@ -118,6 +118,17 @@ function personName(row: EngineSearchRow, ctx: EngineRowContext): string {
       return person.name || person.address || person.handle || ctx.person || "";
     }
   }
+  if (!ctx.person) {
+    // Words of the text matched as people, possibly in different entries.
+    for (const person of row.people ?? []) {
+      const text = searchFold(
+        [person.name, person.address, person.handle].filter(Boolean).join(" "),
+      );
+      if (words.some((w) => text.includes(w))) {
+        return person.name || person.address || person.handle || "";
+      }
+    }
+  }
   return ctx.person || "";
 }
 
@@ -144,7 +155,10 @@ export function whyForIndexRow(
   if (ctx.person) return { kind: "person", name: personName(row, ctx) };
   if (inTitle) return { kind: "title" };
   if (has(":label")) return { kind: "label", name: labelName(row, ctx) };
-  if (has(":person")) return { kind: "person", name: personName(row, ctx) };
+  if (has(":person")) {
+    const name = personName(row, ctx);
+    return name ? { kind: "person", name } : { kind: "inside" };
+  }
   return { kind: "inside" };
 }
 

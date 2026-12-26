@@ -901,7 +901,7 @@ msgstr "{unhandledCount, plural, one {Hai # email non letta nella posta in arriv
 msgid "{userEmail} connected"
 msgstr "{userEmail} collegato"
 
-#. placeholder {0}: moreGroups .reduce((sum, group) => sum + (group.total ?? 0), 0) .toLocaleString()
+#. placeholder {0}: headingTotal.toLocaleString()
 #: app/(app)/[emailAccountId]/search/SearchScreen.tsx
 msgid "{visibleCount} of about {0}"
 msgstr "{visibleCount} di circa {0}"
@@ -11863,11 +11863,6 @@ msgstr "Riattiva l'iscrizione a “{senderName}”"
 msgid "Result"
 msgstr "Risultato"
 
-#. placeholder {0}: pageState.q
-#: app/(app)/[emailAccountId]/search/SearchScreen.tsx
-msgid "results for “{0}”"
-msgstr "risultati per «{0}»"
-
 #: app/(app)/[emailAccountId]/assistant/BulkRunRules.tsx
 #: app/(app)/[emailAccountId]/integrations/IntegrationRow.tsx
 msgid "Resume"
@@ -16005,3 +16000,16 @@ msgstr "La tua voce"
 #: app/(app)/[emailAccountId]/calendars/CreateBookingLinkDialog.tsx
 msgid "your-name"
 msgstr "il-tuo-nome"
+
+#: app/(app)/[emailAccountId]/search/SearchScreen.tsx
+msgid "{visibleCount, plural, one {# result} other {# results}}"
+msgstr "{visibleCount, plural, one {# risultato} other {# risultati}}"
+
+#. placeholder {0}: pageState.q
+#: app/(app)/[emailAccountId]/search/SearchScreen.tsx
+msgid "for “{0}”"
+msgstr "per “{0}”"
+
+#: app/(app)/[emailAccountId]/search/SearchScreen.tsx
+msgid "{headingCount} results"
+msgstr "{headingCount} risultati"

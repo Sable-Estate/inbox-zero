@@ -213,6 +213,7 @@ export function SearchScreen({ emailAccountId }: { emailAccountId: string }) {
     state.sources.find((source) => source.id === "index")?.indexGroups ?? [];
   // A live source that has more than it gave makes the group's count a floor.
   const liveHasMore = (kind: SearchGroupKind) =>
+    indexGroups.length > 0 &&
     state.sources.some(
       (source) =>
         source.id !== "index" &&
@@ -222,9 +223,7 @@ export function SearchScreen({ emailAccountId }: { emailAccountId: string }) {
   const groupCountLabel = (kind: SearchGroupKind, shown: number) => {
     const group = indexGroups.find((candidate) => candidate.kind === kind);
     if (!group?.more) return liveHasMore(kind) ? `${shown}+` : `${shown}`;
-    if (group.total === null || group.total <= shown || liveHasMore(kind)) {
-      return `${shown}+`;
-    }
+    if (group.total === null || group.total <= shown) return `${shown}+`;
     return t`${shown} of about ${group.total.toLocaleString()}`;
   };
   // Only the groups on screen count; a group the index has more of adds its
@@ -236,9 +235,10 @@ export function SearchScreen({ emailAccountId }: { emailAccountId: string }) {
       shown: group.items.length,
       index: indexGroups.find((candidate) => candidate.kind === group.kind),
     }));
-  const headingFloor = headingGroups.some(
-    ({ kind, index }) =>
-      liveHasMore(kind) || (index?.more && index.total === null),
+  const headingFloor = headingGroups.some(({ kind, shown, index }) =>
+    index?.more
+      ? index.total === null || index.total <= shown
+      : liveHasMore(kind),
   );
   const headingMore = headingGroups.some(({ index }) => index?.more);
   const headingTotal = headingGroups.reduce(
@@ -384,7 +384,12 @@ export function SearchScreen({ emailAccountId }: { emailAccountId: string }) {
             </div>
           ) : (
             <h1 className="mt-4 text-lg font-semibold" aria-live="polite">
-              {headingCount} <Trans>results for “{pageState.q}”</Trans>
+              {headingCount === `${visibleCount}` ? (
+                <Plural value={visibleCount} one="# result" other="# results" />
+              ) : (
+                <Trans>{headingCount} results</Trans>
+              )}{" "}
+              <Trans>for “{pageState.q}”</Trans>
             </h1>
           )}
 
