@@ -72,7 +72,7 @@ export async function copyWorkflowToDrive(input: CopyInput) {
 export async function trashWorkflowCopy(input: CopyInput) {
   const logger = input.logger ?? defaultLogger;
   await guarded(logger, () =>
-    withDrive(input, logger, async (drive) => {
+    withDrive(input, logger, async () => {
       const folderId = await findFolder(input, logger);
       if (!folderId) return;
       const copies = await listCopies(input, folderId, logger);
