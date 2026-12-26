@@ -22,6 +22,7 @@ type TestRequestWithLogger = Request & {
 type TestAuth = {
   userId: string;
   emailOtp?: boolean;
+  sessionId?: string;
 };
 
 type TestEmailAccountAuth = {

@@ -39,6 +39,8 @@ import prisma from "@/utils/prisma";
 import { createEmailProvider } from "@/utils/email/provider";
 import type { EmailProvider } from "@/utils/email/types";
 import { startRequestTimer } from "@/utils/request-timing";
+import { SIGNED_OUT_ELSEWHERE_HEADER } from "@/utils/config";
+import { wasSignedOutElsewhere } from "@/utils/devices/signed-out-elsewhere";
 import {
   type AuditActorType,
   runWithAuditContext,
@@ -62,7 +64,7 @@ export interface RequestWithLogger extends NextRequest {
 
 // Extended request type with validated account info
 export interface RequestWithAuth extends RequestWithLogger {
-  auth: { userId: string; emailOtp?: boolean };
+  auth: { userId: string; emailOtp?: boolean; sessionId?: string };
 }
 
 export interface RequestWithEmailAccount extends RequestWithLogger {
@@ -356,9 +358,19 @@ async function authMiddleware(
           : "session_without_user",
     });
 
+    // An open tab of a device that was signed out from the Devices page must
+    // wipe its local mail, which a session that only ran out must not.
+    const signedOutElsewhere = await wasSignedOutElsewhere(
+      req.cookies.getAll(),
+    ).catch(() => false);
     return NextResponse.json(
       { error: "Unauthorized", isKnownError: true },
-      { status: 401 },
+      {
+        status: 401,
+        ...(signedOutElsewhere && {
+          headers: { [SIGNED_OUT_ELSEWHERE_HEADER]: "1" },
+        }),
+      },
     );
   }
 
@@ -366,6 +378,7 @@ async function authMiddleware(
   authReq.auth = {
     userId: session.user.id,
     ...(session.session?.emailOtp ? { emailOtp: true } : {}),
+    ...(session.session?.id ? { sessionId: session.session.id } : {}),
   };
 
   authReq.logger = baseLogger.with({ userId: session.user.id });

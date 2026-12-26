@@ -73,12 +73,14 @@ export const POST = withAuth("mail/v1/devices/register", async (request) => {
       tokenType,
       appVersion: device.appVersion ?? null,
       userId: request.auth.userId,
+      sessionId: request.auth.sessionId ?? null,
     },
     update: {
       platform,
       tokenType,
       appVersion: device.appVersion ?? null,
       userId: request.auth.userId,
+      sessionId: request.auth.sessionId ?? null,
     },
   });
 

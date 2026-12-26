@@ -1,6 +1,7 @@
 import { captureException } from "@/utils/error";
 import {
   EMAIL_ACCOUNT_HEADER,
+  SIGNED_OUT_ELSEWHERE_HEADER,
   MICROSOFT_AUTH_EXPIRED_ERROR_CODE,
   NO_REFRESH_TOKEN_ERROR_CODE,
 } from "@/utils/config";
@@ -45,6 +46,10 @@ export const swrFetcher = async (
   }
 
   if (!res.ok) {
+    if (res.status === 401 && res.headers.has(SIGNED_OUT_ELSEWHERE_HEADER)) {
+      redirectToSafeUrl("/logout");
+      return;
+    }
     // Try to parse JSON, but handle cases where response isn't JSON (e.g. HMR 404s)
     let errorData: Record<string, unknown> = {};
     try {

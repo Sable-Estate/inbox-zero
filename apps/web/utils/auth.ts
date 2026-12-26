@@ -1,6 +1,7 @@
 import { mcpOAuthPlugins } from "@/utils/mcp/oauth-provider";
 import { INITIAL_MAIL_SPLITS } from "@/utils/split-inbox/initial-splits";
 import { adminSso } from "@/utils/auth/sso";
+import { appConnectedLogPlugin } from "@/utils/devices/app-connected-plugin";
 import {
   logSessionCreated,
   logSessionEnded,
@@ -324,6 +325,7 @@ export const betterAuthConfig = betterAuth({
         ]
       : []),
     ...mcpOAuthPlugins(),
+    appConnectedLogPlugin(),
     nextCookies(), // Must be last
   ],
   session: {

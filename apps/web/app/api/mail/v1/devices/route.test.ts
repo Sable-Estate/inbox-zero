@@ -12,7 +12,9 @@ vi.mock("@/utils/middleware", async () => {
     typeof import("@/__tests__/helpers")
   >("@/__tests__/helpers");
 
-  return createWithAuthTestMiddleware();
+  return createWithAuthTestMiddleware({
+    auth: { userId: "user-1", sessionId: "session-1" },
+  });
 });
 
 import { DELETE, POST } from "./route";
@@ -35,12 +37,14 @@ describe("/api/mail/v1/devices", () => {
         tokenType: MobilePushTokenType.APNS,
         appVersion: "1.2.3",
         userId: "user-1",
+        sessionId: "session-1",
       },
       update: {
         platform: MobilePushPlatform.IOS,
         tokenType: MobilePushTokenType.APNS,
         appVersion: "1.2.3",
         userId: "user-1",
+        sessionId: "session-1",
       },
     });
     expect(response.status).toBe(200);
@@ -78,12 +82,14 @@ describe("/api/mail/v1/devices", () => {
         tokenType: MobilePushTokenType.FCM,
         appVersion: "1.0.0",
         userId: "user-1",
+        sessionId: "session-1",
       },
       update: {
         platform: MobilePushPlatform.ANDROID,
         tokenType: MobilePushTokenType.FCM,
         appVersion: "1.0.0",
         userId: "user-1",
+        sessionId: "session-1",
       },
     });
     expect(response.status).toBe(200);
