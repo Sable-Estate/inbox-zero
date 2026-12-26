@@ -138,7 +138,7 @@ export async function applyTagStates({
     userId,
     entries.map((e) => e.place),
   );
-  if (!resolved) return { applied: 0, settled: true, outdated: false };
+  if (!resolved) return { applied: 0, settled: false, outdated: true };
   const wishes: TagWish[] = [];
   for (const entry of entries) {
     if (entry.decisionIds && entry.state === "suggested") continue;
@@ -284,7 +284,13 @@ async function decideSuggestions(
   } catch (error) {
     let notTakenBack = 0;
     for (const id of made)
-      await undoDecision(resolved.subject, id).catch(() => {
+      await undoDecision(resolved.subject, id).catch((undoError) => {
+        // 404 and 409: the engine has nothing of this decision left to undo.
+        if (
+          undoError instanceof EngineHttpError &&
+          (undoError.status === 404 || undoError.status === 409)
+        )
+          return;
         notTakenBack++;
       });
     if (notTakenBack > 0) {

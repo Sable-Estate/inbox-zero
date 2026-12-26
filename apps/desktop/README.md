@@ -34,7 +34,7 @@ The app must remain running; hiding the Mac window is supported, fully quitting 
 
 ## Record diagnostics
 
-Help → Record Diagnostics… captures 30 seconds of performance data while the user reproduces a slowdown (clicking the progress notification stops early). It writes an `Raven-Elite-Diagnostics-<timestamp>` folder to Downloads and reveals it:
+Help → Record Diagnostics… captures 30 seconds of performance data while the user reproduces a slowdown (clicking the progress notification stops early). It writes a `Raven-Elite-Diagnostics-<timestamp>` folder to Downloads and reveals it:
 
 - `trace.json.gz`: a Chromium trace of the main and renderer processes (timeline, task, IPC, and sampled JS stack categories). Open it in the DevTools Performance panel or [Perfetto](https://ui.perfetto.dev). Paint, layer, and screenshot categories are excluded, and URL query strings are stripped.
 - `diagnostics.json`: app, Electron, and OS versions, per-process CPU and memory, system memory, mail database file sizes, and local mail engine sync and queue counts. It contains no messages, subjects, or addresses.

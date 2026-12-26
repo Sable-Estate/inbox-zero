@@ -4,6 +4,7 @@ import { useEffect } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { ErrorPage } from "@/components/ErrorPage";
+import { BasicFooterLine } from "@/components/layouts/BasicFooterLine";
 import { ClientBasicLayout } from "@/components/layouts/ClientBasicLayout";
 import { Button } from "@/components/ui/button";
 import { createClientLogger } from "@/utils/logger-client";
@@ -18,18 +19,22 @@ export default function NotFound() {
   }, [pathname]);
 
   return (
-    <ClientBasicLayout>
-      <ErrorPage
-        title="Page Not Found"
-        description="The page you are looking for could not be found."
-        button={
-          <div className="flex flex-wrap justify-center gap-2">
-            <Button asChild>
-              <Link href="/">Return Home</Link>
-            </Button>
-          </div>
-        }
-      />
-    </ClientBasicLayout>
+    <>
+      <ClientBasicLayout>
+        <ErrorPage
+          title="Page Not Found"
+          description="The page you are looking for could not be found."
+          button={
+            <div className="flex flex-wrap justify-center gap-2">
+              <Button asChild>
+                <Link href="/">Return Home</Link>
+              </Button>
+            </div>
+          }
+        />
+      </ClientBasicLayout>
+      {/* Outside the (landing) layout, so it brings its own line. */}
+      <BasicFooterLine />
+    </>
   );
 }

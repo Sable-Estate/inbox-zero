@@ -42,6 +42,18 @@ const HIDDEN_LANDING_FOLDERS: { folder: string; address: string }[] = [
   { folder: "thank-you", address: "/thank-you" },
 ];
 
+/** Folders of app/(landing) whose pages are open and scanned. */
+const OPEN_LANDING_FOLDERS = [
+  "app-review",
+  "connect-mailbox",
+  "login",
+  "logout",
+  "mcp",
+  "welcome",
+  "welcome-redirect",
+  "welcome-upgrade",
+];
+
 /** Not shipped to a person using the app, so not scanned. */
 const EXCLUDED_PATHS: [RegExp, string][] = [
   [/node_modules/, "dependencies"],
@@ -351,13 +363,30 @@ describe("product name scan", () => {
             entry.permanent === false &&
             match(entry.source, { decode: decodeURIComponent })(address),
         );
+      const nested = address === undefined ? undefined : `${address}/x/y`;
+      const nestedRedirected =
+        nested !== undefined &&
+        redirects.some(
+          (entry) =>
+            entry.destination === "/automation" &&
+            entry.permanent === false &&
+            match(entry.source, { decode: decodeURIComponent })(nested),
+        );
       if (scanned === (address !== undefined)) {
         unaccounted.push(`${folder}: scanned=${scanned}, hidden=${!!address}`);
-      } else if (!scanned && !redirected) {
-        unaccounted.push(`${folder}: skipped but ${address} is not redirected`);
+      } else if (!scanned && !(redirected && nestedRedirected)) {
+        unaccounted.push(
+          `${folder}: skipped but ${address} or ${nested} is not redirected`,
+        );
+      } else if (scanned && !OPEN_LANDING_FOLDERS.includes(folder)) {
+        unaccounted.push(
+          `${folder}: neither in the hidden nor in the open list`,
+        );
       }
     }
     expect(unaccounted).toEqual([]);
+    for (const folder of OPEN_LANDING_FOLDERS)
+      expect(folders, `${folder} is listed but gone`).toContain(folder);
     // A listed hidden folder that no longer exists is a stale exception.
     for (const folder of hidden.keys()) {
       expect(folders, `${folder} is listed but gone`).toContain(folder);

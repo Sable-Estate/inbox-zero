@@ -1,5 +1,6 @@
 "use client";
 
+import { useProjectError } from "./useProjectError";
 import { useState } from "react";
 import useSWR from "swr";
 import { useAction } from "next-safe-action/hooks";
@@ -16,7 +17,6 @@ import {
 import { Input } from "@/components/ui/input";
 import { toastError, toastSuccess } from "@/components/Toast";
 import { addPersonAction, changeProjectAction } from "@/utils/actions/projects";
-import { getActionErrorMessage } from "@/utils/error";
 import { cn } from "@/utils";
 import type { GetProjectColleaguesResponse } from "@/app/api/user/projects/[projectId]/colleagues/route";
 
@@ -32,6 +32,7 @@ export function AddPersonDialog({
   onAdded: () => void;
 }) {
   const { t } = useLingui();
+  const projectError = useProjectError();
   const [query, setQuery] = useState("");
   const [chosen, setChosen] = useState<{ userId: string; name: string } | null>(
     null,
@@ -47,8 +48,7 @@ export function AddPersonDialog({
       onAdded();
       mutate();
     },
-    onError: ({ error }) =>
-      toastError({ description: getActionErrorMessage(error) }),
+    onError: ({ error }) => toastError({ description: projectError(error) }),
   });
   const colleagues = data?.status === "ok" ? data.data : [];
   const shown = colleagues.filter((c) =>
@@ -148,14 +148,14 @@ export function RenameDialog({
   onDone: () => void;
 }) {
   const { t } = useLingui();
+  const projectError = useProjectError();
   const [value, setValue] = useState(name);
   const { execute, isExecuting } = useAction(changeProjectAction, {
     onSuccess: () => {
       onOpenChange(false);
       onDone();
     },
-    onError: ({ error }) =>
-      toastError({ description: getActionErrorMessage(error) }),
+    onError: ({ error }) => toastError({ description: projectError(error) }),
   });
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>

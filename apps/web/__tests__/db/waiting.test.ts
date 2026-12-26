@@ -124,10 +124,38 @@ describe.skipIf(!process.env.RUN_DB_TESTS)(
       });
     });
 
-    it("undo writes nothing when only some entries can be restored", async () => {
+    it("undo writes nothing when an entry can't be restored and isn't open", async () => {
       await track("m1", { resolved: true, followUpAppliedAt: followedUp });
       await track("m2", { resolved: true, followUpAppliedAt: null });
-      // The second entry was opened elsewhere since: it no longer matches.
+      const changes = [
+        {
+          id: (await trackerId("m1")) as string,
+          followUpAppliedAt: followedUp.toISOString(),
+        },
+        { id: (await trackerId("m2")) as string, followUpAppliedAt: null },
+      ];
+      // The second entry is gone since.
+      await prisma.threadTracker.deleteMany({
+        where: { emailAccountId, threadId: "t1", messageId: "m2" },
+      });
+
+      const result = await undoFinishWaitingAction(emailAccountId, {
+        threadId: "t1",
+        messageId: "m2",
+        changes,
+      });
+
+      expect(result?.serverError).toBe("This could not be undone any more.");
+      expect(await stateOf("m1")).toMatchObject({
+        resolved: true,
+        followUpAppliedAt: followedUp,
+      });
+    });
+
+    it("undo is done when some entries are restored and the others are open already", async () => {
+      await track("m1", { resolved: true, followUpAppliedAt: followedUp });
+      await track("m2", { resolved: true, followUpAppliedAt: null });
+      // The second entry was opened elsewhere since.
       await prisma.threadTracker.update({
         where: {
           emailAccountId_threadId_messageId: {
@@ -151,11 +179,36 @@ describe.skipIf(!process.env.RUN_DB_TESTS)(
         ],
       });
 
-      expect(result?.serverError).toBe("This could not be undone any more.");
+      expect(result?.serverError).toBeUndefined();
       expect(await stateOf("m1")).toMatchObject({
-        resolved: true,
-        followUpAppliedAt: followedUp,
+        resolved: false,
+        followUpAppliedAt: null,
       });
+      expect(await stateOf("m2")).toMatchObject({ resolved: false });
+    });
+
+    it("pressing Undo twice: the second ends without an error", async () => {
+      await track("m1", { resolved: true, followUpAppliedAt: followedUp });
+      await track("m2", { resolved: true, followUpAppliedAt: null });
+      const input = {
+        threadId: "t1",
+        messageId: "m2",
+        changes: [
+          {
+            id: (await trackerId("m1")) as string,
+            followUpAppliedAt: followedUp.toISOString(),
+          },
+          { id: (await trackerId("m2")) as string, followUpAppliedAt: null },
+        ],
+      };
+
+      const first = await undoFinishWaitingAction(emailAccountId, input);
+      const second = await undoFinishWaitingAction(emailAccountId, input);
+
+      expect(first?.serverError).toBeUndefined();
+      expect(second?.serverError).toBeUndefined();
+      expect(await stateOf("m1")).toMatchObject({ resolved: false });
+      expect(await stateOf("m2")).toMatchObject({ resolved: false });
     });
 
     async function track(

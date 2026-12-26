@@ -92,6 +92,8 @@ function readStructure(source: string): Scan {
   let paragraph = false;
   let previousQuotes = 0;
   let inList = false;
+  // The column where the text of the last list item starts.
+  let itemColumn = 0;
   let nextBacktick = -2;
 
   for (let lineStart = 0; lineStart < length; ) {
@@ -159,10 +161,14 @@ function readStructure(source: string): Scan {
     }
 
     const indent = indentWidth(source, content);
-    if (containers.lists > 0) inList = true;
-    else if (indent === 0) inList = false;
-    // Inside a list item an indented line continues the item.
-    const indentedCode: boolean = !paragraph && !inList && indent >= 4;
+    if (containers.lists > 0) {
+      inList = true;
+      itemColumn = content - containers.quoteEnd;
+    } else if (indent === 0) inList = false;
+    // Inside a list item an indented line continues the item, and is code only
+    // four or more columns past the item's own text.
+    const indentedCode: boolean =
+      !paragraph && indent >= (inList ? itemColumn + 4 : 4);
     paragraph =
       !blankInContainers &&
       !indentedCode &&
@@ -299,19 +305,21 @@ function readContainers(source: string, start: number, end: number) {
   let marked = false;
   let quotes = 0;
   let lists = 0;
+  let quoteEnd = start;
 
   for (;;) {
     let next = at;
     while (next < end && source.charCodeAt(next) === SPACE) next++;
     const code = source.charCodeAt(next);
     if (next >= end || (!marked && next - at > 3)) {
-      return { at, quotes, lists };
+      return { at, quotes, lists, quoteEnd };
     }
 
     if (code === GREATER_THAN) {
       quotes++;
       next++;
       if (source.charCodeAt(next) === SPACE) next++;
+      if (lists === 0) quoteEnd = next;
     } else if (
       (code === 45 || code === 42 || code === 43) &&
       isSeparator(source, next + 1, end)
@@ -333,7 +341,12 @@ function readContainers(source: string, start: number, end: number) {
         next = digitsEnd + 1;
         while (next < end && source.charCodeAt(next) === SPACE) next++;
       } else {
-        return { at: marked ? at : Math.min(at + 3, next), quotes, lists };
+        return {
+          at: marked ? at : Math.min(at + 3, next),
+          quotes,
+          lists,
+          quoteEnd,
+        };
       }
     }
     marked = true;

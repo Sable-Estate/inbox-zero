@@ -44,6 +44,9 @@ describe("pop-out windows", () => {
 
   it("knows a pop-out window", () => {
     expect(isPopOutWindow("?view=btop&ver=x")).toBe(true);
-    expect(isPopOutWindow("?view=pt")).toBe(false);
+    expect(isPopOutWindow("?view=cm&fs=1")).toBe(true);
+    expect(isPopOutWindow("?view=pt")).toBe(true);
+    expect(isPopOutWindow("")).toBe(false);
+    expect(isPopOutWindow("?ui=2")).toBe(false);
   });
 });

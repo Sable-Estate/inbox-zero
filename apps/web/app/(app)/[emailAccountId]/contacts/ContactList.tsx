@@ -28,7 +28,7 @@ export function ContactList({
   const [typed, setTyped] = useState("");
   const [text, setText] = useState("");
   const [automatic, setAutomatic] = useState(false);
-  const [focused, setFocused] = useState(0);
+  const [position, setPosition] = useState({ at: 0, start: "" });
   const rowRefs = useRef<(HTMLAnchorElement | null)[]>([]);
   const end = useRef<HTMLDivElement | null>(null);
 
@@ -46,6 +46,11 @@ export function ContactList({
     `/api/user/people${query ? `?${query}` : ""}`,
   );
   const { rows, hasMore, loadMore, loadingMore, status } = list;
+  // The position belongs to the list it was made in: another search or another
+  // first row starts at the top again.
+  const start = `${query}|${rows[0]?.id ?? ""}`;
+  const focused = position.start === start ? position.at : 0;
+  const setFocused = (at: number) => setPosition({ at, start });
 
   // More rows while scrolling. A short page leaves the end in view, so it asks
   // again at once.
