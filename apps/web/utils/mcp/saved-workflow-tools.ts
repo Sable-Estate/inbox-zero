@@ -462,30 +462,6 @@ async function buildSteps(
     throw new WorkflowToolError("Step ids must be different from each other.");
   // New ids never reuse one of the previous version, whose settings they would inherit.
   const used = new Set([...given, ...(previous?.steps.map((s) => s.id) ?? [])]);
-  // The mailboxes of the other steps, in order; one counts only while it is
-  // still linked.
-  const inUse = [
-    ...new Set(
-      (previous?.steps ?? []).flatMap((s) =>
-        given.includes(s.id) &&
-        s.connection_id &&
-        s.source &&
-        MAIL_SOURCES.includes(s.source)
-          ? [s.connection_id]
-          : [],
-      ),
-    ),
-  ];
-  let picked: Promise<{ id: string; source: string } | null> | undefined;
-  const pickMailbox = () =>
-    (picked ??= (async () => {
-      for (const id of inUse) {
-        const linked = await linkedMailbox(subject.personId, id);
-        if (linked) return linked;
-      }
-      return firstMailbox(subject.personId);
-    })());
-
   const result: WorkflowStep[] = [];
   for (const [index, step] of input.steps.entries()) {
     const number = index + 1;
@@ -536,19 +512,15 @@ async function buildSteps(
       const linked =
         !step.mailbox &&
         out.connection_id &&
-        (await linkedMailbox(subject.personId, out.connection_id));
-      if (step.mailbox || (!linked && kept?.connection_id)) {
+        (await linkedMailbox(userId, subject.personId, out.connection_id));
+      if (!linked) {
         const mailbox = await chooseMailbox(
           userId,
           subject,
           number,
           step.mailbox,
+          Boolean(kept?.connection_id),
         );
-        out.connection_id = mailbox.id;
-        out.source = mailbox.source;
-      } else if (!linked) {
-        const mailbox = await pickMailbox();
-        if (!mailbox) throw new WorkflowToolError(NO_MAILBOX_MESSAGE);
         out.connection_id = mailbox.id;
         out.source = mailbox.source;
       }
@@ -559,13 +531,13 @@ async function buildSteps(
 }
 
 // The address the person chose, checked to be one of their own. Without one,
-// a step whose mailbox is gone gets the only linked mailbox; with several the
-// person chooses.
+// a step gets the only linked mailbox; with several the person chooses.
 async function chooseMailbox(
   userId: string,
   subject: EngineClaimSubject,
   number: number,
   named: string | undefined,
+  hadMailbox: boolean,
 ) {
   const mailboxes = await listLinkedMailboxes(userId, subject.personId);
   if (!mailboxes.length) throw new WorkflowToolError(NO_MAILBOX_MESSAGE);
@@ -578,7 +550,9 @@ async function chooseMailbox(
   const addresses = mailboxes.map((m) => m.email).join(", ");
   const reason = named
     ? `"${named}" is not one of the person's mailboxes.`
-    : "It sent from a mailbox that is not linked any more.";
+    : hadMailbox
+      ? "It sent from a mailbox that is not linked any more."
+      : "It has no mailbox to send from yet.";
   throw new WorkflowToolError(
     `Step ${number}: ${reason} The person's mailboxes are: ${addresses}. Ask the person which one it should send from, then save again with that address as "mailbox" on the step.`,
   );
@@ -660,30 +634,9 @@ function notPossibleYet(number: number, what: string) {
   );
 }
 
-function firstMailbox(personId: string) {
-  return prisma.engineConnection.findFirst({
-    where: {
-      personId,
-      retiredAt: null,
-      signedOut: false,
-      source: { in: MAIL_SOURCES },
-    },
-    orderBy: { createdAt: "asc" },
-    select: { id: true, source: true },
-  });
-}
-
-function linkedMailbox(personId: string, id: string) {
-  return prisma.engineConnection.findFirst({
-    where: {
-      id,
-      personId,
-      retiredAt: null,
-      signedOut: false,
-      source: { in: MAIL_SOURCES },
-    },
-    select: { id: true, source: true },
-  });
+async function linkedMailbox(userId: string, personId: string, id: string) {
+  const mailboxes = await listLinkedMailboxes(userId, personId);
+  return mailboxes.find((m) => m.id === id);
 }
 
 async function isOwn(subject: EngineClaimSubject, workflowId: string) {

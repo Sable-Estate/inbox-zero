@@ -56,14 +56,26 @@ beforeEach(() => {
     (async ({ where }: { where: { userId: string } }) =>
       people[where.userId] ?? null) as never,
   );
-  prisma.engineConnection.findFirst.mockImplementation((async ({
+  prisma.engineConnection.findMany.mockImplementation((async ({
     where,
   }: {
     where: { personId: string };
-  }) => ({
-    id: `conn-of-${where.personId}`,
-    source: "gmail",
-  })) as never);
+  }) => [
+    {
+      id: `conn-of-${where.personId}`,
+      source: "gmail",
+      sourceRowId: `ea-of-${where.personId}`,
+    },
+  ]) as never);
+  prisma.emailAccount.findMany.mockImplementation((async ({
+    where,
+  }: {
+    where: { id: { in: string[] } };
+  }) =>
+    where.id.in.map((id) => ({
+      id,
+      email: `${id}@mail.example.test`,
+    }))) as never);
   prisma.oauthClient.findUnique.mockResolvedValue({
     name: "Test AI app",
   } as never);
@@ -89,6 +101,12 @@ async function refusal(promise: Promise<unknown>) {
   );
   expect(error).toBeInstanceOf(WorkflowToolError);
   return (error as Error).message;
+}
+
+function linkOnly(id: string, source = "gmail") {
+  prisma.engineConnection.findMany.mockResolvedValue([
+    { id, source, sourceRowId: `ea-${id}` },
+  ] as never);
 }
 
 function bodies() {
@@ -334,6 +352,7 @@ describe("save_workflow", () => {
     });
 
     engine.latest(first.id)!.steps[0].connection_id = "conn-old";
+    linkOnly("conn-old");
     await save("anna", {
       workflowId: first.id,
       version: 1,
@@ -378,6 +397,7 @@ describe("save_workflow", () => {
       steps: [sendStep],
     })) as { id: string };
     engine.latest(first.id)!.steps[0].connection_id = "conn-old";
+    linkOnly("conn-old");
     await save("anna", {
       workflowId: first.id,
       version: 1,
@@ -680,32 +700,23 @@ describe("what the input gets wrong", () => {
   });
 
   describe("the mailbox of a new sending step", () => {
-    type Where = {
-      id?: string;
-      personId: string;
-      retiredAt: null;
-      signedOut: boolean;
-      source: { in: string[] };
-    };
-    let linked: Record<string, { id: string; source: string }>;
+    let own: { id: string; source: string; sourceRowId: string }[];
+    let addresses: Record<string, string>;
 
     beforeEach(() => {
-      linked = {
-        "conn-first": { id: "conn-first", source: "gmail" },
-        "conn-second": { id: "conn-second", source: "microsoft_mail" },
-      };
-      prisma.engineConnection.findFirst.mockImplementation((async ({
+      own = [{ id: "conn-first", source: "gmail", sourceRowId: "ea-first" }];
+      addresses = { "ea-first": "first@mail.example.test" };
+      prisma.engineConnection.findMany.mockImplementation(
+        (async () => own) as never,
+      );
+      prisma.emailAccount.findMany.mockImplementation((async ({
         where,
       }: {
-        where: Where;
+        where: { id: { in: string[] }; account: { userId: string } };
       }) =>
-        where.id ? (linked[where.id] ?? null) : linked["conn-first"]) as never);
-      prisma.engineConnection.findMany.mockResolvedValue([
-        { id: "conn-first", source: "gmail", sourceRowId: "ea-first" },
-      ] as never);
-      prisma.emailAccount.findMany.mockResolvedValue([
-        { id: "ea-first", email: "first@mail.example.test" },
-      ] as never);
+        where.id.in
+          .filter((id) => addresses[id])
+          .map((id) => ({ id, email: addresses[id] }))) as never);
     });
 
     const twoSteps = [findStep, { ...sendStep, id: "b", to: ["me"] }];
@@ -721,12 +732,12 @@ describe("what the input gets wrong", () => {
       const stored = engine.latest(first.id)!;
       if (oldMailbox) {
         stored.steps[1].connection_id = oldMailbox;
-        stored.steps[1].source = linked[oldMailbox]?.source ?? "gmail";
+        stored.steps[1].source = "gmail";
       } else {
         stored.steps[1].connection_id = undefined;
         stored.steps[1].source = undefined;
       }
-      prisma.engineConnection.findFirst.mockClear();
+      prisma.engineConnection.findMany.mockClear();
       await save("anna", {
         workflowId: first.id,
         version: 1,
@@ -736,19 +747,18 @@ describe("what the input gets wrong", () => {
       return (engine.saveRequests()[1].body as { steps: object[] }).steps[2];
     }
 
-    it("takes the mailbox of the other steps while it is still linked", async () => {
-      expect(await saveOldThenNew("conn-second")).toMatchObject({
-        connection_id: "conn-second",
-        source: "microsoft_mail",
+    it("keeps the mailbox of a kept step that is still linked, and gives a new step the same one when it is the only one", async () => {
+      expect(await saveOldThenNew("conn-first")).toMatchObject({
+        connection_id: "conn-first",
+        source: "gmail",
       });
     });
 
-    it("asks only for a mailbox of the person that is linked, not retired and not signed out", async () => {
-      await saveOldThenNew("conn-second");
-      expect(prisma.engineConnection.findFirst).toHaveBeenCalledWith(
+    it("asks only for mailboxes of the person that are linked, not retired and not signed out, and whose address is the person's own", async () => {
+      await saveOldThenNew("conn-first");
+      expect(prisma.engineConnection.findMany).toHaveBeenCalledWith(
         expect.objectContaining({
           where: {
-            id: "conn-second",
             personId: "p-anna",
             retiredAt: null,
             signedOut: false,
@@ -756,45 +766,24 @@ describe("what the input gets wrong", () => {
           },
         }),
       );
+      expect(prisma.emailAccount.findMany).toHaveBeenCalledWith(
+        expect.objectContaining({
+          where: expect.objectContaining({ account: { userId: "anna" } }),
+        }),
+      );
     });
 
-    it("takes the first linked mailbox when the mailbox of the old step is not linked any more", async () => {
-      linked["conn-second"] = undefined as never;
+    it("takes the one linked mailbox when the mailbox of the old step is not linked any more", async () => {
       expect(await saveOldThenNew("conn-second")).toMatchObject({
         connection_id: "conn-first",
         source: "gmail",
       });
-      expect(prisma.engineConnection.findFirst).toHaveBeenLastCalledWith(
-        expect.objectContaining({
-          where: {
-            personId: "p-anna",
-            retiredAt: null,
-            signedOut: false,
-            source: { in: ["gmail", "microsoft_mail"] },
-          },
-        }),
-      );
     });
 
     describe("a kept sending step whose mailbox is not linked any more", () => {
       let workflowId: string;
-      let own: { id: string; source: string; sourceRowId: string }[];
-      let addresses: Record<string, string>;
 
       beforeEach(async () => {
-        own = [{ id: "conn-first", source: "gmail", sourceRowId: "ea-first" }];
-        addresses = { "ea-first": "first@mail.example.test" };
-        prisma.engineConnection.findMany.mockImplementation(
-          (async () => own) as never,
-        );
-        prisma.emailAccount.findMany.mockImplementation((async ({
-          where,
-        }: {
-          where: { id: { in: string[] }; account: { userId: string } };
-        }) =>
-          where.id.in
-            .filter((id) => addresses[id])
-            .map((id) => ({ id, email: addresses[id] }))) as never);
         const first = (await save("anna", { ...base, steps: twoSteps })) as {
           id: string;
         };
@@ -802,7 +791,6 @@ describe("what the input gets wrong", () => {
         const stored = engine.latest(first.id)!;
         stored.steps[1].connection_id = "conn-gone";
         stored.steps[1].source = "gmail";
-        linked["conn-gone"] = undefined as never;
       });
 
       const saveAgain = (mailbox?: string) =>
@@ -888,7 +876,8 @@ describe("what the input gets wrong", () => {
           sourceRowId: "ea-second",
         });
         addresses["ea-second"] = "second@mail.example.test";
-        linked["conn-gone"] = { id: "conn-gone", source: "gmail" };
+        own.push({ id: "conn-gone", source: "gmail", sourceRowId: "ea-gone" });
+        addresses["ea-gone"] = "gone@mail.example.test";
         expect(await refusal(saveAgain("stranger@mail.example.test"))).toMatch(
           /^Step 2:/,
         );
@@ -915,34 +904,33 @@ describe("what the input gets wrong", () => {
       });
     });
 
-    it("goes on to the next step's mailbox when the first one is not linked any more", async () => {
-      const first = (await save("anna", {
-        ...base,
-        steps: [
-          findStep,
-          { ...sendStep, id: "b", to: ["me"] },
-          { ...sendStep, id: "c", to: ["me"] },
-        ],
-      })) as { id: string };
-      const stored = engine.latest(first.id)!;
-      stored.steps[1].connection_id = "conn-gone";
-      stored.steps[1].source = "gmail";
-      stored.steps[2].connection_id = "conn-second";
-      stored.steps[2].source = "microsoft_mail";
-      await save("anna", {
-        workflowId: first.id,
-        version: 1,
-        ...base,
-        steps: [
-          findStep,
-          { ...sendStep, id: "b", to: ["me"] },
-          { ...sendStep, id: "c", to: ["me"] },
-          { do: "forward", instruction: "Pass on.", to: ["me"] },
-        ],
-      });
-      expect(
-        (engine.saveRequests()[1].body as { steps: object[] }).steps[3],
-      ).toMatchObject({ connection_id: "conn-second" });
+    const meStep = { ...sendStep, to: ["me"] };
+
+    it("asks which mailbox for a new sending step when several are linked", async () => {
+      prisma.engineConnection.findMany.mockResolvedValue([
+        { id: "conn-first", source: "gmail", sourceRowId: "ea-first" },
+        { id: "conn-second", source: "microsoft_mail", sourceRowId: "ea-2" },
+      ] as never);
+      prisma.emailAccount.findMany.mockResolvedValue([
+        { id: "ea-first", email: "first@mail.example.test" },
+        { id: "ea-2", email: "second@mail.example.test" },
+      ] as never);
+      const message = await refusal(
+        save("anna", { ...base, steps: [findStep, meStep] }),
+      );
+      expect(message).toContain("first@mail.example.test");
+      expect(message).toContain("second@mail.example.test");
+      expect(message).toMatch(/^Step 2:/);
+      expect(engine.saveRequests()).toHaveLength(0);
+    });
+
+    it("never gives a new sending step a connection whose mailbox is not the person's own", async () => {
+      prisma.engineConnection.findMany.mockResolvedValue([
+        { id: "conn-first", source: "gmail", sourceRowId: "ea-other" },
+      ] as never);
+      prisma.emailAccount.findMany.mockResolvedValue([] as never);
+      await refusal(save("anna", { ...base, steps: [findStep, meStep] }));
+      expect(engine.saveRequests()).toHaveLength(0);
     });
 
     it("takes the first linked mailbox when no step has one", async () => {
