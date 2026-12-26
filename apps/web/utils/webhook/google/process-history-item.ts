@@ -8,6 +8,7 @@ import { processHistoryItem as processHistoryItemShared } from "@/utils/webhook/
 import { withMessageProcessingLock } from "@/utils/redis/message-processing";
 import { GmailLabel } from "@/utils/gmail/label";
 import type { Logger } from "@/utils/logger";
+import type { ParsedMessage } from "@/utils/types";
 
 /** `lock-held`: another run has the message, and may have stopped with it. */
 type HistoryItemOutcome = "handled" | "lock-held";
@@ -52,12 +53,14 @@ export async function processHistoryItem(
       logger,
     }));
 
-  const lockAndProcessShared = async (): Promise<HistoryItemOutcome> => {
+  const lockAndProcessShared = async (
+    message?: ParsedMessage,
+  ): Promise<HistoryItemOutcome> => {
     const result = await withMessageProcessingLock(
       { userEmail: emailAccount.email, messageId },
       () =>
         processHistoryItemShared(
-          { messageId, threadId },
+          { messageId, threadId, message },
           {
             provider,
             isNewMessage: type === HistoryEventType.MESSAGE_ADDED,
@@ -76,6 +79,17 @@ export async function processHistoryItem(
   };
 
   // Learning from label changes is a rule step.
+  if (matchingOnly && type === HistoryEventType.MESSAGE_ADDED) {
+    const labelIds = item.message?.labelIds;
+    if (labelIds?.includes(GmailLabel.SENT)) return lockAndProcessShared();
+    if (labelIds) return "handled";
+
+    const message = await provider.getMessage(messageId);
+    return provider.isSentMessage(message)
+      ? lockAndProcessShared(message)
+      : "handled";
+  }
+
   if (matchingOnly && type !== HistoryEventType.MESSAGE_ADDED) {
     const isSentLabel =
       type === HistoryEventType.LABEL_ADDED &&

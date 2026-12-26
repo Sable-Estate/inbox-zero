@@ -340,7 +340,7 @@ describe("Outlook processHistoryForUser - Folder Filtering", () => {
     );
   });
 
-  it("matching only: hands the flag on and learns nothing from label removal", async () => {
+  it("matching only: a received mail costs no executedRule query and no lock", async () => {
     const inboxMessage = getMockParsedMessage({
       id: "message-123",
       threadId: "thread-123",
@@ -358,8 +358,36 @@ describe("Outlook processHistoryForUser - Folder Filtering", () => {
         hasAiAccess: true,
       },
     } as any);
-    vi.mocked(prisma.executedRule.findFirst).mockResolvedValue({
-      id: "exec-rule-123",
+
+    const result = await processHistoryForUser({
+      subscriptionId: "sub-123",
+      resourceData: mockResourceData as any,
+      logger,
+    });
+
+    expect(await result.json()).toEqual({ ok: true });
+    expect(prisma.executedRule.findFirst).not.toHaveBeenCalled();
+    expect(redis.set).not.toHaveBeenCalled();
+    expect(processHistoryItem).not.toHaveBeenCalled();
+  });
+
+  it("matching only: a sent mail takes the lock, skips the executedRule query and hands the flag on", async () => {
+    const sentMessage = getMockParsedMessage({
+      id: "message-123",
+      threadId: "thread-123",
+      labelIds: ["SENT"],
+    });
+    vi.mocked(createEmailProvider).mockResolvedValue({
+      getMessage: vi.fn().mockResolvedValue(sentMessage),
+    } as any);
+    vi.mocked(validateWebhookAccount).mockResolvedValue({
+      success: true,
+      data: {
+        emailAccount: mockEmailAccount,
+        hasAutomationRules: false,
+        matchingOnly: true,
+        hasAiAccess: true,
+      },
     } as any);
 
     await processHistoryForUser({
@@ -368,6 +396,8 @@ describe("Outlook processHistoryForUser - Folder Filtering", () => {
       logger,
     });
 
+    expect(redis.set).toHaveBeenCalled();
+    expect(prisma.executedRule.findFirst).not.toHaveBeenCalled();
     expect(learnFromOutlookLabelRemoval).not.toHaveBeenCalled();
     expect(processHistoryItem).toHaveBeenCalledWith(
       expect.anything(),

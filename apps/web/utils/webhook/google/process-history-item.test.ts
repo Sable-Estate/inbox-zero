@@ -294,7 +294,46 @@ describe("processHistoryItem", () => {
       expect(provider.getMessage).not.toHaveBeenCalled();
     });
 
-    it("still reads a message that was added, and a SENT label added to one", async () => {
+    it("reads and locks nothing for a received mail whose labels are given", async () => {
+      const getMessage = vi.fn();
+      vi.mocked(createEmailProvider).mockResolvedValue({
+        getMessage,
+        isSentMessage: () => false,
+      } as any);
+
+      const outcome = await processHistoryItem(
+        withLabels(createHistoryItem(), [GmailLabel.INBOX]),
+        matchingOnlyOptions(),
+        logger,
+      );
+
+      expect(outcome).toBe("handled");
+      expect(getMessage).not.toHaveBeenCalled();
+      expect(redis.set).not.toHaveBeenCalled();
+    });
+
+    it("reads once, and locks only for sent mail, when the labels are missing", async () => {
+      const received = vi.fn().mockResolvedValue({
+        id: "123",
+        threadId: "thread-123",
+        headers: { from: "other@example.com" },
+      });
+      vi.mocked(createEmailProvider).mockResolvedValue({
+        getMessage: received,
+        isSentMessage: () => false,
+      } as any);
+
+      await processHistoryItem(
+        createHistoryItem(),
+        matchingOnlyOptions(),
+        logger,
+      );
+
+      expect(received).toHaveBeenCalledTimes(1);
+      expect(redis.set).not.toHaveBeenCalled();
+    });
+
+    it("goes on for a message added with SENT, and for a SENT label added", async () => {
       const getMessage = vi.fn().mockResolvedValue({
         id: "123",
         threadId: "thread-123",
@@ -307,7 +346,7 @@ describe("processHistoryItem", () => {
       } as any);
 
       await processHistoryItem(
-        createHistoryItem(),
+        withLabels(createHistoryItem(), [GmailLabel.SENT]),
         matchingOnlyOptions(),
         logger,
       );
@@ -320,8 +359,22 @@ describe("processHistoryItem", () => {
       );
 
       expect(getMessage).toHaveBeenCalledTimes(2);
+      expect(redis.set).toHaveBeenCalled();
       expect(handleOutboundMessage).not.toHaveBeenCalled();
     });
+
+    function withLabels<T extends { item: { message?: object | null } }>(
+      historyItem: T,
+      labelIds: string[],
+    ): T {
+      return {
+        ...historyItem,
+        item: {
+          ...historyItem.item,
+          message: { ...historyItem.item.message, labelIds },
+        },
+      };
+    }
   });
 
   it("handles SENT label-added events as outbound messages", async () => {

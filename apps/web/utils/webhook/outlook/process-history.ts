@@ -167,22 +167,30 @@ export async function processHistoryForUser({
           return NextResponse.json({ ok: true });
         }
 
+        // Without rules only sent mail matters, and it needs neither the
+        // executedRule query nor a lock for anything else.
+        if (matchingOnly && !isInSentItems) {
+          await finishMailWork(mailWork, logger);
+          return NextResponse.json({ ok: true });
+        }
+
         const result = await withMessageProcessingLock(
           {
             userEmail: validatedEmailAccount.email,
             messageId: resourceData.id,
           },
           async () => {
-            const hasExistingRule = message.threadId
-              ? await prisma.executedRule.findFirst({
-                  where: {
-                    emailAccountId: validatedEmailAccount.id,
-                    threadId: message.threadId,
-                    messageId: message.id,
-                  },
-                  select: { id: true },
-                })
-              : null;
+            const hasExistingRule =
+              !matchingOnly && message.threadId
+                ? await prisma.executedRule.findFirst({
+                    where: {
+                      emailAccountId: validatedEmailAccount.id,
+                      threadId: message.threadId,
+                      messageId: message.id,
+                    },
+                    select: { id: true },
+                  })
+                : null;
 
             if (hasExistingRule && !matchingOnly) {
               after(() =>
