@@ -752,6 +752,33 @@ describe.skipIf(!process.env.RUN_DB_TESTS)("Engine tags", () => {
     expect((await getTagMenu("tags-a")).enabled).toBe(false);
   });
 
+  it("a mailbox the engine has not indexed yet gets no tag request", async () => {
+    await tag("tags-a", "Menu", "topic");
+    const link = (box: string) =>
+      prisma.engineConnection.findFirstOrThrow({
+        where: { source: "gmail", sourceRowId: box, retiredAt: null },
+      });
+    const [indexedLink, freshLink] = [
+      await link("tags-a"),
+      await link("tags-a2"),
+    ];
+    for (const l of [indexedLink, freshLink])
+      await prisma.engineMailReader.create({
+        data: {
+          connectionId: l.id,
+          after: new Date("2026-01-01"),
+          before: new Date(),
+          nextReadAt: new Date(),
+        },
+      });
+    await prisma.engineConnection.update({
+      where: { id: indexedLink.id },
+      data: { lastFullListAt: new Date() },
+    });
+    const menu = await getTagMenu("tags-a");
+    expect(Object.keys(menu.mailAfter)).toEqual(["tags-a"]);
+  });
+
   it("filter fails: no unfiltered list", async () => {
     const t = await tag("tags-a", "Fails", "project");
     engine.down = 503;

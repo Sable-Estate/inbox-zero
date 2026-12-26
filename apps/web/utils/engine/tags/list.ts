@@ -14,20 +14,21 @@ export async function getTagMenu(userId: string) {
     select: { id: true },
   });
   if (!person) return disabled();
+  const isIndexed = {
+    OR: [
+      { lastFullListAt: { not: null } },
+      { mailItems: { some: { version: { not: null } } } },
+    ],
+  };
   const indexed = await prisma.engineConnection.findFirst({
-    where: {
-      personId: person.id,
-      retiredAt: null,
-      OR: [
-        { lastFullListAt: { not: null } },
-        { mailItems: { some: { version: { not: null } } } },
-      ],
-    },
+    where: { personId: person.id, retiredAt: null, ...isIndexed },
     select: { id: true },
   });
   if (!indexed) return disabled();
   const readers = await prisma.engineMailReader.findMany({
-    where: { connection: { personId: person.id, retiredAt: null } },
+    where: {
+      connection: { personId: person.id, retiredAt: null, ...isIndexed },
+    },
     select: { after: true, connection: { select: { sourceRowId: true } } },
   });
   // The controls stay when the engine does not answer: what waits to be sent
