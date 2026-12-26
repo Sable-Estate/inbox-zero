@@ -104,6 +104,7 @@ interface Headers {
 }
 
 export interface ParsedMessageHeaders {
+  "auto-submitted"?: string;
   bcc?: string;
   cc?: string;
   date: string; // the date supplied by the email. internally we rely on message.internalDate provided by the gmail api
@@ -112,10 +113,14 @@ export interface ParsedMessageHeaders {
   "list-unsubscribe"?: string;
   "list-unsubscribe-post"?: string;
   "message-id"?: string;
+  precedence?: string;
   references?: string;
   "reply-to"?: string;
   subject: string;
   to: string;
+  "x-autoreply"?: string;
+  "x-autorespond"?: string;
+  "x-failed-recipients"?: string;
 }
 
 // Note: use `getEmailForLLM(message)` to convert a `ParsedMessage` to an `EmailForLLM`

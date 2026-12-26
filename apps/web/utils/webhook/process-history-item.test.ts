@@ -26,6 +26,7 @@ import { sendMobilePushNotification } from "@/utils/mobile-push";
 import { processFilingReply } from "@/utils/drive/handle-filing-reply";
 import { getFilebotEmail } from "@/utils/filebot/is-filebot-email";
 import { SafeError } from "@/utils/error";
+import { clearFollowUpLabel } from "@/utils/follow-up/labels";
 import { matchSentMessageOpen } from "@/utils/email/sent-message-open/sent-message-open-match.server";
 
 vi.mock("@/utils/prisma", () => ({
@@ -68,6 +69,10 @@ vi.mock("@/utils/drive/process-filing-attachments", () => ({
 }));
 vi.mock("@/utils/drive/handle-filing-reply", () => ({
   processFilingReply: vi.fn(),
+}));
+
+vi.mock("@/utils/follow-up/labels", () => ({
+  clearFollowUpLabel: vi.fn().mockResolvedValue(undefined),
 }));
 
 vi.mock("@/utils/otp-push", () => ({
@@ -145,6 +150,43 @@ describe("Provider Edge Cases", () => {
       expect(processAttachmentsForFiling).not.toHaveBeenCalled();
       expect(categorizeSender).not.toHaveBeenCalled();
     }
+  });
+
+  it.each([
+    ["a real answer", {}, 1],
+    ["an automatic answer", { "auto-submitted": "auto-replied" }, 0],
+    ["a person's reply marked as bulk", { precedence: "bulk" }, 1],
+    [
+      "a failed delivery notice",
+      {
+        from: "mailer-daemon@example.com",
+        "auto-submitted": "auto-replied",
+        "x-failed-recipients": "pat@example.com",
+      },
+      1,
+    ],
+    [
+      "a notice from the mail system without the failure header",
+      { from: "mailer-daemon@example.com", "auto-submitted": "auto-replied" },
+      0,
+    ],
+  ])("clears the follow-up for %s: %s time(s)", async (_name, headers, times) => {
+    const base = getMockParsedMessage();
+    const message = {
+      ...base,
+      internalDate: String(Date.now() - 60_000),
+      headers: { ...base.headers, ...headers },
+    };
+    await processHistoryItem(
+      { messageId: message.id, message },
+      {
+        ...baseOptions,
+        provider: createMockEmailProvider(),
+        hasAutomationRules: true,
+        hasAiAccess: true,
+      },
+    );
+    expect(clearFollowUpLabel).toHaveBeenCalledTimes(times);
   });
 
   it("still handles old filebot replies", async () => {

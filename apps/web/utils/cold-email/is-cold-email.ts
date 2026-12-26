@@ -17,6 +17,7 @@ import { hasUserSentEmail } from "@/utils/cold-email/has-user-sent-email";
 import { hasPriorContactOrAssumeYes } from "@/utils/cold-email/has-prior-contact";
 import { decideColdEmail } from "@/utils/decision-model/cold-email";
 import { runDecisionModelOrFallback } from "@/utils/decision-model/decision-model";
+import { LEGACY_RESEND_FROM_EMAIL } from "@/utils/branding";
 
 export const COLD_EMAIL_FOLDER_NAME = "Cold Emails";
 
@@ -60,8 +61,14 @@ export async function checkColdEmailGuards({
 }: ColdEmailGuardsInput): Promise<ColdEmailResult | null> {
   logger.info("Checking is cold email");
 
+  // The app's own notices are never cold. The configured sender is also matched
+  // verbatim because a single-label host (localhost) yields an address the
+  // email parser rejects, and mail already sent under the old default sender
+  // stays recognised.
   if (
+    email.from === env.RESEND_FROM_EMAIL ||
     isWhitelistedSender(email.from, env.RESEND_FROM_EMAIL) ||
+    isWhitelistedSender(email.from, LEGACY_RESEND_FROM_EMAIL) ||
     isWhitelistedSender(email.from, env.WHITELIST_FROM)
   ) {
     logger.info("Sender is an application sender");

@@ -21,6 +21,7 @@ import {
   WithCookieConsent,
 } from "@/components/CookieConsent";
 import { BRAND_NAME } from "@/utils/branding";
+import { SOURCE_REPOSITORY_URL } from "@/utils/source-repository";
 import { isIndexingAllowed } from "@/utils/indexing";
 import { isMcpServerAvailable } from "@/utils/mcp/config";
 import { LANDING_LOCALE_HEADER } from "@/utils/i18n/landing";
@@ -59,7 +60,6 @@ export const metadata: Metadata = {
     card: "summary_large_image",
     title,
     description,
-    creator: "@inboxzero_ai",
   },
   metadataBase: new URL(env.NEXT_PUBLIC_BASE_URL),
   // issues with robots.txt: https://github.com/vercel/next.js/issues/58615#issuecomment-1852457285
@@ -112,11 +112,7 @@ export default async function RootLayout({
           href="/llms.txt"
           title={`${BRAND_NAME} agent resources`}
         />
-        <link
-          rel="help"
-          href="https://docs.getinboxzero.com/essentials/getting-started"
-          title="Getting started"
-        />
+        <link rel="help" href="/support" title="Getting started" />
         {env.NEXT_PUBLIC_EXTERNAL_API_ENABLED && (
           <link
             rel="service-desc"
@@ -128,7 +124,7 @@ export default async function RootLayout({
         {isMcpServerAvailable() && (
           <link
             rel="service-doc"
-            href="https://docs.getinboxzero.com/essentials/mcp"
+            href={SOURCE_REPOSITORY_URL}
             title="Connect to the mailbox MCP server"
           />
         )}

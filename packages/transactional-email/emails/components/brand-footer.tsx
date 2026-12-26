@@ -1,9 +1,10 @@
 import { Hr, Img, Link, Section } from "@react-email/components";
+import { BRAND_ICON_URL, BRAND_NAME, BRAND_URL } from "../../src/brand";
 
-const HOMEPAGE_URL = "https://www.getinboxzero.com";
-const ICON_URL = "https://www.getinboxzero.com/icon.png";
+const HOMEPAGE_URL = `${BRAND_URL}`;
+const ICON_URL = BRAND_ICON_URL;
 
-export function InboxZeroFooter() {
+export function BrandFooter() {
   return (
     <>
       <Hr className="m-0 border-gray-200" />
@@ -27,7 +28,7 @@ export function InboxZeroFooter() {
                 />
               </td>
               <td className="align-middle text-[11px] font-semibold text-gray-700">
-                Inbox Zero
+                {BRAND_NAME}
               </td>
             </tr>
           </table>

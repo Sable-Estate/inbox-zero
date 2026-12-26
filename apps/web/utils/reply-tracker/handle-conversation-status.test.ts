@@ -1,8 +1,15 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { determineConversationStatus } from "@/utils/reply-tracker/handle-conversation-status";
+import {
+  determineConversationStatus,
+  updateThreadTrackers,
+} from "@/utils/reply-tracker/handle-conversation-status";
 import { aiDetermineThreadStatus } from "@/utils/ai/reply/determine-thread-status";
 import { getEmailAccount, getMockMessage } from "@/__tests__/helpers";
-import { GroupItemType, SystemType } from "@/generated/prisma/enums";
+import {
+  GroupItemType,
+  SystemType,
+  ThreadTrackerType,
+} from "@/generated/prisma/enums";
 import prisma from "@/utils/__mocks__/prisma";
 
 vi.mock("@/utils/prisma");
@@ -253,5 +260,64 @@ describe("determineConversationStatus", () => {
     });
 
     expect(result.rule?.id).toBe("rule-to-reply");
+  });
+});
+
+describe("updateThreadTrackers", () => {
+  const input = {
+    emailAccountId: "account-1",
+    threadId: "thread-1",
+    messageId: "message-1",
+    sentAt: new Date("2026-01-01T00:00:00Z"),
+  };
+
+  beforeEach(() => {
+    vi.clearAllMocks();
+    prisma.threadTracker.updateMany.mockResolvedValue({ count: 1 });
+  });
+
+  it("resolves every open entry of the conversation by default", async () => {
+    await updateThreadTrackers({ ...input, status: SystemType.FYI });
+    expect(prisma.threadTracker.updateMany).toHaveBeenCalledWith({
+      where: {
+        emailAccountId: "account-1",
+        threadId: "thread-1",
+        resolved: false,
+      },
+      data: { resolved: true },
+    });
+  });
+
+  it("keeps open AWAITING entries open for automatic mail, and resolves the rest", async () => {
+    await updateThreadTrackers({
+      ...input,
+      status: SystemType.FYI,
+      keepAwaiting: true,
+    });
+    expect(prisma.threadTracker.updateMany).toHaveBeenCalledWith({
+      where: {
+        emailAccountId: "account-1",
+        threadId: "thread-1",
+        resolved: false,
+        type: { not: ThreadTrackerType.AWAITING },
+      },
+      data: { resolved: true },
+    });
+    expect(prisma.threadTracker.upsert).not.toHaveBeenCalled();
+  });
+
+  it("creates NEEDS_REPLY for automatic mail labelled To Reply", async () => {
+    await updateThreadTrackers({
+      ...input,
+      status: SystemType.TO_REPLY,
+      keepAwaiting: true,
+    });
+    expect(prisma.threadTracker.upsert).toHaveBeenCalledWith(
+      expect.objectContaining({
+        create: expect.objectContaining({
+          type: ThreadTrackerType.NEEDS_REPLY,
+        }),
+      }),
+    );
   });
 });

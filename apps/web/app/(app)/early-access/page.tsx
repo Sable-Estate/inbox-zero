@@ -15,6 +15,7 @@ import {
 import { isGoogleProvider } from "@/utils/email/provider-types";
 import { prefixPath } from "@/utils/path";
 import { useAccount } from "@/providers/EmailAccountProvider";
+import { BRAND_NAME } from "@/utils/branding";
 
 export default function RequestAccessPage() {
   const { emailAccountId, provider } = useAccount();
@@ -30,7 +31,7 @@ export default function RequestAccessPage() {
                 <Trans>Mail</Trans>
               </CardTitle>
               <CardDescription>
-                <Trans>Open your inbox in the Inbox Zero mail client.</Trans>
+                <Trans>Open your inbox in the {BRAND_NAME} mail client.</Trans>
               </CardDescription>
             </CardHeader>
             <CardContent>

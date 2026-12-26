@@ -14,6 +14,8 @@ const waitingRow = (box: string, id: string, date: string) => ({
   subject: "s",
   snippet: "s",
   date,
+  messageId: `${id}-m`,
+  lateDays: null as number | null,
 });
 
 describe("reading one mailbox again", () => {
@@ -88,6 +90,43 @@ describe("reading one mailbox again", () => {
       "b",
     );
     expect(merged.nextPageToken).toBe("new-mark");
+  });
+
+  it("mail lists: a failed read keeps the old continuation mark, a good one with none clears it", () => {
+    const empty = { threads: [], labelsByAccount: {} };
+    const old = { ...empty, nextPageToken: "old-mark", failedAccountIds: [] };
+    expect(
+      mergeThreads(
+        old,
+        { ...empty, nextPageToken: null, failedAccountIds: ["b"] },
+        "b",
+      ).nextPageToken,
+    ).toBe("old-mark");
+    expect(
+      mergeThreads(
+        old,
+        { ...empty, nextPageToken: null, failedAccountIds: [] },
+        "b",
+      ).nextPageToken,
+    ).toBeNull();
+  });
+
+  it("waiting: late rows stay first after a mailbox is read again", () => {
+    const old = {
+      rows: [waitingRow("a", "a1", "2026-12-25T10:00:00Z")],
+      failedAccountIds: [],
+      moreAccountIds: [],
+      rules,
+    };
+    const fresh = {
+      ...old,
+      rows: [
+        { ...waitingRow("b", "b-late", "2026-12-10T10:00:00Z"), lateDays: 16 },
+      ],
+    };
+    expect(
+      mergeWaiting(old, fresh, "b").rows.map((row) => row.threadId),
+    ).toEqual(["b-late", "a1"]);
   });
 
   it("meetings: swaps the calendar's events and clears its failure", () => {

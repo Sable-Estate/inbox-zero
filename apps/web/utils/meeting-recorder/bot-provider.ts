@@ -1,5 +1,7 @@
 // Product-facing name of the bot that appears in the participant list.
-export const MEETING_BOT_DISPLAY_NAME = "Inbox Zero Notetaker";
+import { BRAND_NAME } from "@/utils/branding";
+
+export const MEETING_BOT_DISPLAY_NAME = `${BRAND_NAME} Notetaker`;
 const MAX_MEETING_BOT_DISPLAY_NAME_LENGTH = 100;
 
 interface TranscriptUtterance {

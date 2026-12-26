@@ -8,11 +8,8 @@ vi.mock("@/env", () => ({
   env: {
     NEXT_PUBLIC_EXTERNAL_API_ENABLED: true,
     NEXT_PUBLIC_BASE_URL: "https://www.getinboxzero.com",
+    NEXT_PUBLIC_BRAND_NAME: "Raven Elite",
   },
-}));
-
-vi.mock("@/utils/branding", () => ({
-  BRAND_NAME: "Inbox Zero",
 }));
 
 describe("createPublicOpenApiDocument", () => {

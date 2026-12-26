@@ -54,6 +54,7 @@ import HostBookingRescheduledEmail, {
   type HostBookingRescheduledEmailProps,
 } from "../emails/host-booking-rescheduled";
 import InvoiceEmail, { type InvoiceEmailProps } from "../emails/invoice";
+import { BRAND_NAME } from "./brand";
 
 const RESEND_NOT_CONFIGURED_MESSAGE =
   "Resend is not configured. You need to add a RESEND_API_KEY in your .env file for emails to work.";
@@ -279,7 +280,7 @@ export const sendInvitationEmail = async ({
   sendEmail({
     from,
     to,
-    subject: `You're invited to join ${emailProps.organizationName} on Inbox Zero`,
+    subject: `You're invited to join ${emailProps.organizationName} on ${BRAND_NAME}`,
     react: <InvitationEmail {...emailProps} />,
     test,
     unsubscribeToken: emailProps.unsubscribeToken,
@@ -571,7 +572,7 @@ export const sendInvoiceEmail = async ({
   sendTransactionalEmail({
     from,
     to,
-    subject: "Your Inbox Zero invoice",
+    subject: `Your ${BRAND_NAME} invoice`,
     react: <InvoiceEmail {...emailProps} />,
     test,
     attachments: attachmentUrl

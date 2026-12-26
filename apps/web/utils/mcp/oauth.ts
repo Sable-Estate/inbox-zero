@@ -20,6 +20,7 @@ import prisma from "@/utils/prisma";
 import { createScopedLogger } from "@/utils/logger";
 import { getMcpFetch } from "@/utils/mcp/safe-fetch";
 import type { ResolvedMcpIntegration } from "@/utils/mcp/resolve-integration";
+import { BRAND_NAME, BRAND_URL } from "@/utils/branding";
 
 const logger = createScopedLogger("mcp-oauth");
 
@@ -533,7 +534,7 @@ async function getOAuthClient(
   const scope = integration.scopes.join(" ");
 
   const clientMetadata: OAuthClientMetadata = {
-    client_name: "Inbox Zero",
+    client_name: BRAND_NAME,
     redirect_uris: [redirectUri],
     grant_types: ["authorization_code", "refresh_token"],
     response_types: ["code"],
@@ -541,8 +542,8 @@ async function getOAuthClient(
     // Omit rather than send an empty string: some servers reject `scope: ""`
     // with invalid_scope instead of falling back to their defaults
     ...(scope && { scope }),
-    logo_uri: "https://getinboxzero.com/icon.png",
-    tos_uri: "https://getinboxzero.com/terms",
+    logo_uri: `${BRAND_URL}/icon.png`,
+    tos_uri: `${BRAND_URL}/terms`,
   };
 
   const registered = await registerClient(metadata.registration_endpoint, {

@@ -448,6 +448,31 @@ msgstr "{archivedMessagesCount, plural, one {# bericht} other {# berichten}}"
 msgid "{attachmentCount, plural, one {# image} other {# images}}"
 msgstr "{attachmentCount, plural, one {# afbeelding} other {# afbeeldingen}}"
 
+#. placeholder {0}: status.version
+#: app/(app)/DesktopUpdateToast.tsx
+msgid "{BRAND_NAME} {0} is ready"
+msgstr "{BRAND_NAME} {0} is klaar"
+
+#: app/(app)/ProviderRateLimitBanner.tsx
+msgid "{BRAND_NAME} actions are temporarily paused until around <0>{retryAtLabel}</0>. This limit is enforced by {providerLabel}, and other apps connected to this mailbox can contribute to the same shared limit."
+msgstr "{BRAND_NAME}-acties zijn tijdelijk gepauzeerd tot ongeveer <0>{retryAtLabel}</0>. Deze limiet wordt opgelegd door {providerLabel}, en andere apps die met deze mailbox zijn verbonden, tellen mee voor dezelfde gedeelde limiet."
+
+#: app/(app)/[emailAccountId]/meetings/MeetingRecorderOnboarding.tsx
+msgid "{BRAND_NAME} joins your calls, takes the notes, and drafts the follow-up email."
+msgstr "{BRAND_NAME} neemt deel aan je gesprekken, maakt de notities en stelt de opvolgmail op."
+
+#: app/(app)/[emailAccountId]/assistant/settings/SyncToExtensionSetting.tsx
+msgid "{BRAND_NAME} Tabs extension not found. Install it first."
+msgstr "{BRAND_NAME} Tabs-extensie niet gevonden. Installeer die eerst."
+
+#: app/(app)/[emailAccountId]/channels/Channels.tsx
+msgid "{BRAND_NAME} where you work."
+msgstr "{BRAND_NAME} waar jij werkt."
+
+#: app/(app)/[emailAccountId]/onboarding/StepMailApp.tsx
+msgid "{BRAND_NAME} works in Gmail or Outlook, so you don't need to switch. If you want, use our email app on web, desktop, iPhone, and Android."
+msgstr "{BRAND_NAME} werkt in Gmail of Outlook, dus je hoeft niet over te stappen. Als je wilt, gebruik je onze e-mailapp op web, desktop, iPhone en Android."
+
 #: app/(app)/settings/devices/device-text.ts
 msgid "{browser} on {os}"
 msgstr "{browser} op {os}"
@@ -733,6 +758,10 @@ msgstr "{labelTerm}: \"{label}\""
 #: app/(app)/[emailAccountId]/settings/McpSection.tsx
 msgid "{labelText} for {0}"
 msgstr "{labelText} voor {0}"
+
+#: app/(app)/[emailAccountId]/today/TodayRow.tsx
+msgid "{lateDays, plural, one {No reply after # day} other {No reply after # days}}"
+msgstr "{lateDays, plural, one {Geen antwoord na # dag} other {Geen antwoord na # dagen}}"
 
 #: app/(app)/[emailAccountId]/assistant/settings/cron-schedule-messages.ts
 msgid "{leadingTimes} and {lastTime}"
@@ -3905,8 +3934,8 @@ msgstr "Bezorging instellen"
 
 #. placeholder {0}: getMessagingProviderName(channel.provider)
 #: app/(app)/[emailAccountId]/assistant/settings/ProactiveUpdatesSetting.tsx
-msgid "Configure when Inbox Zero sends scheduled summaries to {0}."
-msgstr "Stel in wanneer Inbox Zero geplande samenvattingen naar {0} stuurt."
+msgid "Configure when {BRAND_NAME} sends scheduled summaries to {0}."
+msgstr "Stel in wanneer {BRAND_NAME} geplande samenvattingen naar {0} stuurt."
 
 #: app/(app)/[emailAccountId]/assistant/settings/DigestSetting.tsx
 msgid "Configure when your digest emails are sent and which rules are included."
@@ -4568,6 +4597,10 @@ msgstr "Deze bijlage kon niet worden geladen."
 msgid "Couldn't load this mailbox."
 msgstr "Deze mailbox kon niet worden geladen."
 
+#: app/(app)/[emailAccountId]/today/use-waiting-actions.ts
+msgid "Couldn't mark this as done. Try again."
+msgstr "Kon niet als gedaan worden gemarkeerd. Probeer het opnieuw."
+
 #: app/(app)/[emailAccountId]/mail/LabelPickerDialog.tsx
 msgid "Couldn't move conversations. Please try again."
 msgstr "Gesprekken konden niet worden verplaatst. Probeer het opnieuw."
@@ -4579,6 +4612,10 @@ msgstr "Kon niet terug naar de inbox worden verplaatst"
 #: app/(app)/[emailAccountId]/mail/ThreadReader.tsx
 msgid "Couldn't open this conversation"
 msgstr "Dit gesprek kon niet worden geopend"
+
+#: app/(app)/[emailAccountId]/today/use-waiting-actions.ts
+msgid "Couldn't open this. Try again."
+msgstr "Kon dit niet openen. Probeer het opnieuw."
 
 #: app/(app)/[emailAccountId]/mail/use-optimistic-archive.ts
 #: app/(app)/[emailAccountId]/mail/use-thread-actions.ts
@@ -4692,6 +4729,10 @@ msgstr "Verzenden kon niet ongedaan worden gemaakt"
 #: app/(app)/settings/devices/DevicesAndApps.tsx
 msgid "Couldn't undo that. Try again."
 msgstr "Dat kon niet ongedaan worden gemaakt. Probeer het opnieuw."
+
+#: app/(app)/[emailAccountId]/today/use-waiting-actions.ts
+msgid "Couldn't undo this. An answer may have come in, so it stays done."
+msgstr "Ongedaan maken lukte niet. Er is mogelijk een antwoord binnengekomen, dus het blijft gedaan."
 
 #: app/(app)/[emailAccountId]/mail/use-unsubscribe-sender.ts
 msgid "Couldn't unsubscribe from {senderName}"
@@ -5127,8 +5168,8 @@ msgid "Delete this team?"
 msgstr "Dit team verwijderen?"
 
 #: app/(app)/[emailAccountId]/settings/DeleteSection.tsx
-msgid "Delete your Inbox Zero account?"
-msgstr "Je Inbox Zero-account verwijderen?"
+msgid "Delete your {BRAND_NAME} account?"
+msgstr "Je {BRAND_NAME}-account verwijderen?"
 
 #: app/(app)/[emailAccountId]/bulk-archive/BulkArchiveSettingsModal.tsx
 #: app/(app)/[emailAccountId]/stats/EmailActionsAnalytics.tsx
@@ -5489,8 +5530,13 @@ msgstr "klaar"
 #: app/(app)/[emailAccountId]/bulk-unsubscribe/ResubscribeDialog.tsx
 #: app/(app)/[emailAccountId]/mail/chats/ChatInbox.tsx
 #: app/(app)/[emailAccountId]/mail/MailSetupPanel.tsx
+#: app/(app)/[emailAccountId]/today/WaitingActions.tsx
 msgid "Done"
 msgstr "Klaar"
+
+#: app/(app)/[emailAccountId]/today/WaitingActions.tsx
+msgid "Done with {name}"
+msgstr "Klaar met {name}"
 
 #: app/(app)/[emailAccountId]/mail/MessageSourceDialog.tsx
 #: app/(app)/[emailAccountId]/projects/ItemReader.tsx
@@ -5512,8 +5558,8 @@ msgstr "Bericht downloaden"
 
 #. placeholder {0}: status.version
 #: app/(app)/DesktopUpdateToast.tsx
-msgid "Downloading Inbox Zero {0}"
-msgstr "Inbox Zero {0} downloaden"
+msgid "Downloading {BRAND_NAME} {0}"
+msgstr "{BRAND_NAME} {0} downloaden"
 
 #: app/(app)/[emailAccountId]/compose/ComposeHeaderFields.tsx
 #: app/(app)/[emailAccountId]/mail/ThreadRow.tsx
@@ -7144,6 +7190,14 @@ msgstr "Mappen"
 msgid "Follow the steps below to receive emails from this sender again."
 msgstr "Volg de onderstaande stappen om weer e-mails van deze afzender te ontvangen."
 
+#: app/(app)/[emailAccountId]/today/WaitingActions.tsx
+msgid "Follow up"
+msgstr "Opvolgen"
+
+#: app/(app)/[emailAccountId]/today/WaitingActions.tsx
+msgid "Follow up with {name}"
+msgstr "{name} opvolgen"
+
 #: app/(app)/[emailAccountId]/meetings/MeetingDetail.tsx
 msgid "Follow-up draft is ready"
 msgstr "Het opvolgconcept is klaar"
@@ -7757,8 +7811,8 @@ msgid "hours"
 msgstr "uur"
 
 #: app/(app)/[emailAccountId]/onboarding/StepHowYouHeard.tsx
-msgid "How did you hear about Inbox Zero?"
-msgstr "Hoe heb je van Inbox Zero gehoord?"
+msgid "How did you hear about {BRAND_NAME}?"
+msgstr "Hoe heb je van {BRAND_NAME} gehoord?"
 
 #: app/(app)/[emailAccountId]/mail/MailSetupPanel.tsx
 msgid "How do you want to read email?"
@@ -7797,12 +7851,12 @@ msgid "Hundreds more apps"
 msgstr "Honderden andere apps"
 
 #: app/(app)/[emailAccountId]/bulk-unsubscribe/share.ts
-msgid "I just unsubscribed from {senderCount, plural, one {# email list} other {# email lists}} with Inbox Zero — that's ~{yearly} fewer emails a year. {link}"
-msgstr "Ik heb me zojuist met Inbox Zero uitgeschreven van {senderCount, plural, one {# mailinglijst} other {# mailinglijsten}}: dat zijn ongeveer {yearly} minder e-mails per jaar. {link}"
+msgid "I just unsubscribed from {senderCount, plural, one {# email list} other {# email lists}} with {BRAND_NAME} — that's ~{yearly} fewer emails a year. {link}"
+msgstr "Ik heb me zojuist met {BRAND_NAME} uitgeschreven van {senderCount, plural, one {# mailinglijst} other {# mailinglijsten}}: dat zijn ongeveer {yearly} minder e-mails per jaar. {link}"
 
 #: app/(app)/[emailAccountId]/bulk-unsubscribe/share.ts
-msgid "I just unsubscribed from {senderCount, plural, one {# email list} other {# email lists}} with Inbox Zero. {link}"
-msgstr "Ik heb me zojuist met Inbox Zero uitgeschreven van {senderCount, plural, one {# mailinglijst} other {# mailinglijsten}}. {link}"
+msgid "I just unsubscribed from {senderCount, plural, one {# email list} other {# email lists}} with {BRAND_NAME}. {link}"
+msgstr "Ik heb me zojuist met {BRAND_NAME} uitgeschreven van {senderCount, plural, one {# mailinglijst} other {# mailinglijsten}}. {link}"
 
 #: app/(app)/[emailAccountId]/onboarding/illustrations/SplitInboxIllustration.tsx
 msgid "I put together a first pass at the roadmap and would love your eyes on it"
@@ -8198,31 +8252,6 @@ msgstr "Inactief"
 msgid "Inbox"
 msgstr "Inbox"
 
-#. placeholder {0}: status.version
-#: app/(app)/DesktopUpdateToast.tsx
-msgid "Inbox Zero {0} is ready"
-msgstr "Inbox Zero {0} is klaar"
-
-#: app/(app)/ProviderRateLimitBanner.tsx
-msgid "Inbox Zero actions are temporarily paused until around <0>{retryAtLabel}</0>. This limit is enforced by {providerLabel}, and other apps connected to this mailbox can contribute to the same shared limit."
-msgstr "Inbox Zero-acties zijn tijdelijk gepauzeerd tot ongeveer <0>{retryAtLabel}</0>. Deze limiet wordt opgelegd door {providerLabel}, en andere apps die met deze mailbox zijn verbonden, tellen mee voor dezelfde gedeelde limiet."
-
-#: app/(app)/[emailAccountId]/meetings/MeetingRecorderOnboarding.tsx
-msgid "Inbox Zero joins your calls, takes the notes, and drafts the follow-up email."
-msgstr "Inbox Zero neemt deel aan je gesprekken, maakt de notities en stelt de opvolgmail op."
-
-#: app/(app)/[emailAccountId]/assistant/settings/SyncToExtensionSetting.tsx
-msgid "Inbox Zero Tabs extension not found. Install it first."
-msgstr "Inbox Zero Tabs-extensie niet gevonden. Installeer die eerst."
-
-#: app/(app)/[emailAccountId]/channels/Channels.tsx
-msgid "Inbox Zero where you work."
-msgstr "Inbox Zero waar jij werkt."
-
-#: app/(app)/[emailAccountId]/onboarding/StepMailApp.tsx
-msgid "Inbox Zero works in Gmail or Outlook, so you don't need to switch. If you want, use our email app on web, desktop, iPhone, and Android."
-msgstr "Inbox Zero werkt in Gmail of Outlook, dus je hoeft niet over te stappen. Als je wilt, gebruik je onze e-mailapp op web, desktop, iPhone en Android."
-
 #: app/(app)/[emailAccountId]/mail/ThreadRow.tsx
 msgid "Inbox:"
 msgstr "Inbox:"
@@ -8472,13 +8501,13 @@ msgstr "Taak niet gevonden"
 msgid "Join"
 msgstr "Deelnemen"
 
+#: components/ReferralDialog.tsx
+msgid "Join {BRAND_NAME} with my referral link"
+msgstr "Word lid van {BRAND_NAME} via mijn verwijzingslink"
+
 #: app/(app)/[emailAccountId]/integrations/page.tsx
 msgid "Join Early Access"
 msgstr "Doe mee aan early access"
-
-#: components/ReferralDialog.tsx
-msgid "Join Inbox Zero with my referral link"
-msgstr "Word lid van Inbox Zero via mijn verwijzingslink"
 
 #: app/(app)/organization/[organizationId]/Members.tsx
 msgid "Joined at: {joinedAt}"
@@ -9563,6 +9592,10 @@ msgstr "{0, plural, one {# als gelezen gemarkeerd} other {# als gelezen gemarkee
 #: components/assistant-chat/inline-email-card.tsx
 msgid "Marked {0, plural, one {# of {total} as read} other {# of {total} as read}}"
 msgstr "{0, plural, one {# van {total} als gelezen gemarkeerd} other {# van {total} als gelezen gemarkeerd}}"
+
+#: app/(app)/[emailAccountId]/today/use-waiting-actions.ts
+msgid "Marked as done"
+msgstr "Gemarkeerd als gedaan"
 
 #: app/(app)/[emailAccountId]/bulk-archive/BulkArchiveSettingsModal.tsx
 #: components/assistant-chat/inline-email-card.tsx
@@ -11276,8 +11309,8 @@ msgid "Open this conversation from <0>Discussions</0>."
 msgstr "Open dit gesprek via <0>Discussies</0>."
 
 #: app/(app)/early-access/page.tsx
-msgid "Open your inbox in the Inbox Zero mail client."
-msgstr "Open je inbox in de Inbox Zero-mailclient."
+msgid "Open your inbox in the {BRAND_NAME} mail client."
+msgstr "Open je inbox in de {BRAND_NAME}-mailclient."
 
 #: components/email-list/SentMessageOpenStatus.tsx
 msgid "Opened {firstOpened}"
@@ -12428,8 +12461,8 @@ msgid "Removes this tab. Your mail isn't changed."
 msgstr "Verwijdert dit tabblad. Je e-mail blijft ongewijzigd."
 
 #: app/(app)/[emailAccountId]/settings/DeleteSection.tsx
-msgid "Removes your Inbox Zero data. Your emails aren't affected."
-msgstr "Verwijdert je Inbox Zero-gegevens. Je e-mails blijven ongemoeid."
+msgid "Removes your {BRAND_NAME} data. Your emails aren't affected."
+msgstr "Verwijdert je {BRAND_NAME}-gegevens. Je e-mails blijven ongemoeid."
 
 #: components/assistant-chat/tools.tsx
 msgid "Removing labels"
@@ -12626,8 +12659,8 @@ msgid "Restore compose"
 msgstr "Opstellen herstellen"
 
 #: app/(app)/[emailAccountId]/settings/ResetLabelColorsSection.tsx
-msgid "Restore the default colors for Inbox Zero labels like To Reply and Newsletter"
-msgstr "Herstel de standaardkleuren voor Inbox Zero-labels zoals To Reply en Newsletter"
+msgid "Restore the default colors for {BRAND_NAME} labels like To Reply and Newsletter"
+msgstr "Herstel de standaardkleuren voor {BRAND_NAME}-labels zoals To Reply en Newsletter"
 
 #: app/(app)/[emailAccountId]/bulk-unsubscribe/common.tsx
 msgid "Resubscribe"
@@ -13402,8 +13435,8 @@ msgstr "De samenvattingse-mail verzenden"
 
 #: app/(app)/[emailAccountId]/channels/Channels.tsx
 #: app/(app)/[emailAccountId]/settings/ConnectedAppsSection.tsx
-msgid "Send this command in a direct message with the Inbox Zero bot on {providerName}. The code is one-time use and expires in 10 minutes."
-msgstr "Stuur dit commando in een direct bericht aan de Inbox Zero-bot op {providerName}. De code is eenmalig te gebruiken en verloopt na 10 minuten."
+msgid "Send this command in a direct message with the {BRAND_NAME} bot on {providerName}. The code is one-time use and expires in 10 minutes."
+msgstr "Stuur dit commando in een direct bericht aan de {BRAND_NAME}-bot op {providerName}. De code is eenmalig te gebruiken en verloopt na 10 minuten."
 
 #: app/(app)/[emailAccountId]/assistant/ActionSteps.tsx
 msgid "Send to"
@@ -13735,6 +13768,10 @@ msgstr "Installatie onvolledig"
 msgid "Share"
 msgstr "Delen"
 
+#: components/ReferralDialog.tsx
+msgid "Share {BRAND_NAME} with friends and get a free month for each friend who completes their trial"
+msgstr "Deel {BRAND_NAME} met vrienden en krijg een gratis maand voor elke vriend die de proefperiode afrondt"
+
 #: components/team-comments/ShareConversationDialog.tsx
 msgid "Share conversation"
 msgstr "Gesprek delen"
@@ -13742,10 +13779,6 @@ msgstr "Gesprek delen"
 #: components/app-navigation.ts
 msgid "Share emails and files with colleagues"
 msgstr "Deel e-mails en bestanden met collega's"
-
-#: components/ReferralDialog.tsx
-msgid "Share Inbox Zero with friends and get a free month for each friend who completes their trial"
-msgstr "Deel Inbox Zero met vrienden en krijg een gratis maand voor elke vriend die de proefperiode afrondt"
 
 #: app/(app)/[emailAccountId]/bulk-unsubscribe/UnsubscribeCelebrationDialog.tsx
 msgid "Share on LinkedIn"
@@ -13885,8 +13918,8 @@ msgstr "Het tabblad op het scherm tonen"
 
 #. placeholder {0}: previewSenders.length
 #: app/(app)/[emailAccountId]/onboarding/StepBulkUnsubscribe.tsx
-msgid "Showing your top {0}. We'll keep spotting more as you use Inbox Zero."
-msgstr "Je top {0} wordt getoond. We blijven er meer vinden naarmate je Inbox Zero gebruikt."
+msgid "Showing your top {0}. We'll keep spotting more as you use {BRAND_NAME}."
+msgstr "Je top {0} wordt getoond. We blijven er meer vinden naarmate je {BRAND_NAME} gebruikt."
 
 #: app/(app)/[emailAccountId]/drive/ConnectDrive.tsx
 msgid "Shows every file in the Storage page. Reads file details only, never contents."
@@ -14482,8 +14515,8 @@ msgid "Sync to browser extension"
 msgstr "Synchroniseren met browserextensie"
 
 #: app/(app)/[emailAccountId]/assistant/settings/SyncToExtensionSetting.tsx
-msgid "Sync your rules to the Inbox Zero Tabs browser extension. Each label rule becomes a tab in Gmail."
-msgstr "Synchroniseer je regels met de Inbox Zero Tabs-browserextensie. Elke labelregel wordt een tabblad in Gmail."
+msgid "Sync your rules to the {BRAND_NAME} Tabs browser extension. Each label rule becomes a tab in Gmail."
+msgstr "Synchroniseer je regels met de {BRAND_NAME} Tabs-browserextensie. Elke labelregel wordt een tabblad in Gmail."
 
 #. placeholder {0}: synced?.conversations ?? 0
 #: app/(app)/[emailAccountId]/settings/ConnectedAppsSection.tsx
@@ -14822,8 +14855,8 @@ msgid "The split has been deleted."
 msgstr "Het tabblad is verwijderd."
 
 #: app/(app)/[emailAccountId]/meetings/MeetingDetail.tsx
-msgid "The summary and transcript will be permanently deleted from Inbox Zero. Recap emails already sent and follow-up drafts in your mailbox will remain."
-msgstr "De samenvatting en het transcript worden permanent uit Inbox Zero verwijderd. Reeds verzonden recap-e-mails en opvolgconcepten in je mailbox blijven bestaan."
+msgid "The summary and transcript will be permanently deleted from{BRAND_NAME}. Recap emails already sent and follow-up drafts in your mailbox will remain."
+msgstr ""
 
 #: app/(app)/[emailAccountId]/meetings/MeetingDetail.tsx
 msgid "The summary is still being written."
@@ -14934,6 +14967,10 @@ msgstr "Er is een niet-ingevuld tijdelijk veld: {0}"
 msgid "These rules were AI generated, feel free to adjust them to your needs."
 msgstr "Deze regels zijn door AI gegenereerd; pas ze gerust aan je behoeften aan."
 
+#: app/(app)/[emailAccountId]/today/use-waiting-actions.ts
+msgid "They answered"
+msgstr "Er is geantwoord"
+
 #: components/ai-elements/reasoning.tsx
 #: components/assistant-chat/messages.tsx
 msgid "Thinking..."
@@ -15018,6 +15055,10 @@ msgstr "Deze e-mail heeft geen onderwerp."
 #: app/(app)/shared/[conversationId]/SharedConversationReader.tsx
 msgid "This email history is incomplete."
 msgstr "Deze e-mailgeschiedenis is onvolledig."
+
+#: app/(app)/[emailAccountId]/today/use-waiting-actions.ts
+msgid "This email is no longer waiting for a reply."
+msgstr "Deze e-mail wacht niet meer op antwoord."
 
 #: app/(app)/[emailAccountId]/compose/compose-error-messages.ts
 msgid "This email may have been sent. Check Sent before sending again."
@@ -15113,8 +15154,8 @@ msgid "This page isn't available"
 msgstr "Deze pagina is niet beschikbaar"
 
 #: app/(app)/[emailAccountId]/settings/DeleteSection.tsx
-msgid "This permanently deletes your Inbox Zero data and disconnects {connectedEmailList}. Your emails aren't affected."
-msgstr "Hiermee worden je Inbox Zero-gegevens definitief verwijderd en wordt de verbinding met {connectedEmailList} verbroken. Je e-mails blijven ongemoeid."
+msgid "This permanently deletes your {BRAND_NAME} data and disconnects {connectedEmailList}. Your emails aren't affected."
+msgstr "Hiermee worden je {BRAND_NAME}-gegevens definitief verwijderd en wordt de verbinding met {connectedEmailList} verbroken. Je e-mails blijven ongemoeid."
 
 #: app/(app)/[emailAccountId]/cold-email-blocker/TestRules.tsx
 msgid "This person has previously emailed you. This is not a cold email!"
@@ -15563,8 +15604,8 @@ msgid "Turn on the {0} split"
 msgstr "Tabblad {0} aanzetten"
 
 #: app/(app)/[emailAccountId]/assistant/settings/MultiRuleSetting.tsx
-msgid "Turning this off stops the AI from intentionally choosing multiple custom rules for one email. Inbox Zero can still apply more than one rule in a few special cases."
-msgstr "Als je dit uitzet, kiest de AI niet meer bewust meerdere aangepaste regels voor één e-mail. Inbox Zero kan in een paar speciale gevallen nog steeds meer dan één regel toepassen."
+msgid "Turning this off stops the AI from intentionally choosing multiple custom rules for one email. {BRAND_NAME} can still apply more than one rule in a few special cases."
+msgstr "Als je dit uitzet, kiest de AI niet meer bewust meerdere aangepaste regels voor één e-mail. {BRAND_NAME} kan in een paar speciale gevallen nog steeds meer dan één regel toepassen."
 
 #: utils/automation-jobs/defaults.ts
 msgid "Twice daily"
@@ -16024,8 +16065,8 @@ msgid "Use label"
 msgstr "Label gebruiken"
 
 #: components/ReferralDialog.tsx
-msgid "Use my referral link to get started with Inbox Zero!"
-msgstr "Gebruik mijn verwijzingslink om met Inbox Zero aan de slag te gaan!"
+msgid "Use my referral link to get started with {BRAND_NAME}!"
+msgstr "Gebruik mijn verwijzingslink om met {BRAND_NAME} aan de slag te gaan!"
 
 #: app/(app)/[emailAccountId]/assistant/RuleStep.tsx
 msgid "Use prompt"
@@ -16061,8 +16102,8 @@ msgid "Used to draft replies in your voice."
 msgstr "Gebruikt om antwoorden in jouw stijl op te stellen."
 
 #: app/(app)/[emailAccountId]/calendars/BookingLinksSection.tsx
-msgid "Using Inbox Zero booking link"
-msgstr "Inbox Zero-boekingslink wordt gebruikt"
+msgid "Using {BRAND_NAME} booking link"
+msgstr "{BRAND_NAME}-boekingslink wordt gebruikt"
 
 #: app/(app)/[emailAccountId]/settings/DigestSettingsForm.tsx
 msgid "Usually sent within 5 minutes."
@@ -16376,8 +16417,8 @@ msgid "We'll file attachments from your emails into your {driveName}.<0/>Just te
 msgstr "We archiveren bijlagen uit je e-mails in je {driveName}.<0/>Vertel ons gewoon waar en hoe."
 
 #: app/(app)/[emailAccountId]/onboarding/StepBulkUnsubscribe.tsx
-msgid "We'll keep spotting more as you use Inbox Zero."
-msgstr "We blijven er meer vinden naarmate je Inbox Zero gebruikt."
+msgid "We'll keep spotting more as you use {BRAND_NAME}."
+msgstr "We blijven er meer vinden naarmate je {BRAND_NAME} gebruikt."
 
 #: components/InviteMemberModal.tsx
 msgid "We'll send each teammate an email with a link to join your organization. The link expires in two weeks."
@@ -16776,8 +16817,8 @@ msgid "You cancelled the authorization. Connect again whenever you're ready."
 msgstr "Je hebt de autorisatie geannuleerd. Koppel opnieuw wanneer je er klaar voor bent."
 
 #: components/EndTrialButton.tsx
-msgid "You do not need to do this to keep using Inbox Zero. Your trial already includes every paid feature and runs free until {trialEndDate}, when the same charge happens automatically."
-msgstr "Je hoeft dit niet te doen om Inbox Zero te blijven gebruiken. Je proefperiode bevat al alle betaalde functies en loopt gratis tot {trialEndDate}, wanneer dezelfde afschrijving automatisch plaatsvindt."
+msgid "You do not need to do this to keep using {BRAND_NAME}. Your trial already includes every paid feature and runs free until {trialEndDate}, when the same charge happens automatically."
+msgstr "Je hoeft dit niet te doen om {BRAND_NAME} te blijven gebruiken. Je proefperiode bevat al alle betaalde functies en loopt gratis tot {trialEndDate}, wanneer dezelfde afschrijving automatisch plaatsvindt."
 
 #: app/(app)/[emailAccountId]/assistant/ProcessRules.tsx
 msgid "You don't have any AI rules set up. The test won't match anything. Please create AI rules first."
