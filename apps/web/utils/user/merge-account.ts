@@ -118,6 +118,28 @@ export async function mergeAccount({
         email,
       },
     }),
+    // When both users saved the same reply, requestKey is unique per user, so
+    // only one copy can stay: the surviving user's, unless only that one is
+    // deleted.
+    prisma.$executeRaw`
+      DELETE FROM "SavedOutput" AS target
+      USING "SavedOutput" AS source
+      WHERE target."userId" = ${targetUserId}
+        AND source."userId" = ${sourceUserId}
+        AND target."requestKey" = source."requestKey"
+        AND target."deletedAt" IS NOT NULL
+        AND source."deletedAt" IS NULL`,
+    prisma.$executeRaw`
+      DELETE FROM "SavedOutput" AS source
+      USING "SavedOutput" AS target
+      WHERE source."userId" = ${sourceUserId}
+        AND target."userId" = ${targetUserId}
+        AND source."requestKey" = target."requestKey"`,
+    // Move saved outputs to the surviving user before the old one is deleted.
+    prisma.savedOutput.updateMany({
+      where: { userId: sourceUserId },
+      data: { userId: targetUserId },
+    }),
     prisma.user.delete({
       where: {
         id: sourceUserId,

@@ -1,7 +1,7 @@
 import prisma from "@/utils/prisma";
 import { EngineHttpError, search } from "@/utils/engine/client";
 import { requireEngineConfig } from "@/utils/engine/config";
-import { LIVE_SOURCES_SQL } from "@/utils/engine/identity";
+import { liveSourcesSql } from "@/utils/engine/identity";
 import { runLane } from "@/utils/engine/outbox";
 import type { SearchRequest, SearchResult } from "@/utils/engine/types";
 
@@ -34,7 +34,7 @@ export async function searchEngine(
     SELECT c.id, c.source FROM "EngineConnection" c
     WHERE c."personId" = ${person.id} AND c."retiredAt" IS NULL
       AND EXISTS (
-        SELECT 1 FROM (${LIVE_SOURCES_SQL}) l
+        SELECT 1 FROM (${liveSourcesSql()}) l
         WHERE l.source = c.source AND l.row_id = c."sourceRowId"
           AND l.account_hash = c."accountHash" AND l.user_id = ${userId})`;
   const connectionIds = new Set(existing.map((c) => c.id));

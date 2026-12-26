@@ -159,6 +159,11 @@ msgstr "{0, plural, other {# 件はアーカイブして安全です}}"
 msgid "{0, plural, one {# sender} other {# senders}}"
 msgstr "{0, plural, other {# 件の送信者}}"
 
+#. placeholder {0}: output.sourceCount
+#: app/(app)/[emailAccountId]/outputs/OutputsList.tsx
+msgid "{0, plural, one {# source} other {# sources}}"
+msgstr "{0, plural, other {# 件の情報源}}"
+
 #. placeholder {0}: groupedByConfidence.low.length
 #: app/(app)/[emailAccountId]/quick-bulk-archive/BulkArchiveTab.tsx
 msgid "{0, plural, one {# to review} other {# to review}}"
@@ -1860,6 +1865,14 @@ msgstr "AND"
 msgid "Annually"
 msgstr "年払い"
 
+#: components/app-navigation.ts
+msgid "Answers from the assistant that you saved"
+msgstr "保存したアシスタントの回答"
+
+#: app/(app)/[emailAccountId]/outputs/page.tsx
+msgid "Answers you saved. Each one keeps its sources."
+msgstr "保存した回答です。それぞれに情報源が残ります。"
+
 #: app/(app)/[emailAccountId]/mail/NewSplitDialog.tsx
 msgid "any"
 msgstr "いずれか"
@@ -2396,6 +2409,7 @@ msgstr "平均応答時間"
 #: app/(app)/[emailAccountId]/mail/chats/ChatInbox.tsx
 #: app/(app)/[emailAccountId]/mail/MailSetupPanel.tsx
 #: app/(app)/[emailAccountId]/mail/NewSplitDialog.tsx
+#: app/(app)/[emailAccountId]/outputs/[outputId]/OutputDetail.tsx
 #: app/(app)/[emailAccountId]/storage/FileDetail.tsx
 #: components/SideNav.tsx
 msgid "Back"
@@ -3997,10 +4011,12 @@ msgid "Copied"
 msgstr "コピーしました"
 
 #: app/(app)/[emailAccountId]/mail/MessageSourceDialog.tsx
+#: app/(app)/[emailAccountId]/outputs/[outputId]/OutputDetail.tsx
 msgid "Copied to clipboard"
 msgstr "クリップボードにコピーしました"
 
 #: app/(app)/[emailAccountId]/mail/MessageSourceDialog.tsx
+#: app/(app)/[emailAccountId]/outputs/[outputId]/OutputDetail.tsx
 #: components/assistant-chat/tools.tsx
 msgid "Copy"
 msgstr "コピー"
@@ -4256,6 +4272,10 @@ msgstr "この検索を完了できませんでした。"
 msgid "Couldn't confirm delivery"
 msgstr "配信を確認できませんでした"
 
+#: app/(app)/[emailAccountId]/outputs/[outputId]/OutputDetail.tsx
+msgid "Couldn't copy to clipboard"
+msgstr "クリップボードにコピーできませんでした"
+
 #: app/(app)/[emailAccountId]/mail/use-unsubscribe-sender.ts
 msgid "Couldn't disable auto archive for {senderName}"
 msgstr "{senderName} の自動アーカイブを無効にできませんでした"
@@ -4369,6 +4389,7 @@ msgid "Couldn't research this sender right now."
 msgstr "現在、この送信者を調査できません。"
 
 #: app/(app)/[emailAccountId]/mail/use-thread-actions.ts
+#: app/(app)/[emailAccountId]/outputs/[outputId]/OutputDetail.tsx
 msgid "Couldn't restore"
 msgstr "復元できませんでした"
 
@@ -4377,6 +4398,10 @@ msgstr "復元できませんでした"
 #: app/(app)/[emailAccountId]/mail/MailSplitTabs.tsx
 msgid "Couldn't save that"
 msgstr "保存できませんでした"
+
+#: components/assistant-chat/save-reply-button.tsx
+msgid "Couldn't save this answer"
+msgstr "この回答を保存できませんでした"
 
 #: app/(app)/[emailAccountId]/mail/use-end-snooze.ts
 msgid "Couldn't snooze it again"
@@ -4456,12 +4481,20 @@ msgid "Create Category"
 msgstr "カテゴリを作成"
 
 #: utils/mcp/permission-label.ts
-msgid "Create drafts, organize mail and files, and manage rules"
-msgstr "下書きの作成、メールとファイルの整理、ルールの管理"
+#~ msgid "Create drafts, organize mail and files, and manage rules"
+#~ msgstr "下書きの作成、メールとファイルの整理、ルールの管理"
 
 #: utils/mcp/permission-label.ts
-msgid "Create drafts, organize mail, and manage rules"
-msgstr "下書きの作成、メールの整理、ルールの管理"
+#~ msgid "Create drafts, organize mail, and manage rules"
+#~ msgstr "下書きの作成、メールの整理、ルールの管理"
+
+#: utils/mcp/permission-label.ts
+msgid "Create drafts, save answers, organize mail and files, and manage rules"
+msgstr "下書きの作成、回答の保存、メールとファイルの整理、ルールの管理ができます"
+
+#: utils/mcp/permission-label.ts
+msgid "Create drafts, save answers, organize mail, and manage rules"
+msgstr "下書きの作成、回答の保存、メールの整理、ルールの管理ができます"
 
 #: app/(app)/[emailAccountId]/drive/AllowedFolders.tsx
 msgid "Create folder"
@@ -4683,6 +4716,7 @@ msgstr "定義"
 #: app/(app)/[emailAccountId]/mail/ThreadActionsMenu.tsx
 #: app/(app)/[emailAccountId]/mail/ThreadRowActions.tsx
 #: app/(app)/[emailAccountId]/meetings/MeetingDetail.tsx
+#: app/(app)/[emailAccountId]/outputs/[outputId]/OutputDetail.tsx
 #: app/(app)/[emailAccountId]/settings/DeleteSection.tsx
 #: app/(app)/accounts/page.tsx
 #: app/(app)/organization/[organizationId]/rules/OrgRules.tsx
@@ -6964,7 +6998,11 @@ msgstr "差出人"
 msgid "from {0}"
 msgstr "{0}から"
 
+#. placeholder {0}: data.appName
 #. placeholder {0}: file.sourceSenderName
+#. placeholder {0}: output.appName
+#: app/(app)/[emailAccountId]/outputs/[outputId]/OutputDetail.tsx
+#: app/(app)/[emailAccountId]/outputs/OutputsList.tsx
 #: app/(app)/[emailAccountId]/storage/FileRow.tsx
 msgid "From {0}"
 msgstr "{0} から"
@@ -6990,6 +7028,11 @@ msgstr "Raven Drive から"
 #: app/(app)/[emailAccountId]/storage/FilesScreen.tsx
 msgid "From sender"
 msgstr "送信者で絞り込み"
+
+#: app/(app)/[emailAccountId]/outputs/[outputId]/OutputDetail.tsx
+#: app/(app)/[emailAccountId]/outputs/OutputsList.tsx
+msgid "From the assistant"
+msgstr "アシスタントより"
 
 #: app/(app)/[emailAccountId]/compose/ComposeAttachButton.tsx
 msgid "From this device"
@@ -9957,6 +10000,10 @@ msgstr "学習済みパターンはまだ見つかっていません。"
 msgid "No learned patterns yet"
 msgstr "まだ学習済みパターンがありません"
 
+#: app/(app)/[emailAccountId]/outputs/[outputId]/OutputDetail.tsx
+msgid "No longer available"
+msgstr "利用できません"
+
 #: app/(app)/[emailAccountId]/search/SearchScreen.tsx
 msgid "No mailbox matches “{value}”."
 msgstr "「{value}」に一致するメールボックスはありません。"
@@ -10303,6 +10350,10 @@ msgstr "まだ何もありません。これらの分割には、このアカウ
 msgid "Nothing left to review"
 msgstr "確認するものはもうありません"
 
+#: app/(app)/[emailAccountId]/outputs/OutputsList.tsx
+msgid "Nothing saved yet. Ask the assistant something and press Save."
+msgstr "まだ何も保存されていません。アシスタントに質問して、保存を押してください。"
+
 #: app/(app)/[emailAccountId]/mail/ScheduledMailboxesList.tsx
 msgid "Nothing scheduled."
 msgstr ""
@@ -10508,6 +10559,7 @@ msgstr "自分でオンにしたものだけ"
 #: app/(app)/[emailAccountId]/setup/SetupContent.tsx
 #: app/(app)/[emailAccountId]/storage/FileDetail.tsx
 #: app/(app)/settings/SettingsContent.tsx
+#: components/assistant-chat/save-reply-button.tsx
 msgid "Open"
 msgstr "開く"
 
@@ -10684,6 +10736,11 @@ msgstr "AIは、これまでやり取りしたことのない送信者からの�
 msgid "Our email app with the AI assistant built in."
 msgstr "AIアシスタントが組み込まれた、私たちのメールアプリ。"
 
+#: app/(app)/[emailAccountId]/outputs/[outputId]/OutputDetail.tsx
+msgid "Output deleted"
+msgstr "Outputを削除しました"
+
+#: app/(app)/[emailAccountId]/outputs/page.tsx
 #: components/app-navigation.ts
 msgid "Outputs"
 msgstr "Outputs"
@@ -10907,6 +10964,7 @@ msgid "Please select at least one folder and describe how you organize files."
 msgstr "フォルダを1つ以上選択し、ファイルの整理方法を説明してください。"
 
 #: app/(app)/[emailAccountId]/bulk-unsubscribe/UnsubscribeCelebrationDialog.tsx
+#: app/(app)/[emailAccountId]/outputs/[outputId]/OutputDetail.tsx
 #: components/ReferralDialog.tsx
 msgid "Please try again"
 msgstr "もう一度お試しください"
@@ -12097,6 +12155,7 @@ msgstr "土曜日"
 #: app/(app)/[emailAccountId]/smart-categories/setup/SetUpCategories.tsx
 #: app/(app)/settings/MailboxAppearanceSetting.tsx
 #: components/assistant-chat/RenameChatDialog.tsx
+#: components/assistant-chat/save-reply-button.tsx
 #: components/BulkArchiveCards.tsx
 msgid "Save"
 msgstr "保存"
@@ -12143,6 +12202,7 @@ msgstr "スニペットを保存"
 msgid "Save up to 20%"
 msgstr "最大 20% お得"
 
+#: components/assistant-chat/save-reply-button.tsx
 #: components/assistant-chat/tools.tsx
 msgid "Saved"
 msgstr "保存済み"
@@ -13042,6 +13102,7 @@ msgid "Show matched emails in your digest summary."
 msgstr "一致したメールをダイジェストの要約に表示します。"
 
 #: app/(app)/[emailAccountId]/bulk-unsubscribe/BulkUnsubscribeSection.tsx
+#: app/(app)/[emailAccountId]/outputs/OutputsList.tsx
 msgid "Show more"
 msgstr "もっと見る"
 
@@ -13320,6 +13381,10 @@ msgstr "Sort email in plain words"
 #: app/(app)/[emailAccountId]/bulk-archive/AutoCategorizationSetup.tsx
 msgid "Sorted automatically"
 msgstr "自動で振り分け済み"
+
+#: app/(app)/[emailAccountId]/outputs/[outputId]/OutputDetail.tsx
+msgid "Sources"
+msgstr "情報源"
 
 #: app/(app)/[emailAccountId]/mail/FolderPicker.tsx
 #: app/(app)/[emailAccountId]/mail/mail-nav.ts
@@ -14849,6 +14914,10 @@ msgstr "送信者の配信停止中"
 #: app/(app)/[emailAccountId]/mail/ThreadRow.tsx
 msgid "Until {snoozedUntilLabel}"
 msgstr ""
+
+#: app/(app)/[emailAccountId]/outputs/[outputId]/OutputDetail.tsx
+msgid "Untitled"
+msgstr "無題"
 
 #: app/(app)/[emailAccountId]/meetings/UpcomingMeetingsToggleList.tsx
 msgid "Up next"

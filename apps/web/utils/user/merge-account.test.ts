@@ -259,6 +259,7 @@ describe("mergeAccount", () => {
 
       prisma.account.update.mockResolvedValue({} as any);
       prisma.emailAccount.update.mockResolvedValue({} as any);
+      prisma.savedOutput.updateMany.mockResolvedValue({ count: 0 } as any);
       prisma.user.delete.mockResolvedValue({} as any);
       prisma.$transaction.mockImplementation((ops) => Promise.resolve(ops));
 
@@ -274,6 +275,10 @@ describe("mergeAccount", () => {
       });
 
       expect(result).toBe("full_merge");
+      expect(prisma.savedOutput.updateMany).toHaveBeenCalledWith({
+        where: { userId: sourceUserId },
+        data: { userId: targetUserId },
+      });
       expect(getPremiumTransferOperations).toHaveBeenCalledWith({
         sourceUserId,
         targetUserId,
