@@ -96,7 +96,10 @@ describe("Messages", () => {
   it("shows no Save button while a reply streams", () => {
     renderMessages(
       [{ type: "text", text: "Still going", state: "streaming" }],
-      { status: "streaming", persistedMessageIds: new Set(["user-1"]) },
+      {
+        status: "streaming",
+        persistedMessageIds: new Set(["user-1", "reply-1"]),
+      },
     );
 
     expect(screen.queryByTestId("save-reply-button")).toBeNull();

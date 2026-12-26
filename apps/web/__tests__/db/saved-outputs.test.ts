@@ -7,10 +7,10 @@ import {
 } from "@/utils/outputs/delete-output";
 import { getSavedOutput } from "@/utils/outputs/get-output";
 import { listSavedOutputs } from "@/utils/outputs/list-outputs";
-import { resolveOutputSources } from "@/utils/outputs/resolve-sources";
 import { enforceSavedOutputRetention } from "@/utils/outputs/retention";
 import { saveOutput } from "@/utils/outputs/save-output";
 import { saveOutputFromChatMessage } from "@/utils/outputs/save-output-from-chat";
+import { saveOutputFromMcp } from "@/utils/outputs/save-output-from-mcp";
 import { mergeAccount } from "@/utils/user/merge-account";
 
 const logger = createScopedLogger("test");
@@ -95,22 +95,100 @@ describe.skipIf(!process.env.RUN_DB_TESTS)(
       expect(await prisma.savedOutput.count()).toBe(0);
     });
 
-    it("a source of another person saves nothing", async () => {
-      const otherEmailAccountId = await createEmailAccount(OTHER_USER, "other");
-      const otherFile = await createStorageFile(
-        otherEmailAccountId,
-        "secret.pdf",
+    it("a chat message of the second mailbox of the same person cannot be saved from the first", async () => {
+      const firstId = await createEmailAccount(USER, "first");
+      const secondId = await createEmailAccount(USER, "second");
+      const chat = await prisma.chat.create({
+        data: { emailAccountId: secondId },
+      });
+      const message = await prisma.chatMessage.create({
+        data: {
+          chatId: chat.id,
+          role: "assistant",
+          parts: [{ type: "text", text: "Here is the answer." }],
+        },
+      });
+      const save = (emailAccountId: string) =>
+        saveOutputFromChatMessage({
+          userId: USER,
+          emailAccountId,
+          messageId: message.id,
+        });
+
+      await expect(save(firstId)).rejects.toThrow("This reply can't be found.");
+      expect(await prisma.savedOutput.count({ where: { userId: USER } })).toBe(
+        0,
       );
 
-      await expect(
-        resolveOutputSources({
-          userId: USER,
-          sources: [{ kind: "file", fileId: otherFile.id }],
-          logger,
-        }),
-      ).rejects.toThrow("source 1 (file)");
+      await save(secondId);
+      expect(await prisma.savedOutput.count({ where: { userId: USER } })).toBe(
+        1,
+      );
+    });
 
-      expect(await prisma.savedOutput.count()).toBe(0);
+    it("a source of another person saves nothing", async () => {
+      const ownFile = await createStorageFile(
+        await createEmailAccount(USER, "own"),
+        "mine.pdf",
+      );
+      const otherFile = await createStorageFile(
+        await createEmailAccount(OTHER_USER, "other"),
+        "secret.pdf",
+      );
+      const save = (...fileIds: string[]) =>
+        saveOutputFromMcp({
+          userId: USER,
+          clientId: undefined,
+          title: "T",
+          text: "X",
+          sources: fileIds.map((fileId) => ({ kind: "file", fileId })),
+          logger,
+        });
+
+      await expect(save(ownFile.id, otherFile.id)).rejects.toThrow(
+        "source 2 (file)",
+      );
+      expect(await prisma.savedOutput.count({ where: { userId: USER } })).toBe(
+        0,
+      );
+
+      await save(ownFile.id);
+      expect(await prisma.savedOutput.count({ where: { userId: USER } })).toBe(
+        1,
+      );
+    });
+
+    it("saved twice at once with sources: each source once", async () => {
+      const emailAccountId = await createEmailAccount(USER, "sources");
+      const save = () =>
+        saveOutput({
+          userId: USER,
+          requestKey: "same-request",
+          title: "T",
+          text: "X",
+          appName: null,
+          madeAt: new Date("2026-01-01T00:00:00.000Z"),
+          sources: [
+            emailSource(emailAccountId, "t1"),
+            emailSource(emailAccountId, "t2"),
+          ],
+        });
+
+      // First with no output yet, then with one that is there already.
+      for (let round = 0; round < 10; round++) {
+        await Promise.all([save(), save()]);
+        const rows = await prisma.savedOutput.findMany({
+          where: { userId: USER },
+          select: {
+            sources: { orderBy: { order: "asc" }, select: { threadId: true } },
+          },
+        });
+        expect(rows).toEqual([
+          { sources: [{ threadId: "t1" }, { threadId: "t2" }] },
+        ]);
+        if (round < 5)
+          await prisma.savedOutput.deleteMany({ where: { userId: USER } });
+      }
     });
 
     it("the same answer saved twice, also at the same moment, is one output", async () => {
