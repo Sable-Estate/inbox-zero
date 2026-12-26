@@ -141,7 +141,7 @@ async function advance(row: ProjectItem, clock: RunClock, deps: WorkerDeps) {
       case "waiting":
         return await stepShare(row, claim, clock, deps);
       case "shared":
-        return await stepStore(row, claim, clock, deps);
+        return await stepStore(row, clock, deps);
       case "stored":
         return await stepCheck(row, claim, clock);
     }
@@ -191,12 +191,7 @@ async function stepShare(
 }
 
 // c: read the content as the adder and store it under the share id.
-async function stepStore(
-  row: ProjectItem,
-  claim: Claim,
-  clock: RunClock,
-  deps: WorkerDeps,
-) {
+async function stepStore(row: ProjectItem, clock: RunClock, deps: WorkerDeps) {
   const shareId = row.shareId as string;
   let content: Content;
   try {

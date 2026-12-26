@@ -108,6 +108,7 @@ import {
 } from "@/utils/projects/actions";
 import { listProjectsFor, openCopy, readProject } from "@/utils/projects/read";
 import { runProjectWorker } from "@/utils/projects/worker";
+import { listProjectOutputs } from "@/utils/projects/outputs";
 import { runEngineSync } from "@/utils/engine/run";
 import { mergeAccount } from "@/utils/user/merge-account";
 import { createScopedLogger } from "@/utils/logger";
@@ -551,6 +552,45 @@ describe.skipIf(!process.env.RUN_DB_TESTS)("Project pages", () => {
     expect((await readProject("pj-dana", id)).items).toHaveLength(1);
     expect((await readProject("pj-dana", other)).ownerId).toBe(dana!.personId);
     expect(engine.projects.leftPeople.has(ben!.personId)).toBe(true);
+  });
+
+  it("outputs: only the reader's own, with a source among the items they added", async () => {
+    await indexMail("pj-ana", ["m1", "m2"]);
+    const { id } = await createProject("pj-ana", {
+      name: "Harbor",
+      kind: "project",
+    });
+    await addPerson("pj-ana", id, "pj-ben");
+    await addThread("pj-ana", id, "m1");
+    await finish();
+    const output = (userId: string, messageId: string, key: string) =>
+      prisma.savedOutput.create({
+        data: {
+          userId,
+          title: key,
+          text: "made-up text",
+          requestKey: key,
+          madeAt: new Date(),
+          sources: {
+            create: {
+              order: 0,
+              kind: "EMAIL",
+              messageId,
+              emailAccountId: userId,
+            },
+          },
+        },
+      });
+    await output("pj-ana", "m1", "mine-in");
+    await output("pj-ana", "m2", "mine-out");
+    await output("pj-ben", "m1", "bens");
+    expect(
+      (await listProjectOutputs("pj-ana", id)).map((o) => o.title),
+    ).toEqual(["mine-in"]);
+    expect(await listProjectOutputs("pj-ben", id)).toEqual([]);
+    await prisma.savedOutput.deleteMany({
+      where: { userId: { startsWith: "pj-" } },
+    });
   });
 
   it("no title, name or address in logs", async () => {
