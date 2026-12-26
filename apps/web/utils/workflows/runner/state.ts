@@ -1,0 +1,275 @@
+import { z } from "zod";
+import { scheduleEmailBody } from "@/utils/actions/scheduled-email.validation";
+
+const itemRef = z.object({
+  connectionId: z.string(),
+  itemId: z.string(),
+  kind: z.string(),
+  source: z.string(),
+  threadId: z.string().optional(),
+});
+export type ItemRef = z.infer<typeof itemRef>;
+
+const stepSchema = z.object({
+  id: z.string(),
+  do: z.string(),
+  instruction: z.string(),
+  source: z.string().optional(),
+  connection_id: z.string().optional(),
+  subject_id: z.string().optional(),
+  to: z.array(z.string()).optional(),
+});
+
+const reportSchema = z.object({
+  id: z.string(),
+  status: z.enum(["done", "skipped", "failed"]),
+  code: z.string().optional(),
+  item_ids: z.array(z.string()).optional(),
+  output_ids: z.array(z.string()).optional(),
+  delivered: z.boolean().default(false),
+});
+export type StoredReport = z.infer<typeof reportSchema>;
+
+// The letter exactly as it will leave: a repeat sends this, never a new text.
+const letterSchema = z.object({
+  kind: z.enum(["send", "reply", "forward"]),
+  emailAccountId: z.string(),
+  provider: z.string(),
+  threadId: z.string().nullable(),
+  messageIds: z.array(z.string()),
+  recipients: z.array(z.string()),
+  email: scheduleEmailBody.shape.email,
+  // A draft made only to carry a forward; deleted if the forward is not sent.
+  forwardDraftId: z.string().optional(),
+  conversationKey: z.string().nullable(),
+});
+export type SavedLetter = z.infer<typeof letterSchema>;
+
+const context = z.object({
+  steps: z.array(stepSchema),
+  outgoingHash: z.string().nullable(),
+  trigger: itemRef.nullable(),
+  items: z.array(itemRef),
+  // Texts between steps; erased when the run finishes.
+  texts: z.record(z.string(), z.string()),
+  draft: z
+    .object({
+      subject: z.string(),
+      text: z.string(),
+      draftId: z.string().optional(),
+    })
+    .nullable(),
+  cursor: z.number().int().min(0),
+  reports: z.array(reportSchema),
+  started: z.array(z.string()),
+  modelCalls: z.number().int().min(0),
+  noticeIssued: z.boolean().default(false),
+});
+export type RunContext = z.infer<typeof context>;
+
+const sendProgress = z.object({
+  stepId: z.string(),
+  id: z.string(),
+  letter: letterSchema,
+  stage: z.enum(["saved", "claimed", "held"]),
+  waitUntil: z.string().nullable(),
+});
+export type SendProgress = z.infer<typeof sendProgress>;
+
+export const runStateSchema = z.discriminatedUnion("phase", [
+  z.object({ phase: z.literal("starting") }),
+  z.object({ phase: z.literal("running"), ctx: context }),
+  z.object({
+    phase: z.literal("sending"),
+    ctx: context,
+    send: sendProgress,
+  }),
+  // Every step is accounted for; the last reports are still to be taken.
+  z.object({
+    phase: z.literal("ending"),
+    ctx: context,
+    notice: z.string().nullable(),
+  }),
+  z.object({ phase: z.literal("done") }),
+]);
+export type RunState = z.infer<typeof runStateSchema>;
+
+export type StepOutcome = {
+  report: Omit<StoredReport, "id" | "delivered"> | null;
+  patch?: Partial<Pick<RunContext, "items" | "texts" | "draft">>;
+  addTexts?: Record<string, string>;
+  modelCalls?: number;
+};
+
+export type RunEvent =
+  | {
+      type: "started";
+      ctx: Omit<
+        RunContext,
+        | "cursor"
+        | "reports"
+        | "started"
+        | "modelCalls"
+        | "texts"
+        | "draft"
+        | "items"
+        | "noticeIssued"
+      > & { items?: ItemRef[] };
+    }
+  | { type: "step_started"; stepId: string }
+  | { type: "step_done"; outcome: StepOutcome }
+  | { type: "send_saved"; send: Omit<SendProgress, "stage" | "waitUntil"> }
+  | {
+      type: "send_stage";
+      stage: SendProgress["stage"];
+      waitUntil: string | null;
+    }
+  | {
+      type: "send_settled";
+      report: Omit<StoredReport, "id" | "delivered"> | null;
+      ends: boolean;
+      notice: string | null;
+    }
+  | { type: "end"; code: string | null; notice: string | null }
+  | { type: "reports_delivered" };
+
+// The only place a run changes state. A move that does not fit throws.
+export function transition(state: RunState, event: RunEvent): RunState {
+  switch (event.type) {
+    case "started": {
+      if (state.phase !== "starting") break;
+      return {
+        phase: "running",
+        ctx: {
+          ...event.ctx,
+          items:
+            event.ctx.items ?? (event.ctx.trigger ? [event.ctx.trigger] : []),
+          texts: {},
+          draft: null,
+          cursor: 0,
+          reports: [],
+          started: [],
+          modelCalls: 0,
+          noticeIssued: false,
+        },
+      };
+    }
+    case "step_started": {
+      if (state.phase !== "running") break;
+      return {
+        ...state,
+        ctx: { ...state.ctx, started: [...state.ctx.started, event.stepId] },
+      };
+    }
+    case "step_done": {
+      if (state.phase !== "running") break;
+      const step = state.ctx.steps[state.ctx.cursor];
+      if (!step) break;
+      const { outcome } = event;
+      const ctx: RunContext = {
+        ...state.ctx,
+        ...outcome.patch,
+        texts: { ...state.ctx.texts, ...outcome.addTexts },
+        cursor: state.ctx.cursor + 1,
+        modelCalls: state.ctx.modelCalls + (outcome.modelCalls ?? 0),
+        reports: outcome.report
+          ? [
+              ...state.ctx.reports,
+              { id: step.id, ...outcome.report, delivered: false },
+            ]
+          : state.ctx.reports,
+      };
+      return ctx.cursor >= ctx.steps.length
+        ? { phase: "ending", ctx, notice: null }
+        : { phase: "running", ctx };
+    }
+    case "send_saved": {
+      if (state.phase !== "running") break;
+      return {
+        phase: "sending",
+        ctx: state.ctx,
+        send: { ...event.send, stage: "saved", waitUntil: null },
+      };
+    }
+    case "send_stage": {
+      if (state.phase !== "sending") break;
+      return {
+        ...state,
+        send: { ...state.send, stage: event.stage, waitUntil: event.waitUntil },
+      };
+    }
+    case "send_settled": {
+      if (state.phase !== "sending") break;
+      const ctx: RunContext = {
+        ...state.ctx,
+        cursor: state.ctx.cursor + 1,
+        reports: event.report
+          ? [
+              ...state.ctx.reports,
+              {
+                id: state.send.stepId,
+                ...event.report,
+                delivered: false,
+              },
+            ]
+          : state.ctx.reports,
+        draft: null,
+      };
+      if (event.ends || ctx.cursor >= ctx.steps.length) {
+        return {
+          phase: "ending",
+          ctx: skipRest(ctx, event.ends),
+          notice: event.notice,
+        };
+      }
+      return { phase: "running", ctx };
+    }
+    case "end": {
+      if (state.phase !== "running") break;
+      const ctx = event.code
+        ? {
+            ...state.ctx,
+            reports: [
+              ...state.ctx.reports,
+              {
+                id: state.ctx.steps[state.ctx.cursor]?.id ?? "",
+                status: "skipped" as const,
+                code: event.code,
+                delivered: false,
+              },
+            ].filter((r) => r.id),
+            cursor: state.ctx.cursor + 1,
+          }
+        : state.ctx;
+      return {
+        phase: "ending",
+        ctx: skipRest(ctx, true),
+        notice: event.notice,
+      };
+    }
+    case "reports_delivered": {
+      if (state.phase !== "ending") break;
+      return { phase: "done" };
+    }
+  }
+  throw new Error(`state ${state.phase} cannot take ${event.type}`);
+}
+
+// Every step that was not reached is reported skipped.
+function skipRest(ctx: RunContext, ends: boolean): RunContext {
+  if (!ends) return ctx;
+  const reported = new Set(ctx.reports.map((r) => r.id));
+  const rest = ctx.steps
+    .filter((s) => !reported.has(s.id))
+    .map((s) => ({
+      id: s.id,
+      status: "skipped" as const,
+      code: "not_reached",
+      delivered: false,
+    }));
+  return {
+    ...ctx,
+    cursor: ctx.steps.length,
+    reports: [...ctx.reports, ...rest],
+  };
+}
