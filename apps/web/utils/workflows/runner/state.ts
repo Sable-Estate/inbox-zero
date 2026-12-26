@@ -15,7 +15,23 @@ export type ItemRef = z.infer<typeof itemRef>;
 
 const stepSchema = z.object({
   id: z.string(),
-  do: z.string(),
+  do: z.enum([
+    "find",
+    "ask",
+    "draft",
+    "save_output",
+    "tag",
+    "move",
+    "archive",
+    "delete",
+    "create_event",
+    "notify_me",
+    "send",
+    "reply",
+    "forward",
+    "post",
+    "invite",
+  ]),
   instruction: z.string(),
   source: z.string().optional(),
   connection_id: z.string().optional(),
@@ -82,7 +98,11 @@ const sendProgress = z.object({
 export type SendProgress = z.infer<typeof sendProgress>;
 
 export const runStateSchema = z.discriminatedUnion("phase", [
-  z.object({ phase: z.literal("starting") }),
+  z.object({
+    phase: z.literal("starting"),
+    // Set when the run is to be started and skipped at once.
+    skip: z.string().nullable().default(null),
+  }),
   z.object({ phase: z.literal("running"), ctx: context }),
   z.object({
     phase: z.literal("sending"),
@@ -116,17 +136,9 @@ export type StepOutcome = {
 export type RunEvent =
   | {
       type: "started";
-      ctx: Omit<
-        RunContext,
-        | "cursor"
-        | "reports"
-        | "started"
-        | "modelCalls"
-        | "texts"
-        | "draft"
-        | "items"
-        | "noticeIssued"
-      > & { items?: ItemRef[] };
+      ctx: Pick<RunContext, "steps" | "outgoingHash" | "trigger"> & {
+        items?: ItemRef[];
+      };
     }
   | { type: "step_started"; stepId: string }
   | { type: "step_done"; outcome: StepOutcome }

@@ -29,6 +29,7 @@ import {
   sameRecipients,
 } from "@/utils/workflows/runner/mail";
 import type { Mailbox, PersonContext } from "@/utils/workflows/runner/person";
+import { runnerHooks } from "@/utils/workflows/runner/hooks";
 import { sendIdFor } from "@/utils/workflows/runner/send-id";
 import type {
   RunContext,
@@ -259,7 +260,6 @@ export async function continueSend({
   now: Date;
 }): Promise<SendSignal> {
   const { letter, id } = send;
-  const subject = env.person.subject;
   const log = env.logger;
 
   // A mailbox that is gone takes its letters with it.
@@ -293,6 +293,7 @@ export async function continueSend({
     }
     const row = await findScheduledEmail(letter.emailAccountId, id);
     if (row) await releaseHeldEmail(row, log, now);
+    await runnerHooks.after("release");
     return fromLetter(letter, id, env, now);
   }
 
@@ -309,6 +310,7 @@ export async function continueSend({
   if (answer === "silent")
     return { kind: "wait", until: new Date(now.getTime() + 60_000) };
 
+  await runnerHooks.after("claim");
   if (answer.may_send) {
     const held = await holdAiSend({
       emailAccountId: letter.emailAccountId,
@@ -319,6 +321,7 @@ export async function continueSend({
       email: letter.email,
       logger: log,
     });
+    await runnerHooks.after("hold");
     const sendsAt = held.sendsAt ? new Date(held.sendsAt) : now;
     return {
       kind: "stage",
@@ -403,11 +406,13 @@ export async function stopSend({
   send,
   env,
   code,
+  status = "skipped",
   now,
 }: {
   send: SendProgress;
   env: SendEnv;
   code: string;
+  status?: "skipped" | "failed";
   now: Date;
 }): Promise<SendSignal> {
   return cancelThenSettle(
@@ -418,6 +423,7 @@ export async function stopSend({
     false,
     undefined,
     now,
+    status,
   );
 }
 
@@ -429,13 +435,14 @@ async function cancelThenSettle(
   deleted: boolean,
   notice?: { kind: NoticeKind; key: string },
   now = new Date(),
+  status: "skipped" | "failed" = "skipped",
 ): Promise<SendSignal> {
   const result = await cancelHeldEmail(letter.emailAccountId, id);
   if (result === "too_late") return fromLetter(letter, id, env, now);
   await dropForwardDraft(env, letter);
   if (deleted)
     return { kind: "settled", report: null, ends: true, deleted: true };
-  return settled({ status: "skipped", code }, true, notice);
+  return settled({ status, code }, true, notice);
 }
 
 async function claimTwice(env: SendEnv, id: string, stepId: string) {
