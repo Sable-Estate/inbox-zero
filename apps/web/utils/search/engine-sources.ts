@@ -32,6 +32,8 @@ export type EngineRowContext = {
   // The person's own ledger rows of the drive files found, by `fileLedgerKey`.
   files?: Map<string, StorageFile>;
   person?: string;
+  // A quoted phrase, asked as the title filter.
+  phrase?: string;
   queryWords: string[];
   personWords: string[];
 };
@@ -97,6 +99,14 @@ export function conversationKey(row: EngineSearchRow): string | undefined {
 }
 
 function personName(row: EngineSearchRow, ctx: EngineRowContext): string {
+  if (ctx.person && ctx.personWords.length === 0) {
+    // A full address was asked for: name the entry that has that address.
+    const asked = ctx.person.toLowerCase();
+    const hit = (row.people ?? []).find(
+      (person) => person.address?.toLowerCase() === asked,
+    );
+    return hit?.name || ctx.person;
+  }
   const words = ctx.personWords.length ? ctx.personWords : ctx.queryWords;
   for (const person of row.people ?? []) {
     const fields = [person.name, person.address, person.handle].filter(
@@ -122,14 +132,17 @@ export function whyForIndexRow(
   row: EngineSearchRow,
   ctx: EngineRowContext,
   kind: "email" | "file",
-): SearchItemWhy {
+): SearchItemWhy | undefined {
+  // Nothing was searched by words or person (dates only, a conversation).
+  if (!ctx.person && !ctx.phrase && ctx.queryWords.length === 0) return;
   const matched = row.matched ?? [];
   const has = (suffix: string) => matched.some((m) => m.endsWith(suffix));
+  const inTitle = has(":title") || matched.includes("filter:subject");
   if (kind === "file") {
-    return has(":title") ? { kind: "fileName" } : { kind: "inside" };
+    return inTitle ? { kind: "fileName" } : { kind: "inside" };
   }
   if (ctx.person) return { kind: "person", name: personName(row, ctx) };
-  if (has(":title")) return { kind: "title" };
+  if (inTitle) return { kind: "title" };
   if (has(":label")) return { kind: "label", name: labelName(row, ctx) };
   if (has(":person")) return { kind: "person", name: personName(row, ctx) };
   return { kind: "inside" };
@@ -140,8 +153,14 @@ export function whyForIndexRow(
 export function whyForLiveRow(
   item: SearchItem,
   ctx: EngineRowContext,
-): SearchItemWhy {
-  const words = ctx.queryWords;
+): SearchItemWhy | undefined {
+  const words = ctx.phrase
+    ? [
+        ...ctx.queryWords,
+        ...ctx.phrase.split(/\s+/).filter(Boolean).map(searchFold),
+      ]
+    : ctx.queryWords;
+  if (!ctx.person && words.length === 0) return;
   if (item.kind === "file") {
     return words.some((w) => searchFold(item.title).includes(w))
       ? { kind: "fileName" }

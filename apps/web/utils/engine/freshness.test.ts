@@ -61,9 +61,24 @@ describe("indexFreshness", () => {
     const result = await indexFreshness("user_1", NOW);
 
     expect(result.behind).toBe(true);
+    // Ten failed tries wait 243.5 minutes in all, which began before the batch.
     expect(result.through).toBe(
-      new Date(NOW.getTime() - 180 * MINUTE).toISOString(),
+      new Date(NOW.getTime() - 183.5 * MINUTE).toISOString(),
     );
+  });
+
+  it("a reader failing for hours with an empty outbox is not called up to date", async () => {
+    prisma.engineMailReader.findUnique.mockResolvedValue(
+      reader({
+        tries: 10,
+        nextReadAt: new Date(NOW.getTime() + 60 * MINUTE),
+      }) as never,
+    );
+    prisma.engineOutbox.findFirst.mockResolvedValue(null as never);
+
+    const result = await indexFreshness("user_1", NOW);
+
+    expect(result.behind).toBe(true);
   });
 
   it("an outbox waiting longer than 15 minutes is behind", async () => {

@@ -38,7 +38,7 @@ export async function indexFreshness(
     if (!reader.catchupDone) catchingUp = true;
     const readerSince =
       reader.tries > 0
-        ? reader.nextReadAt.getTime() - failureWaitMs(reader.tries)
+        ? reader.nextReadAt.getTime() - failureWaitsMs(reader.tries)
         : reader.nextReadAt.getTime();
     const batch = await prisma.engineOutbox.findFirst({
       where: { connectionId: id, kind: "batch", parkedCode: null },
@@ -58,4 +58,12 @@ export async function indexFreshness(
     through: behind ? new Date(oldest).toISOString() : null,
     catchingUp,
   };
+}
+
+// nextReadAt lies one wait after the last failed try, so the failures began
+// about the waits of all earlier tries before that.
+function failureWaitsMs(tries: number) {
+  let total = 0;
+  for (let i = 1; i <= tries; i++) total += failureWaitMs(i);
+  return total;
 }

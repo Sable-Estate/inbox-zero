@@ -68,6 +68,8 @@ const DEFAULT_SEARCH_LIMIT = 10;
 const SOURCE_TIMEOUT_MS = 8000;
 const INDEX_TIMEOUT_MS = 3000;
 const INDEX_PAGE_LIMIT = 500;
+const CONVERSATION_MAX_PAGES = 5;
+const FRESHNESS_WAIT_MS = 500;
 const INDEX_MAX_ROWS = 200;
 const DEFAULT_BUSY_RETRY_SECONDS = 30;
 const ALL_SOURCES: readonly SearchSourceKind[] = ["mail", "chats", "files"];
@@ -491,7 +493,7 @@ export async function searchEverything(
         const result = await searchChatConnection({
           connection,
           text: textPredicate?.value,
-          person,
+          person: personGiven ? person : undefined,
           from,
           to,
           limit,
@@ -513,7 +515,7 @@ export async function searchEverything(
       emailAccountId: scope.emailAccountId,
       emailAccountIds: scope.emailAccountIds,
       text: textPredicate?.value,
-      person,
+      person: personGiven ? person : undefined,
       from,
       to,
       limit,
@@ -533,7 +535,7 @@ export async function searchEverything(
       requestedSources,
       requestedAccountIds,
       textPredicate,
-      person,
+      person: personGiven ? person : undefined,
       from,
       to,
       cap: indexCap,
@@ -1072,10 +1074,14 @@ async function searchIndexSource({
   };
 
   try {
-    const accountRows = await prisma.emailAccount.findMany({
-      where: { userId },
-      select: { id: true, email: true },
-    });
+    const accountRows = await raceIndexDeadline(
+      prisma.emailAccount.findMany({
+        where: { userId },
+        select: { id: true, email: true },
+      }),
+      deadlineAt,
+      controller.signal,
+    );
     for (const row of accountRows) accounts.set(row.id, row.email);
 
     await Promise.all(
@@ -1094,10 +1100,10 @@ async function searchIndexSource({
           limit: INDEX_PAGE_LIMIT,
         };
         const kept: EngineSearchRow[] = [];
+        const files = new Map<string, StorageFile>();
         let cursor: string | undefined;
         let engineTotal: number | null = 0;
         let dropped = false;
-        let hasNext = false;
         try {
           do {
             const result = await raceIndexDeadline(
@@ -1119,7 +1125,7 @@ async function searchIndexSource({
                 .filter((g) => g.kind === kind)
                 .reduce((sum, g) => sum + g.count, 0);
             }
-            hasNext = Boolean(result.next_cursor);
+            const pageRows: EngineSearchRow[] = [];
             for (const item of result.items) {
               const sourceRowId = connMap.get(item.connection_id);
               if (!sourceRowId) {
@@ -1143,7 +1149,29 @@ async function searchIndexSource({
                 dropped = true;
                 continue;
               }
-              kept.push({ ...item, source_row_id: sourceRowId });
+              pageRows.push({ ...item, source_row_id: sourceRowId });
+            }
+            // Drive files open through the person's own ledger rows, so rows
+            // without one, or outside the chosen mailboxes, do not count.
+            const pageFiles = await raceIndexDeadline(
+              loadLedgerFiles(userId, pageRows),
+              deadlineAt,
+              controller.signal,
+            );
+            for (const [key, file] of pageFiles) files.set(key, file);
+            for (const row of pageRows) {
+              if (isDriveRow(row)) {
+                const file = files.get(fileLedgerKey(row));
+                if (
+                  !file ||
+                  (requestedAccountIds &&
+                    !requestedAccountIds.has(file.emailAccountId))
+                ) {
+                  dropped = true;
+                  continue;
+                }
+              }
+              kept.push(row);
             }
             cursor = result.next_cursor ?? undefined;
           } while (
@@ -1157,22 +1185,12 @@ async function searchIndexSource({
           logCode(error);
         }
 
-        const files = await loadLedgerFiles(userId, kept);
-        const usable = kept.filter((row) => {
-          if (!isDriveRow(row)) return true;
-          const file = files.get(fileLedgerKey(row));
-          return (
-            file !== undefined &&
-            (!requestedAccountIds ||
-              requestedAccountIds.has(file.emailAccountId))
-          );
-        });
-        if (usable.length < kept.length) dropped = true;
-        const page = usable.slice(0, cap);
+        const page = kept.slice(0, cap);
         const ctx: EngineRowContext = {
           accounts,
           files,
           person,
+          phrase,
           queryWords,
           personWords,
         };
@@ -1181,16 +1199,22 @@ async function searchIndexSource({
           return line ? line.toEntries([row], ctx) : [];
         });
         entries.push(...groupEntries);
-        if (groupEntries.length < page.length) dropped = true;
-        const more =
-          (engineTotal !== null && engineTotal > page.length) ||
-          hasNext ||
-          dropped;
+        // Every page was read: the count is exactly what is shown and kept.
+        const exhausted = !cursor && !failed;
+        const capped = kept.length > page.length;
         indexGroups.push({
           kind: group,
           shown: groupEntries.length,
-          total: dropped || engineTotal === null ? null : engineTotal,
-          more,
+          total: exhausted
+            ? kept.length
+            : dropped || engineTotal === null
+              ? null
+              : engineTotal,
+          more: exhausted
+            ? capped
+            : Boolean(cursor) ||
+              dropped ||
+              (engineTotal !== null && engineTotal > page.length),
         });
       }),
     );
@@ -1204,7 +1228,13 @@ async function searchIndexSource({
 
   if (parentSignal?.aborted) throw parentSignal.reason;
   if (failed && entries.length === 0) return off;
-  const freshness = await indexFreshness(userId).catch(() => undefined);
+  // The notice never holds the answer back for more than a moment.
+  const freshness = await Promise.race([
+    indexFreshness(userId).catch(() => undefined),
+    new Promise<undefined>((resolve) =>
+      setTimeout(resolve, FRESHNESS_WAIT_MS, undefined),
+    ),
+  ]);
   return {
     status: {
       ...baseStatus,
@@ -1286,26 +1316,42 @@ async function searchConversation(
   signal: AbortSignal | undefined,
   logger: Logger,
 ): Promise<SearchEverythingResult> {
-  const result = await searchEngine(
-    userId,
-    { filters: { thread } },
-    { signal },
-  );
+  const rows: EngineSearchRow[] = [];
+  let cursor: string | undefined;
+  let hasMore = false;
+  const connMap = new Map<string, string>();
+  for (let page = 0; page < CONVERSATION_MAX_PAGES; page++) {
+    const result = await searchEngine(
+      userId,
+      {
+        filters: { thread, kinds: ["email"], source: sourcesForKind("email") },
+        limit: INDEX_PAGE_LIMIT,
+        ...(cursor ? { cursor } : {}),
+      },
+      { signal },
+    );
+    for (const c of result.connections) connMap.set(c.id, c.sourceRowId);
+    for (const item of result.items) {
+      const sourceRowId = connMap.get(item.connection_id);
+      if (sourceRowId) rows.push({ ...item, source_row_id: sourceRowId });
+    }
+    cursor = result.next_cursor ?? undefined;
+    hasMore = Boolean(cursor);
+    if (!cursor) break;
+  }
   const accountRows = await prisma.emailAccount.findMany({
     where: { userId },
     select: { id: true, email: true },
   });
   const accounts = new Map(accountRows.map((row) => [row.id, row.email]));
-  const connMap = new Map(result.connections.map((c) => [c.id, c.sourceRowId]));
   const ctx: EngineRowContext = { accounts, queryWords: [], personWords: [] };
-  const entries = result.items.flatMap((item) => {
-    const sourceRowId = connMap.get(item.connection_id);
-    if (!sourceRowId) return [];
-    const line = lineForSource(item.source);
-    return line
-      ? line.toEntries([{ ...item, source_row_id: sourceRowId }], ctx)
-      : [];
+  const arrived = rows.flatMap((row) => {
+    const line = lineForSource(row.source);
+    return line ? line.toEntries([row], ctx) : [];
   });
+  const byKey = new Map<string, IndexedSearchEntry[]>();
+  recordArrivedEntries(byKey, arrived, 0, false, ctx);
+  const entries = [...byKey.values()].flat();
   const items = sortEntriesNewestFirst(entries).map((entry) => entry.item);
   logger.trace("Conversation search", { count: items.length });
   return {
@@ -1317,7 +1363,7 @@ async function searchConversation(
         label: "Index",
         state: "ok",
         count: items.length,
-        hasMore: false,
+        hasMore,
       },
     ],
     totals: {
@@ -1325,7 +1371,7 @@ async function searchConversation(
       sourcesTotal: 1,
       sourcesDone: 1,
       sourcesOk: 1,
-      hasMore: false,
+      hasMore,
     },
   };
 }
@@ -1601,18 +1647,20 @@ function mergeDuplicateItem(
     open,
     why,
     conversation,
+    // An index row has no snippet; keep the live one for the answer's text.
+    snippet: existing.snippet || duplicate.snippet,
   };
 }
 
 function canMergeItems(existing: SearchItem, incoming: SearchItem): boolean {
   if (existing.open.kind === "email" && incoming.open.kind === "email") {
     const incomingAccountId = incoming.open.emailAccountId;
-    const sameMailbox = existing.open.locations.some(
+    const inMailbox = existing.open.locations.find(
       (loc) => loc.emailAccountId === incomingAccountId,
     );
     // Different mailboxes merge as today; one mailbox merges only when the
-    // provider's own message id is the same — one mail found twice.
-    return !sameMailbox || existing.open.messageId === incoming.open.messageId;
+    // provider's own message id there is the same — one mail found twice.
+    return !inMailbox || inMailbox.messageId === incoming.open.messageId;
   }
   return true;
 }

@@ -494,6 +494,170 @@ describe("searchEverything with the index on", () => {
     });
   });
 
+  it("a mail in two mailboxes stands once, live and index in either order", async () => {
+    const homeAccount = {
+      id: "acc_home",
+      email: "home@acme.example",
+      name: "Home",
+      provider: "google",
+    };
+    vi.mocked(listMcpEmailAccounts).mockResolvedValue([
+      workAccount,
+      homeAccount,
+    ]);
+    vi.mocked(resolveMcpEmailAccount).mockImplementation(
+      async ({ emailAccountId }: { emailAccountId?: string }) =>
+        (emailAccountId === "acc_home" ? homeAccount : workAccount) as never,
+    );
+    prisma.emailAccount.findMany.mockResolvedValue([
+      { id: "acc_work", email: "work@acme.example" },
+      { id: "acc_home", email: "home@acme.example" },
+    ] as never);
+    vi.mocked(createEmailProvider).mockImplementation((async ({
+      emailAccountId,
+    }: {
+      emailAccountId: string;
+    }) => ({
+      searchMessages: vi.fn().mockResolvedValue({
+        messages: [
+          makeMessage({ id: emailAccountId === "acc_home" ? "b1" : "a1" }),
+        ],
+      }),
+    })) as never);
+    const base = indexResult().items[0];
+    vi.mocked(searchEngine).mockResolvedValue(
+      indexResult({
+        items: [
+          { ...base, item_id: "b1", connection_id: "c2" },
+          { ...base, item_id: "a1", connection_id: "c1" },
+        ],
+        groups: [{ source: "gmail", kind: "email", count: 2 }],
+        connections: [
+          { id: "c1", source: "gmail", sourceRowId: "acc_work" },
+          { id: "c2", source: "gmail", sourceRowId: "acc_home" },
+        ],
+      }),
+    );
+
+    const result = await searchEverything({
+      userId: "user_1",
+      text: "harbor",
+      sources: ["mail"],
+      logger,
+    });
+
+    expect(result.items.filter((i) => i.kind === "email")).toHaveLength(1);
+  });
+
+  it("an exact count when every page was read and a chosen mailbox hides the rest", async () => {
+    liveMail([]);
+    const base = indexResult().items[0];
+    vi.mocked(searchEngine).mockResolvedValue(
+      indexResult({
+        items: [{ ...base, item_id: "x1", connection_id: "c2" }],
+        groups: [{ source: "gmail", kind: "email", count: 1 }],
+        connections: [{ id: "c2", source: "gmail", sourceRowId: "acc_home" }],
+      }),
+    );
+
+    const result = await searchEverything({
+      userId: "user_1",
+      text: "harbor",
+      sources: ["mail"],
+      emailAccountIds: ["acc_work"],
+      logger,
+    });
+
+    const group = result.sources
+      .find((source) => source.id === "index")
+      ?.indexGroups?.find((g) => g.kind === "email");
+    expect(group?.more).toBe(false);
+  });
+
+  it("whole conversation: one mail in two mailboxes once, and every page", async () => {
+    prisma.emailAccount.findMany.mockResolvedValue([
+      { id: "acc_work", email: "work@acme.example" },
+      { id: "acc_home", email: "home@acme.example" },
+    ] as never);
+    const base = indexResult().items[0];
+    const connections = [
+      { id: "c1", source: "gmail" as const, sourceRowId: "acc_work" },
+      { id: "c2", source: "gmail" as const, sourceRowId: "acc_home" },
+    ];
+    vi.mocked(searchEngine)
+      .mockResolvedValueOnce(
+        indexResult({
+          items: [{ ...base, item_id: "a1", connection_id: "c1" }],
+          next_cursor: "more",
+          connections,
+        }),
+      )
+      .mockResolvedValueOnce(
+        indexResult({
+          items: [
+            { ...base, item_id: "b1", connection_id: "c2" },
+            {
+              ...base,
+              item_id: "a2",
+              connection_id: "c1",
+              links: { message_id: "<second@harbor.example>" },
+            },
+          ],
+          next_cursor: null,
+          connections,
+        }),
+      );
+
+    const result = await searchEverything({
+      userId: "user_1",
+      thread: "<x@harbor.example>",
+      logger,
+    });
+
+    expect(result.items).toHaveLength(2);
+    expect(vi.mocked(searchEngine).mock.calls[1][1].cursor).toBe("more");
+    expect(result.items.some((i) => i.accounts.length === 2)).toBe(true);
+  });
+
+  it("the reason names the address asked for, the phrase title, and nothing for dates only", async () => {
+    liveMail([]);
+    const base = indexResult().items[0];
+    const askedWith = async (
+      input: { text?: string; person?: string; from?: string },
+      matched: string[],
+    ) => {
+      vi.mocked(searchEngine).mockResolvedValue(
+        indexResult({
+          items: [
+            {
+              ...base,
+              people: [
+                { address: "bob@harbor.example", name: "Bob", role: "from" },
+                { address: "dana@harbor.example", name: "Dana", role: "to" },
+              ],
+              matched,
+            },
+          ],
+        }),
+      );
+      const result = await searchEverything({
+        userId: "user_1",
+        sources: ["mail"],
+        logger,
+        ...input,
+      });
+      return result.items[0]?.why;
+    };
+
+    expect(
+      await askedWith({ person: "dana@harbor.example" }, ["filter:people"]),
+    ).toEqual({ kind: "person", name: "Dana" });
+    expect(
+      await askedWith({ text: '"harbor lease"' }, ["filter:subject"]),
+    ).toEqual({ kind: "title" });
+    expect(await askedWith({ from: "2026-03-01" }, [])).toBeUndefined();
+  });
+
   it("many files don't push mail out", async () => {
     liveMail([]);
     const base = indexResult().items[0];

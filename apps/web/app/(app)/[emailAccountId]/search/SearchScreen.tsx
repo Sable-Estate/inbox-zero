@@ -205,18 +205,28 @@ export function SearchScreen({ emailAccountId }: { emailAccountId: string }) {
   const groupCountLabel = (kind: SearchGroupKind, shown: number) => {
     const group = indexGroups.find((candidate) => candidate.kind === kind);
     if (!group?.more) return `${shown}`;
-    if (group.total === null) return `${shown}+`;
+    if (group.total === null || group.total <= shown) return `${shown}+`;
     return t`${shown} of about ${group.total.toLocaleString()}`;
   };
-  const moreGroups = indexGroups.filter((group) => group.more);
+  // Only the groups on screen count; a group the index has more of adds its
+  // own total, any other adds its rows.
+  const visibleGroups = groups.filter((group) => group.items.length > 0);
+  const headingGroups = visibleGroups.map((group) => ({
+    shown: group.items.length,
+    index: indexGroups.find((candidate) => candidate.kind === group.kind),
+  }));
+  const headingMore = headingGroups.filter(({ index }) => index?.more);
+  const headingTotals = headingGroups.map(({ shown, index }) =>
+    index?.more && index.total !== null ? Math.max(index.total, shown) : shown,
+  );
   const headingCount =
-    moreGroups.length === 0
+    headingMore.length === 0
       ? `${visibleCount}`
-      : moreGroups.every((group) => group.total !== null)
-        ? t`${visibleCount} of about ${moreGroups
-            .reduce((sum, group) => sum + (group.total ?? 0), 0)
-            .toLocaleString()}`
-        : `${visibleCount}+`;
+      : headingMore.some(({ index }) => index?.total === null)
+        ? `${visibleCount}+`
+        : t`${visibleCount} of about ${headingTotals
+            .reduce((sum, total) => sum + total, 0)
+            .toLocaleString()}`;
 
   return (
     <div className="mx-auto w-full max-w-[1000px] min-w-0 px-4 py-6">
