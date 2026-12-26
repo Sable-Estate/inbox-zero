@@ -789,6 +789,11 @@ msgstr "{senderCount, plural, one {# göndericiden abonelikten çıktınız} oth
 msgid "{sendersCount, plural, one {# sender} other {# senders}}"
 msgstr "{sendersCount, plural, one {# gönderen} other {# gönderen}}"
 
+#. placeholder {0}: group.total.toLocaleString()
+#: app/(app)/[emailAccountId]/search/SearchScreen.tsx
+msgid "{shown} of about {0}"
+msgstr "{shown} / yaklaşık {0}"
+
 #: app/(app)/[emailAccountId]/assistant/settings/SyncToExtensionSetting.tsx
 msgid "{skipped, plural, one {# already existed} other {# already existed}}"
 msgstr "{skipped, plural, one {# zaten vardı} other {# zaten vardı}}"
@@ -905,9 +910,10 @@ msgstr "{unhandledCount, plural, one {Gelen kutunuzda # okunmamış e-posta var.
 msgid "{userEmail} connected"
 msgstr "{userEmail} bağlandı"
 
+#. placeholder {0}: headingTotal.toLocaleString()
 #: app/(app)/[emailAccountId]/search/SearchScreen.tsx
-msgid "{visibleCount, plural, one {# result} other {# results}}"
-msgstr "{visibleCount, plural, one {# sonuç} other {# sonuç}}"
+msgid "{visibleCount} of about {0}"
+msgstr "{visibleCount} / yaklaşık {0}"
 
 #: app/(app)/[emailAccountId]/bulk-unsubscribe/UnsubscribeShareCard.tsx
 msgid "{yearlyEmails, plural, one {fewer email a year} other {fewer emails a year}}"
@@ -2435,6 +2441,10 @@ msgstr ""
 #: components/assistant-chat/examples-dialog.tsx
 msgid "Back to personas"
 msgstr "Personalara dön"
+
+#: app/(app)/[emailAccountId]/search/SearchScreen.tsx
+msgid "Back to search"
+msgstr "Aramaya dön"
 
 #: lib/shortcuts/registry.ts
 msgid "Back to the app"
@@ -6837,11 +6847,6 @@ msgstr "Sizin için bir takip taslağı hazırlandı"
 msgid "Follow-up reminders"
 msgstr "Takip hatırlatmaları"
 
-#. placeholder {0}: pageState.q
-#: app/(app)/[emailAccountId]/search/SearchScreen.tsx
-msgid "for “{0}”"
-msgstr "“{0}” için"
-
 #: app/(app)/[emailAccountId]/assistant/AvailableActionsPanel.tsx
 msgid "For developers: trigger external integrations by sending email data to a custom URL"
 msgstr "Geliştiriciler için: e-posta verilerini özel bir URL'ye göndererek harici entegrasyonları tetikleyin"
@@ -6946,6 +6951,10 @@ msgstr "Geçen haftadan 12 bülten buldum. Şimdi arşivliyorum."
 #: app/(app)/[emailAccountId]/assistant/settings/SignaturesSetting.tsx
 msgid "Found in your sent mail"
 msgstr "Gönderilen postalarınızda bulundu"
+
+#: app/(app)/[emailAccountId]/search/SearchScreen.tsx
+msgid "Found inside"
+msgstr "İçerikte bulundu"
 
 #: components/assistant-chat/message-part.tsx
 msgid "Found matching memories"
@@ -7928,6 +7937,11 @@ msgstr "Analizlerinizi kuruluş istatistiklerine dahil edin"
 #: app/(app)/[emailAccountId]/compose/ComposeAttachmentList.tsx
 msgid "Included from the message you are forwarding"
 msgstr "İlettiğiniz mesajdan eklendi"
+
+#. placeholder {0}: formatFreshnessTime(freshness.through)
+#: app/(app)/[emailAccountId]/search/SearchScreen.tsx
+msgid "Indexed up to {0}"
+msgstr "{0} tarihine kadar dizinlendi"
 
 #: app/(app)/[emailAccountId]/onboarding/StepWho.tsx
 msgid "Individual"
@@ -9186,6 +9200,24 @@ msgstr "Eşleşme nedeni"
 #: app/(app)/[emailAccountId]/mail/MessageActionsMenu.tsx
 msgid "Matched rule:"
 msgstr "Eşleşen kural:"
+
+#: app/(app)/[emailAccountId]/search/SearchScreen.tsx
+msgid "Matched the file name"
+msgstr "Dosya adı eşleşti"
+
+#. placeholder {0}: why.name
+#: app/(app)/[emailAccountId]/search/SearchScreen.tsx
+msgid "Matched the label {0}"
+msgstr "{0} etiketi eşleşti"
+
+#. placeholder {0}: why.name
+#: app/(app)/[emailAccountId]/search/SearchScreen.tsx
+msgid "Matched the person {0}"
+msgstr "{0} kişisi eşleşti"
+
+#: app/(app)/[emailAccountId]/search/SearchScreen.tsx
+msgid "Matched the title"
+msgstr "Başlık eşleşti"
 
 #: app/(app)/[emailAccountId]/assistant/FixWithChat.tsx
 msgid "Matched:"
@@ -10451,6 +10483,10 @@ msgstr "Çevrimdışısınız. Yorumunuzu göndermek için yeniden bağlanın."
 #: components/email-list/ThreadDeliveryStatus.tsx
 msgid "Offline. Showing the last known status."
 msgstr "Çevrimdışısınız. Bilinen son durum gösteriliyor."
+
+#: app/(app)/[emailAccountId]/search/SearchScreen.tsx
+msgid "Older email is still being indexed."
+msgstr "Eski e-postalar hâlâ dizinleniyor."
 
 #: app/(app)/[emailAccountId]/mail/NewSplitDialog.tsx
 msgid "Older than"
@@ -15727,6 +15763,10 @@ msgstr "Hangi sekmeleri istiyorsunuz?"
 msgid "Who they are, their company, and role"
 msgstr "Kim oldukları, şirketleri ve rolleri"
 
+#: app/(app)/[emailAccountId]/search/SearchScreen.tsx
+msgid "Whole conversation"
+msgstr "Tüm konuşma"
+
 #: app/(app)/[emailAccountId]/assistant/FixWithChat.tsx
 msgid "Why should this rule have been applied? (optional)"
 msgstr "Bu kural neden uygulanmalıydı? (isteğe bağlı)"
@@ -16095,3 +16135,16 @@ msgstr "Sizin üslubunuz"
 #: app/(app)/[emailAccountId]/calendars/CreateBookingLinkDialog.tsx
 msgid "your-name"
 msgstr "adiniz"
+
+#: app/(app)/[emailAccountId]/search/SearchScreen.tsx
+msgid "{visibleCount, plural, one {# result} other {# results}}"
+msgstr "{visibleCount, plural, one {# sonuç} other {# sonuç}}"
+
+#. placeholder {0}: pageState.q
+#: app/(app)/[emailAccountId]/search/SearchScreen.tsx
+msgid "for “{0}”"
+msgstr "“{0}” için"
+
+#: app/(app)/[emailAccountId]/search/SearchScreen.tsx
+msgid "{headingCount} results"
+msgstr "{headingCount} sonuç"
