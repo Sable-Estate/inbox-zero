@@ -35,6 +35,7 @@ import {
 } from "@/app/(app)/[emailAccountId]/today/today-time";
 import {
   useMeetings,
+  useNowOnReturn,
   useNeedsAnswerEmails,
   useNewEmails,
   useUnansweredChats,
@@ -44,7 +45,7 @@ import {
 export function TodayPage() {
   const { emailAccountId } = useAccount();
   const { i18n } = useLingui();
-  const now = new Date();
+  const now = useNowOnReturn();
   const { data: accountsData } = useAccounts();
 
   const { displays, ownAddresses } = useMemo(() => {
@@ -77,7 +78,17 @@ export function TodayPage() {
     threadToRow(thread, ownAddresses),
   );
   const chatRows = (chats.data?.rows ?? []).map(chatToRow);
-  const needsRows = [...needsEmailRows, ...chatRows].slice(0, BLOCK_ROWS);
+  const needsRows = [...needsEmailRows, ...chatRows]
+    .sort((a, b) => (b.time?.getTime() ?? 0) - (a.time?.getTime() ?? 0))
+    .slice(0, BLOCK_ROWS);
+  const needsFailedIds = [
+    ...(needsEmails.data?.failedAccountIds ?? []),
+    ...(chats.data?.failedAccountIds ?? []),
+  ];
+  // A mailbox that failed keeps its page token open, so "more" proves nothing then.
+  const hasMoreEmails =
+    Boolean(needsEmails.data?.nextPageToken) &&
+    !needsEmails.data?.failedAccountIds.length;
   const needsReady =
     Boolean(needsEmails.data) &&
     !needsEmails.error &&
@@ -85,20 +96,19 @@ export function TodayPage() {
     !chats.error;
   const needsCount = countNeedsAnswer({
     emailRows: needsEmailRows.length,
-    hasMoreEmails: Boolean(needsEmails.data?.nextPageToken),
+    hasMoreEmails,
     chatTotal: chats.data?.total ?? 0,
   });
 
-  // With no rule finding replies, "nothing needs you" would be a claim we can't back.
-  const nothingButRuleOff =
-    !needsCount.more &&
-    needsCount.count === 0 &&
-    waiting.data?.rules.toReply === false;
+  // A count we cannot back is left out: a failed read, or no rule finding replies.
+  const emptyNeeds = !needsCount.more && needsCount.count === 0;
   const topLine =
-    needsEmails.error || chats.error || nothingButRuleOff
+    needsEmails.error ||
+    chats.error ||
+    needsFailedIds.length ||
+    (emptyNeeds && (waiting.error || waiting.data?.rules.toReply === false))
       ? "none"
-      : needsReady &&
-          !(!needsCount.more && needsCount.count === 0 && waiting.isLoading)
+      : needsReady && !(emptyNeeds && waiting.isLoading)
         ? "ready"
         : "loading";
 
@@ -113,7 +123,9 @@ export function TodayPage() {
         threads: newEmails.data.threads,
         labelsByAccount: newEmails.data.labelsByAccount,
         shownElsewhere: shownAbove,
-        hasMore: Boolean(newEmails.data.nextPageToken),
+        hasMore:
+          Boolean(newEmails.data.nextPageToken) &&
+          !newEmails.data.failedAccountIds.length,
       })
     : null;
 
@@ -143,15 +155,15 @@ export function TodayPage() {
       </p>
 
       <TodayBlock
-        error={needsEmails.error}
+        error={needsEmails.error && !chatRows.length ? needsEmails.error : null}
         loading={needsEmails.isLoading}
         onRetry={() => needsEmails.mutate()}
         title={<Trans>Needs an answer</Trans>}
       >
-        <FailedNote
-          ids={needsEmails.data?.failedAccountIds}
-          names={failedNames}
-        />
+        <FailedNote ids={needsFailedIds} names={failedNames} />
+        {needsEmails.error && chatRows.length ? (
+          <BlockError onRetry={() => needsEmails.mutate()} />
+        ) : null}
         {needsRows.length ? (
           <RowList>
             {needsRows.map((row) => (
@@ -162,8 +174,15 @@ export function TodayPage() {
           <ReplyEmpty
             hasRule={waiting.data?.rules.toReply}
             nothing={<Trans>Nothing is waiting for your answer.</Trans>}
+            onRetry={() => waiting.mutate()}
+            ruleError={Boolean(waiting.error)}
             rulesHref={rulesHref}
-            unknown={waiting.isLoading}
+            suppress={
+              Boolean(needsEmails.error) ||
+              needsFailedIds.length > 0 ||
+              Boolean(chats.error) ||
+              chats.isLoading
+            }
           />
         )}
         {chats.error ? <BlockError onRetry={() => chats.mutate()} /> : null}
@@ -192,8 +211,10 @@ export function TodayPage() {
           <ReplyEmpty
             hasRule={waiting.data?.rules.awaitingReply}
             nothing={<Trans>You aren&apos;t waiting on anyone.</Trans>}
+            onRetry={() => waiting.mutate()}
+            ruleError={false}
             rulesHref={rulesHref}
-            unknown={false}
+            suppress={Boolean(waiting.data?.failedAccountIds.length)}
           />
         )}
       </TodayBlock>
@@ -226,7 +247,7 @@ export function TodayPage() {
                 now={now}
                 displays={displays}
               />
-            ) : (
+            ) : meetings.data?.someUnreadable ? null : (
               <BlockNote>
                 <Trans>No meetings today.</Trans>
               </BlockNote>
@@ -248,7 +269,7 @@ export function TodayPage() {
               now={now}
               displays={displays}
             />
-          ) : (
+          ) : meetings.data.someUnreadable ? null : (
             <BlockNote>
               <Trans>Nothing in the next week.</Trans>
             </BlockNote>
@@ -273,7 +294,8 @@ export function TodayPage() {
               return <TodayRow key={data.key} {...toRow(data)} />;
             })}
           </RowList>
-        ) : (
+        ) : newEmails.data?.failedAccountIds.length ||
+          newPick?.canWaitIsAtLeast ? null : (
           <BlockNote>
             <Trans>No new emails.</Trans>
           </BlockNote>
@@ -317,16 +339,22 @@ function NeedsLine({ count }: { count: ReturnType<typeof countNeedsAnswer> }) {
 function ReplyEmpty({
   hasRule,
   nothing,
+  onRetry,
+  ruleError,
   rulesHref,
-  unknown,
+  suppress,
 }: {
   hasRule: boolean | undefined;
   nothing: ReactNode;
+  onRetry: () => void;
+  ruleError: boolean;
   rulesHref: string;
-  unknown: boolean;
+  suppress: boolean;
 }) {
-  if (unknown) return null;
-  if (hasRule === false) {
+  if (suppress) return null;
+  if (ruleError) return <BlockError onRetry={onRetry} />;
+  if (hasRule === undefined) return null;
+  if (!hasRule) {
     return (
       <BlockNote>
         <Trans>Raven Elite can find emails that wait for you.</Trans>{" "}
@@ -390,7 +418,7 @@ function MeetingList({
         {shown.map((meeting) => (
           <TodayRow
             external
-            href={meeting.url ?? meeting.joinUrl ?? ""}
+            href={meeting.url ?? meeting.joinUrl}
             join={meeting.url ? meeting.joinUrl : undefined}
             key={`${meeting.emailAccountId}:${meeting.id}:${meeting.start}`}
             mailbox={displays[meeting.emailAccountId]}

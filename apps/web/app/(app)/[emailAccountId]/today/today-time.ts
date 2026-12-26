@@ -46,12 +46,17 @@ export function splitMeetings(events: MeetingRow[], now: Date) {
     }
   }
 
+  const dayOf = (meeting: MeetingView) =>
+    meeting.allDayStart ?? toLocalDate(new Date(meeting.start));
   const byStart = (a: MeetingView, b: MeetingView) =>
-    Number(b.isAllDay) - Number(a.isAllDay) ||
-    (a.allDayStart ?? a.start).localeCompare(b.allDayStart ?? b.start);
+    Number(b.isAllDay) - Number(a.isAllDay) || a.start.localeCompare(b.start);
+  // Coming up is cut to a few rows, so one day's all-day items must not push
+  // tomorrow's meeting out: order by day first.
+  const byDay = (a: MeetingView, b: MeetingView) =>
+    dayOf(a).localeCompare(dayOf(b)) || byStart(a, b);
   return {
     today: today.sort(byStart),
-    comingUp: comingUp.sort(byStart).slice(0, COMING_UP_ROWS),
+    comingUp: comingUp.sort(byDay).slice(0, COMING_UP_ROWS),
   };
 }
 

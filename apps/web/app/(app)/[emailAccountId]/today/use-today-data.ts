@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo } from "react";
+import { useEffect, useMemo, useState } from "react";
 import useSWR, { type SWRConfiguration } from "swr";
 import { useChatReadEnabled } from "@/hooks/useFeatureFlags";
 import type { GetAllThreadsResponse } from "@/app/api/threads/all/route";
@@ -25,7 +25,7 @@ const NEEDS_ANSWER_URL = `/api/threads/all?${new URLSearchParams({
 })}`;
 const NEW_EMAILS_URL = `/api/threads/all?${new URLSearchParams({
   isUnread: "true",
-  limit: "20",
+  limit: "50",
 })}`;
 
 export function useNeedsAnswerEmails() {
@@ -64,4 +64,21 @@ export function useMeetings(now: Date) {
     return `/api/user/today/meetings?${params}`;
   }, [day]);
   return useSWR<GetTodayMeetingsResponse>(key, ONCE_A_MINUTE);
+}
+
+/** The clock of the page: renewed when the person comes back, never by a timer. */
+export function useNowOnReturn() {
+  const [now, setNow] = useState(() => new Date());
+  useEffect(() => {
+    const renew = () => {
+      if (document.visibilityState === "visible") setNow(new Date());
+    };
+    window.addEventListener("focus", renew);
+    document.addEventListener("visibilitychange", renew);
+    return () => {
+      window.removeEventListener("focus", renew);
+      document.removeEventListener("visibilitychange", renew);
+    };
+  }, []);
+  return now;
 }

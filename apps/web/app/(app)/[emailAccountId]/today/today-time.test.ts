@@ -92,6 +92,37 @@ describe("today's meetings", () => {
     expect(late.today.map((m) => m.id)).toEqual(["evening"]);
   });
 
+  it("one day's all-day items do not push tomorrow's meeting out of Coming up", () => {
+    const now = new Date("2026-12-25T15:00:00Z");
+    const { comingUp } = splitMeetings(
+      [
+        meeting({
+          id: "thu-a",
+          isAllDay: true,
+          allDayStart: "2026-12-29",
+          allDayEnd: "2026-12-30",
+          start: "2026-12-29T00:00:00Z",
+          end: "2026-12-30T00:00:00Z",
+        }),
+        meeting({
+          id: "fri-a",
+          isAllDay: true,
+          allDayStart: "2026-12-30",
+          allDayEnd: "2026-12-31",
+          start: "2026-12-30T00:00:00Z",
+          end: "2026-12-31T00:00:00Z",
+        }),
+        meeting({
+          id: "tomorrow",
+          start: "2026-12-26T15:00:00Z",
+          end: "2026-12-26T16:00:00Z",
+        }),
+      ],
+      now,
+    );
+    expect(comingUp.map((m) => m.id)).toEqual(["tomorrow", "thu-a"]);
+  });
+
   it("a day with a clock change is 23 or 25 hours, from midnight to midnight", () => {
     const spring = getDayWindow(new Date("2026-03-08T15:00:00Z"));
     expect(spring.dayEnd.getTime() - spring.dayStart.getTime()).toBe(

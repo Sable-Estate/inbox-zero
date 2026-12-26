@@ -1,7 +1,13 @@
 import prisma from "@/utils/prisma";
 import { createEmailProvider } from "@/utils/email/provider";
 import { runWithBoundedConcurrency } from "@/utils/async";
-import { extractNameFromEmail, splitRecipientList } from "@/utils/email";
+import {
+  extractEmailAddress,
+  extractNameFromEmail,
+  isSameEmailAddress,
+  splitRecipientList,
+} from "@/utils/email";
+import { isThreadNotFoundError } from "@/utils/email/thread-not-found";
 import { internalDateToDate } from "@/utils/date";
 import type { Logger } from "@/utils/logger";
 import type { EmailThread } from "@/utils/email/types";
@@ -12,7 +18,7 @@ const READ_CONCURRENCY = 5;
 const CANDIDATES_PER_ACCOUNT = 12;
 const MAX_THREAD_READS = 25;
 
-type WaitingAccount = { id: string; provider: string };
+type WaitingAccount = { id: string; provider: string; email: string };
 
 export type WaitingRow = {
   threadId: string;
@@ -107,8 +113,20 @@ export async function loadWaitingThreads({
     });
     for (const { item, result } of results) {
       if (rows.length >= TODAY_BLOCK_ROWS) break;
-      // A deleted thread cannot be read; it is left out, not an error.
-      if (result.status !== "fulfilled" || !result.value) continue;
+      if (result.status === "rejected") {
+        // Only a thread that is gone is left out; any other failure must not
+        // look like "you are waiting on no one".
+        if (!isThreadNotFoundError(result.reason)) {
+          logger.error("Failed to read a waiting thread", {
+            error: result.reason,
+            emailAccountId: item.account.id,
+          });
+          if (!failedAccountIds.includes(item.account.id))
+            failedAccountIds.push(item.account.id);
+        }
+        continue;
+      }
+      if (!result.value) continue;
       const row = toWaitingRow(result.value, item);
       if (row) rows.push(row);
     }
@@ -130,7 +148,15 @@ function toWaitingRow(
   const sent =
     thread.messages.find((message) => message.id === candidate.messageId) ??
     thread.messages[thread.messages.length - 1];
-  const recipient = splitRecipientList(sent.headers.to ?? "")[0] ?? "";
+  // A tracker can also come from an incoming promise ("I'll send it Friday"):
+  // then the person we wait on is the sender, not the recipient.
+  const fromOthers = !isSameEmailAddress(
+    extractEmailAddress(sent.headers.from ?? ""),
+    candidate.account.email,
+  );
+  const recipient = fromOthers
+    ? (sent.headers.from ?? "")
+    : (splitRecipientList(sent.headers.to ?? "")[0] ?? "");
   const sentDate = internalDateToDate(sent.internalDate ?? sent.date, {
     fallbackToNow: false,
   });

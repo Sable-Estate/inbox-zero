@@ -21,6 +21,7 @@ vi.mock("./use-today-data", () => ({
   useWaiting: hooks.waiting,
   useMeetings: hooks.meetings,
   useNewEmails: hooks.fresh,
+  useNowOnReturn: () => new Date(),
 }));
 vi.mock("next/link", () => ({
   default: ({ children, ...props }: React.ComponentProps<"a">) => (
@@ -369,5 +370,101 @@ describe("Today page", () => {
       name: "12 other emails can wait. See them",
     });
     expect(link.getAttribute("href")).toBe("/box-a/mail?accountScope=all");
+  });
+
+  it("a failing mailbox with an open page token is not 'more than five'", () => {
+    hooks.needs.mockReturnValue(
+      ok({ ...threads(0), nextPageToken: "open", failedAccountIds: ["box-b"] }),
+    );
+    renderPage();
+    expect(screen.queryByText(/need you|Nothing needs/)).toBeNull();
+    expect(
+      screen.queryByText("Nothing is waiting for your answer."),
+    ).toBeNull();
+    expect(screen.getByText(/Couldn't read Home/)).toBeTruthy();
+  });
+
+  it("rules unknown because the waiting read failed: no all-clear, a retry", () => {
+    hooks.waiting.mockReturnValue(failed());
+    renderPage();
+    expect(screen.queryByText("Nothing needs you right now.")).toBeNull();
+    expect(
+      screen.queryByText("Nothing is waiting for your answer."),
+    ).toBeNull();
+    const needs = screen.getByRole("region", { name: "Needs an answer" });
+    expect(
+      within(needs).getByRole("button", { name: "Try again" }),
+    ).toBeTruthy();
+  });
+
+  it("an unreadable calendar is not followed by 'No meetings today.'", () => {
+    hooks.meetings.mockReturnValue(meetingsOk([], { someUnreadable: true }));
+    renderPage();
+    expect(screen.getByText("One calendar couldn't be read.")).toBeTruthy();
+    expect(screen.queryByText("No meetings today.")).toBeNull();
+    expect(screen.queryByText("Nothing in the next week.")).toBeNull();
+  });
+
+  it("a failed mailbox is not followed by 'You aren't waiting on anyone.'", () => {
+    hooks.waiting.mockReturnValue(
+      ok({ rows: [], failedAccountIds: ["box-b"], rules: rulesOn }),
+    );
+    renderPage();
+    expect(screen.queryByText("You aren't waiting on anyone.")).toBeNull();
+  });
+
+  it("failed chats are named and do not read as all clear", () => {
+    hooks.chats.mockReturnValue(
+      ok({ rows: [], total: 0, failedAccountIds: ["box-b"] }),
+    );
+    renderPage();
+    expect(screen.getByText(/Couldn't read Home/)).toBeTruthy();
+    expect(screen.queryByText("Nothing needs you right now.")).toBeNull();
+  });
+
+  it("a newer chat is shown even when five emails fill the block", () => {
+    hooks.needs.mockReturnValue(ok(threads(5)));
+    hooks.chats.mockReturnValue(
+      ok({
+        rows: [
+          {
+            conversationId: "c1",
+            emailAccountId: "box-a",
+            name: "Pat",
+            text: "ping",
+            workspace: null,
+            date: new Date(Date.now() + 60_000).toISOString(),
+          },
+        ],
+        total: 1,
+        failedAccountIds: [],
+      }),
+    );
+    renderPage();
+    const needs = screen.getByRole("region", { name: "Needs an answer" });
+    expect(within(needs).getAllByRole("listitem")).toHaveLength(5);
+    expect(
+      within(needs).getAllByRole("link")[0].getAttribute("href"),
+    ).toContain("chats?conversationId=c1");
+  });
+
+  it("a meeting without an https link is plain text, not a link", () => {
+    const start = new Date(Date.now() + 3_600_000).toISOString();
+    const end = new Date(Date.now() + 7_200_000).toISOString();
+    hooks.meetings.mockReturnValue(
+      meetingsOk([
+        {
+          id: "e1",
+          emailAccountId: "box-a",
+          title: "Planning",
+          start,
+          end,
+          isAllDay: false,
+        },
+      ]),
+    );
+    renderPage();
+    expect(screen.queryByRole("link", { name: /Planning/ })).toBeNull();
+    expect(screen.getByText("Planning")).toBeTruthy();
   });
 });

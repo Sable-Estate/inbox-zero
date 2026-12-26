@@ -5,7 +5,8 @@ import { Trans } from "@lingui/react/macro";
 import type { MailboxDisplay } from "@/utils/mailbox/mailbox-display";
 
 export type TodayRowProps = {
-  href: string;
+  /** Absent for a meeting with no https link: the row is then plain text. */
+  href?: string;
   /** An outside address: opens in a new tab. */
   external?: boolean;
   title: string;
@@ -62,7 +63,9 @@ export function TodayRow({
   );
   return (
     <li className="relative border-border border-b last:border-b-0 hover:bg-accent/50">
-      {external ? (
+      {!href ? (
+        <div className={link}>{body}</div>
+      ) : external ? (
         <a
           className={link}
           href={href}

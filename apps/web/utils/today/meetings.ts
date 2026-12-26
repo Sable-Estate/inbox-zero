@@ -1,3 +1,4 @@
+import prisma from "@/utils/prisma";
 import { getConnectedCalendarConnections } from "@/utils/calendar/event-provider";
 import { fetchCalendarEventsInWindow } from "@/utils/calendar/fetch-events-in-window";
 import type { CalendarEvent } from "@/utils/calendar/event-types";
@@ -62,7 +63,18 @@ export async function loadMeetings({
   await Promise.all(
     accounts.map(async (account) => {
       try {
-        const connections = await getConnectedCalendarConnections(account.id);
+        const [connections, expired] = await Promise.all([
+          getConnectedCalendarConnections(account.id),
+          // Access that ran out stops being "connected"; it is a calendar we
+          // cannot read, not one that was never linked.
+          prisma.calendarConnection.count({
+            where: { emailAccountId: account.id, isConnected: false },
+          }),
+        ]);
+        if (expired > 0) {
+          hasCalendar = true;
+          someUnreadable = true;
+        }
         if (!connections.length) return;
         hasCalendar = true;
         const result = await fetchCalendarEventsInWindow({
@@ -91,6 +103,12 @@ export async function loadMeetings({
 
   const seen = new Set<string>();
   const events = rows
+    // Accounts answer in any order; the copy kept must not depend on it.
+    .sort(
+      (a, b) =>
+        a.emailAccountId.localeCompare(b.emailAccountId) ||
+        a.id.localeCompare(b.id),
+    )
     .filter((row) => {
       const key = `${row.title}|${row.start}|${row.end}`;
       if (seen.has(key)) return false;

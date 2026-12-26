@@ -38,7 +38,7 @@ function thread(id: string, subject: string) {
         subject,
         labelIds: ["SENT"],
         headers: {
-          from: "me@example.com",
+          from: "a@example.com",
           to: "Sam Example <sam@example.com>",
           subject,
           date: "2026-12-20T09:00:00Z",
@@ -83,7 +83,7 @@ describe("waiting on others", () => {
         ? [tracker("archived", 2), tracker("deleted", 1), tracker("fresh", 0.5)]
         : []) as never);
     getThread.mockImplementation(async (id: string) => {
-      if (id === "deleted") throw new Error("Requested entity was not found");
+      if (id === "deleted") throw new Error("Requested entity was not found.");
       return thread(id, `Subject ${id}`);
     });
 
@@ -100,6 +100,44 @@ describe("waiting on others", () => {
       subject: "Subject fresh",
     });
     expect(failedAccountIds).toEqual([]);
+  });
+
+  it("names who we wait on when the tracked mail came from them", async () => {
+    prisma.threadTracker.findMany.mockImplementation((async (args: {
+      where: { emailAccountId: string };
+    }) =>
+      args.where.emailAccountId === "box-a"
+        ? [tracker("promise", 1)]
+        : []) as never);
+    getThread.mockImplementation(async (id: string) => {
+      const base = thread(id, "Promise");
+      base.messages[0].headers.from = "Pat Promiser <pat@example.com>";
+      base.messages[0].headers.to = "a@example.com";
+      return base;
+    });
+    const { rows } = await loadWaitingThreads({
+      accounts,
+      now: NOW,
+      logger: createTestLogger(),
+    });
+    expect(rows[0].name).toBe("Pat Promiser");
+  });
+
+  it("a read that fails for another reason than deletion is not an empty list", async () => {
+    prisma.threadTracker.findMany.mockImplementation((async (args: {
+      where: { emailAccountId: string };
+    }) =>
+      args.where.emailAccountId === "box-a"
+        ? [tracker("t1", 1)]
+        : []) as never);
+    getThread.mockRejectedValue(new Error("Rate limit exceeded"));
+    const { rows, failedAccountIds } = await loadWaitingThreads({
+      accounts,
+      now: NOW,
+      logger: createTestLogger(),
+    });
+    expect(rows).toEqual([]);
+    expect(failedAccountIds).toEqual(["box-a"]);
   });
 
   it("keeps five rows, newest first across mailboxes, one per thread", async () => {

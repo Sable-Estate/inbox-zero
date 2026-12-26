@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { createTestLogger } from "@/__tests__/helpers";
+import prisma from "@/utils/__mocks__/prisma";
 import {
   loadMeetings,
   parseMeetingWindow,
@@ -7,6 +8,7 @@ import {
 } from "@/utils/today/meetings";
 import type { CalendarEvent } from "@/utils/calendar/event-types";
 
+vi.mock("@/utils/prisma");
 const getConnections = vi.fn();
 const fetchWindow = vi.fn();
 vi.mock("@/utils/calendar/event-provider", () => ({
@@ -38,6 +40,7 @@ describe("meetings", () => {
   beforeEach(() => {
     getConnections.mockReset().mockResolvedValue([{ id: "cal" }]);
     fetchWindow.mockReset();
+    prisma.calendarConnection.count.mockResolvedValue(0);
   });
 
   it("accepts at most 8 days, in order", () => {
@@ -164,6 +167,18 @@ describe("meetings", () => {
     expect(result.events.map((e) => e.id)).toContain("ok");
     expect(result.someUnreadable).toBe(true);
     expect(result.hasCalendar).toBe(true);
+  });
+
+  it("a calendar whose access ran out is said every time, not a quiet empty day", async () => {
+    getConnections.mockResolvedValue([]);
+    prisma.calendarConnection.count.mockResolvedValue(1);
+    const result = await loadMeetings({
+      accounts: [accounts[0]],
+      timeMin,
+      timeMax,
+      logger: createTestLogger(),
+    });
+    expect(result).toMatchObject({ hasCalendar: true, someUnreadable: true });
   });
 
   it("no calendar linked is said, not an empty day", async () => {
