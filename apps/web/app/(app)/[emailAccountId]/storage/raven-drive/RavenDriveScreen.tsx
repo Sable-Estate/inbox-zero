@@ -191,6 +191,20 @@ function RavenDriveInner() {
       refresh();
       return null;
     }
+    const asyncResults = (
+      result.data as
+        | { results?: { completed?: boolean; note?: string }[] }
+        | undefined
+    )?.results;
+    if (asyncResults?.some((entry) => entry.completed === false)) {
+      toastError({
+        description:
+          asyncResults.find((entry) => entry.completed === false)?.note ??
+          t`Raven Drive is still working on this. Try again shortly.`,
+      });
+      refresh();
+      return result.data;
+    }
     if (undo)
       toastSuccess({
         description: t`Done`,

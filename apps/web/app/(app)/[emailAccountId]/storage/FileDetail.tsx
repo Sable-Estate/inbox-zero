@@ -101,7 +101,9 @@ export function FileDetail({
         <div className="mt-4">
           {file.source === "raven_drive" ? (
             <Button asChild className="min-h-[44px]">
-              <Link href={`/${file.emailAccountId}/storage/raven-drive?file=${encodeURIComponent(file.fileId)}`}>
+              <Link
+                href={`/${file.emailAccountId}/storage/raven-drive?file=${encodeURIComponent(file.fileId)}`}
+              >
                 <ExternalLinkIcon className="mr-2 size-4" />
                 <Trans>Open</Trans>
               </Link>

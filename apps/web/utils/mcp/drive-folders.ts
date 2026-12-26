@@ -433,7 +433,13 @@ export async function createDriveFolderForMcp({
       fetchFn,
     );
   } catch (error) {
-    if (!(reuseExisting && error instanceof PdsKnownRefusal && error.code === "AlreadyExist"))
+    if (
+      !(
+        reuseExisting &&
+        error instanceof PdsKnownRefusal &&
+        error.code === "AlreadyExist"
+      )
+    )
       throw error;
     const existing = await pdsCall<{ items?: DriveItem[] }>(
       driveConfig,
@@ -448,7 +454,8 @@ export async function createDriveFolderForMcp({
     const match = existing.items?.find(
       (item) => item.type === "folder" && item.name === name,
     );
-    if (!match) throw new Error("Raven Drive could not open the existing folder.");
+    if (!match)
+      throw new Error("Raven Drive could not open the existing folder.");
     created = match;
   }
   if (!created.file_id)

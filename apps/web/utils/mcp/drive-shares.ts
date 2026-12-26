@@ -18,14 +18,20 @@ export async function createDriveShare(
   input: Base & { spaceId?: string; itemId: string; expiresAt: string },
 ) {
   const maxDate = shareExpiryOptions().maxDate;
-  if (input.expiresAt > maxDate || input.expiresAt < new Date().toISOString().slice(0, 10))
+  if (
+    input.expiresAt > maxDate ||
+    input.expiresAt < new Date().toISOString().slice(0, 10)
+  )
     throw new Error("Choose an end date within the allowed sharing period.");
   const space = await resolveDriveSpace(input);
   if (space.spaceKind === "team" && !space.driveConfig.userId)
     throw new Error("Sharing needs your Raven Drive user to be set up.");
   const days = Math.max(
     1,
-    Math.ceil((Date.parse(`${input.expiresAt}T23:59:59.999Z`) - Date.now()) / 86_400_000),
+    Math.ceil(
+      (Date.parse(`${input.expiresAt}T23:59:59.999Z`) - Date.now()) /
+        86_400_000,
+    ),
   );
   const link = await createPdsShareLink({
     config: space.driveConfig,
@@ -70,9 +76,7 @@ export async function listDriveShares(
   }));
 }
 
-export async function stopDriveShare(
-  input: Base & { shareId: string },
-) {
+export async function stopDriveShare(input: Base & { shareId: string }) {
   const row = await prisma.ravenDriveLink.findFirst({
     where: { userId: input.userId, shareId: input.shareId },
   });

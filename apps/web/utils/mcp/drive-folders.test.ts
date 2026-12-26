@@ -260,6 +260,52 @@ describe("drive availability", () => {
     ).toBe("team1");
   });
 
+  it("a person removed from a team loses every space operation at once", async () => {
+    vi.mocked(prisma.orgTeamMember.findMany).mockResolvedValue([]);
+    const { calls, fetchFn } = drive();
+    const operations = [
+      listDriveFilesForMcp({ ...base, fetchFn, spaceId: "team1" }),
+      listRecycleBinForMcp({ ...base, fetchFn, spaceId: "team1" }),
+      createDriveFolderForMcp({
+        ...base,
+        fetchFn,
+        spaceId: "team1",
+        name: "New",
+      }),
+      renameDriveItemForMcp({
+        ...base,
+        fetchFn,
+        spaceId: "team1",
+        itemId: "f1",
+        newName: "New",
+      }),
+      moveDriveItemForMcp({
+        ...base,
+        fetchFn,
+        spaceId: "team1",
+        itemId: "f1",
+        toFolderId: "f2",
+      }),
+      deleteDriveItemForMcp({
+        ...base,
+        fetchFn,
+        spaceId: "team1",
+        itemId: "f1",
+      }),
+      restoreDriveItemForMcp({
+        ...base,
+        fetchFn,
+        spaceId: "team1",
+        itemId: "f1",
+      }),
+    ];
+    for (const operation of operations)
+      await expect(operation).rejects.toThrow("not one of your team spaces");
+    expect(
+      calls.filter((call) => !call.url.endsWith("/v2/drive/list")),
+    ).toHaveLength(0);
+  });
+
   it("uses the shared key with an empty personal account id", async () => {
     vi.stubEnv("PDS_API_KEY", "shared");
     vi.mocked(prisma.user.findUnique).mockResolvedValue({
