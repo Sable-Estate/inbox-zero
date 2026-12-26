@@ -8520,7 +8520,7 @@ msgstr "Est non lu"
 
 #: app/(app)/[emailAccountId]/projects/useProjectError.ts
 msgid "It can't be added again yet: the earlier copy is still being taken back."
-msgstr ""
+msgstr "Impossible de l'ajouter à nouveau pour le moment : la copie précédente est encore en cours de retrait."
 
 #: app/(app)/[emailAccountId]/projects/ItemRow.tsx
 msgid "It can't be shared here."
@@ -11273,7 +11273,7 @@ msgstr "Uniquement les appels avec des personnes extérieures à mon entreprise"
 
 #: app/(app)/[emailAccountId]/projects/useProjectError.ts
 msgid "Only colleagues of this organization can be added."
-msgstr ""
+msgstr "Seuls les collègues de cette organisation peuvent être ajoutés."
 
 #: app/(app)/[emailAccountId]/assistant/settings/DraftConfidenceSetting.tsx
 msgid "Only draft when the AI is very sure of the right reply. Many emails will get no draft."
@@ -14874,7 +14874,7 @@ msgstr "La demande d'authentification n'était pas valide. Réessaie."
 
 #: app/(app)/[emailAccountId]/projects/useProjectError.ts
 msgid "The change was not accepted."
-msgstr ""
+msgstr "La modification n'a pas été acceptée."
 
 #: app/(app)/[emailAccountId]/assistant/ResultDisplay.tsx
 msgid "The draft reply action could not be completed."
@@ -15154,7 +15154,7 @@ msgstr "Cela peut prendre jusqu'à une minute après une mise à jour de l'app."
 
 #: app/(app)/[emailAccountId]/projects/useProjectError.ts
 msgid "This can't be added to a project."
-msgstr ""
+msgstr "Cela ne peut pas être ajouté à un projet."
 
 #: app/(app)/[emailAccountId]/assistant/RuleForm.tsx
 msgid "This can't be changed for this rule type."
@@ -17184,7 +17184,7 @@ msgstr "Ta licence est activée"
 
 #: app/(app)/[emailAccountId]/projects/useProjectError.ts
 msgid "Your mailbox is busy. Try again in a moment."
-msgstr ""
+msgstr "Votre boîte mail est occupée. Réessayez dans un instant."
 
 #: app/(app)/[emailAccountId]/meetings/page.tsx
 msgid "Your meeting notetaker is still enabled. Connect a calendar so it can find upcoming meetings."
