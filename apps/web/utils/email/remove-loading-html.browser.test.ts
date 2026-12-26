@@ -4,9 +4,19 @@ import { cssLoadsByItself } from "@/utils/email/loading-css";
 import { removeLoadingHtml } from "./remove-loading-html";
 
 // parse5 comes with cheerio; it reads html the way the standard says.
-const parse5 = createRequire(require.resolve("cheerio"))(
-  "parse5",
-) as typeof import("parse5");
+type Parse5 = {
+  parse: (html: string, options: { scriptingEnabled: boolean }) => object;
+  parseFragment: (
+    context: object,
+    html: string,
+    options: { scriptingEnabled: boolean },
+  ) => object;
+  defaultTreeAdapter: {
+    createElement: (name: string, namespace: string, attrs: []) => object;
+  };
+  html: { NS: { HTML: string } };
+};
+const parse5 = createRequire(require.resolve("cheerio"))("parse5") as Parse5;
 
 type Node = {
   nodeName: string;
