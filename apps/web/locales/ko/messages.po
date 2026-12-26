@@ -616,6 +616,10 @@ msgid "{filename} wasn't attached because Raven Drive is not available."
 msgstr "Raven Drive를 사용할 수 없어 {filename}이(가) 첨부되지 않았습니다."
 
 #: app/(app)/[emailAccountId]/compose/useComposeAttachments.ts
+msgid "{filename} wasn't attached because the download stopped. Try again."
+msgstr ""
+
+#: app/(app)/[emailAccountId]/compose/useComposeAttachments.ts
 msgid "{filename} wasn't attached because the file is no longer in Raven Drive."
 msgstr "파일이 더 이상 Raven Drive에 없어 {filename}이(가) 첨부되지 않았습니다."
 
@@ -639,6 +643,10 @@ msgstr "{folders, plural, one {폴더 #개} other {폴더 #개}}, {files, plural
 #: app/(app)/premium/Pricing.tsx
 msgid "{formattedPrice}/mo"
 msgstr "{formattedPrice}/월"
+
+#: app/(app)/[emailAccountId]/search/SearchScreen.tsx
+msgid "{headingCount} results"
+msgstr "결과 {headingCount}개"
 
 #: components/assistant-chat/tools.tsx
 msgid "{hiddenCount, plural, one {+ # more sender not shown} other {+ # more senders not shown}}"
@@ -905,6 +913,10 @@ msgstr "{unhandledCount, plural, one {받은편지함에 읽지 않은 이메일
 #: app/(app)/[emailAccountId]/meetings/MeetingRecorderOnboarding.tsx
 msgid "{userEmail} connected"
 msgstr "{userEmail} 연결됨"
+
+#: app/(app)/[emailAccountId]/search/SearchScreen.tsx
+msgid "{visibleCount, plural, one {# result} other {# results}}"
+msgstr "{visibleCount, plural, one {#개 결과} other {#개 결과}}"
 
 #. placeholder {0}: headingTotal.toLocaleString()
 #: app/(app)/[emailAccountId]/search/SearchScreen.tsx
@@ -4288,6 +4300,18 @@ msgstr "공개 컨텍스트를 불러오지 못했어요"
 msgid "Couldn't load scheduled emails of: {0}"
 msgstr ""
 
+#: app/(app)/[emailAccountId]/compose/ComposeEmailForm.tsx
+msgid "Couldn't load the files"
+msgstr ""
+
+#: app/(app)/[emailAccountId]/compose/ComposeEmailForm.tsx
+msgid "Couldn't load the files."
+msgstr ""
+
+#: app/(app)/[emailAccountId]/compose/useComposeSend.ts
+msgid "Couldn't load the files. Try again before sending."
+msgstr ""
+
 #: components/email-list/AttachmentPreview.tsx
 msgid "Couldn't load this attachment."
 msgstr "이 첨부 파일을 불러오지 못했어요."
@@ -4457,14 +4481,6 @@ msgstr "카테고리 만들기"
 #: app/(app)/[emailAccountId]/smart-categories/CreateCategoryButton.tsx
 msgid "Create Category"
 msgstr "카테고리 만들기"
-
-#: utils/mcp/permission-label.ts
-#~ msgid "Create drafts, organize mail and files, and manage rules"
-#~ msgstr "초안 작성, 메일 및 파일 정리, 규칙 관리"
-
-#: utils/mcp/permission-label.ts
-#~ msgid "Create drafts, organize mail, and manage rules"
-#~ msgstr "초안 작성, 메일 정리, 규칙 관리"
 
 #: utils/mcp/permission-label.ts
 msgid "Create drafts, save answers, organize mail and files, and manage rules"
@@ -6078,6 +6094,10 @@ msgstr "오류: {error}"
 msgid "Evening"
 msgstr "저녁"
 
+#: app/(app)/[emailAccountId]/search/SearchScreen.tsx
+msgid "Events"
+msgstr "일정"
+
 #: app/(app)/[emailAccountId]/onboarding/category-messages.ts
 msgid "Events, appointments, and reminders"
 msgstr "일정, 약속, 알림"
@@ -6815,6 +6835,11 @@ msgstr "후속 메일 초안을 작성해 뒀어요"
 msgid "Follow-up reminders"
 msgstr "후속 조치 알림"
 
+#. placeholder {0}: pageState.q
+#: app/(app)/[emailAccountId]/search/SearchScreen.tsx
+msgid "for “{0}”"
+msgstr "“{0}”에 대한 검색"
+
 #: app/(app)/[emailAccountId]/assistant/AvailableActionsPanel.tsx
 msgid "For developers: trigger external integrations by sending email data to a custom URL"
 msgstr "개발자용: 이메일 데이터를 사용자 지정 URL로 보내 외부 연동을 실행해요"
@@ -6994,17 +7019,13 @@ msgstr "채팅에서"
 msgid "From chat · {0} of {1}"
 msgstr "채팅에서 · {1}개 중 {0}번째"
 
-#: app/(app)/[emailAccountId]/compose/ComposeAttachButton.tsx
-msgid "From Raven Drive"
-msgstr "Raven Drive에서"
-
-#: app/(app)/[emailAccountId]/compose/ComposeAttachButton.tsx
-msgid "From this device"
-msgstr "이 기기에서"
-
 #: app/(app)/[emailAccountId]/storage/FileRow.tsx
 msgid "From email"
 msgstr "이메일에서"
+
+#: app/(app)/[emailAccountId]/compose/ComposeAttachButton.tsx
+msgid "From Raven Drive"
+msgstr "Raven Drive에서"
 
 #: app/(app)/[emailAccountId]/storage/FilesScreen.tsx
 msgid "From sender"
@@ -7014,6 +7035,10 @@ msgstr "보낸 사람"
 #: app/(app)/[emailAccountId]/outputs/OutputsList.tsx
 msgid "From the assistant"
 msgstr "어시스턴트로부터"
+
+#: app/(app)/[emailAccountId]/compose/ComposeAttachButton.tsx
+msgid "From this device"
+msgstr "이 기기에서"
 
 #. placeholder {0}: rule.from
 #: app/(app)/[emailAccountId]/assistant/ResultDisplay.tsx
@@ -14567,6 +14592,7 @@ msgstr "“내일 오후 3시”처럼 날짜를 입력해 보세요."
 msgid "Try a different filter or date range."
 msgstr "다른 필터나 기간을 시도해 보세요."
 
+#: app/(app)/[emailAccountId]/compose/ComposeEmailForm.tsx
 #: app/(app)/[emailAccountId]/compose/RavenDrivePickerDialog.tsx
 #: app/(app)/[emailAccountId]/mail/FailedMailboxesNote.tsx
 #: app/(app)/[emailAccountId]/mail/SenderContextPanel.tsx
@@ -16069,16 +16095,3 @@ msgstr "내 말투"
 #: app/(app)/[emailAccountId]/calendars/CreateBookingLinkDialog.tsx
 msgid "your-name"
 msgstr "your-name"
-
-#: app/(app)/[emailAccountId]/search/SearchScreen.tsx
-msgid "{visibleCount, plural, one {# result} other {# results}}"
-msgstr "{visibleCount, plural, one {#개 결과} other {#개 결과}}"
-
-#. placeholder {0}: pageState.q
-#: app/(app)/[emailAccountId]/search/SearchScreen.tsx
-msgid "for “{0}”"
-msgstr "“{0}”에 대한 검색"
-
-#: app/(app)/[emailAccountId]/search/SearchScreen.tsx
-msgid "{headingCount} results"
-msgstr "결과 {headingCount}개"

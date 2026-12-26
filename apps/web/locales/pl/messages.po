@@ -616,6 +616,10 @@ msgid "{filename} wasn't attached because Raven Drive is not available."
 msgstr "Plik {filename} nie został dołączony, ponieważ Raven Drive jest niedostępny."
 
 #: app/(app)/[emailAccountId]/compose/useComposeAttachments.ts
+msgid "{filename} wasn't attached because the download stopped. Try again."
+msgstr ""
+
+#: app/(app)/[emailAccountId]/compose/useComposeAttachments.ts
 msgid "{filename} wasn't attached because the file is no longer in Raven Drive."
 msgstr "Plik {filename} nie został dołączony, ponieważ nie ma go już w Raven Drive."
 
@@ -639,6 +643,10 @@ msgstr "{folders, plural, one {# folder} few {# foldery} many {# folderów} othe
 #: app/(app)/premium/Pricing.tsx
 msgid "{formattedPrice}/mo"
 msgstr "{formattedPrice}/mies."
+
+#: app/(app)/[emailAccountId]/search/SearchScreen.tsx
+msgid "{headingCount} results"
+msgstr "Wyniki: {headingCount}"
 
 #: components/assistant-chat/tools.tsx
 msgid "{hiddenCount, plural, one {+ # more sender not shown} other {+ # more senders not shown}}"
@@ -905,6 +913,10 @@ msgstr "{unhandledCount, plural, one {Masz # nieprzeczytany e-mail w skrzynce od
 #: app/(app)/[emailAccountId]/meetings/MeetingRecorderOnboarding.tsx
 msgid "{userEmail} connected"
 msgstr "Połączono: {userEmail}"
+
+#: app/(app)/[emailAccountId]/search/SearchScreen.tsx
+msgid "{visibleCount, plural, one {# result} other {# results}}"
+msgstr "{visibleCount, plural, one {# wynik} other {# wyniki}}"
 
 #. placeholder {0}: headingTotal.toLocaleString()
 #: app/(app)/[emailAccountId]/search/SearchScreen.tsx
@@ -4288,6 +4300,18 @@ msgstr "Nie udało się wczytać kontekstu publicznego"
 msgid "Couldn't load scheduled emails of: {0}"
 msgstr ""
 
+#: app/(app)/[emailAccountId]/compose/ComposeEmailForm.tsx
+msgid "Couldn't load the files"
+msgstr ""
+
+#: app/(app)/[emailAccountId]/compose/ComposeEmailForm.tsx
+msgid "Couldn't load the files."
+msgstr ""
+
+#: app/(app)/[emailAccountId]/compose/useComposeSend.ts
+msgid "Couldn't load the files. Try again before sending."
+msgstr ""
+
 #: components/email-list/AttachmentPreview.tsx
 msgid "Couldn't load this attachment."
 msgstr "Nie udało się wczytać tego załącznika."
@@ -4457,14 +4481,6 @@ msgstr "Utwórz kategorie"
 #: app/(app)/[emailAccountId]/smart-categories/CreateCategoryButton.tsx
 msgid "Create Category"
 msgstr "Utwórz kategorię"
-
-#: utils/mcp/permission-label.ts
-#~ msgid "Create drafts, organize mail and files, and manage rules"
-#~ msgstr "Tworzenie wersji roboczych, porządkowanie poczty i plików oraz zarządzanie regułami"
-
-#: utils/mcp/permission-label.ts
-#~ msgid "Create drafts, organize mail, and manage rules"
-#~ msgstr "Tworzenie wersji roboczych, porządkowanie poczty i zarządzanie regułami"
 
 #: utils/mcp/permission-label.ts
 msgid "Create drafts, save answers, organize mail and files, and manage rules"
@@ -6078,6 +6094,10 @@ msgstr "Błąd: {error}"
 msgid "Evening"
 msgstr "Wieczór"
 
+#: app/(app)/[emailAccountId]/search/SearchScreen.tsx
+msgid "Events"
+msgstr "Wydarzenia"
+
 #: app/(app)/[emailAccountId]/onboarding/category-messages.ts
 msgid "Events, appointments, and reminders"
 msgstr "Wydarzenia, spotkania i przypomnienia"
@@ -6815,6 +6835,11 @@ msgstr "Follow-up napisany za ciebie"
 msgid "Follow-up reminders"
 msgstr "Przypomnienia o follow-upach"
 
+#. placeholder {0}: pageState.q
+#: app/(app)/[emailAccountId]/search/SearchScreen.tsx
+msgid "for “{0}”"
+msgstr "dla „{0}”"
+
 #: app/(app)/[emailAccountId]/assistant/AvailableActionsPanel.tsx
 msgid "For developers: trigger external integrations by sending email data to a custom URL"
 msgstr "Dla programistów: uruchamiaj zewnętrzne integracje, wysyłając dane e-maila na własny adres URL"
@@ -6994,17 +7019,13 @@ msgstr "Z czatu"
 msgid "From chat · {0} of {1}"
 msgstr "Z czatu · {0} z {1}"
 
-#: app/(app)/[emailAccountId]/compose/ComposeAttachButton.tsx
-msgid "From Raven Drive"
-msgstr "Z Raven Drive"
-
-#: app/(app)/[emailAccountId]/compose/ComposeAttachButton.tsx
-msgid "From this device"
-msgstr "Z tego urządzenia"
-
 #: app/(app)/[emailAccountId]/storage/FileRow.tsx
 msgid "From email"
 msgstr "Z e-maila"
+
+#: app/(app)/[emailAccountId]/compose/ComposeAttachButton.tsx
+msgid "From Raven Drive"
+msgstr "Z Raven Drive"
 
 #: app/(app)/[emailAccountId]/storage/FilesScreen.tsx
 msgid "From sender"
@@ -7014,6 +7035,10 @@ msgstr "Od nadawcy"
 #: app/(app)/[emailAccountId]/outputs/OutputsList.tsx
 msgid "From the assistant"
 msgstr "Od asystenta"
+
+#: app/(app)/[emailAccountId]/compose/ComposeAttachButton.tsx
+msgid "From this device"
+msgstr "Z tego urządzenia"
 
 #. placeholder {0}: rule.from
 #: app/(app)/[emailAccountId]/assistant/ResultDisplay.tsx
@@ -14567,6 +14592,7 @@ msgstr "Spróbuj wpisać datę, na przykład jutro o 15:00."
 msgid "Try a different filter or date range."
 msgstr "Spróbuj innego filtra lub zakresu dat."
 
+#: app/(app)/[emailAccountId]/compose/ComposeEmailForm.tsx
 #: app/(app)/[emailAccountId]/compose/RavenDrivePickerDialog.tsx
 #: app/(app)/[emailAccountId]/mail/FailedMailboxesNote.tsx
 #: app/(app)/[emailAccountId]/mail/SenderContextPanel.tsx
@@ -16069,16 +16095,3 @@ msgstr "Twój głos"
 #: app/(app)/[emailAccountId]/calendars/CreateBookingLinkDialog.tsx
 msgid "your-name"
 msgstr "twoje-imie"
-
-#: app/(app)/[emailAccountId]/search/SearchScreen.tsx
-msgid "{visibleCount, plural, one {# result} other {# results}}"
-msgstr "{visibleCount, plural, one {# wynik} other {# wyniki}}"
-
-#. placeholder {0}: pageState.q
-#: app/(app)/[emailAccountId]/search/SearchScreen.tsx
-msgid "for “{0}”"
-msgstr "dla „{0}”"
-
-#: app/(app)/[emailAccountId]/search/SearchScreen.tsx
-msgid "{headingCount} results"
-msgstr "Wyniki: {headingCount}"
