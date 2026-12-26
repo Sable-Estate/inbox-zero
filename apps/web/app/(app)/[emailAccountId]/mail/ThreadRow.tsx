@@ -19,6 +19,7 @@ import type {
   MailLayoutMode,
 } from "@/app/(app)/[emailAccountId]/mail/types";
 import { SentMessageOpenStatus } from "@/components/email-list/SentMessageOpenStatus";
+import { countSentMessageRecipients } from "@/utils/email/sent-message-open/sent-message-open";
 import { getEmailThreadLabels } from "@/components/EmailMessageCellLabels";
 import { toastError, toastSuccess } from "@/components/Toast";
 import { Tooltip } from "@/components/Tooltip";
@@ -69,6 +70,7 @@ export type ThreadRowProps = {
     firstOpenedAt: string | null;
     lastOpenedAt: string | null;
     openCount: number;
+    autoLoadedAt?: string | null;
   };
 };
 
@@ -208,7 +210,11 @@ export const ThreadRow = memo(function ThreadRow({
             </>
           ) : null}
           {sentMessageOpen ? (
-            <SentMessageOpenStatus compact open={sentMessageOpen} />
+            <SentMessageOpenStatus
+              compact
+              open={sentMessageOpen}
+              recipientCount={countSentMessageRecipients(message?.headers)}
+            />
           ) : null}
           <span className="shrink-0 whitespace-nowrap text-muted-foreground text-xs">
             {snoozedUntil

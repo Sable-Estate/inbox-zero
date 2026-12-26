@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import prisma from "@/utils/__mocks__/prisma";
 import { createTestLogger } from "@/__tests__/helpers";
 import { sendHtmlEmailWithOpenTracking } from "./sent-message-open.server";
@@ -194,26 +194,39 @@ describe("withSentMessageOpenTracking", () => {
 });
 
 describe("recordSentMessageOpen", () => {
+  const PERSON = { method: "GET", userAgent: "Mozilla/5.0 (X11) Browser/1.0" };
+  const at = () => ({ loadedAt: new Date() });
+  const APPLE = { method: "GET", userAgent: "Mozilla/5.0" };
+  const GMAIL_PROXY = {
+    method: "GET",
+    userAgent:
+      "Mozilla/5.0 (Windows NT 5.1; rv:11.0) Gecko Firefox/11.0 (via ggpht.com GoogleImageProxy)",
+  };
+
   beforeEach(() => {
     vi.clearAllMocks();
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date("2026-12-26T12:00:00.000Z"));
     prisma.sentMessageOpen.updateMany.mockResolvedValue({ count: 0 });
+    sentSecondsAgo(60);
   });
 
-  it("records the first open", async () => {
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  it("records a person's first open", async () => {
     prisma.sentMessageOpen.updateMany.mockResolvedValueOnce({ count: 1 });
-    const { createSentMessageOpenToken, recordSentMessageOpen } = await import(
+    const token = await newToken();
+    const { recordSentMessageOpen } = await import(
       "./sent-message-open.server"
     );
-    const token = createSentMessageOpenToken();
 
-    await recordSentMessageOpen(token);
+    await recordSentMessageOpen(token, { ...PERSON, ...at() });
 
     expect(prisma.sentMessageOpen.updateMany).toHaveBeenCalledOnce();
     expect(prisma.sentMessageOpen.updateMany).toHaveBeenCalledWith({
-      where: {
-        token,
-        firstOpenedAt: null,
-      },
+      where: { token, firstOpenedAt: null },
       data: {
         firstOpenedAt: expect.any(Date),
         lastOpenedAt: expect.any(Date),
@@ -222,27 +235,145 @@ describe("recordSentMessageOpen", () => {
     });
   });
 
-  it("increments later opens", async () => {
+  it("increments a person's later opens", async () => {
     prisma.sentMessageOpen.updateMany
       .mockResolvedValueOnce({ count: 0 })
       .mockResolvedValueOnce({ count: 1 });
-    const { createSentMessageOpenToken, recordSentMessageOpen } = await import(
+    const token = await newToken();
+    const { recordSentMessageOpen } = await import(
       "./sent-message-open.server"
     );
-    const token = createSentMessageOpenToken();
 
-    await recordSentMessageOpen(token);
+    await recordSentMessageOpen(token, { ...PERSON, ...at() });
 
     expect(prisma.sentMessageOpen.updateMany).toHaveBeenNthCalledWith(2, {
-      where: {
-        token,
-        lastOpenedAt: { lt: expect.any(Date) },
-      },
-      data: {
-        lastOpenedAt: expect.any(Date),
-        openCount: { increment: 1 },
-      },
+      where: { token, lastOpenedAt: { lt: expect.any(Date) } },
+      data: { lastOpenedAt: expect.any(Date), openCount: { increment: 1 } },
     });
+  });
+
+  it.each([
+    ["a HEAD request", { method: "HEAD", userAgent: PERSON.userAgent }, 60],
+    ["Apple's background fetch", APPLE, 60],
+    ["a load after 2 seconds", PERSON, 2],
+  ])("only marks %s as automatic", async (_name, load, seconds) => {
+    sentSecondsAgo(seconds);
+    const token = await newToken();
+    const { recordSentMessageOpen } = await import(
+      "./sent-message-open.server"
+    );
+
+    await recordSentMessageOpen(token, { ...load, ...at() });
+
+    expect(prisma.sentMessageOpen.updateMany).toHaveBeenCalledOnce();
+    expect(prisma.sentMessageOpen.updateMany).toHaveBeenCalledWith({
+      where: { token, firstOpenedAt: null, autoLoadedAt: null },
+      data: { autoLoadedAt: expect.any(Date) },
+    });
+  });
+
+  it("sorts by method and user agent before reading the row", async () => {
+    const token = await newToken();
+    const { recordSentMessageOpen } = await import(
+      "./sent-message-open.server"
+    );
+
+    await recordSentMessageOpen(token, {
+      method: "HEAD",
+      userAgent: PERSON.userAgent,
+      ...at(),
+    });
+    await recordSentMessageOpen(token, { ...APPLE, ...at() });
+
+    expect(prisma.sentMessageOpen.findUnique).not.toHaveBeenCalled();
+    expect(prisma.sentMessageOpen.updateMany).toHaveBeenCalledTimes(2);
+  });
+
+  it("counts a load after 1 minute as a person's", async () => {
+    sentSecondsAgo(60);
+    prisma.sentMessageOpen.updateMany.mockResolvedValueOnce({ count: 1 });
+    const token = await newToken();
+    const { recordSentMessageOpen } = await import(
+      "./sent-message-open.server"
+    );
+
+    await recordSentMessageOpen(token, { ...PERSON, ...at() });
+
+    expect(prisma.sentMessageOpen.updateMany).toHaveBeenCalledWith({
+      where: { token, firstOpenedAt: null },
+      data: expect.objectContaining({ openCount: 1 }),
+    });
+  });
+
+  it("counts Gmail's picture proxy and Outlook after download pictures as a person's", async () => {
+    const { recordSentMessageOpen } = await import(
+      "./sent-message-open.server"
+    );
+    for (const load of [
+      GMAIL_PROXY,
+      { method: "GET", userAgent: "Microsoft Office/16.0 (Windows NT 10.0)" },
+    ]) {
+      vi.clearAllMocks();
+      sentSecondsAgo(60);
+      prisma.sentMessageOpen.updateMany.mockResolvedValueOnce({ count: 1 });
+      await recordSentMessageOpen(await newToken(), { ...load, ...at() });
+      expect(prisma.sentMessageOpen.updateMany).toHaveBeenCalledWith(
+        expect.objectContaining({
+          data: expect.objectContaining({ openCount: 1 }),
+        }),
+      );
+    }
+  });
+
+  it("lets a person's load count after an automatic one", async () => {
+    const token = await newToken();
+    const { recordSentMessageOpen } = await import(
+      "./sent-message-open.server"
+    );
+    await recordSentMessageOpen(token, { ...APPLE, ...at() });
+    prisma.sentMessageOpen.updateMany.mockResolvedValueOnce({ count: 1 });
+
+    await recordSentMessageOpen(token, { ...PERSON, ...at() });
+
+    expect(prisma.sentMessageOpen.updateMany).toHaveBeenLastCalledWith({
+      where: { token, firstOpenedAt: null },
+      data: expect.objectContaining({ firstOpenedAt: expect.any(Date) }),
+    });
+  });
+
+  it("changes nothing when an automatic load follows a person's", async () => {
+    // The guard is in the query: it only matches rows nobody opened yet.
+    const token = await newToken();
+    const { recordSentMessageOpen } = await import(
+      "./sent-message-open.server"
+    );
+
+    await recordSentMessageOpen(token, { ...APPLE, ...at() });
+
+    const call = prisma.sentMessageOpen.updateMany.mock.calls[0][0];
+    expect(call?.where).toEqual({
+      token,
+      firstOpenedAt: null,
+      autoLoadedAt: null,
+    });
+    expect(call?.data).not.toHaveProperty("openCount");
+    expect(call?.data).not.toHaveProperty("lastOpenedAt");
+  });
+
+  it("never writes the user agent to the database", async () => {
+    const token = await newToken();
+    const { recordSentMessageOpen } = await import(
+      "./sent-message-open.server"
+    );
+
+    await recordSentMessageOpen(token, { ...GMAIL_PROXY, ...at() });
+    await recordSentMessageOpen(token, { ...APPLE, ...at() });
+
+    const written = JSON.stringify(
+      prisma.sentMessageOpen.updateMany.mock.calls,
+    );
+    expect(written).not.toContain("GoogleImageProxy");
+    expect(written).not.toContain("Mozilla");
   });
 
   it("ignores invalid tokens", async () => {
@@ -250,7 +381,7 @@ describe("recordSentMessageOpen", () => {
       "./sent-message-open.server"
     );
 
-    await recordSentMessageOpen("nope");
+    await recordSentMessageOpen("nope", { ...PERSON, ...at() });
 
     expect(prisma.sentMessageOpen.updateMany).not.toHaveBeenCalled();
   });
@@ -260,10 +391,179 @@ describe("recordSentMessageOpen", () => {
       "./sent-message-open.server"
     );
 
-    await recordSentMessageOpen("abcdefghijklmnopqrstuvwxyz012345");
+    await recordSentMessageOpen("abcdefghijklmnopqrstuvwxyz012345", {
+      ...PERSON,
+      ...at(),
+    });
 
     expect(prisma.sentMessageOpen.updateMany).not.toHaveBeenCalled();
   });
+
+  async function newToken() {
+    const { createSentMessageOpenToken } = await import(
+      "./sent-message-open.server"
+    );
+    return createSentMessageOpenToken();
+  }
+
+  function sentSecondsAgo(seconds: number) {
+    prisma.sentMessageOpen.findUnique.mockResolvedValue({
+      createdAt: new Date(Date.now() - seconds * 1000),
+      sentAt: new Date(Date.now() - seconds * 1000),
+    } as never);
+  }
+});
+
+describe("a load after a slow send", () => {
+  const T0 = new Date("2026-12-26T12:00:00.000Z");
+  const PERSON = { method: "GET", userAgent: "Mozilla/5.0 (X11) Browser/1.0" };
+  let row: { createdAt: Date; sentAt: Date | null };
+  let token: string;
+
+  beforeEach(() => {
+    vi.clearAllMocks();
+    vi.useFakeTimers();
+    vi.setSystemTime(T0);
+    row = { createdAt: T0, sentAt: null };
+    prisma.emailAccount.findUnique.mockResolvedValue({
+      sentMessageOpenTrackingChoice: true,
+      user: { email: "owner@example.com" },
+    } as never);
+    prisma.sentMessageOpen.create.mockImplementation((async (args: {
+      data: { token: string };
+    }) => {
+      token = args.data.token;
+      row.createdAt = new Date();
+      return { id: "open-1" };
+    }) as never);
+    prisma.sentMessageOpen.update.mockImplementation((async (args: {
+      data: { sentAt?: Date };
+    }) => {
+      if (args.data.sentAt) row.sentAt = args.data.sentAt;
+      return { id: "open-1" };
+    }) as never);
+    prisma.sentMessageOpen.findUnique.mockImplementation(
+      (async () => row) as never,
+    );
+    prisma.sentMessageOpen.updateMany.mockResolvedValue({ count: 1 });
+  });
+
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  it("counts a scanner 1 second after a send that took 6 seconds as automatic", async () => {
+    await sendTakingSeconds(6, { messageId: "msg-1", threadId: "thread-1" });
+    vi.advanceTimersByTime(1000);
+
+    await recordLoad(PERSON);
+
+    expect(prisma.sentMessageOpen.updateMany).toHaveBeenCalledOnce();
+    expect(prisma.sentMessageOpen.updateMany).toHaveBeenCalledWith({
+      where: { token, firstOpenedAt: null, autoLoadedAt: null },
+      data: { autoLoadedAt: expect.any(Date) },
+    });
+  });
+
+  it("counts a load after the send answered and the scan window passed as a person's", async () => {
+    await sendTakingSeconds(6, { messageId: "msg-1", threadId: "thread-1" });
+    vi.advanceTimersByTime(6000);
+
+    await recordLoad(PERSON);
+
+    expect(prisma.sentMessageOpen.updateMany).toHaveBeenCalledWith({
+      where: { token, firstOpenedAt: null },
+      data: expect.objectContaining({ openCount: 1 }),
+    });
+  });
+
+  it("writes the sent time also when the provider returned no message id", async () => {
+    await sendTakingSeconds(6, { messageId: "", threadId: "" });
+    vi.advanceTimersByTime(1000);
+
+    await recordLoad(PERSON);
+
+    expect(row.sentAt).toEqual(new Date(T0.getTime() + 6000));
+    expect(prisma.sentMessageOpen.updateMany).toHaveBeenCalledWith({
+      where: { token, firstOpenedAt: null, autoLoadedAt: null },
+      data: { autoLoadedAt: expect.any(Date) },
+    });
+  });
+
+  it("counts a load before the provider answered as automatic", async () => {
+    const { withSentMessageOpenTracking, recordSentMessageOpen } = await import(
+      "./sent-message-open.server"
+    );
+    await withSentMessageOpenTracking({
+      emailAccountId: "account-1",
+      email: { to: "a@example.com", subject: "Hi", messageHtml: "<p>Hi</p>" },
+      logger: createTestLogger(),
+    });
+    vi.advanceTimersByTime(30_000);
+
+    await recordSentMessageOpen(token, { ...PERSON, loadedAt: new Date() });
+
+    expect(prisma.sentMessageOpen.updateMany).toHaveBeenCalledWith({
+      where: { token, firstOpenedAt: null, autoLoadedAt: null },
+      data: { autoLoadedAt: expect.any(Date) },
+    });
+  });
+
+  it("counts a load after 2 minutes as a person's when the sent time was never written", async () => {
+    prisma.sentMessageOpen.update.mockRejectedValue(new Error("db down"));
+    await sendTakingSeconds(1, { messageId: "msg-1", threadId: "thread-1" });
+    vi.advanceTimersByTime(120_000);
+
+    await recordLoad(PERSON);
+
+    expect(row.sentAt).toBeNull();
+    expect(prisma.sentMessageOpen.updateMany).toHaveBeenCalledWith({
+      where: { token, firstOpenedAt: null },
+      data: expect.objectContaining({ openCount: 1 }),
+    });
+  });
+
+  it("does not fail or delay the send when the sent time cannot be written", async () => {
+    prisma.sentMessageOpen.update.mockRejectedValue(new Error("db down"));
+
+    await expect(
+      sendTakingSeconds(1, { messageId: "msg-1", threadId: "thread-1" }),
+    ).resolves.toEqual({ messageId: "msg-1", threadId: "thread-1" });
+  });
+
+  it("swallows an error while recording a load", async () => {
+    prisma.sentMessageOpen.findUnique.mockRejectedValue(new Error("db down"));
+    await sendTakingSeconds(1, { messageId: "msg-1", threadId: "thread-1" });
+
+    await expect(recordLoad(PERSON)).resolves.toBeUndefined();
+  });
+
+  async function sendTakingSeconds(
+    seconds: number,
+    result: { messageId: string; threadId: string },
+  ) {
+    const { sendHtmlEmailWithOpenTracking } = await import(
+      "./sent-message-open.server"
+    );
+    return sendHtmlEmailWithOpenTracking({
+      emailAccountId: "account-1",
+      email: { to: "a@example.com", subject: "Hi", messageHtml: "<p>Hi</p>" },
+      emailProvider: {
+        sendEmailWithHtml: async () => {
+          vi.advanceTimersByTime(seconds * 1000);
+          return result;
+        },
+      } as never,
+      logger: createTestLogger(),
+    });
+  }
+
+  async function recordLoad(load: { method: string; userAgent: string }) {
+    const { recordSentMessageOpen } = await import(
+      "./sent-message-open.server"
+    );
+    return recordSentMessageOpen(token, { ...load, loadedAt: new Date() });
+  }
 });
 
 describe("isAuthenticSentMessageOpenToken", () => {

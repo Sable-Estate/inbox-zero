@@ -12,7 +12,11 @@ import {
   type RequestWithEmailProvider,
   type NextHandler,
 } from "./middleware";
-import { EMAIL_ACCOUNT_HEADER } from "@/utils/config";
+import {
+  EMAIL_ACCOUNT_HEADER,
+  SIGNED_OUT_ELSEWHERE_COOKIE,
+} from "@/utils/config";
+import { hashSessionToken } from "@/utils/devices/session-hash";
 import prisma from "@/utils/__mocks__/prisma";
 import { auth } from "@/utils/auth";
 import { isAdmin } from "@/utils/admin";
@@ -387,6 +391,24 @@ describe("Middleware", () => {
         error: "Unauthorized",
         isKnownError: true,
       });
+    });
+
+    it("marks a session signed out elsewhere with the hash of that session", async () => {
+      mockAuth.mockResolvedValue(null as any);
+      vi.mocked(prisma.signInLog.findFirst).mockResolvedValue({
+        id: "log-1",
+      } as never);
+      mockReq = createMockRequest("GET", "http://localhost/test", {
+        cookie: "better-auth.session_token=secret-1.signature-1",
+      });
+
+      const response = await withAuth(vi.fn())(mockReq, mockContext);
+
+      const marker = (response as NextResponse).cookies.get(
+        SIGNED_OUT_ELSEWHERE_COOKIE,
+      )?.value;
+      expect(marker).toBe(hashSessionToken("secret-1"));
+      expect(marker).not.toBe("1");
     });
 
     it("should return 500 if auth throws", async () => {

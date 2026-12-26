@@ -93,6 +93,8 @@ describe("mobile auth exchange-code route", () => {
           }),
           headers: {
             "content-type": "application/json",
+            "x-forwarded-for": "203.0.113.7",
+            "user-agent": "InboxApp/1.2 CFNetwork/1494 Darwin/23.4.0",
           },
           method: "POST",
         },
@@ -106,7 +108,12 @@ describe("mobile auth exchange-code route", () => {
       codeVerifier: "a".repeat(43),
       state: "state-1234567890",
     });
-    expect(createSessionMock).toHaveBeenCalledWith("user-1", false, {});
+    // Made outside the sign-in library's own request, so the phone's address
+    // and device must be passed in or the row stays empty.
+    expect(createSessionMock).toHaveBeenCalledWith("user-1", false, {
+      ipAddress: "203.0.113.7",
+      userAgent: "InboxApp/1.2 CFNetwork/1494 Darwin/23.4.0",
+    });
     expect(buildMobileSessionCookieMock).toHaveBeenCalledWith({
       authContext: expect.objectContaining({
         internalAdapter: expect.any(Object),

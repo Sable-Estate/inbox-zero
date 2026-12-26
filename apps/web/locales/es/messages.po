@@ -276,6 +276,11 @@ msgstr "{0, plural, one {Enviar # correo a la papelera} other {Enviar # correos 
 msgid "{0, plural, one {Opened # time · Last opened {lastOpened}} other {Opened # times · Last opened {lastOpened}}}"
 msgstr "{0, plural, one {Abierto # vez · Última apertura {lastOpened}} other {Abierto # veces · Última apertura {lastOpened}}}"
 
+#. placeholder {0}: open.openCount
+#: components/email-list/SentMessageOpenStatus.tsx
+msgid "{0, plural, one {Opened by someone # time · Last opened {lastOpened}} other {Opened by someone # times · Last opened {lastOpened}}}"
+msgstr "{0, plural, one {Abierto por alguien # vez · Última apertura {lastOpened}} other {Abierto por alguien # veces · Última apertura {lastOpened}}}"
+
 #. placeholder {0}: data.updated
 #: app/(app)/[emailAccountId]/settings/ResetLabelColorsSection.tsx
 msgid "{0, plural, one {Reset # label to the default colors.} other {Reset # labels to the default colors.}}"
@@ -421,6 +426,10 @@ msgstr "{archivedMessagesCount, plural, one {# mensaje} other {# mensajes}}"
 #: components/assistant-chat/chat.tsx
 msgid "{attachmentCount, plural, one {# image} other {# images}}"
 msgstr "{attachmentCount, plural, one {# imagen} other {# imágenes}}"
+
+#: app/(app)/settings/devices/device-text.ts
+msgid "{browser} on {os}"
+msgstr "{browser} en {os}"
 
 #: app/(app)/[emailAccountId]/bulk-unsubscribe/hooks.ts
 msgid "{completed} of {total} completed"
@@ -674,6 +683,10 @@ msgstr "{itemCount, plural, one {# elemento} other {# elementos}}"
 #: app/(app)/[emailAccountId]/assistant/ActionSteps.tsx
 msgid "{label} (Disconnected)"
 msgstr "{label} (Desconectado)"
+
+#: app/(app)/settings/devices/device-text.ts
+msgid "{label}, in use now"
+msgstr "{label}, en uso ahora"
 
 #: utils/action-display-messages.ts
 msgid "{labelAction} as {quotedLabelName}"
@@ -1219,6 +1232,14 @@ msgstr "una semana"
 msgid "Accept {name}, {kindLabel} tag, suggested"
 msgstr "Aceptar {name}, etiqueta de {kindLabel}, sugerida"
 
+#: app/(app)/settings/devices/device-text.ts
+msgid "Access key"
+msgstr "Clave de acceso"
+
+#: app/(app)/settings/devices/device-text.ts
+msgid "Access key: {name}"
+msgstr "Clave de acceso: {name}"
+
 #: app/(app)/settings/SettingsContent.tsx
 msgid "Account"
 msgstr "Cuenta"
@@ -1610,6 +1631,26 @@ msgstr "después de"
 msgid "AI"
 msgstr "IA"
 
+#: app/(app)/settings/devices/device-text.ts
+msgid "AI app"
+msgstr ""
+
+#: app/(app)/settings/devices/device-text.ts
+msgid "AI app connected"
+msgstr "App de IA conectada"
+
+#: app/(app)/settings/devices/device-text.ts
+msgid "AI app disconnected"
+msgstr "App de IA desconectada"
+
+#: app/(app)/settings/devices/DevicesAndApps.tsx
+msgid "AI apps"
+msgstr "Apps de IA"
+
+#: app/(app)/settings/devices/DevicesAndApps.tsx
+msgid "AI apps stay connected when you sign a device out."
+msgstr "Las apps de IA siguen conectadas cuando cierras la sesión de un dispositivo."
+
 #: app/(app)/[emailAccountId]/onboarding/StepIntent.tsx
 msgid "AI assistant"
 msgstr "Asistente de IA"
@@ -1918,6 +1959,10 @@ msgstr "y {0} más"
 #: app/(app)/premium/PricingFrequencyToggle.tsx
 msgid "Annually"
 msgstr "Anual"
+
+#: app/(app)/settings/devices/device-text.ts
+msgid "Another device"
+msgstr "Otro dispositivo"
 
 #: components/app-navigation.ts
 msgid "Answers from the assistant that you saved"
@@ -3708,6 +3753,10 @@ msgstr "Comentario eliminado"
 msgid "Comments are never sent as email. @mention a teammate to share this conversation."
 msgstr "Los comentarios nunca se envían como correo. @menciona a un compañero de equipo para compartir esta conversación."
 
+#: app/(app)/settings/devices/device-text.ts
+msgid "Company sign-in"
+msgstr "Inicio de sesión de empresa"
+
 #: components/SetupProgressCard.tsx
 msgid "Complete setup"
 msgstr "Completar configuración"
@@ -3829,6 +3878,7 @@ msgid "Connect {providerName}"
 msgstr "Conectar {providerName}"
 
 #: app/(app)/[emailAccountId]/search/SearchScreen.tsx
+#: app/(app)/settings/devices/DevicesAndApps.tsx
 msgid "Connect again"
 msgstr "Conectar de nuevo"
 
@@ -3942,8 +3992,13 @@ msgid "Connect your personal and work email at no extra cost. Each extra email a
 msgstr "Conecta tu correo personal y el del trabajo sin coste adicional. Cada cuenta de correo extra cuesta {extraAccountPrice}. Cada miembro del equipo se factura como un usuario independiente."
 
 #: app/(app)/[emailAccountId]/channels/Channels.tsx
+#: app/(app)/settings/devices/DevicesAndApps.tsx
 msgid "Connected"
 msgstr "Conectado"
+
+#: app/(app)/settings/devices/DevicesAndApps.tsx
+msgid "Connected again"
+msgstr "Conectado de nuevo"
 
 #: app/(app)/[emailAccountId]/drive/page.tsx
 msgid "Connected apps"
@@ -4363,6 +4418,14 @@ msgstr "No se pudo copiar al portapapeles"
 msgid "Couldn't disable auto archive for {senderName}"
 msgstr "No se pudo desactivar el archivado automático para {senderName}"
 
+#: app/(app)/settings/devices/device-text.ts
+msgid "Couldn't disconnect {name}. Try again."
+msgstr "No se pudo desconectar {name}. Inténtalo de nuevo."
+
+#: app/(app)/settings/devices/DevicesAndApps.tsx
+msgid "Couldn't disconnect the access key. Try again."
+msgstr "No se pudo desconectar la clave de acceso. Inténtalo de nuevo."
+
 #: app/(app)/[emailAccountId]/mail/use-unsubscribe-sender.ts
 msgid "Couldn't enable auto archive for {senderName}"
 msgstr "No se pudo activar el archivado automático para {senderName}"
@@ -4398,6 +4461,10 @@ msgstr "No se pudieron cargar los archivos."
 #: app/(app)/[emailAccountId]/compose/useComposeSend.ts
 msgid "Couldn't load the files. Try again before sending."
 msgstr "No se pudieron cargar los archivos. Inténtalo de nuevo antes de enviar."
+
+#: app/(app)/settings/devices/DevicesHistory.tsx
+msgid "Couldn't load the history. Try again later."
+msgstr "No se pudo cargar el historial. Inténtalo más tarde."
 
 #: components/email-list/AttachmentPreview.tsx
 msgid "Couldn't load this attachment."
@@ -4481,6 +4548,10 @@ msgstr "No se pudieron actualizar los resultados de búsqueda. Se muestran los c
 msgid "Couldn't remove label"
 msgstr "No se pudo quitar la etiqueta"
 
+#: app/(app)/settings/devices/DevicesAndApps.tsx
+msgid "Couldn't remove the mailbox. Try again."
+msgstr "No se pudo quitar el buzón. Inténtalo de nuevo."
+
 #: app/(app)/[emailAccountId]/mail/SenderContextPanel.tsx
 msgid "Couldn't research this sender right now."
 msgstr "No se pudo investigar a este remitente en este momento."
@@ -4500,6 +4571,14 @@ msgstr "No se pudo guardar"
 msgid "Couldn't save this answer"
 msgstr "No se pudo guardar esta respuesta"
 
+#: app/(app)/settings/devices/DevicesAndApps.tsx
+msgid "Couldn't sign out that device. Try again."
+msgstr "No se pudo cerrar la sesión en ese dispositivo. Inténtalo de nuevo."
+
+#: app/(app)/settings/devices/DevicesAndApps.tsx
+msgid "Couldn't sign out the other devices. Try again."
+msgstr "No se pudo cerrar la sesión en los otros dispositivos. Inténtalo de nuevo."
+
 #: app/(app)/[emailAccountId]/mail/use-end-snooze.ts
 msgid "Couldn't snooze it again"
 msgstr "No se pudo posponer de nuevo"
@@ -4515,6 +4594,10 @@ msgstr "No se pudo traducir este correo"
 #: app/(app)/[emailAccountId]/compose/undo-send.ts
 msgid "Couldn't undo send"
 msgstr "No se pudo deshacer el envío"
+
+#: app/(app)/settings/devices/DevicesAndApps.tsx
+msgid "Couldn't undo that. Try again."
+msgstr "No se pudo deshacer. Inténtalo de nuevo."
 
 #: app/(app)/[emailAccountId]/mail/use-unsubscribe-sender.ts
 msgid "Couldn't unsubscribe from {senderName}"
@@ -5026,6 +5109,10 @@ msgstr "Eliminando..."
 msgid "Deliver to <0>{deliverySummaryText}</0>"
 msgstr "Entregar a <0>{deliverySummaryText}</0>"
 
+#: components/email-list/SentMessageOpenStatus.tsx
+msgid "Delivered. Can't tell if it was read"
+msgstr "Entregado. No se sabe si se leyó"
+
 #: app/(app)/[emailAccountId]/drive/page.tsx
 msgid "Delivery"
 msgstr "Entrega"
@@ -5098,6 +5185,11 @@ msgstr "Destino actualizado"
 #: app/(app)/settings/SettingsContent.tsx
 msgid "Developer"
 msgstr "Desarrollador"
+
+#: app/(app)/settings/devices/page.tsx
+#: app/(app)/settings/SettingsContent.tsx
+msgid "Devices and connected apps"
+msgstr "Dispositivos y apps conectadas"
 
 #: components/voice/VoiceInput.tsx
 msgid "Dictate"
@@ -5181,6 +5273,7 @@ msgstr "Descartar borrador"
 #: app/(app)/[emailAccountId]/integrations/IntegrationRow.tsx
 #: app/(app)/[emailAccountId]/settings/ConnectedAppsSection.tsx
 #: app/(app)/[emailAccountId]/settings/McpSection.tsx
+#: app/(app)/settings/devices/DevicesAndApps.tsx
 msgid "Disconnect"
 msgstr "Desconectar"
 
@@ -5202,6 +5295,7 @@ msgstr "Desconectar {0} ({1})"
 #: app/(app)/[emailAccountId]/settings/McpSection.tsx
 #: app/(app)/[emailAccountId]/storage/ConnectStorage.tsx
 #: app/(app)/organization/[organizationId]/Members.tsx
+#: app/(app)/settings/devices/DevicesAndApps.tsx
 msgid "Disconnected"
 msgstr "Desconectado"
 
@@ -5478,6 +5572,10 @@ msgstr "p. ej., Newsletters, contenido periódico de publicaciones, blogs o serv
 msgid "e.g. Receipts"
 msgstr "p. ej., Recibos"
 
+#: app/(app)/settings/devices/DevicesHistory.tsx
+msgid "Earlier sign-ins and apps"
+msgstr "Inicios de sesión y apps anteriores"
+
 #: utils/date.ts
 msgid "Earlier this month"
 msgstr "Este mes"
@@ -5611,7 +5709,7 @@ msgstr "Correo + app de chat"
 msgid "Email account"
 msgstr "Cuenta de correo"
 
-#: app/(app)/accounts/page.tsx
+#: hooks/useDeleteEmailAccount.ts
 msgid "Email account deleted"
 msgstr "Cuenta de correo eliminada"
 
@@ -5664,6 +5762,10 @@ msgstr "Conexión del correo y la bandeja de entrada"
 #: app/(app)/[emailAccountId]/setup/SetupContent.tsx
 msgid "Email app"
 msgstr "App de correo"
+
+#: app/(app)/settings/devices/device-text.ts
+msgid "Email code"
+msgstr "Código por correo"
 
 #: app/(app)/[emailAccountId]/drive/page.tsx
 msgid "Email confirmations"
@@ -5990,7 +6092,7 @@ msgstr "Error al crear el equipo"
 msgid "Error deleting account: {message}"
 msgstr "Error al eliminar la cuenta: {message}"
 
-#: app/(app)/accounts/page.tsx
+#: hooks/useDeleteEmailAccount.ts
 msgid "Error deleting email account"
 msgstr "Error al eliminar la cuenta de correo"
 
@@ -6213,6 +6315,10 @@ msgstr "Todas las llamadas con enlace de vídeo"
 #: app/(app)/[emailAccountId]/assistant/settings/cron-schedule-messages.ts
 msgid "Every day"
 msgstr "Todos los días"
+
+#: app/(app)/settings/devices/DevicesAndApps.tsx
+msgid "Every device except this one is signed out. They stop within a minute."
+msgstr "Se cerrará la sesión en todos los dispositivos excepto este. Se detendrán en un minuto."
 
 #: app/(app)/[emailAccountId]/onboarding/StepEmailsSorted.tsx
 msgid "Every email gets a label like \"To Reply\", \"Newsletter\", or \"Cold Email\"."
@@ -8187,6 +8293,10 @@ msgstr "Facturas"
 msgid "Invoices, receipts, and payments"
 msgstr "Facturas, recibos y pagos"
 
+#: app/(app)/settings/devices/device-text.ts
+msgid "iPhone app"
+msgstr "App de iPhone"
+
 #: components/app-navigation.ts
 msgid "Iris"
 msgstr "Iris"
@@ -8860,6 +8970,10 @@ msgstr "Clave de licencia"
 msgid "Link a calendar to see your meetings"
 msgstr "Vincule un calendario para ver sus reuniones"
 
+#: app/(app)/settings/devices/DevicesAndApps.tsx
+msgid "Link again"
+msgstr "Vincular de nuevo"
+
 #: app/(app)/[emailAccountId]/storage/FileDetail.tsx
 msgid "Link copied"
 msgstr "Enlace copiado"
@@ -9056,7 +9170,7 @@ msgstr "Cargando..."
 msgid "Loading…"
 msgstr "Cargando…"
 
-#: app/(app)/accounts/page.tsx
+#: hooks/useDeleteEmailAccount.ts
 msgid "Local mailbox still on this device"
 msgstr "El buzón local sigue en este dispositivo"
 
@@ -9071,6 +9185,10 @@ msgstr "Busca la categoría \"{FOLLOW_UP_LABEL}\" en Outlook."
 #: app/(app)/[emailAccountId]/drive/DriveSetup.tsx
 msgid "Looks good, start auto-filing"
 msgstr "Se ve bien, iniciar el archivado automático"
+
+#: app/(app)/settings/devices/device-text.ts
+msgid "Mac app"
+msgstr "App de Mac"
 
 #: app/(app)/early-access/page.tsx
 msgid "Mail"
@@ -9101,9 +9219,17 @@ msgstr "Configuración del correo"
 msgid "Mailbox name"
 msgstr "Nombre del buzón"
 
+#: app/(app)/settings/devices/DevicesAndApps.tsx
+msgid "Mailbox removed"
+msgstr "Buzón quitado"
+
 #: app/(app)/settings/MailboxAppearanceSetting.tsx
 msgid "Mailbox saved"
 msgstr "Buzón guardado"
+
+#: app/(app)/settings/devices/DevicesAndApps.tsx
+msgid "Mailboxes, chats, calendars and drives"
+msgstr "Buzones, chats, calendarios y unidades"
 
 #: components/tags/TagPicker.tsx
 msgid "Make “{name}” as"
@@ -9819,6 +9945,10 @@ msgstr "Necesita respuesta"
 msgid "Needs attention"
 msgstr "Requiere atención"
 
+#: app/(app)/settings/devices/DevicesAndApps.tsx
+msgid "Needs to be linked again"
+msgstr "Hay que vincularlo de nuevo"
+
 #: app/(app)/[emailAccountId]/settings/ApiKeysSection.tsx
 msgid "Never"
 msgstr "Nunca"
@@ -9997,6 +10127,10 @@ msgstr "Aún no hay actividad"
 #: app/(app)/shared/activity/ConversationActivity.tsx
 msgid "No activity yet."
 msgstr "Aún no hay actividad."
+
+#: app/(app)/settings/devices/DevicesAndApps.tsx
+msgid "No AI apps are connected."
+msgstr "No hay apps de IA conectadas."
 
 #: app/(app)/[emailAccountId]/settings/ApiKeysSection.tsx
 msgid "No API keys yet."
@@ -10288,6 +10422,10 @@ msgstr "No hay remitentes nuevos que archivar"
 msgid "No new signatures found"
 msgstr "No se encontraron firmas nuevas"
 
+#: components/email-list/SentMessageOpenStatus.tsx
+msgid "No open seen"
+msgstr "No se ha visto ninguna apertura"
+
 #: app/(app)/organization/[organizationId]/rules/OrgRules.tsx
 msgid "No organization rules yet."
 msgstr "Aún no hay reglas de la organización."
@@ -10512,10 +10650,6 @@ msgstr "No se comprobaron todos los correos."
 msgid "not live"
 msgstr "no publicado"
 
-#: components/email-list/SentMessageOpenStatus.tsx
-msgid "Not opened yet"
-msgstr "Aún no abierto"
-
 #: app/(app)/[emailAccountId]/meetings/recording-status.ts
 msgid "Not recorded"
 msgstr "No grabada"
@@ -10556,9 +10690,17 @@ msgstr "Configuración del asistente de notas"
 msgid "Nothing here yet — these splits need labels this account doesn't have."
 msgstr "Aún no hay nada aquí: estas pestañas necesitan etiquetas que esta cuenta no tiene."
 
+#: app/(app)/settings/devices/DevicesHistory.tsx
+msgid "Nothing here yet."
+msgstr "Todavía no hay nada."
+
 #: app/(app)/[emailAccountId]/today/TodayPage.tsx
 msgid "Nothing in the next week."
 msgstr "Nada en la próxima semana."
+
+#: app/(app)/settings/devices/DevicesAndApps.tsx
+msgid "Nothing is connected yet."
+msgstr "Todavía no hay nada conectado."
 
 #: app/(app)/[emailAccountId]/today/TodayPage.tsx
 msgid "Nothing is waiting for your answer."
@@ -10897,6 +11039,10 @@ msgstr "Abre tu bandeja de entrada en el cliente de correo de Inbox Zero."
 msgid "Opened {firstOpened}"
 msgstr "Abierto {firstOpened}"
 
+#: components/email-list/SentMessageOpenStatus.tsx
+msgid "Opened by someone {firstOpened}"
+msgstr "Abierto por alguien {firstOpened}"
+
 #: components/assistant-chat/message-part.tsx
 msgid "Opening the email on screen"
 msgstr "Abriendo el correo en pantalla"
@@ -11029,6 +11175,7 @@ msgstr "Pausar"
 
 #: app/(app)/[emailAccountId]/drive/page.tsx
 #: app/(app)/[emailAccountId]/integrations/IntegrationRow.tsx
+#: app/(app)/settings/devices/DevicesAndApps.tsx
 msgid "Paused"
 msgstr "En pausa"
 
@@ -11142,6 +11289,10 @@ msgstr "Instrucciones personales"
 #: components/assistant-chat/message-part.tsx
 msgid "Personal instructions updated."
 msgstr "Instrucciones personales actualizadas."
+
+#: app/(app)/settings/devices/device-text.ts
+msgid "Phone app"
+msgstr "App del móvil"
 
 #: components/DatePickerWithRange.tsx
 msgid "Pick a date"
@@ -11890,6 +12041,7 @@ msgstr "Recordatorio si no hay respuesta antes del {0}"
 #: app/(app)/[emailAccountId]/smart-categories/setup/SetUpCategories.tsx
 #: app/(app)/organization/[organizationId]/Members.tsx
 #: app/(app)/organization/[organizationId]/teams/[teamId]/TeamDetail.tsx
+#: app/(app)/settings/devices/DevicesAndApps.tsx
 msgid "Remove"
 msgstr "Quitar"
 
@@ -11964,6 +12116,10 @@ msgstr "Quitar intervalo"
 #: components/tags/TagChips.tsx
 msgid "Remove tag {name}"
 msgstr "Quitar la etiqueta {name}"
+
+#: app/(app)/settings/devices/DevicesAndApps.tsx
+msgid "Remove this mailbox?"
+msgstr "¿Quitar este buzón?"
 
 #: app/(app)/[emailAccountId]/settings/CleanupDraftsSection.tsx
 msgid "Remove unedited drafts created by {BRAND_NAME} that are older than {savedCleanupDays, plural, one {# day} other {# days}}."
@@ -13381,6 +13537,7 @@ msgstr "Muestra los correos coincidentes en el resumen."
 
 #: app/(app)/[emailAccountId]/bulk-unsubscribe/BulkUnsubscribeSection.tsx
 #: app/(app)/[emailAccountId]/outputs/OutputsList.tsx
+#: app/(app)/settings/devices/DevicesHistory.tsx
 msgid "Show more"
 msgstr "Mostrar más"
 
@@ -13453,9 +13610,18 @@ msgstr "Vuelve a iniciar sesión en {address} para enviar desde ese buzón."
 msgid "Sign in with {0}."
 msgstr "Inicia sesión con {0}."
 
+#: app/(app)/settings/devices/DevicesAndApps.tsx
 #: components/AccountMenuItems.tsx
 msgid "Sign out"
 msgstr "Cerrar sesión"
+
+#: app/(app)/settings/devices/DevicesAndApps.tsx
+msgid "Sign out all other devices"
+msgstr "Cerrar sesión en todos los demás dispositivos"
+
+#: app/(app)/settings/devices/DevicesAndApps.tsx
+msgid "Sign out all other devices?"
+msgstr "¿Cerrar sesión en todos los demás dispositivos?"
 
 #: app/(app)/[emailAccountId]/assistant/settings/PersonalSignatureSetting.tsx
 #: app/(app)/[emailAccountId]/assistant/settings/SignaturesSetting.tsx
@@ -13485,6 +13651,30 @@ msgstr "Firmas"
 #: app/(app)/[emailAccountId]/assistant/settings/PersonalSignatureSetting.tsx
 msgid "Signatures loaded"
 msgstr "Firmas cargadas"
+
+#: app/(app)/settings/devices/device-text.ts
+msgid "Signed in"
+msgstr "Sesión iniciada"
+
+#: app/(app)/settings/devices/device-text.ts
+msgid "Signed in {text}"
+msgstr "Sesión iniciada el {text}"
+
+#: app/(app)/settings/devices/device-text.ts
+msgid "Signed out"
+msgstr "Sesión cerrada"
+
+#: app/(app)/settings/devices/device-text.ts
+msgid "Signed out from another device"
+msgstr "Sesión cerrada desde otro dispositivo"
+
+#: app/(app)/settings/devices/DevicesAndApps.tsx
+msgid "Signed out of the other devices. They stop within a minute."
+msgstr "Se cerró la sesión en los otros dispositivos. Se detendrán en un minuto."
+
+#: app/(app)/settings/devices/DevicesAndApps.tsx
+msgid "Signed out. That device stops within a minute."
+msgstr "Sesión cerrada. Ese dispositivo se detendrá en un minuto."
 
 #: app/(app)/config/page.tsx
 msgid "Single tenant"
@@ -13635,6 +13825,10 @@ msgstr "Social"
 #: app/(app)/[emailAccountId]/onboarding/StepWho.tsx
 msgid "Software Engineer"
 msgstr "Ingeniero de software"
+
+#: components/email-list/SentMessageOpenStatus.tsx
+msgid "Some mail apps don't report it"
+msgstr "Algunas apps de correo no lo informan"
 
 #: app/(app)/[emailAccountId]/assistant/LearnedPatternExclusionHint.tsx
 msgid "Some rules were excluded by learned patterns."
@@ -14181,7 +14375,7 @@ msgstr "Que coincide con:"
 msgid "That's {emailCount, plural, one {# email} other {# emails}} you won't get again."
 msgstr "{emailCount, plural, one {Es # correo que ya no volverás a recibir.} other {Son # correos que ya no volverás a recibir.}}"
 
-#: app/(app)/accounts/page.tsx
+#: hooks/useDeleteEmailAccount.ts
 msgid "The account was deleted. Sign out to finish removing its mail from this device."
 msgstr "La cuenta se eliminó. Cierra sesión para terminar de borrar su correo de este dispositivo."
 
@@ -14213,7 +14407,7 @@ msgstr "El borrador en el que se escribió esta carta ya no existe. No se envió
 msgid "The drafts will appear in your inbox, written in your tone.<0/>Our AI learns from your previous conversations to draft the best reply."
 msgstr "Los borradores aparecerán en tu bandeja de entrada, escritos con tu estilo.<0/>Nuestra IA aprende de tus conversaciones anteriores para redactar la mejor respuesta."
 
-#: app/(app)/accounts/page.tsx
+#: hooks/useDeleteEmailAccount.ts
 msgid "The email account has been deleted successfully."
 msgstr "La cuenta de correo se ha eliminado correctamente."
 
@@ -14472,6 +14666,18 @@ msgstr "Esta conversación se comparte con:"
 #: app/(app)/[emailAccountId]/today/TodayBlock.tsx
 msgid "This couldn't be loaded."
 msgstr "No se pudo cargar esto."
+
+#: app/(app)/settings/devices/DevicesAndApps.tsx
+msgid "This deletes everything {BRAND_NAME} keeps for {email}, and signs you out. Your oldest remaining mailbox becomes your main one."
+msgstr "Esto elimina todo lo que {BRAND_NAME} guarda de {email} y cierra tu sesión. Tu buzón más antiguo pasará a ser el principal."
+
+#: app/(app)/settings/devices/DevicesAndApps.tsx
+msgid "This deletes everything {BRAND_NAME} keeps for {email}."
+msgstr "Esto elimina todo lo que {BRAND_NAME} guarda de {email}."
+
+#: app/(app)/settings/devices/DevicesAndApps.tsx
+msgid "This device"
+msgstr "Este dispositivo"
 
 #: app/(app)/[emailAccountId]/compose/compose-error-messages.ts
 msgid "This device does not have enough storage for that mail action."
@@ -15120,6 +15326,7 @@ msgstr "Understand your email statistics"
 #: app/(app)/[emailAccountId]/assistant/group/ViewLearnedPatterns.tsx
 #: app/(app)/[emailAccountId]/clean/EmailFirehoseItem.tsx
 #: app/(app)/[emailAccountId]/mail/use-end-snooze.ts
+#: app/(app)/settings/devices/DevicesAndApps.tsx
 msgid "Undo"
 msgstr "Deshacer"
 
@@ -16045,6 +16252,10 @@ msgstr "¿Dónde nos conociste?"
 msgid "Where should we file your attachments?"
 msgstr "¿Dónde archivamos tus adjuntos?"
 
+#: app/(app)/settings/devices/DevicesAndApps.tsx
+msgid "Where you are signed in"
+msgstr "Dónde has iniciado sesión"
+
 #: app/(app)/[emailAccountId]/clean/CleanInstructionsStep.tsx
 msgid "Which emails should stay in your inbox?"
 msgstr "¿Qué correos deben quedarse en tu bandeja de entrada?"
@@ -16179,6 +16390,10 @@ msgstr "Ya estás en este plan"
 msgid "You are not on any team yet."
 msgstr "Todavía no estás en ningún equipo."
 
+#: app/(app)/settings/devices/DevicesAndApps.tsx
+msgid "You are not signed in anywhere."
+msgstr "No has iniciado sesión en ningún sitio."
+
 #: app/(app)/[emailAccountId]/today/TodayPage.tsx
 msgid "You aren't waiting on anyone."
 msgstr "No espera a nadie."
@@ -16272,6 +16487,10 @@ msgstr "Necesitas configurar una clave de API de IA para usar esta función."
 #: app/(app)/accounts/page.tsx
 msgid "You signed in with a different account than the one you were reconnecting. Sign out of that provider, or pick the original account, and try again."
 msgstr "Iniciaste sesión con una cuenta distinta a la que estabas reconectando. Cierra sesión en ese proveedor o elige la cuenta original y vuelve a intentarlo."
+
+#: app/(app)/settings/devices/DevicesAndApps.tsx
+msgid "You signed in with an email code. Sign in with Google, Microsoft or Apple to change AI apps and access keys."
+msgstr "Iniciaste sesión con un código por correo. Inicia sesión con Google, Microsoft o Apple para cambiar apps de IA y claves de acceso."
 
 #: app/(app)/[emailAccountId]/drive/DriveOnboarding.tsx
 msgid "You stay in control"

@@ -12,6 +12,7 @@ import {
   CHAT_SIDEBAR_WIDTH_COOKIE,
 } from "@/components/chat-sidebar-width";
 import { auth } from "@/utils/auth";
+import { getSignedOutRedirect } from "@/utils/devices/signed-out-elsewhere";
 import { getEmailAccounts } from "@/utils/email-accounts.server";
 import { PostHogIdentify } from "@/providers/PostHogProvider";
 import { CommandK } from "@/components/CommandK";
@@ -73,7 +74,9 @@ export default async function AppLayout({
 }) {
   const session = await auth();
 
-  if (!session?.user.email) redirect("/login");
+  if (!session?.user.email) {
+    redirect(await getSignedOutRedirect((await cookies()).getAll()));
+  }
 
   const [locale, cookieStore, initialEmailAccounts] = await Promise.all([
     getLocale(),
