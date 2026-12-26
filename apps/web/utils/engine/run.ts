@@ -56,6 +56,12 @@ export async function runEngineSync(
     await retirePerson(id, now);
     summary.retired++;
   }
+  // Leaving or changing the company keeps what the person shared.
+  for (const id of ids("leave_person")) {
+    if (clock.expired()) break;
+    await retirePerson(id, now, "person_left");
+    summary.retired++;
+  }
   for (const id of ids("retire_connection")) {
     if (clock.expired()) break;
     await retireConnection(id, now);
@@ -145,7 +151,7 @@ async function findWork(now: Date): Promise<Work[]> {
   return await prisma.$queryRaw<Work[]>`
     WITH live AS (${liveSourcesSql()}),
     person_org AS (${PERSON_ORG_SQL})
-    (SELECT 'retire_person' AS action, p.id AS id
+    (SELECT CASE WHEN u.id IS NULL THEN 'retire_person' ELSE 'leave_person' END AS action, p.id AS id
       FROM "EnginePerson" p
       LEFT JOIN "User" u ON u.id = p."userId"
       LEFT JOIN person_org po ON po.user_id = p."userId"

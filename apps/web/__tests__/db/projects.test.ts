@@ -108,6 +108,10 @@ import {
 } from "@/utils/projects/actions";
 import { listProjectsFor, openCopy, readProject } from "@/utils/projects/read";
 import { runProjectWorker } from "@/utils/projects/worker";
+import { runEngineSync } from "@/utils/engine/run";
+import { mergeAccount } from "@/utils/user/merge-account";
+import { createScopedLogger } from "@/utils/logger";
+import { getProjectPerson } from "@/utils/projects/access";
 
 vi.setConfig({ testTimeout: 120_000 });
 
@@ -115,6 +119,7 @@ const users = ["pj-ana", "pj-ben", "pj-dana", "pj-eli"];
 let engine: FakeEngine;
 let logged: string[];
 let ana: FakeMailbox;
+let ben: FakeMailbox;
 
 describe.skipIf(!process.env.RUN_DB_TESTS)("Project pages", () => {
   beforeEach(async () => {
@@ -138,7 +143,11 @@ describe.skipIf(!process.env.RUN_DB_TESTS)("Project pages", () => {
       readItems: async () => [],
     });
     ana = new FakeMailbox();
-    world.boxes = new Map([["pj-ana", ana]]);
+    ben = new FakeMailbox();
+    world.boxes = new Map([
+      ["pj-ana", ana],
+      ["pj-ben", ben],
+    ]);
     world.files.clear();
     // Ana and Ben work for one organization, Dana for it too, Eli for another.
     await seedUser("pj-ana", "org-one");
@@ -464,6 +473,86 @@ describe.skipIf(!process.env.RUN_DB_TESTS)("Project pages", () => {
     expect((await readProject("pj-ben", id)).archived).toBe(true);
   });
 
+  it("leaving the company keeps it; a deleted user's go", async () => {
+    await indexMail("pj-ana", ["m1"]);
+    const { id } = await createProject("pj-ana", {
+      name: "Harbor",
+      kind: "project",
+    });
+    await addPerson("pj-ana", id, "pj-ben");
+    await addPerson("pj-ana", id, "pj-dana");
+    await addThread("pj-ana", id, "m1");
+    await finish();
+    const ana = await getProjectPerson("pj-ana");
+
+    await prisma.member.deleteMany({ where: { emailAccountId: "pj-ana" } });
+    await sync();
+    expect(engine.projects.leftPeople.has(ana!.personId)).toBe(true);
+    expect(engine.removedPeople.has(ana!.personId)).toBe(false);
+    const kept = await readProject("pj-ben", id);
+    expect(kept.items.map((i) => i.state)).toEqual(["ready"]);
+    expect(kept.needsOwner).toBe(true);
+    expect(await prisma.projectCopy.count()).toBe(1);
+
+    // Ben shares a mail of his own, then his user is deleted: it goes with him.
+    await indexMail("pj-ben", ["b1"]);
+    await addItems("pj-ben", id, {
+      kind: "thread",
+      emailAccountId: "pj-ben",
+      id: "t-b1",
+    });
+    await finish();
+    expect((await readProject("pj-ben", id)).items).toHaveLength(2);
+    await prisma.member.deleteMany({ where: { emailAccountId: "pj-ben" } });
+    await prisma.emailAccount.deleteMany({ where: { id: "pj-ben" } });
+    await prisma.user.delete({ where: { id: "pj-ben" } });
+    await sync();
+    await finish();
+    const left = await prisma.projectItem.findMany({
+      where: { projectId: id },
+    });
+    expect(left.map((r) => r.itemId)).toEqual(["m1"]);
+    expect(await prisma.projectCopy.count()).toBe(1);
+  });
+
+  it("merging two sign-ins keeps the projects: only the old one known", async () => {
+    await indexMail("pj-ana", ["m1"]);
+    const { id } = await createProject("pj-ben", {
+      name: "Harbor",
+      kind: "project",
+    });
+    const oldPerson = await getProjectPerson("pj-ben");
+    await merge("pj-ben", "pj-dana");
+    const now = await getProjectPerson("pj-dana");
+    expect(now!.personId).toBe(oldPerson!.personId);
+    expect((await readProject("pj-dana", id)).ownerId).toBe(
+      oldPerson!.personId,
+    );
+  });
+
+  it("merging two sign-ins keeps the projects: both known", async () => {
+    await indexMail("pj-ana", ["m1"]);
+    const { id } = await createProject("pj-ana", {
+      name: "Harbor",
+      kind: "project",
+    });
+    await addPerson("pj-ana", id, "pj-ben");
+    await addThread("pj-ana", id, "m1");
+    await finish();
+    const { id: other } = await createProject("pj-ben", {
+      name: "Mine",
+      kind: "legal",
+    });
+    const dana = await getProjectPerson("pj-dana");
+    const ben = await getProjectPerson("pj-ben");
+    await merge("pj-ben", "pj-dana");
+    await sync();
+    // Dana is in Ben's projects and owns the one Ben owned; Ben left.
+    expect((await readProject("pj-dana", id)).items).toHaveLength(1);
+    expect((await readProject("pj-dana", other)).ownerId).toBe(dana!.personId);
+    expect(engine.projects.leftPeople.has(ben!.personId)).toBe(true);
+  });
+
   it("no title, name or address in logs", async () => {
     ana.add({
       id: "secret",
@@ -487,6 +576,24 @@ describe.skipIf(!process.env.RUN_DB_TESTS)("Project pages", () => {
       expect(all).not.toContain(word);
   });
 });
+
+async function sync() {
+  for (let i = 0; i < 3; i++) await runEngineSync(new Date());
+}
+
+async function merge(sourceUserId: string, targetUserId: string) {
+  const account = await prisma.account.findFirstOrThrow({
+    where: { userId: sourceUserId },
+  });
+  await mergeAccount({
+    sourceAccountId: account.id,
+    sourceUserId,
+    targetUserId,
+    email: `${sourceUserId}@example.invalid`,
+    name: null,
+    logger: createScopedLogger("test"),
+  });
+}
 
 async function finish() {
   for (let i = 0; i < 6; i++) {
@@ -513,8 +620,9 @@ async function addFile(userId: string, projectId: string, fileId: string) {
 }
 
 async function indexMail(userId: string, ids: string[]) {
+  const box = world.boxes.get(userId) as FakeMailbox;
   for (const id of ids)
-    ana.add({ id, threadId: `t-${id}`, html: `<p>HTMLBODY ${id}</p>` });
+    box.add({ id, threadId: `t-${id}`, html: `<p>HTMLBODY ${id}</p>` });
   const items = ids.map((id) => ({
     item_id: id,
     kind: "email" as const,

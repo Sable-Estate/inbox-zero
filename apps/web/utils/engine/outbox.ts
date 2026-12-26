@@ -7,6 +7,7 @@ import { getEngineConfig } from "@/utils/engine/config";
 import {
   EngineHttpError,
   ingest,
+  personLeft,
   removeConnection,
   removePerson,
 } from "@/utils/engine/client";
@@ -271,6 +272,8 @@ async function call(row: EngineOutbox) {
   const subject = { personId: person.id, orgId: person.orgId };
 
   if (row.kind === "remove_person") return await removePerson(subject);
+  if (row.kind === "person_left")
+    return await personLeft(person.id, person.orgId);
   if (!row.connectionId) return;
   if (row.kind === "remove_connection") {
     return await removeConnection(subject, row.connectionId);
@@ -300,7 +303,7 @@ async function finishRow(row: EngineOutbox) {
       where: { id: row.connectionId, retiredAt: { not: null } },
     });
   }
-  if (row.kind === "remove_person") {
+  if (row.kind === "remove_person" || row.kind === "person_left") {
     await prisma.$transaction([
       prisma.engineConnection.deleteMany({
         where: { personId: row.personId, retiredAt: { not: null } },
