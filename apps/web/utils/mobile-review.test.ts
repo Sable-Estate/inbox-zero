@@ -142,7 +142,13 @@ describe("mobile review access", () => {
       code: "expired-code",
       email: "Expired-Review@Example.com",
       logger,
+      device: { ipAddress: "203.0.113.9", userAgent: "InboxApp/1.2" },
     } as never);
+
+    expect(createSessionMock).toHaveBeenCalledWith(expect.any(String), false, {
+      ipAddress: "203.0.113.9",
+      userAgent: "InboxApp/1.2",
+    });
 
     expect(emailAccountFindManyMock).toHaveBeenCalledWith(
       expect.objectContaining({
@@ -153,7 +159,6 @@ describe("mobile review access", () => {
         },
       }),
     );
-    expect(createSessionMock).toHaveBeenCalledWith("user-expired", false, {});
     expect(result).toMatchObject({
       emailAccountId: "account-expired",
       userEmail: "expired-owner@example.com",

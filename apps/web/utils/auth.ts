@@ -1,6 +1,12 @@
 import { mcpOAuthPlugins } from "@/utils/mcp/oauth-provider";
 import { INITIAL_MAIL_SPLITS } from "@/utils/split-inbox/initial-splits";
 import { adminSso } from "@/utils/auth/sso";
+import { signedOutMarkerPlugin } from "@/utils/devices/signed-out-marker-plugin";
+import { appConnectedLogPlugin } from "@/utils/devices/app-connected-plugin";
+import {
+  logSessionCreated,
+  logSessionEnded,
+} from "@/utils/devices/session-log-hooks";
 import {
   clearRavenDriveChoice,
   takeRavenDriveChoice,
@@ -320,6 +326,8 @@ export const betterAuthConfig = betterAuth({
         ]
       : []),
     ...mcpOAuthPlugins(),
+    appConnectedLogPlugin(),
+    signedOutMarkerPlugin(),
     nextCookies(), // Must be last
   ],
   session: {
@@ -334,8 +342,8 @@ export const betterAuthConfig = betterAuth({
     },
     cookieCache: {
       enabled: true,
-      maxAge: 60 * 5, // 5 minutes — normal sign-out clears the cache cookie immediately;
-      // this TTL only limits exposure for stolen-token scenarios
+      maxAge: 60, // A device signed out from the Devices page stops within this time;
+      // normal sign-out clears the cache cookie immediately
     },
     expiresIn: 60 * 60 * 24 * 30, // 30 days
     updateAge: 60 * 60 * 24 * 3, // 1 day (every 1 day the session expiration is updated)
@@ -390,7 +398,9 @@ export const betterAuthConfig = betterAuth({
           await assertScimUserActive(session.userId);
           return emailOtpSessionCreationHook(session, context);
         },
+        after: logSessionCreated,
       },
+      delete: { after: logSessionEnded },
     },
     user: {
       create: {

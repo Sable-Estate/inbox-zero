@@ -412,6 +412,10 @@ msgstr "{archivedMessagesCount, plural, one {# mesaj} other {# mesaj}}"
 msgid "{attachmentCount, plural, one {# image} other {# images}}"
 msgstr "{attachmentCount, plural, one {# görsel} other {# görsel}}"
 
+#: app/(app)/settings/devices/device-text.ts
+msgid "{browser} on {os}"
+msgstr "{os} üzerinde {browser}"
+
 #: app/(app)/[emailAccountId]/bulk-unsubscribe/hooks.ts
 msgid "{completed} of {total} completed"
 msgstr "{completed} / {total} tamamlandı"
@@ -664,6 +668,10 @@ msgstr "{itemCount, plural, one {# öğe} other {# öğe}}"
 #: app/(app)/[emailAccountId]/assistant/ActionSteps.tsx
 msgid "{label} (Disconnected)"
 msgstr "{label} (Bağlantı kesildi)"
+
+#: app/(app)/settings/devices/device-text.ts
+msgid "{label}, in use now"
+msgstr "{label}, şu anda kullanımda"
 
 #: utils/action-display-messages.ts
 msgid "{labelAction} as {quotedLabelName}"
@@ -1209,6 +1217,14 @@ msgstr "bir hafta"
 msgid "Accept {name}, {kindLabel} tag, suggested"
 msgstr "{name} önerisini kabul et, {kindLabel} etiketi"
 
+#: app/(app)/settings/devices/device-text.ts
+msgid "Access key"
+msgstr "Erişim anahtarı"
+
+#: app/(app)/settings/devices/device-text.ts
+msgid "Access key: {name}"
+msgstr "Erişim anahtarı: {name}"
+
 #: app/(app)/settings/SettingsContent.tsx
 msgid "Account"
 msgstr "Hesap"
@@ -1600,6 +1616,26 @@ msgstr "sonra"
 msgid "AI"
 msgstr "YZ"
 
+#: app/(app)/settings/devices/device-text.ts
+msgid "AI app"
+msgstr ""
+
+#: app/(app)/settings/devices/device-text.ts
+msgid "AI app connected"
+msgstr "Yapay zekâ uygulaması bağlandı"
+
+#: app/(app)/settings/devices/device-text.ts
+msgid "AI app disconnected"
+msgstr "Yapay zekâ uygulamasının bağlantısı kesildi"
+
+#: app/(app)/settings/devices/DevicesAndApps.tsx
+msgid "AI apps"
+msgstr "Yapay zekâ uygulamaları"
+
+#: app/(app)/settings/devices/DevicesAndApps.tsx
+msgid "AI apps stay connected when you sign a device out."
+msgstr "Bir cihazın oturumunu kapatsanız da yapay zekâ uygulamaları bağlı kalır."
+
 #: app/(app)/[emailAccountId]/onboarding/StepIntent.tsx
 msgid "AI assistant"
 msgstr "YZ asistanı"
@@ -1903,6 +1939,10 @@ msgstr "VE"
 #: app/(app)/premium/PricingFrequencyToggle.tsx
 msgid "Annually"
 msgstr "Yıllık"
+
+#: app/(app)/settings/devices/device-text.ts
+msgid "Another device"
+msgstr "Başka bir cihaz"
 
 #: components/app-navigation.ts
 msgid "Answers from the assistant that you saved"
@@ -3689,6 +3729,10 @@ msgstr "Yorum silindi"
 msgid "Comments are never sent as email. @mention a teammate to share this conversation."
 msgstr "Yorumlar hiçbir zaman e-posta olarak gönderilmez. Bu konuşmayı paylaşmak için bir takım arkadaşından @bahsedin."
 
+#: app/(app)/settings/devices/device-text.ts
+msgid "Company sign-in"
+msgstr "Şirket girişi"
+
 #: components/SetupProgressCard.tsx
 msgid "Complete setup"
 msgstr "Kurulumu tamamla"
@@ -3810,6 +3854,7 @@ msgid "Connect {providerName}"
 msgstr "{providerName} bağla"
 
 #: app/(app)/[emailAccountId]/search/SearchScreen.tsx
+#: app/(app)/settings/devices/DevicesAndApps.tsx
 msgid "Connect again"
 msgstr "Yeniden bağlan"
 
@@ -3923,8 +3968,13 @@ msgid "Connect your personal and work email at no extra cost. Each extra email a
 msgstr "Kişisel ve iş e-postanızı ek ücret ödemeden bağlayın. Her ek e-posta hesabı {extraAccountPrice}. Her ekip üyesi ayrı bir kullanıcı olarak faturalandırılır."
 
 #: app/(app)/[emailAccountId]/channels/Channels.tsx
+#: app/(app)/settings/devices/DevicesAndApps.tsx
 msgid "Connected"
 msgstr "Bağlandı"
+
+#: app/(app)/settings/devices/DevicesAndApps.tsx
+msgid "Connected again"
+msgstr "Yeniden bağlandı"
 
 #: app/(app)/[emailAccountId]/drive/page.tsx
 msgid "Connected apps"
@@ -4344,6 +4394,14 @@ msgstr "Panoya kopyalanamadı"
 msgid "Couldn't disable auto archive for {senderName}"
 msgstr "{senderName} için otomatik arşivleme devre dışı bırakılamadı"
 
+#: app/(app)/settings/devices/device-text.ts
+msgid "Couldn't disconnect {name}. Try again."
+msgstr "{name} bağlantısı kesilemedi. Tekrar deneyin."
+
+#: app/(app)/settings/devices/DevicesAndApps.tsx
+msgid "Couldn't disconnect the access key. Try again."
+msgstr "Erişim anahtarının bağlantısı kesilemedi. Tekrar deneyin."
+
 #: app/(app)/[emailAccountId]/mail/use-unsubscribe-sender.ts
 msgid "Couldn't enable auto archive for {senderName}"
 msgstr "{senderName} için otomatik arşivleme etkinleştirilemedi"
@@ -4379,6 +4437,10 @@ msgstr "Dosyalar yüklenemedi."
 #: app/(app)/[emailAccountId]/compose/useComposeSend.ts
 msgid "Couldn't load the files. Try again before sending."
 msgstr "Dosyalar yüklenemedi. Göndermeden önce tekrar deneyin."
+
+#: app/(app)/settings/devices/DevicesHistory.tsx
+msgid "Couldn't load the history. Try again later."
+msgstr "Geçmiş yüklenemedi. Daha sonra tekrar deneyin."
 
 #: components/email-list/AttachmentPreview.tsx
 msgid "Couldn't load this attachment."
@@ -4454,6 +4516,10 @@ msgstr "Arama sonuçları yenilenemedi. Daha önce yüklenen e-postalar gösteri
 msgid "Couldn't remove label"
 msgstr "Etiket kaldırılamadı"
 
+#: app/(app)/settings/devices/DevicesAndApps.tsx
+msgid "Couldn't remove the mailbox. Try again."
+msgstr "Posta kutusu kaldırılamadı. Tekrar deneyin."
+
 #: app/(app)/[emailAccountId]/mail/SenderContextPanel.tsx
 msgid "Couldn't research this sender right now."
 msgstr "Bu gönderici şu anda araştırılamadı."
@@ -4473,6 +4539,14 @@ msgstr "Bu kaydedilemedi"
 msgid "Couldn't save this answer"
 msgstr "Bu yanıt kaydedilemedi"
 
+#: app/(app)/settings/devices/DevicesAndApps.tsx
+msgid "Couldn't sign out that device. Try again."
+msgstr "Bu cihazın oturumu kapatılamadı. Tekrar deneyin."
+
+#: app/(app)/settings/devices/DevicesAndApps.tsx
+msgid "Couldn't sign out the other devices. Try again."
+msgstr "Diğer cihazların oturumu kapatılamadı. Tekrar deneyin."
+
 #: app/(app)/[emailAccountId]/mail/use-end-snooze.ts
 msgid "Couldn't snooze it again"
 msgstr "Yeniden ertelenemedi"
@@ -4488,6 +4562,10 @@ msgstr "Bu e-posta çevrilemedi"
 #: app/(app)/[emailAccountId]/compose/undo-send.ts
 msgid "Couldn't undo send"
 msgstr "Göndermeyi geri alma başarısız oldu"
+
+#: app/(app)/settings/devices/DevicesAndApps.tsx
+msgid "Couldn't undo that. Try again."
+msgstr "Geri alınamadı. Tekrar deneyin."
 
 #: app/(app)/[emailAccountId]/mail/use-unsubscribe-sender.ts
 msgid "Couldn't unsubscribe from {senderName}"
@@ -5072,6 +5150,11 @@ msgstr "Hedef güncellendi"
 msgid "Developer"
 msgstr "Geliştirici"
 
+#: app/(app)/settings/devices/page.tsx
+#: app/(app)/settings/SettingsContent.tsx
+msgid "Devices and connected apps"
+msgstr "Cihazlar ve bağlı uygulamalar"
+
 #: components/voice/VoiceInput.tsx
 msgid "Dictate"
 msgstr "Dikte et"
@@ -5154,6 +5237,7 @@ msgstr "Taslağı at"
 #: app/(app)/[emailAccountId]/integrations/IntegrationRow.tsx
 #: app/(app)/[emailAccountId]/settings/ConnectedAppsSection.tsx
 #: app/(app)/[emailAccountId]/settings/McpSection.tsx
+#: app/(app)/settings/devices/DevicesAndApps.tsx
 msgid "Disconnect"
 msgstr "Bağlantıyı kes"
 
@@ -5175,6 +5259,7 @@ msgstr "{0} bağlantısını kes ({1})"
 #: app/(app)/[emailAccountId]/settings/McpSection.tsx
 #: app/(app)/[emailAccountId]/storage/ConnectStorage.tsx
 #: app/(app)/organization/[organizationId]/Members.tsx
+#: app/(app)/settings/devices/DevicesAndApps.tsx
 msgid "Disconnected"
 msgstr "Bağlantı kesildi"
 
@@ -5451,6 +5536,10 @@ msgstr "örn. Bültenler, abone olduğum yayınlardan, bloglardan veya hizmetler
 msgid "e.g. Receipts"
 msgstr "örn. Makbuzlar"
 
+#: app/(app)/settings/devices/DevicesHistory.tsx
+msgid "Earlier sign-ins and apps"
+msgstr "Önceki girişler ve uygulamalar"
+
 #: utils/date.ts
 msgid "Earlier this month"
 msgstr "Bu ayın başlarında"
@@ -5584,7 +5673,7 @@ msgstr "E-posta + sohbet uygulaması"
 msgid "Email account"
 msgstr "E-posta hesabı"
 
-#: app/(app)/accounts/page.tsx
+#: hooks/useDeleteEmailAccount.ts
 msgid "Email account deleted"
 msgstr "E-posta hesabı silindi"
 
@@ -5637,6 +5726,10 @@ msgstr "E-posta ve gelen kutusu bağlantısı"
 #: app/(app)/[emailAccountId]/setup/SetupContent.tsx
 msgid "Email app"
 msgstr "E-posta uygulaması"
+
+#: app/(app)/settings/devices/device-text.ts
+msgid "Email code"
+msgstr "E-posta kodu"
 
 #: app/(app)/[emailAccountId]/drive/page.tsx
 msgid "Email confirmations"
@@ -5963,7 +6056,7 @@ msgstr "Ekip oluşturulurken hata oluştu"
 msgid "Error deleting account: {message}"
 msgstr "Hesap silinirken hata oluştu: {message}"
 
-#: app/(app)/accounts/page.tsx
+#: hooks/useDeleteEmailAccount.ts
 msgid "Error deleting email account"
 msgstr "E-posta hesabı silinirken hata oluştu"
 
@@ -6186,6 +6279,10 @@ msgstr "Video bağlantılı tüm görüşmeler"
 #: app/(app)/[emailAccountId]/assistant/settings/cron-schedule-messages.ts
 msgid "Every day"
 msgstr "Her gün"
+
+#: app/(app)/settings/devices/DevicesAndApps.tsx
+msgid "Every device except this one is signed out. They stop within a minute."
+msgstr "Bu cihaz dışındaki tüm cihazların oturumu kapatılır. Bir dakika içinde durur."
 
 #: app/(app)/[emailAccountId]/onboarding/StepEmailsSorted.tsx
 msgid "Every email gets a label like \"To Reply\", \"Newsletter\", or \"Cold Email\"."
@@ -8156,6 +8253,10 @@ msgstr "Faturalar"
 msgid "Invoices, receipts, and payments"
 msgstr "Faturalar, makbuzlar ve ödemeler"
 
+#: app/(app)/settings/devices/device-text.ts
+msgid "iPhone app"
+msgstr "iPhone uygulaması"
+
 #: components/app-navigation.ts
 msgid "Iris"
 msgstr "Iris"
@@ -8821,6 +8922,10 @@ msgstr "Lisans etkinleştirildi!"
 msgid "License Key"
 msgstr "Lisans anahtarı"
 
+#: app/(app)/settings/devices/DevicesAndApps.tsx
+msgid "Link again"
+msgstr "Yeniden bağla"
+
 #: app/(app)/[emailAccountId]/storage/FileDetail.tsx
 msgid "Link copied"
 msgstr "Bağlantı kopyalandı"
@@ -9017,7 +9122,7 @@ msgstr "Yükleniyor..."
 msgid "Loading…"
 msgstr "Yükleniyor…"
 
-#: app/(app)/accounts/page.tsx
+#: hooks/useDeleteEmailAccount.ts
 msgid "Local mailbox still on this device"
 msgstr "Yerel posta kutusu hâlâ bu cihazda"
 
@@ -9032,6 +9137,10 @@ msgstr "Outlook'ta \"{FOLLOW_UP_LABEL}\" kategorisine bakın."
 #: app/(app)/[emailAccountId]/drive/DriveSetup.tsx
 msgid "Looks good, start auto-filing"
 msgstr "Güzel görünüyor, otomatik dosyalamayı başlat"
+
+#: app/(app)/settings/devices/device-text.ts
+msgid "Mac app"
+msgstr "Mac uygulaması"
 
 #: app/(app)/early-access/page.tsx
 msgid "Mail"
@@ -9062,9 +9171,17 @@ msgstr "E-posta kurulumu"
 msgid "Mailbox name"
 msgstr "Posta kutusu adı"
 
+#: app/(app)/settings/devices/DevicesAndApps.tsx
+msgid "Mailbox removed"
+msgstr "Posta kutusu kaldırıldı"
+
 #: app/(app)/settings/MailboxAppearanceSetting.tsx
 msgid "Mailbox saved"
 msgstr "Posta kutusu kaydedildi"
+
+#: app/(app)/settings/devices/DevicesAndApps.tsx
+msgid "Mailboxes, chats, calendars and drives"
+msgstr "Posta kutuları, sohbetler, takvimler ve sürücüler"
 
 #: components/tags/TagPicker.tsx
 msgid "Make “{name}” as"
@@ -9767,6 +9884,10 @@ msgstr "Gezinme"
 msgid "Needs attention"
 msgstr "Dikkat gerekiyor"
 
+#: app/(app)/settings/devices/DevicesAndApps.tsx
+msgid "Needs to be linked again"
+msgstr "Yeniden bağlanması gerekiyor"
+
 #: app/(app)/[emailAccountId]/settings/ApiKeysSection.tsx
 msgid "Never"
 msgstr "Asla"
@@ -9941,6 +10062,10 @@ msgstr "Henüz etkinlik yok"
 #: app/(app)/shared/activity/ConversationActivity.tsx
 msgid "No activity yet."
 msgstr "Henüz etkinlik yok."
+
+#: app/(app)/settings/devices/DevicesAndApps.tsx
+msgid "No AI apps are connected."
+msgstr "Bağlı yapay zekâ uygulaması yok."
 
 #: app/(app)/[emailAccountId]/settings/ApiKeysSection.tsx
 msgid "No API keys yet."
@@ -10488,6 +10613,14 @@ msgstr "Not alma asistanı ayarları"
 msgid "Nothing here yet — these splits need labels this account doesn't have."
 msgstr "Burada henüz bir şey yok; bu sekmeler için bu hesapta olmayan etiketler gerekiyor."
 
+#: app/(app)/settings/devices/DevicesHistory.tsx
+msgid "Nothing here yet."
+msgstr "Henüz hiçbir şey yok."
+
+#: app/(app)/settings/devices/DevicesAndApps.tsx
+msgid "Nothing is connected yet."
+msgstr "Henüz bağlı bir şey yok."
+
 #: app/(app)/[emailAccountId]/bulk-unsubscribe/BulkUnsubscribeSection.tsx
 msgid "Nothing left to review"
 msgstr "İncelenecek bir şey kalmadı"
@@ -10941,6 +11074,7 @@ msgstr "Duraklat"
 
 #: app/(app)/[emailAccountId]/drive/page.tsx
 #: app/(app)/[emailAccountId]/integrations/IntegrationRow.tsx
+#: app/(app)/settings/devices/DevicesAndApps.tsx
 msgid "Paused"
 msgstr "Duraklatıldı"
 
@@ -11054,6 +11188,10 @@ msgstr "Kişisel talimatlar"
 #: components/assistant-chat/message-part.tsx
 msgid "Personal instructions updated."
 msgstr "Kişisel talimatlar güncellendi."
+
+#: app/(app)/settings/devices/device-text.ts
+msgid "Phone app"
+msgstr "Telefon uygulaması"
 
 #: components/DatePickerWithRange.tsx
 msgid "Pick a date"
@@ -11798,6 +11936,7 @@ msgstr "Hatırlatma (yanıt gelmezse): {0}"
 #: app/(app)/[emailAccountId]/smart-categories/setup/SetUpCategories.tsx
 #: app/(app)/organization/[organizationId]/Members.tsx
 #: app/(app)/organization/[organizationId]/teams/[teamId]/TeamDetail.tsx
+#: app/(app)/settings/devices/DevicesAndApps.tsx
 msgid "Remove"
 msgstr "Kaldır"
 
@@ -11872,6 +12011,10 @@ msgstr "Aralığı kaldır"
 #: components/tags/TagChips.tsx
 msgid "Remove tag {name}"
 msgstr "{name} etiketini kaldır"
+
+#: app/(app)/settings/devices/DevicesAndApps.tsx
+msgid "Remove this mailbox?"
+msgstr "Bu posta kutusu kaldırılsın mı?"
 
 #: app/(app)/[emailAccountId]/settings/CleanupDraftsSection.tsx
 msgid "Remove unedited drafts created by {BRAND_NAME} that are older than {savedCleanupDays, plural, one {# day} other {# days}}."
@@ -13285,6 +13428,7 @@ msgstr "Eşleşen e-postaları özet bölümünüzde gösterin."
 
 #: app/(app)/[emailAccountId]/bulk-unsubscribe/BulkUnsubscribeSection.tsx
 #: app/(app)/[emailAccountId]/outputs/OutputsList.tsx
+#: app/(app)/settings/devices/DevicesHistory.tsx
 msgid "Show more"
 msgstr "Daha fazla göster"
 
@@ -13357,9 +13501,18 @@ msgstr "O posta kutusundan göndermek için {address} hesabında yeniden oturum 
 msgid "Sign in with {0}."
 msgstr "Şu hesapla oturum açın: {0}."
 
+#: app/(app)/settings/devices/DevicesAndApps.tsx
 #: components/AccountMenuItems.tsx
 msgid "Sign out"
 msgstr "Oturumu kapat"
+
+#: app/(app)/settings/devices/DevicesAndApps.tsx
+msgid "Sign out all other devices"
+msgstr "Diğer tüm cihazların oturumunu kapat"
+
+#: app/(app)/settings/devices/DevicesAndApps.tsx
+msgid "Sign out all other devices?"
+msgstr "Diğer tüm cihazların oturumu kapatılsın mı?"
 
 #: app/(app)/[emailAccountId]/assistant/settings/PersonalSignatureSetting.tsx
 #: app/(app)/[emailAccountId]/assistant/settings/SignaturesSetting.tsx
@@ -13389,6 +13542,30 @@ msgstr "İmzalar"
 #: app/(app)/[emailAccountId]/assistant/settings/PersonalSignatureSetting.tsx
 msgid "Signatures loaded"
 msgstr "İmzalar yüklendi"
+
+#: app/(app)/settings/devices/device-text.ts
+msgid "Signed in"
+msgstr "Giriş yapıldı"
+
+#: app/(app)/settings/devices/device-text.ts
+msgid "Signed in {text}"
+msgstr "{text} tarihinde giriş yapıldı"
+
+#: app/(app)/settings/devices/device-text.ts
+msgid "Signed out"
+msgstr "Çıkış yapıldı"
+
+#: app/(app)/settings/devices/device-text.ts
+msgid "Signed out from another device"
+msgstr "Başka bir cihazdan çıkış yapıldı"
+
+#: app/(app)/settings/devices/DevicesAndApps.tsx
+msgid "Signed out of the other devices. They stop within a minute."
+msgstr "Diğer cihazların oturumu kapatıldı. Bir dakika içinde durur."
+
+#: app/(app)/settings/devices/DevicesAndApps.tsx
+msgid "Signed out. That device stops within a minute."
+msgstr "Çıkış yapıldı. Bu cihaz bir dakika içinde durur."
 
 #: app/(app)/config/page.tsx
 msgid "Single tenant"
@@ -14085,7 +14262,7 @@ msgstr "Eşleşen:"
 msgid "That's {emailCount, plural, one {# email} other {# emails}} you won't get again."
 msgstr "Bir daha almayacağınız {emailCount, plural, one {# e-posta} other {# e-posta}}."
 
-#: app/(app)/accounts/page.tsx
+#: hooks/useDeleteEmailAccount.ts
 msgid "The account was deleted. Sign out to finish removing its mail from this device."
 msgstr "Hesap silindi. E-postalarının bu cihazdan tamamen kaldırılması için oturumu kapatın."
 
@@ -14117,7 +14294,7 @@ msgstr "Bu mektubun yazıldığı taslak artık yok. Hiçbir şey gönderilmedi.
 msgid "The drafts will appear in your inbox, written in your tone.<0/>Our AI learns from your previous conversations to draft the best reply."
 msgstr "Taslaklar, sizin üslubunuzla yazılmış olarak gelen kutunuzda görünür.<0/>Yapay zekamız en iyi yanıtı hazırlamak için önceki konuşmalarınızdan öğrenir."
 
-#: app/(app)/accounts/page.tsx
+#: hooks/useDeleteEmailAccount.ts
 msgid "The email account has been deleted successfully."
 msgstr "E-posta hesabı başarıyla silindi."
 
@@ -14372,6 +14549,18 @@ msgstr "Bu kategori boş"
 #: components/team-comments/ConversationParticipants.tsx
 msgid "This conversation is shared with:"
 msgstr "Bu konuşma şunlarla paylaşıldı:"
+
+#: app/(app)/settings/devices/DevicesAndApps.tsx
+msgid "This deletes everything {BRAND_NAME} keeps for {email}, and signs you out. Your oldest remaining mailbox becomes your main one."
+msgstr "Bu işlem, {BRAND_NAME} uygulamasının {email} için sakladığı her şeyi siler ve oturumunuzu kapatır. Kalan en eski posta kutunuz ana posta kutunuz olur."
+
+#: app/(app)/settings/devices/DevicesAndApps.tsx
+msgid "This deletes everything {BRAND_NAME} keeps for {email}."
+msgstr "Bu işlem, {BRAND_NAME} uygulamasının {email} için sakladığı her şeyi siler."
+
+#: app/(app)/settings/devices/DevicesAndApps.tsx
+msgid "This device"
+msgstr "Bu cihaz"
 
 #: app/(app)/[emailAccountId]/compose/compose-error-messages.ts
 msgid "This device does not have enough storage for that mail action."
@@ -15017,6 +15206,7 @@ msgstr "Understand your email statistics"
 #: app/(app)/[emailAccountId]/assistant/group/ViewLearnedPatterns.tsx
 #: app/(app)/[emailAccountId]/clean/EmailFirehoseItem.tsx
 #: app/(app)/[emailAccountId]/mail/use-end-snooze.ts
+#: app/(app)/settings/devices/DevicesAndApps.tsx
 msgid "Undo"
 msgstr "Geri al"
 
@@ -15938,6 +16128,10 @@ msgstr "Bizi nereden duydunuz?"
 msgid "Where should we file your attachments?"
 msgstr "Eklerinizi nereye dosyalayalım?"
 
+#: app/(app)/settings/devices/DevicesAndApps.tsx
+msgid "Where you are signed in"
+msgstr "Oturum açtığınız yerler"
+
 #: app/(app)/[emailAccountId]/clean/CleanInstructionsStep.tsx
 msgid "Which emails should stay in your inbox?"
 msgstr "Hangi e-postalar gelen kutunuzda kalsın?"
@@ -16072,6 +16266,10 @@ msgstr "Zaten bu plandasınız"
 msgid "You are not on any team yet."
 msgstr "Henüz hiçbir ekipte değilsiniz."
 
+#: app/(app)/settings/devices/DevicesAndApps.tsx
+msgid "You are not signed in anywhere."
+msgstr "Hiçbir yerde oturum açmış değilsiniz."
+
 #: components/assistant-chat/messaging-channel-hint.tsx
 msgid "You can also chat with your assistant on Slack."
 msgstr "Asistanınızla Slack üzerinden de sohbet edebilirsiniz."
@@ -16161,6 +16359,10 @@ msgstr "Bu özelliği kullanmak için bir yapay zeka API anahtarı ayarlamanız 
 #: app/(app)/accounts/page.tsx
 msgid "You signed in with a different account than the one you were reconnecting. Sign out of that provider, or pick the original account, and try again."
 msgstr "Yeniden bağlamaya çalıştığınız hesaptan farklı bir hesapla oturum açtınız. İlgili sağlayıcıdan çıkış yapın veya asıl hesabı seçin ve tekrar deneyin."
+
+#: app/(app)/settings/devices/DevicesAndApps.tsx
+msgid "You signed in with an email code. Sign in with Google, Microsoft or Apple to change AI apps and access keys."
+msgstr "E-posta koduyla giriş yaptınız. Yapay zekâ uygulamalarını ve erişim anahtarlarını değiştirmek için Google, Microsoft veya Apple ile giriş yapın."
 
 #: app/(app)/[emailAccountId]/drive/DriveOnboarding.tsx
 msgid "You stay in control"

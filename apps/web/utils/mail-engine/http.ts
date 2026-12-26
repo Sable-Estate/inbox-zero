@@ -1,4 +1,5 @@
 import type { MailHttpRequestFn } from "@inboxzero/mail-core/protocol/backend-adapter";
+import { handleSignedOutElsewhere } from "@/utils/devices/signed-out-client";
 import { EMAIL_ACCOUNT_HEADER } from "@/utils/config";
 
 export function createMailHttpRequest(accountId: string): MailHttpRequestFn {
@@ -16,6 +17,7 @@ export function createMailHttpRequest(accountId: string): MailHttpRequestFn {
       },
       body: encoded.body,
     });
+    handleSignedOutElsewhere(response);
     if (accept === "bytes" && response.ok) {
       const sizeHeader = response.headers.get("content-length");
       return {

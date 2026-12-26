@@ -412,6 +412,10 @@ msgstr "{archivedMessagesCount, plural, other {# 条消息}}"
 msgid "{attachmentCount, plural, one {# image} other {# images}}"
 msgstr "{attachmentCount, plural, other {# 张图片}}"
 
+#: app/(app)/settings/devices/device-text.ts
+msgid "{browser} on {os}"
+msgstr "{os} 上的 {browser}"
+
 #: app/(app)/[emailAccountId]/bulk-unsubscribe/hooks.ts
 msgid "{completed} of {total} completed"
 msgstr "已完成 {completed}/{total}"
@@ -664,6 +668,10 @@ msgstr "{itemCount, plural, other {# 个项目}}"
 #: app/(app)/[emailAccountId]/assistant/ActionSteps.tsx
 msgid "{label} (Disconnected)"
 msgstr "{label}（已断开连接）"
+
+#: app/(app)/settings/devices/device-text.ts
+msgid "{label}, in use now"
+msgstr "{label}，正在使用"
 
 #: utils/action-display-messages.ts
 msgid "{labelAction} as {quotedLabelName}"
@@ -1209,6 +1217,14 @@ msgstr "一周"
 msgid "Accept {name}, {kindLabel} tag, suggested"
 msgstr "接受 {name}，{kindLabel}标签，建议"
 
+#: app/(app)/settings/devices/device-text.ts
+msgid "Access key"
+msgstr "访问密钥"
+
+#: app/(app)/settings/devices/device-text.ts
+msgid "Access key: {name}"
+msgstr "访问密钥：{name}"
+
 #: app/(app)/settings/SettingsContent.tsx
 msgid "Account"
 msgstr "账号"
@@ -1600,6 +1616,26 @@ msgstr "之后"
 msgid "AI"
 msgstr "AI"
 
+#: app/(app)/settings/devices/device-text.ts
+msgid "AI app"
+msgstr ""
+
+#: app/(app)/settings/devices/device-text.ts
+msgid "AI app connected"
+msgstr "已连接 AI 应用"
+
+#: app/(app)/settings/devices/device-text.ts
+msgid "AI app disconnected"
+msgstr "已断开 AI 应用"
+
+#: app/(app)/settings/devices/DevicesAndApps.tsx
+msgid "AI apps"
+msgstr "AI 应用"
+
+#: app/(app)/settings/devices/DevicesAndApps.tsx
+msgid "AI apps stay connected when you sign a device out."
+msgstr "从某台设备退出登录后，AI 应用仍保持连接。"
+
 #: app/(app)/[emailAccountId]/onboarding/StepIntent.tsx
 msgid "AI assistant"
 msgstr "AI 助手"
@@ -1903,6 +1939,10 @@ msgstr "且"
 #: app/(app)/premium/PricingFrequencyToggle.tsx
 msgid "Annually"
 msgstr "按年"
+
+#: app/(app)/settings/devices/device-text.ts
+msgid "Another device"
+msgstr "其他设备"
 
 #: components/app-navigation.ts
 msgid "Answers from the assistant that you saved"
@@ -3689,6 +3729,10 @@ msgstr "评论已删除"
 msgid "Comments are never sent as email. @mention a teammate to share this conversation."
 msgstr "评论不会作为邮件发送。@提及 团队成员即可分享此会话。"
 
+#: app/(app)/settings/devices/device-text.ts
+msgid "Company sign-in"
+msgstr "企业登录"
+
 #: components/SetupProgressCard.tsx
 msgid "Complete setup"
 msgstr "完成设置"
@@ -3810,6 +3854,7 @@ msgid "Connect {providerName}"
 msgstr "连接 {providerName}"
 
 #: app/(app)/[emailAccountId]/search/SearchScreen.tsx
+#: app/(app)/settings/devices/DevicesAndApps.tsx
 msgid "Connect again"
 msgstr "重新连接"
 
@@ -3923,8 +3968,13 @@ msgid "Connect your personal and work email at no extra cost. Each extra email a
 msgstr "免费连接你的个人和工作邮箱。每个额外的邮箱账号 {extraAccountPrice}。每位团队成员按独立用户计费。"
 
 #: app/(app)/[emailAccountId]/channels/Channels.tsx
+#: app/(app)/settings/devices/DevicesAndApps.tsx
 msgid "Connected"
 msgstr "已连接"
+
+#: app/(app)/settings/devices/DevicesAndApps.tsx
+msgid "Connected again"
+msgstr "已重新连接"
 
 #: app/(app)/[emailAccountId]/drive/page.tsx
 msgid "Connected apps"
@@ -4344,6 +4394,14 @@ msgstr "无法复制到剪贴板"
 msgid "Couldn't disable auto archive for {senderName}"
 msgstr "无法为 {senderName} 关闭自动归档"
 
+#: app/(app)/settings/devices/device-text.ts
+msgid "Couldn't disconnect {name}. Try again."
+msgstr "无法断开 {name}。请重试。"
+
+#: app/(app)/settings/devices/DevicesAndApps.tsx
+msgid "Couldn't disconnect the access key. Try again."
+msgstr "无法断开访问密钥。请重试。"
+
 #: app/(app)/[emailAccountId]/mail/use-unsubscribe-sender.ts
 msgid "Couldn't enable auto archive for {senderName}"
 msgstr "无法为 {senderName} 开启自动归档"
@@ -4379,6 +4437,10 @@ msgstr "无法加载文件。"
 #: app/(app)/[emailAccountId]/compose/useComposeSend.ts
 msgid "Couldn't load the files. Try again before sending."
 msgstr "无法加载文件。发送前请重试。"
+
+#: app/(app)/settings/devices/DevicesHistory.tsx
+msgid "Couldn't load the history. Try again later."
+msgstr "无法加载历史记录。请稍后重试。"
 
 #: components/email-list/AttachmentPreview.tsx
 msgid "Couldn't load this attachment."
@@ -4454,6 +4516,10 @@ msgstr "无法刷新搜索结果。显示的是之前已加载的邮件。"
 msgid "Couldn't remove label"
 msgstr "无法移除标签"
 
+#: app/(app)/settings/devices/DevicesAndApps.tsx
+msgid "Couldn't remove the mailbox. Try again."
+msgstr "无法移除邮箱。请重试。"
+
 #: app/(app)/[emailAccountId]/mail/SenderContextPanel.tsx
 msgid "Couldn't research this sender right now."
 msgstr "目前无法调查此发件人。"
@@ -4473,6 +4539,14 @@ msgstr "无法保存"
 msgid "Couldn't save this answer"
 msgstr "无法保存此回答"
 
+#: app/(app)/settings/devices/DevicesAndApps.tsx
+msgid "Couldn't sign out that device. Try again."
+msgstr "无法让该设备退出登录。请重试。"
+
+#: app/(app)/settings/devices/DevicesAndApps.tsx
+msgid "Couldn't sign out the other devices. Try again."
+msgstr "无法让其他设备退出登录。请重试。"
+
 #: app/(app)/[emailAccountId]/mail/use-end-snooze.ts
 msgid "Couldn't snooze it again"
 msgstr "无法再次稍后提醒"
@@ -4488,6 +4562,10 @@ msgstr "无法翻译此邮件"
 #: app/(app)/[emailAccountId]/compose/undo-send.ts
 msgid "Couldn't undo send"
 msgstr "无法撤销发送"
+
+#: app/(app)/settings/devices/DevicesAndApps.tsx
+msgid "Couldn't undo that. Try again."
+msgstr "无法撤销。请重试。"
 
 #: app/(app)/[emailAccountId]/mail/use-unsubscribe-sender.ts
 msgid "Couldn't unsubscribe from {senderName}"
@@ -5072,6 +5150,11 @@ msgstr "目标位置已更新"
 msgid "Developer"
 msgstr "开发者"
 
+#: app/(app)/settings/devices/page.tsx
+#: app/(app)/settings/SettingsContent.tsx
+msgid "Devices and connected apps"
+msgstr "设备和已连接的应用"
+
 #: components/voice/VoiceInput.tsx
 msgid "Dictate"
 msgstr "语音输入"
@@ -5154,6 +5237,7 @@ msgstr "放弃草稿"
 #: app/(app)/[emailAccountId]/integrations/IntegrationRow.tsx
 #: app/(app)/[emailAccountId]/settings/ConnectedAppsSection.tsx
 #: app/(app)/[emailAccountId]/settings/McpSection.tsx
+#: app/(app)/settings/devices/DevicesAndApps.tsx
 msgid "Disconnect"
 msgstr "断开连接"
 
@@ -5175,6 +5259,7 @@ msgstr "断开 {0}（{1}）"
 #: app/(app)/[emailAccountId]/settings/McpSection.tsx
 #: app/(app)/[emailAccountId]/storage/ConnectStorage.tsx
 #: app/(app)/organization/[organizationId]/Members.tsx
+#: app/(app)/settings/devices/DevicesAndApps.tsx
 msgid "Disconnected"
 msgstr "已断开连接"
 
@@ -5451,6 +5536,10 @@ msgstr "例如：简报邮件，即我订阅的出版物、博客或服务发来
 msgid "e.g. Receipts"
 msgstr "例如：收据"
 
+#: app/(app)/settings/devices/DevicesHistory.tsx
+msgid "Earlier sign-ins and apps"
+msgstr "过往登录和应用"
+
 #: utils/date.ts
 msgid "Earlier this month"
 msgstr "本月早些时候"
@@ -5584,7 +5673,7 @@ msgstr "邮件 + 聊天应用"
 msgid "Email account"
 msgstr "邮箱账号"
 
-#: app/(app)/accounts/page.tsx
+#: hooks/useDeleteEmailAccount.ts
 msgid "Email account deleted"
 msgstr "邮箱账号已删除"
 
@@ -5637,6 +5726,10 @@ msgstr "邮箱与收件箱连接"
 #: app/(app)/[emailAccountId]/setup/SetupContent.tsx
 msgid "Email app"
 msgstr "邮件应用"
+
+#: app/(app)/settings/devices/device-text.ts
+msgid "Email code"
+msgstr "邮件验证码"
 
 #: app/(app)/[emailAccountId]/drive/page.tsx
 msgid "Email confirmations"
@@ -5963,7 +6056,7 @@ msgstr "创建团队时出错"
 msgid "Error deleting account: {message}"
 msgstr "删除账号时出错：{message}"
 
-#: app/(app)/accounts/page.tsx
+#: hooks/useDeleteEmailAccount.ts
 msgid "Error deleting email account"
 msgstr "删除邮箱账号时出错"
 
@@ -6186,6 +6279,10 @@ msgstr "每个带视频链接的会议"
 #: app/(app)/[emailAccountId]/assistant/settings/cron-schedule-messages.ts
 msgid "Every day"
 msgstr "每天"
+
+#: app/(app)/settings/devices/DevicesAndApps.tsx
+msgid "Every device except this one is signed out. They stop within a minute."
+msgstr "除此设备外的所有设备都将退出登录，一分钟内生效。"
 
 #: app/(app)/[emailAccountId]/onboarding/StepEmailsSorted.tsx
 msgid "Every email gets a label like \"To Reply\", \"Newsletter\", or \"Cold Email\"."
@@ -8156,6 +8253,10 @@ msgstr "发票"
 msgid "Invoices, receipts, and payments"
 msgstr "发票、收据和付款"
 
+#: app/(app)/settings/devices/device-text.ts
+msgid "iPhone app"
+msgstr "iPhone 应用"
+
 #: components/app-navigation.ts
 msgid "Iris"
 msgstr "Iris"
@@ -8821,6 +8922,10 @@ msgstr "许可证已激活！"
 msgid "License Key"
 msgstr "许可证密钥"
 
+#: app/(app)/settings/devices/DevicesAndApps.tsx
+msgid "Link again"
+msgstr "重新关联"
+
 #: app/(app)/[emailAccountId]/storage/FileDetail.tsx
 msgid "Link copied"
 msgstr "链接已复制"
@@ -9017,7 +9122,7 @@ msgstr "加载中..."
 msgid "Loading…"
 msgstr "加载中…"
 
-#: app/(app)/accounts/page.tsx
+#: hooks/useDeleteEmailAccount.ts
 msgid "Local mailbox still on this device"
 msgstr "本地邮箱仍保留在此设备上"
 
@@ -9032,6 +9137,10 @@ msgstr "在 Outlook 中查找“{FOLLOW_UP_LABEL}”类别。"
 #: app/(app)/[emailAccountId]/drive/DriveSetup.tsx
 msgid "Looks good, start auto-filing"
 msgstr "看起来不错，开始自动归档"
+
+#: app/(app)/settings/devices/device-text.ts
+msgid "Mac app"
+msgstr "Mac 应用"
 
 #: app/(app)/early-access/page.tsx
 msgid "Mail"
@@ -9062,9 +9171,17 @@ msgstr "邮件设置"
 msgid "Mailbox name"
 msgstr "邮箱名称"
 
+#: app/(app)/settings/devices/DevicesAndApps.tsx
+msgid "Mailbox removed"
+msgstr "已移除邮箱"
+
 #: app/(app)/settings/MailboxAppearanceSetting.tsx
 msgid "Mailbox saved"
 msgstr "邮箱已保存"
+
+#: app/(app)/settings/devices/DevicesAndApps.tsx
+msgid "Mailboxes, chats, calendars and drives"
+msgstr "邮箱、聊天、日历和云端硬盘"
 
 #: components/tags/TagPicker.tsx
 msgid "Make “{name}” as"
@@ -9767,6 +9884,10 @@ msgstr "导航"
 msgid "Needs attention"
 msgstr "需要关注"
 
+#: app/(app)/settings/devices/DevicesAndApps.tsx
+msgid "Needs to be linked again"
+msgstr "需要重新关联"
+
 #: app/(app)/[emailAccountId]/settings/ApiKeysSection.tsx
 msgid "Never"
 msgstr "从不"
@@ -9941,6 +10062,10 @@ msgstr "暂无活动"
 #: app/(app)/shared/activity/ConversationActivity.tsx
 msgid "No activity yet."
 msgstr "暂无活动。"
+
+#: app/(app)/settings/devices/DevicesAndApps.tsx
+msgid "No AI apps are connected."
+msgstr "没有已连接的 AI 应用。"
 
 #: app/(app)/[emailAccountId]/settings/ApiKeysSection.tsx
 msgid "No API keys yet."
@@ -10488,6 +10613,14 @@ msgstr "会议记录助手设置"
 msgid "Nothing here yet — these splits need labels this account doesn't have."
 msgstr "这里还没有内容——这些拆分需要此账号没有的标签。"
 
+#: app/(app)/settings/devices/DevicesHistory.tsx
+msgid "Nothing here yet."
+msgstr "暂无内容。"
+
+#: app/(app)/settings/devices/DevicesAndApps.tsx
+msgid "Nothing is connected yet."
+msgstr "尚未连接任何内容。"
+
 #: app/(app)/[emailAccountId]/bulk-unsubscribe/BulkUnsubscribeSection.tsx
 msgid "Nothing left to review"
 msgstr "没有需要审阅的内容了"
@@ -10941,6 +11074,7 @@ msgstr "暂停"
 
 #: app/(app)/[emailAccountId]/drive/page.tsx
 #: app/(app)/[emailAccountId]/integrations/IntegrationRow.tsx
+#: app/(app)/settings/devices/DevicesAndApps.tsx
 msgid "Paused"
 msgstr "已暂停"
 
@@ -11054,6 +11188,10 @@ msgstr "个人说明"
 #: components/assistant-chat/message-part.tsx
 msgid "Personal instructions updated."
 msgstr "个人说明已更新。"
+
+#: app/(app)/settings/devices/device-text.ts
+msgid "Phone app"
+msgstr "手机应用"
 
 #: components/DatePickerWithRange.tsx
 msgid "Pick a date"
@@ -11798,6 +11936,7 @@ msgstr "如果在 {0} 前无回复则提醒"
 #: app/(app)/[emailAccountId]/smart-categories/setup/SetUpCategories.tsx
 #: app/(app)/organization/[organizationId]/Members.tsx
 #: app/(app)/organization/[organizationId]/teams/[teamId]/TeamDetail.tsx
+#: app/(app)/settings/devices/DevicesAndApps.tsx
 msgid "Remove"
 msgstr "移除"
 
@@ -11872,6 +12011,10 @@ msgstr "移除范围"
 #: components/tags/TagChips.tsx
 msgid "Remove tag {name}"
 msgstr "移除标签 {name}"
+
+#: app/(app)/settings/devices/DevicesAndApps.tsx
+msgid "Remove this mailbox?"
+msgstr "要移除此邮箱吗？"
 
 #: app/(app)/[emailAccountId]/settings/CleanupDraftsSection.tsx
 msgid "Remove unedited drafts created by {BRAND_NAME} that are older than {savedCleanupDays, plural, one {# day} other {# days}}."
@@ -13285,6 +13428,7 @@ msgstr "在摘要中显示匹配的邮件。"
 
 #: app/(app)/[emailAccountId]/bulk-unsubscribe/BulkUnsubscribeSection.tsx
 #: app/(app)/[emailAccountId]/outputs/OutputsList.tsx
+#: app/(app)/settings/devices/DevicesHistory.tsx
 msgid "Show more"
 msgstr "显示更多"
 
@@ -13357,9 +13501,18 @@ msgstr "请重新登录 {address} 以从该邮箱发送。"
 msgid "Sign in with {0}."
 msgstr "使用 {0} 登录。"
 
+#: app/(app)/settings/devices/DevicesAndApps.tsx
 #: components/AccountMenuItems.tsx
 msgid "Sign out"
 msgstr "退出登录"
+
+#: app/(app)/settings/devices/DevicesAndApps.tsx
+msgid "Sign out all other devices"
+msgstr "让所有其他设备退出登录"
+
+#: app/(app)/settings/devices/DevicesAndApps.tsx
+msgid "Sign out all other devices?"
+msgstr "要让所有其他设备退出登录吗？"
 
 #: app/(app)/[emailAccountId]/assistant/settings/PersonalSignatureSetting.tsx
 #: app/(app)/[emailAccountId]/assistant/settings/SignaturesSetting.tsx
@@ -13389,6 +13542,30 @@ msgstr "签名"
 #: app/(app)/[emailAccountId]/assistant/settings/PersonalSignatureSetting.tsx
 msgid "Signatures loaded"
 msgstr "签名已加载"
+
+#: app/(app)/settings/devices/device-text.ts
+msgid "Signed in"
+msgstr "已登录"
+
+#: app/(app)/settings/devices/device-text.ts
+msgid "Signed in {text}"
+msgstr "于 {text} 登录"
+
+#: app/(app)/settings/devices/device-text.ts
+msgid "Signed out"
+msgstr "已退出登录"
+
+#: app/(app)/settings/devices/device-text.ts
+msgid "Signed out from another device"
+msgstr "已从其他设备退出登录"
+
+#: app/(app)/settings/devices/DevicesAndApps.tsx
+msgid "Signed out of the other devices. They stop within a minute."
+msgstr "其他设备已退出登录，一分钟内生效。"
+
+#: app/(app)/settings/devices/DevicesAndApps.tsx
+msgid "Signed out. That device stops within a minute."
+msgstr "已退出登录。该设备将在一分钟内停止。"
 
 #: app/(app)/config/page.tsx
 msgid "Single tenant"
@@ -14085,7 +14262,7 @@ msgstr "匹配内容："
 msgid "That's {emailCount, plural, one {# email} other {# emails}} you won't get again."
 msgstr "这样你就不会再收到 {emailCount, plural, other {# 封邮件}}了。"
 
-#: app/(app)/accounts/page.tsx
+#: hooks/useDeleteEmailAccount.ts
 msgid "The account was deleted. Sign out to finish removing its mail from this device."
 msgstr "账号已删除。请退出登录，以完成从此设备上移除其邮件。"
 
@@ -14117,7 +14294,7 @@ msgstr "撰写这封信的草稿已不存在。未发送任何内容。"
 msgid "The drafts will appear in your inbox, written in your tone.<0/>Our AI learns from your previous conversations to draft the best reply."
 msgstr "草稿将以你的语气风格出现在收件箱中。<0/>我们的 AI 会从你以往的对话中学习，起草最合适的回复。"
 
-#: app/(app)/accounts/page.tsx
+#: hooks/useDeleteEmailAccount.ts
 msgid "The email account has been deleted successfully."
 msgstr "邮箱账号已成功删除。"
 
@@ -14372,6 +14549,18 @@ msgstr "此类别为空"
 #: components/team-comments/ConversationParticipants.tsx
 msgid "This conversation is shared with:"
 msgstr "此会话已分享给："
+
+#: app/(app)/settings/devices/DevicesAndApps.tsx
+msgid "This deletes everything {BRAND_NAME} keeps for {email}, and signs you out. Your oldest remaining mailbox becomes your main one."
+msgstr "这将删除 {BRAND_NAME} 为 {email} 保存的所有内容，并让你退出登录。剩下最早的邮箱将成为主邮箱。"
+
+#: app/(app)/settings/devices/DevicesAndApps.tsx
+msgid "This deletes everything {BRAND_NAME} keeps for {email}."
+msgstr "这将删除 {BRAND_NAME} 为 {email} 保存的所有内容。"
+
+#: app/(app)/settings/devices/DevicesAndApps.tsx
+msgid "This device"
+msgstr "此设备"
 
 #: app/(app)/[emailAccountId]/compose/compose-error-messages.ts
 msgid "This device does not have enough storage for that mail action."
@@ -15017,6 +15206,7 @@ msgstr "Understand your email statistics"
 #: app/(app)/[emailAccountId]/assistant/group/ViewLearnedPatterns.tsx
 #: app/(app)/[emailAccountId]/clean/EmailFirehoseItem.tsx
 #: app/(app)/[emailAccountId]/mail/use-end-snooze.ts
+#: app/(app)/settings/devices/DevicesAndApps.tsx
 msgid "Undo"
 msgstr "撤销"
 
@@ -15938,6 +16128,10 @@ msgstr "你是从哪里了解到我们的？"
 msgid "Where should we file your attachments?"
 msgstr "我们应该把你的附件归档到哪里？"
 
+#: app/(app)/settings/devices/DevicesAndApps.tsx
+msgid "Where you are signed in"
+msgstr "你已登录的位置"
+
 #: app/(app)/[emailAccountId]/clean/CleanInstructionsStep.tsx
 msgid "Which emails should stay in your inbox?"
 msgstr "哪些邮件应保留在收件箱中？"
@@ -16072,6 +16266,10 @@ msgstr "你已在使用此套餐"
 msgid "You are not on any team yet."
 msgstr "你还没有加入任何团队。"
 
+#: app/(app)/settings/devices/DevicesAndApps.tsx
+msgid "You are not signed in anywhere."
+msgstr "你尚未在任何地方登录。"
+
 #: components/assistant-chat/messaging-channel-hint.tsx
 msgid "You can also chat with your assistant on Slack."
 msgstr "你也可以在 Slack 上与助手聊天。"
@@ -16161,6 +16359,10 @@ msgstr "你需要设置 AI API 密钥才能使用此功能。"
 #: app/(app)/accounts/page.tsx
 msgid "You signed in with a different account than the one you were reconnecting. Sign out of that provider, or pick the original account, and try again."
 msgstr "你登录的账号与你正在重新连接的账号不同。请退出该服务商的登录，或选择原来的账号，然后重试。"
+
+#: app/(app)/settings/devices/DevicesAndApps.tsx
+msgid "You signed in with an email code. Sign in with Google, Microsoft or Apple to change AI apps and access keys."
+msgstr "你使用邮件验证码登录。请使用 Google、Microsoft 或 Apple 登录，以更改 AI 应用和访问密钥。"
 
 #: app/(app)/[emailAccountId]/drive/DriveOnboarding.tsx
 msgid "You stay in control"

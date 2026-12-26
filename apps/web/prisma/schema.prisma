@@ -54,9 +54,49 @@ model Session {
 
   oauthRefreshTokenRecords OauthRefreshToken[]
   oauthAccessTokenRecords  OauthAccessToken[]
+  mobilePushTokens         MobilePushToken[]
 
   @@index([userId])
   @@index([activeOrganizationId])
+}
+
+enum SignInLogEvent {
+  SIGNED_IN
+  SIGNED_OUT
+  SIGNED_OUT_ELSEWHERE
+  APP_CONNECTED
+  APP_DISCONNECTED
+}
+
+enum SignInLogMethod {
+  GOOGLE
+  MICROSOFT
+  APPLE
+  COMPANY
+  EMAIL_CODE
+  PHONE_APP
+  MAC_APP
+  CONNECTOR
+}
+
+// Permanent history of sign-ins and connected apps. Outlives the Session row.
+model SignInLog {
+  id          String           @id @default(cuid())
+  createdAt   DateTime         @default(now())
+  event       SignInLogEvent
+  method      SignInLogMethod?
+  ipAddress   String?
+  userAgent   String?
+  appName     String?
+  // One-way hash of the secret of a session ended from another device, so the
+  // next request from that device can be told apart from a session that ran out.
+  sessionHash String?
+
+  userId String
+  user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, createdAt(sort: Desc)])
+  @@index([sessionHash])
 }
 
 model User {
@@ -124,6 +164,7 @@ model User {
   referralsMade    Referral[]        @relation("ReferrerUser")
   referralReceived Referral?         @relation("ReferredUser")
   mobilePushTokens MobilePushToken[]
+  signInLogs       SignInLog[]
 
   oauthClientRecords       OauthClient[]
   oauthRefreshTokenRecords OauthRefreshToken[]
@@ -2621,9 +2662,14 @@ model MobilePushToken {
   userId String
   user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
 
+  // Set when the phone registers, so signing that phone out stops its notices.
+  sessionId String?
+  session   Session? @relation(fields: [sessionId], references: [id], onDelete: Cascade)
+
   mobilePushDeliveries MobilePushDelivery[]
 
   @@index([userId])
+  @@index([sessionId])
 }
 
 model MobilePushDelivery {

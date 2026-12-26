@@ -7,7 +7,7 @@ import { ClientBasicLayout } from "@/components/layouts/ClientBasicLayout";
 
 export default function LogoutPage() {
   useEffect(() => {
-    logOut("/login");
+    logOut("/login?signedOut=1");
   }, []);
 
   return (

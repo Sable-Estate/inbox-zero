@@ -40,6 +40,12 @@ import { createEmailProvider } from "@/utils/email/provider";
 import type { EmailProvider } from "@/utils/email/types";
 import { startRequestTimer } from "@/utils/request-timing";
 import {
+  SIGNED_OUT_ELSEWHERE_COOKIE,
+  SIGNED_OUT_ELSEWHERE_COOKIE_OPTIONS,
+  SIGNED_OUT_ELSEWHERE_HEADER,
+} from "@/utils/config";
+import { findSignedOutSessionHash } from "@/utils/devices/signed-out-elsewhere";
+import {
   type AuditActorType,
   runWithAuditContext,
   setAuditContext,
@@ -62,7 +68,7 @@ export interface RequestWithLogger extends NextRequest {
 
 // Extended request type with validated account info
 export interface RequestWithAuth extends RequestWithLogger {
-  auth: { userId: string; emailOtp?: boolean };
+  auth: { userId: string; emailOtp?: boolean; sessionId?: string };
 }
 
 export interface RequestWithEmailAccount extends RequestWithLogger {
@@ -356,16 +362,35 @@ async function authMiddleware(
           : "session_without_user",
     });
 
-    return NextResponse.json(
+    // An open tab of a device that was signed out from the Devices page must
+    // wipe its local mail, which a session that only ran out must not.
+    const signedOutHash = await findSignedOutSessionHash(
+      req.cookies.getAll(),
+    ).catch(() => null);
+    const unauthorized = NextResponse.json(
       { error: "Unauthorized", isKnownError: true },
-      { status: 401 },
+      {
+        status: 401,
+        ...(signedOutHash && {
+          headers: { [SIGNED_OUT_ELSEWHERE_HEADER]: "1" },
+        }),
+      },
     );
+    if (signedOutHash) {
+      unauthorized.cookies.set(
+        SIGNED_OUT_ELSEWHERE_COOKIE,
+        signedOutHash,
+        SIGNED_OUT_ELSEWHERE_COOKIE_OPTIONS,
+      );
+    }
+    return unauthorized;
   }
 
   const authReq = req as RequestWithAuth;
   authReq.auth = {
     userId: session.user.id,
     ...(session.session?.emailOtp ? { emailOtp: true } : {}),
+    ...(session.session?.id ? { sessionId: session.session.id } : {}),
   };
 
   authReq.logger = baseLogger.with({ userId: session.user.id });

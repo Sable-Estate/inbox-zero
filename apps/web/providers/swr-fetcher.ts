@@ -4,6 +4,7 @@ import {
   MICROSOFT_AUTH_EXPIRED_ERROR_CODE,
   NO_REFRESH_TOKEN_ERROR_CODE,
 } from "@/utils/config";
+import { handleSignedOutElsewhere } from "@/utils/devices/signed-out-client";
 import { prefixPath } from "@/utils/path";
 import {
   getSWRFetchErrorMessage,
@@ -45,6 +46,7 @@ export const swrFetcher = async (
   }
 
   if (!res.ok) {
+    if (handleSignedOutElsewhere(res)) return;
     // Try to parse JSON, but handle cases where response isn't JSON (e.g. HMR 404s)
     let errorData: Record<string, unknown> = {};
     try {
