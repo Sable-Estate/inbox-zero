@@ -21,6 +21,8 @@ import { openMailHref } from "@/app/(app)/[emailAccountId]/today/today-rows";
 
 // After this long the window opens without text: the person is not kept waiting.
 const TEXT_WAIT_MS = 10_000;
+// A request that never ends must not block "Follow up" for that email.
+const TEXT_REQUEST_MS = 60_000;
 
 type LateRow = {
   emailAccountId: string;
@@ -169,6 +171,11 @@ async function getText({
   const known = texts.get(key);
   if (known !== undefined) return known;
   writing.add(key);
+  let expired = false;
+  const expiry = setTimeout(() => {
+    expired = true;
+    writing.delete(key);
+  }, TEXT_REQUEST_MS);
   const written = draftFollowUpTextAction(emailAccountId, {
     threadId,
     messageId,
@@ -180,7 +187,11 @@ async function getText({
       return html;
     })
     .catch(() => undefined)
-    .finally(() => writing.delete(key));
+    .finally(() => {
+      clearTimeout(expiry);
+      // After the expiry a newer request may hold the key.
+      if (!expired) writing.delete(key);
+    });
   let timer: ReturnType<typeof setTimeout> | undefined;
   const timeout = new Promise<undefined>((resolve) => {
     timer = setTimeout(() => resolve(undefined), TEXT_WAIT_MS);
