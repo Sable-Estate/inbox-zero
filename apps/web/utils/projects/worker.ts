@@ -315,7 +315,7 @@ async function dropGoneShare(row: ProjectItem) {
     }
   }
   await prisma.projectItem.updateMany({
-    where: { id: row.id },
+    where: { id: row.id, state: "failed" },
     data: { shareId: null },
   });
   return true;
@@ -384,13 +384,13 @@ function withoutNul<T>(value: T): T {
 function displayFields(content: Content) {
   if (content.kind === "email") {
     return {
-      title: content.meta.subject,
+      title: withoutNul(content.meta.subject),
       threadId: content.threadId,
       sentAt: new Date(content.meta.date),
     };
   }
   return {
-    title: content.meta.name,
+    title: withoutNul(content.meta.name),
     mime: content.meta.mime,
     size: BigInt(content.meta.size),
   };
@@ -412,7 +412,7 @@ async function addAttachmentRows(row: ProjectItem, content: Content) {
       itemId: `${row.itemId}/file/${i + 1}`,
       source: row.source,
       kind: "file",
-      title: a.name,
+      title: withoutNul(a.name),
       mime: a.mime,
       size: BigInt(a.size),
       threadId: content.threadId,
@@ -538,13 +538,18 @@ async function settleRemoval(row: ProjectItem): Promise<"done" | "retry"> {
     where: { shareId: row.shareId, id: { not: row.id }, hiddenAt: null },
   });
   if (sameShare > 0) return "done";
-  return await withdraw(row);
+  const result = await withdraw(row);
+  // Nobody could ask the engine: it may keep the share, but our bytes go.
+  if (result === "abandoned")
+    await prisma.projectCopy.deleteMany({ where: { shareId: row.shareId } });
+  return result === "retry" ? "retry" : "done";
 }
 
 async function finishProjectRemovals(clock: RunClock) {
   let done = 0;
   const projects = await prisma.projectHidden.findMany({
     where: { removeAt: { lte: clock.now() } },
+    orderBy: { removeAt: "asc" },
     take: 20,
   });
   for (const hidden of projects) {
@@ -585,7 +590,9 @@ async function finishProjectRemovals(clock: RunClock) {
 // The one who removed it asks first; if the engine does not take that, the
 // adder does. When nobody is left to ask, the row goes and the engine keeps
 // or erases the share itself.
-async function withdraw(row: ProjectItem): Promise<"done" | "retry"> {
+async function withdraw(
+  row: ProjectItem,
+): Promise<"done" | "retry" | "abandoned"> {
   const candidates = [...new Set([row.removedBy, row.personId])].filter(
     (id): id is string => Boolean(id),
   );
@@ -606,7 +613,7 @@ async function withdraw(row: ProjectItem): Promise<"done" | "retry"> {
       return "retry";
     }
   }
-  return "done";
+  return "abandoned";
 }
 
 // Step 9: delete the bytes of every removed copy, and only then confirm.

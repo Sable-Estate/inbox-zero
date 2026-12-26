@@ -216,7 +216,7 @@ export async function undoRemoveItem(
   const row = await prisma.projectItem.findFirst({
     where: { id: rowId, projectId, removedBy: person.personId },
   });
-  if (!row) return { restored: false };
+  if (!row?.hiddenAt) return { restored: false };
   const { count } = await prisma.projectItem.updateMany({
     where: {
       projectId,
@@ -226,7 +226,12 @@ export async function undoRemoveItem(
       removeAt: { gt: at },
       OR: [
         { id: row.id },
-        { itemId: { startsWith: `${row.itemId}/file/` }, kind: "file" },
+        {
+          itemId: { startsWith: `${row.itemId}/file/` },
+          kind: "file",
+          // only what went out together with the email
+          hiddenAt: row.hiddenAt,
+        },
       ],
       AND: [{ OR: [{ leaseUntil: null }, { leaseUntil: { lt: at } }] }],
     },
@@ -345,9 +350,10 @@ export async function addItems(
     source: resolved.source,
     kind: resolved.kind,
   }));
-  // An item removed a moment ago is brought back, while its minute lasts.
+  // An item removed a moment ago is brought back, while its minute lasts,
+  // with the attachments that went with it.
   const at = new Date();
-  const restored = await prisma.projectItem.updateMany({
+  const hidden = await prisma.projectItem.findMany({
     where: {
       personId: person.personId,
       projectId,
@@ -357,13 +363,30 @@ export async function addItems(
       removeAt: { gt: at },
       OR: [{ leaseUntil: null }, { leaseUntil: { lt: at } }],
     },
-    data: { hiddenAt: null, removeAt: null, removedBy: null },
   });
+  let restoredCount = 0;
+  for (const row of hidden) {
+    const { count: back } = await prisma.projectItem.updateMany({
+      where: {
+        projectId,
+        personId: row.personId,
+        connectionId: row.connectionId,
+        removeAt: { gt: at },
+        hiddenAt: row.hiddenAt,
+        OR: [
+          { id: row.id },
+          { itemId: { startsWith: `${row.itemId}/file/` }, kind: "file" },
+        ],
+      },
+      data: { hiddenAt: null, removeAt: null, removedBy: null },
+    });
+    restoredCount += back > 0 ? 1 : 0;
+  }
   const { count } = await prisma.projectItem.createMany({
     data,
     skipDuplicates: true,
   });
-  const added = count + restored.count;
+  const added = count + restoredCount;
   return {
     added,
     known: Math.max(data.length - added, 0),

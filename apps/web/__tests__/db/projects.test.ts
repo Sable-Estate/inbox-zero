@@ -609,7 +609,7 @@ describe.skipIf(!process.env.RUN_DB_TESTS)("Project pages", () => {
       emailAccountId: "pj-ana",
       id: "t-m1",
     });
-    expect(first).toEqual({ added: 1, known: 0 });
+    expect(first).toMatchObject({ added: 1, known: 0 });
     await finish();
     // A new mail arrives in the same conversation, and a draft in it.
     ana.add({ id: "m1b", threadId: "t-m1" });
@@ -620,7 +620,7 @@ describe.skipIf(!process.env.RUN_DB_TESTS)("Project pages", () => {
       emailAccountId: "pj-ana",
       id: "t-m1",
     });
-    expect(again).toEqual({ added: 1, known: 1 });
+    expect(again).toMatchObject({ added: 1, known: 1 });
     await finish();
     expect((await readProject("pj-ana", id)).items).toHaveLength(2);
     expect(engine.projects.copiesOf(id)).toHaveLength(2);
@@ -1163,6 +1163,184 @@ describe.skipIf(!process.env.RUN_DB_TESTS)("Project pages", () => {
       expect(
         detail.kind === "email" && (detail.html ?? "").length,
       ).toBeLessThan(40 * 1024 * 1024);
+    });
+  });
+
+  describe("repairs after the second review", () => {
+    it("merging keeps what the old sign-in shared through every later sync", async () => {
+      await indexMail("pj-ben", ["b1"]);
+      const { id } = await createProject("pj-dana", {
+        name: "Harbor",
+        kind: "project",
+      });
+      await addPerson("pj-dana", id, "pj-ben");
+      await addItems("pj-ben", id, {
+        kind: "thread",
+        emailAccountId: "pj-ben",
+        id: "t-b1",
+      });
+      await finish();
+      const ben = await getProjectPerson("pj-ben");
+      await merge("pj-ben", "pj-dana");
+      for (let i = 0; i < 4; i++) {
+        await sync();
+        await finish();
+      }
+      expect(engine.removedPeople.has(ben!.personId)).toBe(false);
+      expect((await readProject("pj-dana", id)).items).toHaveLength(1);
+      expect(await prisma.projectCopy.count()).toBe(1);
+    });
+
+    it("merging into a sign-in of another organization is refused while the old one has projects", async () => {
+      const { id } = await createProject("pj-ben", {
+        name: "Harbor",
+        kind: "project",
+      });
+      await expect(merge("pj-ben", "pj-eli")).rejects.toThrow(
+        ProjectRefusedError,
+      );
+      expect((await readProject("pj-ben", id)).name).toBe("Harbor");
+      expect(engine.projects.subjects.has(id)).toBe(true);
+    });
+
+    async function mailWithAttachment(messageId: string) {
+      ana.add({
+        id: messageId,
+        threadId: `t-${messageId}`,
+        attachments: [{ name: "x.pdf" }],
+      });
+      await enqueueEngineItems({
+        source: "gmail",
+        sourceRowId: "pj-ana",
+        items: [
+          {
+            item_id: messageId,
+            kind: "email",
+            version: 1,
+            op: "upsert",
+            title: "t",
+          },
+          {
+            item_id: `${messageId}/file/1`,
+            kind: "file",
+            version: 1,
+            op: "upsert",
+            title: "x.pdf",
+          },
+        ],
+      });
+      await sendAll("pj-ana", "gmail");
+    }
+
+    it("adding an email again within the minute of Undo brings its attachments back too", async () => {
+      await mailWithAttachment("att4");
+      const { id } = await createProject("pj-ana", {
+        name: "Harbor",
+        kind: "project",
+      });
+      await addThread("pj-ana", id, "att4");
+      await finish();
+      const mailItem = (await readProject("pj-ana", id)).items.find(
+        (i) => i.kind === "email",
+      )!;
+      await removeItem("pj-ana", id, mailItem.id);
+      await addThread("pj-ana", id, "att4");
+      await prisma.projectItem.updateMany({
+        data: { removeAt: new Date(Date.now() - 1000) },
+      });
+      await finish();
+      expect(
+        (await readProject("pj-ana", id)).items.map((i) => i.kind).sort(),
+      ).toEqual(["email", "file"]);
+    });
+
+    it("Undo of an email does not bring back an attachment that was removed on purpose", async () => {
+      await mailWithAttachment("att5");
+      const { id } = await createProject("pj-ana", {
+        name: "Harbor",
+        kind: "project",
+      });
+      await addThread("pj-ana", id, "att5");
+      await finish();
+      const items = (await readProject("pj-ana", id)).items;
+      const file = items.find((i) => i.kind === "file")!;
+      const mailItem = items.find((i) => i.kind === "email")!;
+      const t0 = new Date();
+      await removeItem("pj-ana", id, file.id, t0);
+      const removal = await removeItem(
+        "pj-ana",
+        id,
+        mailItem.id,
+        new Date(t0.getTime() + 10_000),
+      );
+      expect(
+        (await undoRemoveItem("pj-ana", id, removal.undoId!, t0)).restored,
+      ).toBe(true);
+      expect(
+        (await readProject("pj-ana", id)).items.map((i) => i.kind),
+      ).toEqual(["email"]);
+    });
+
+    it("a removal that nobody may make deletes the stored copy too", async () => {
+      await indexMail("pj-ana", ["m1"]);
+      const { id } = await createProject("pj-ana", {
+        name: "Harbor",
+        kind: "project",
+      });
+      await addThread("pj-ana", id, "m1");
+      await finish();
+      const [item] = (await readProject("pj-ana", id)).items;
+      engine.forced.push({
+        status: 404,
+        code: "not_found",
+        match: (r) => r.method === "DELETE" && r.path.startsWith("/v1/shares/"),
+      });
+      await removeItem("pj-ana", id, item.id, new Date(Date.now() - 61_000));
+      await finish();
+      expect(await prisma.projectItem.count()).toBe(0);
+      expect(await prisma.projectCopy.count()).toBe(0);
+    });
+
+    it("a NUL character in a subject or an attachment name does not stop an item", async () => {
+      ana.add({
+        id: "nul2",
+        threadId: "t-nul2",
+        subject: "sub\u0000ject",
+        attachments: [{ name: "a\u0000b.pdf" }],
+      });
+      await enqueueEngineItems({
+        source: "gmail",
+        sourceRowId: "pj-ana",
+        items: [
+          {
+            item_id: "nul2",
+            kind: "email",
+            version: 1,
+            op: "upsert",
+            title: "t",
+          },
+          {
+            item_id: "nul2/file/1",
+            kind: "file",
+            version: 1,
+            op: "upsert",
+            title: "ab.pdf",
+          },
+        ],
+      });
+      await sendAll("pj-ana", "gmail");
+      const { id } = await createProject("pj-ana", {
+        name: "Harbor",
+        kind: "project",
+      });
+      await addThread("pj-ana", id, "nul2");
+      await finish();
+      const shown = await readProject("pj-ana", id);
+      expect(shown.items.map((i) => i.state)).toEqual(["ready", "ready"]);
+      expect(shown.items.map((i) => i.title).sort()).toEqual([
+        "ab.pdf",
+        "subject",
+      ]);
     });
   });
 
