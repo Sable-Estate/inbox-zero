@@ -6,6 +6,7 @@ import { betterAuthConfig } from "@/utils/auth";
 import { mergeAccount } from "@/utils/user/merge-account";
 import { getPremiumTransferOperations } from "@/utils/user/merge-premium";
 import { getDevicesOverview } from "@/utils/devices/overview";
+import { hashSessionToken } from "@/utils/devices/session-hash";
 import { wasSignedOutElsewhere } from "@/utils/devices/signed-out-elsewhere";
 import { signOutDevice, signOutOtherDevices } from "@/utils/devices/sessions";
 import { revokeMcpConnection } from "@/utils/mcp/connections";
@@ -357,6 +358,14 @@ async function signIn(
   });
 }
 
+function cookies(sessionCookieHeader: string, marker: string | undefined) {
+  const [name, value] = sessionCookieHeader.split("=");
+  return [
+    { name, value: decodeURIComponent(value) },
+    { name: "signed-out-elsewhere", value: marker ?? "" },
+  ];
+}
+
 async function sessionCookie(token: string) {
   const context = await betterAuthConfig.$context;
   const signature = await makeSignature(token, context.secret);
@@ -458,11 +467,26 @@ describe.skipIf(!process.env.RUN_DB_TESTS)(
       ).toBe(0);
     });
 
-    it("signing out a phone also stops notices of phones that never named their sign-in", async () => {
+    it("signing out one phone ends only its own push tokens; old tokens without a sign-in stay", async () => {
       const here = await signIn(ana, laptop);
-      const phoneSession = await signIn(ana, "");
-      await prisma.mobilePushToken.create({
-        data: { token: "devices-db-phone-token", platform: "IOS", userId: ana },
+      const phoneSession = await signIn(ana, phone);
+      const otherPhone = await signIn(ana, phone);
+      await prisma.mobilePushToken.createMany({
+        data: [
+          {
+            token: "devices-db-mine",
+            platform: "IOS",
+            userId: ana,
+            sessionId: phoneSession.id,
+          },
+          {
+            token: "devices-db-other-phone",
+            platform: "IOS",
+            userId: ana,
+            sessionId: otherPhone.id,
+          },
+          { token: "devices-db-old", platform: "IOS", userId: ana },
+        ],
       });
 
       await signOutDevice({
@@ -471,14 +495,43 @@ describe.skipIf(!process.env.RUN_DB_TESTS)(
         currentSessionId: here.id,
       });
 
-      expect(
-        await prisma.mobilePushToken.count({ where: { userId: ana } }),
-      ).toBe(0);
+      const left = await prisma.mobilePushToken.findMany({
+        where: { userId: ana },
+        select: { token: true },
+        orderBy: { token: "asc" },
+      });
+      expect(left.map((row) => row.token)).toEqual([
+        "devices-db-old",
+        "devices-db-other-phone",
+      ]);
     });
 
-    it("someone signed in by email code cannot sign out the other devices", async () => {
+    it("sign out all other devices also removes old tokens without a sign-in, even with no other session", async () => {
       const here = await signIn(ana, laptop);
-      await signIn(ana, phone);
+      await prisma.mobilePushToken.createMany({
+        data: [
+          { token: "devices-db-old", platform: "IOS", userId: ana },
+          {
+            token: "devices-db-here",
+            platform: "IOS",
+            userId: ana,
+            sessionId: here.id,
+          },
+        ],
+      });
+
+      await signOutOtherDevices({ userId: ana, currentSessionId: here.id });
+
+      const left = await prisma.mobilePushToken.findMany({
+        where: { userId: ana },
+        select: { token: true },
+      });
+      expect(left.map((row) => row.token)).toEqual(["devices-db-here"]);
+    });
+
+    it("someone signed in by email code can sign out the other devices, but not manage AI apps or keys", async () => {
+      const here = await signIn(ana, laptop);
+      const other = await signIn(ana, phone);
       currentSession.value = {
         userId: ana,
         email: "ana-devices@example.com",
@@ -488,8 +541,93 @@ describe.skipIf(!process.env.RUN_DB_TESTS)(
 
       const result = await signOutOtherDevicesAction();
 
-      expect(result?.serverError).toBeTruthy();
-      expect(await prisma.session.count({ where: { userId: ana } })).toBe(2);
+      expect(result?.serverError).toBeUndefined();
+      expect(
+        await prisma.session.findUnique({ where: { id: other.id } }),
+      ).toBeNull();
+      expect(await prisma.session.count({ where: { userId: ana } })).toBe(1);
+
+      const mailbox = await createMailbox("otp-keys", ana);
+      const key = await createKey(ana, mailbox.emailAccountId, "otp");
+      const refused = await deactivateApiKeyAction(mailbox.emailAccountId, {
+        id: key.id,
+      });
+      expect(refused?.serverError).toBeTruthy();
+    });
+
+    it("signed out elsewhere, then a new sign-in, then a later refusal: nobody is signed out and nothing is wiped", async () => {
+      const here = await signIn(ana, laptop);
+      const stale = await signIn(ana, laptop);
+      const staleCookie = await sessionCookie(stale.token);
+      await signOutDevice({
+        userId: ana,
+        sessionId: stale.id,
+        currentSessionId: here.id,
+      });
+
+      // The stale tab gets its refusal and the marker for its own session.
+      const refused = await betterAuthConfig.api.getSession({
+        headers: new Headers({ cookie: staleCookie }),
+        query: { disableCookieCache: true, disableRefresh: true },
+        returnHeaders: true,
+      });
+      const marker = /signed-out-elsewhere=([^;]+)/.exec(
+        refused.headers.get("set-cookie") ?? "",
+      )?.[1];
+      expect(marker).toBe(hashSessionToken(stale.token));
+      expect(await wasSignedOutElsewhere(cookies(staleCookie, marker))).toBe(
+        true,
+      );
+
+      // The same person signs in again, on the same device, and the cookie
+      // jar still holds the marker. Later that session is refused too.
+      const fresh = await signIn(ana, laptop);
+      const freshCookie = await sessionCookie(fresh.token);
+      const valid = await betterAuthConfig.api.getSession({
+        headers: new Headers({
+          cookie: `${freshCookie}; signed-out-elsewhere=${marker}`,
+        }),
+        query: { disableCookieCache: true, disableRefresh: true },
+        returnHeaders: true,
+      });
+      expect(valid.response).not.toBeNull();
+      expect(valid.headers.get("set-cookie") ?? "").toMatch(
+        /signed-out-elsewhere=;/,
+      );
+
+      await prisma.session.update({
+        where: { id: fresh.id },
+        data: { expires: new Date(Date.now() - 1000) },
+      });
+      expect(await wasSignedOutElsewhere(cookies(freshCookie, marker))).toBe(
+        false,
+      );
+    });
+
+    it("an access key that ran out meanwhile cannot be switched on by Undo, with one plain sentence", async () => {
+      const here = await signIn(ana, laptop);
+      const mailbox = await createMailbox("ran-out-key", ana);
+      const key = await createKey(ana, mailbox.emailAccountId, "ran-out");
+      await prisma.apiKey.update({
+        where: { id: key.id },
+        data: { isActive: false, expiresAt: new Date(Date.now() - 1000) },
+      });
+      currentSession.value = {
+        userId: ana,
+        email: "ana-devices@example.com",
+        sessionId: here.id,
+      };
+
+      const undo = await reactivateApiKeyAction(mailbox.emailAccountId, {
+        id: key.id,
+      });
+
+      expect(undo?.serverError).toBe(
+        "This access key has run out, so it can't be turned back on.",
+      );
+      expect(
+        (await prisma.apiKey.findUnique({ where: { id: key.id } }))?.isActive,
+      ).toBe(false);
     });
 
     it("the first look-up of a signed-out device leaves the marker, even when it is not an API route", async () => {
@@ -509,7 +647,9 @@ describe.skipIf(!process.env.RUN_DB_TESTS)(
       });
 
       expect(response).toBeNull();
-      expect(headers.get("set-cookie")).toContain("signed-out-elsewhere=1");
+      expect(headers.get("set-cookie")).toContain(
+        `signed-out-elsewhere=${hashSessionToken(other.token)}`,
+      );
     });
 
     it("a session that ran out leaves no marker", async () => {
