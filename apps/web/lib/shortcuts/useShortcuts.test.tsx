@@ -311,6 +311,23 @@ describe("useShortcuts", () => {
     expect(backToList).toHaveBeenCalledOnce();
   });
 
+  it("Enter on the button of a tag chip acts on the chip, not on the row", () => {
+    const open = vi.fn();
+    const { container } = renderShortcuts({ open });
+    const chip = document.createElement("span");
+    chip.setAttribute("data-tag-chip", "");
+    const button = document.createElement("button");
+    chip.appendChild(button);
+    container.appendChild(chip);
+
+    press({ key: "Enter", code: "Enter" }, button);
+    expect(open).not.toHaveBeenCalled();
+
+    // the same key elsewhere still opens
+    press({ key: "Enter", code: "Enter" }, screen.getByText("List row"));
+    expect(open).toHaveBeenCalledOnce();
+  });
+
   it("uses the reader action shortcuts", () => {
     const backToList = vi.fn();
     const markUnread = vi.fn();

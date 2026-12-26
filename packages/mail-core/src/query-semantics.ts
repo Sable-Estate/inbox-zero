@@ -1,5 +1,5 @@
 import type { MessageMetadata } from "./messages";
-import type { MailPredicate } from "./queries";
+import { splitConversationMailbox, type MailPredicate } from "./queries";
 
 export type EffectiveMessage = MessageMetadata & {
   accountId: string;
@@ -98,6 +98,17 @@ export function conversationMatchesPredicate(
   messages: EffectiveMessage[],
   predicate: MailPredicate,
 ): boolean {
+  const split = splitConversationMailbox(predicate);
+  if (split) {
+    const rest = split.rest;
+    return (
+      conversationMatchesMailbox(messages, split.mailbox) &&
+      (!rest ||
+        messages.some((message) =>
+          messageMatchesPredicate(message, rest, messages),
+        ))
+    );
+  }
   if (predicate.kind === "mailbox") {
     return conversationMatchesMailbox(messages, predicate.mailbox);
   }

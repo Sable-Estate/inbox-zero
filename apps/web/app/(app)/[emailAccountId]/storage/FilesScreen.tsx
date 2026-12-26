@@ -38,6 +38,9 @@ import {
   STORAGE_SOURCE_LABELS,
   type StorageFileItem,
 } from "./file-list";
+import { tagFilterStatus } from "@/components/tags/tag-model";
+import { TagFilterChip } from "@/components/tags/TagFilterChip";
+import { TAGS_CHANGED_EVENT, useTagMenu } from "@/components/tags/use-tags";
 import { useIsPhone } from "./use-is-phone";
 
 const PAGE_SIZE = 50;
@@ -52,6 +55,7 @@ export function FilesScreen() {
     type: parseAsString.withDefault(""),
     q: parseAsString.withDefault(""),
     folder: parseAsString.withDefault(""),
+    tag: parseAsString.withDefault(""),
     space: parseAsString.withDefault(""),
     file: parseAsString.withDefault(""),
   });
@@ -59,6 +63,16 @@ export function FilesScreen() {
   const type = params.type;
   const query = params.q;
   const folder = params.folder;
+  const tagMenu = useTagMenu();
+  // Engine off or a tag that is gone: no filter. A menu that does not answer:
+  // no list, never an unfiltered one.
+  const { activeTag, status: tagStatus } = tagFilterStatus({
+    tagParam: params.tag || null,
+    menu: { ...tagMenu, failed: Boolean(tagMenu.error) },
+    ids: { loaded: true, failed: false },
+  });
+  const tag = tagStatus === "ready" ? (activeTag ?? "") : "";
+  const tagWaiting = tagStatus === "loading" || tagStatus === "failed";
   // "own" pins the person's own files; an id pins that team space / Shared Drive.
   const space = params.space;
 
@@ -74,6 +88,7 @@ export function FilesScreen() {
     type,
     query,
     folder,
+    tag,
     space,
     modifiedFrom,
     modifiedTo,
@@ -84,6 +99,7 @@ export function FilesScreen() {
     pageIndex: number,
     previousPageData: GetStorageFilesResponse | null,
   ) => {
+    if (tagWaiting) return null;
     if (previousPageData && !previousPageData.nextCursor) return null;
     const search = new URLSearchParams({
       scope: "all",
@@ -93,6 +109,7 @@ export function FilesScreen() {
     if (type) search.set("type", type);
     if (query.trim()) search.set("query", query.trim());
     if (folder) search.set("folder", folder);
+    if (tag) search.set("tag", tag);
     if (space) search.set("space", space === "own" ? "" : space);
     if (modifiedFrom) search.set("modifiedFrom", modifiedFrom);
     if (modifiedTo) search.set("modifiedTo", modifiedTo);
@@ -107,6 +124,15 @@ export function FilesScreen() {
       revalidateFirstPage: false,
       revalidateOnFocus: false,
     });
+
+  // The rows hold their tags: a change made anywhere reads them again.
+  useEffect(() => {
+    const onTagsChanged = () => {
+      mutate();
+    };
+    window.addEventListener(TAGS_CHANGED_EVENT, onTagsChanged);
+    return () => window.removeEventListener(TAGS_CHANGED_EVENT, onTagsChanged);
+  }, [mutate]);
 
   const pages = useMemo(() => data ?? [], [data]);
   const files = useMemo(
@@ -200,6 +226,7 @@ export function FilesScreen() {
   if (type) exportSearch.set("type", type);
   if (query.trim()) exportSearch.set("query", query.trim());
   if (folder) exportSearch.set("folder", folder);
+  if (tag) exportSearch.set("tag", tag);
   if (space) exportSearch.set("space", space === "own" ? "" : space);
   if (modifiedFrom) exportSearch.set("modifiedFrom", modifiedFrom);
   if (modifiedTo) exportSearch.set("modifiedTo", modifiedTo);
@@ -239,9 +266,14 @@ export function FilesScreen() {
               </Button>
             </DropdownMenuTrigger>
             <DropdownMenuContent align="end" className="w-72">
-              <DropdownMenuItem asChild>
+              <DropdownMenuItem asChild disabled={tagWaiting}>
                 <a
-                  href={`/api/user/storage/export?${exportSearch.toString()}`}
+                  aria-disabled={tagWaiting || undefined}
+                  href={
+                    tagWaiting
+                      ? undefined
+                      : `/api/user/storage/export?${exportSearch.toString()}`
+                  }
                   download="storage-files.csv"
                 >
                   <DownloadIcon className="size-4" />
@@ -338,6 +370,10 @@ export function FilesScreen() {
                 type={type}
                 onChange={(value) => setParams({ type: value, file: null })}
               />
+              <TagFilterChip
+                onChange={(value) => setParams({ tag: value, file: null })}
+                value={tag || null}
+              />
             </div>
             <div className="relative px-3 py-2">
               <SearchIcon className="absolute left-5 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
@@ -369,41 +405,91 @@ export function FilesScreen() {
               className="min-h-0 flex-1 overflow-y-auto"
               data-testid="files-list"
             >
-              <LoadingContent loading={isLoading} error={error}>
-                {files.map((file, index) => (
-                  <FileRow
-                    key={file.id}
-                    file={file}
-                    selected={openFile?.id === file.id}
-                    focused={index === focusedIndex}
-                    onOpen={() => open(file)}
-                    onFocus={() => setFocusedIndex(index)}
-                    rowRef={(el) => {
-                      rowRefs.current[index] = el;
+              {tagStatus === "failed" || (tag && error) ? (
+                <div className="px-4 py-8 text-sm" role="alert">
+                  <p>
+                    <Trans>Couldn&apos;t filter by tag. Try again.</Trans>
+                  </p>
+                  <Button
+                    className="mt-3 min-h-11"
+                    onClick={() => {
+                      tagMenu.refresh();
+                      mutate();
                     }}
-                  />
-                ))}
-                {files.length === 0 && (
-                  <div className="px-4 py-8 text-sm text-muted-foreground">
-                    {noDrives ? (
-                      <>
+                    size="sm"
+                    variant="outline"
+                  >
+                    <Trans>Try again</Trans>
+                  </Button>
+                  <Button
+                    className="mt-3 ml-2 min-h-11"
+                    onClick={() => setParams({ tag: null, file: null })}
+                    size="sm"
+                    variant="outline"
+                  >
+                    <Trans>Clear filters</Trans>
+                  </Button>
+                </div>
+              ) : (
+                <LoadingContent error={error} loading={isLoading}>
+                  {files.map((file, index) => (
+                    <FileRow
+                      key={file.id}
+                      file={file}
+                      selected={openFile?.id === file.id}
+                      focused={index === focusedIndex}
+                      onOpen={() => open(file)}
+                      onFocus={() => setFocusedIndex(index)}
+                      rowRef={(el) => {
+                        rowRefs.current[index] = el;
+                      }}
+                    />
+                  ))}
+                  {files.length === 0 && (
+                    <div className="px-4 py-8 text-sm text-muted-foreground">
+                      {noDrives ? (
+                        <>
+                          <p>
+                            <Trans>
+                              No files yet. Connect a drive, then look for new
+                              files.
+                            </Trans>
+                          </p>
+                          <ConnectStorage onChanged={() => mutate()} />
+                        </>
+                      ) : tag ? (
+                        <>
+                          <p>
+                            <Trans>Nothing matches</Trans>
+                          </p>
+                          <Button
+                            className="mt-3 min-h-11"
+                            onClick={() =>
+                              setParams({
+                                drive: null,
+                                type: null,
+                                q: null,
+                                folder: null,
+                                tag: null,
+                                file: null,
+                              })
+                            }
+                            size="sm"
+                            variant="outline"
+                          >
+                            <Trans>Clear filters</Trans>
+                          </Button>
+                        </>
+                      ) : (
                         <p>
-                          <Trans>
-                            No files yet. Connect a drive, then look for new
-                            files.
-                          </Trans>
+                          <Trans>No files match.</Trans>
                         </p>
-                        <ConnectStorage onChanged={() => mutate()} />
-                      </>
-                    ) : (
-                      <p>
-                        <Trans>No files match.</Trans>
-                      </p>
-                    )}
-                  </div>
-                )}
-                <div ref={sentinelRef} />
-              </LoadingContent>
+                      )}
+                    </div>
+                  )}
+                  <div ref={sentinelRef} />
+                </LoadingContent>
+              )}
             </div>
           </div>
         )}

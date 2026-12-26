@@ -1,0 +1,167 @@
+export type EngineSource =
+  | "gmail"
+  | "microsoft_mail"
+  | "slack"
+  | "teams"
+  | "raven_drive"
+  | "google_drive"
+  | "onedrive"
+  | "dropbox"
+  | "box"
+  | "calendar"
+  | "attachment";
+
+export type EngineItemKind = "email" | "message" | "file" | "event";
+
+// Metadata only; the engine refuses any snippet or body.
+export type EngineItem = {
+  item_id: string;
+  kind: EngineItemKind;
+  version: number;
+  op: "upsert" | "delete";
+  title?: string;
+  people?: {
+    address?: string;
+    handle?: string;
+    name?: string;
+    role?: string;
+  }[];
+  dates?: Partial<
+    Record<
+      "created_at" | "updated_at" | "sent_at" | "start_at" | "end_at",
+      string
+    >
+  >;
+  container?: { thread?: string; channel?: string; folder?: string };
+  links?: {
+    message_id?: string;
+    in_reply_to?: string;
+    references?: string[];
+    provider_thread_id?: string;
+  };
+  size?: number;
+  mime?: string;
+  labels?: string[];
+  url?: string;
+  last_verified_at?: string;
+};
+
+export type EngineIdentity = {
+  personId: string;
+  orgId: string;
+  connectionId?: string;
+};
+
+export type IngestRequest = {
+  person_id: string;
+  org_id: string;
+  connection_id: string;
+  source: EngineSource;
+  epoch: string;
+  batch_id: string;
+  items: EngineItem[];
+};
+
+export type IngestResponse = {
+  batch_id: string;
+  applied: number;
+  repeated: boolean;
+  indexed_through: string;
+};
+
+export type ReconcileRequest = {
+  connection_id: string;
+  epoch: string;
+  reconcile_id: string;
+  page: number;
+  final: boolean;
+  items: { item_id: string; version: number }[];
+};
+
+export type ReconcileResponse = {
+  missing: string[];
+  stale: string[];
+  extra: string[];
+  complete: boolean;
+};
+
+export type SearchRequest = {
+  query?: string;
+  filters?: {
+    kinds?: EngineItemKind[];
+    // Each entry is one person: an address/handle or a nonempty array of
+    // alternatives for them. Separate entries are ANDed.
+    people?: (string | string[])[];
+    tags?: string[];
+    item_tags?: string[];
+    subject?: string;
+    dates?: { from?: string; to?: string };
+    source?: EngineSource[];
+    thread?: string;
+  };
+  cursor?: string;
+  limit?: number;
+};
+
+export type SearchResponse = {
+  groups: { source: EngineSource; kind: EngineItemKind; count: number }[];
+  items: (EngineItem & {
+    connection_id: string;
+    source: EngineSource;
+    matched: string[];
+  })[];
+  next_cursor: string | null;
+  indexed_through: Record<string, string | null>;
+  live_sources?: string[];
+};
+
+// What a search gives back: `groups` is null when the counts cannot be trusted
+// yet (a removal is still waiting), and the results stand alone. `connections`
+// names the mailbox row each connection opens in, so a row opens like a live one.
+export type SearchResult = Omit<SearchResponse, "groups"> & {
+  groups: SearchResponse["groups"] | null;
+  connections: { id: string; source: EngineSource; sourceRowId: string }[];
+};
+
+export type FeedHealthResponse = {
+  connections: { connection_id: string; missing: number }[];
+  failed_deletions: {
+    connection_id: string | null;
+    status: "waiting" | "running" | "dead";
+    attempts: number;
+  }[];
+  oldest_waiting: string | null;
+};
+
+export type TagKind = "project" | "legal" | "company" | "topic";
+
+export type EngineTag = {
+  id: string;
+  name: string;
+  kind: TagKind;
+};
+
+export type TagUse = {
+  id?: string;
+  name: string;
+  kind: TagKind;
+  suggested?: boolean;
+  derived?: boolean;
+};
+
+export type TagItemRef = { connection_id: string; item_id: string };
+export type TagThreadRef = { connection_id: string; thread: string };
+
+export type TagTargets = { items?: TagItemRef[]; threads?: TagThreadRef[] };
+
+export type TagReadResponse = {
+  items: (TagItemRef & { tags: TagUse[] })[];
+  threads: (TagThreadRef & { tags: TagUse[] })[];
+  missing?: { items: TagItemRef[]; threads: TagThreadRef[] };
+};
+
+export type TagItemsResponse = {
+  tagged?: number;
+  removed?: number;
+  missing?: { items: TagItemRef[]; threads: TagThreadRef[] };
+};

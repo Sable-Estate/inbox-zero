@@ -1,11 +1,12 @@
+#
 msgid ""
 msgstr ""
 "POT-Creation-Date: 2026-11-13 04:21+0200\n"
+"Language: ko\n"
 "MIME-Version: 1.0\n"
 "Content-Type: text/plain; charset=utf-8\n"
 "Content-Transfer-Encoding: 8bit\n"
 "X-Generator: @lingui/cli\n"
-"Language: ko\n"
 
 #: app/(app)/[emailAccountId]/onboarding/illustrations/EmailsSortedIllustration.tsx
 msgid "- Hi! Just wanted to check in on..."
@@ -514,7 +515,7 @@ msgstr "{created, plural, one {#개 생성됨} other {#개 생성됨}}"
 
 #: app/(app)/[emailAccountId]/mail/ReaderToolbar.tsx
 msgid "{current} of {total}"
-msgstr ""
+msgstr "{current} / {total}"
 
 #: utils/date.ts
 msgid "{day} at {time}"
@@ -722,7 +723,15 @@ msgstr "{name} (사용자 지정)"
 
 #: app/(app)/[emailAccountId]/mail/FailedMailboxesNote.tsx
 msgid "{name} couldn't be loaded"
-msgstr ""
+msgstr "{name}을(를) 불러오지 못했습니다"
+
+#: components/tags/TagChips.tsx
+msgid "{name}, {kindLabel} tag"
+msgstr "{name}, {kindLabel} 태그"
+
+#: components/tags/TagChips.tsx
+msgid "{name}, {kindLabel} tag, suggested"
+msgstr "{name}, {kindLabel} 태그, 제안됨"
 
 #: app/(app)/[emailAccountId]/projects/ProjectPage.tsx
 msgid "{name} was removed"
@@ -1220,6 +1229,10 @@ msgstr "모든 통화 요약"
 #: app/(app)/[emailAccountId]/mail/NewSplitDialog.tsx
 msgid "a week"
 msgstr "일주일"
+
+#: components/tags/TagChips.tsx
+msgid "Accept {name}, {kindLabel} tag, suggested"
+msgstr "{name} 수락, {kindLabel} 태그, 제안됨"
 
 #: app/(app)/settings/SettingsContent.tsx
 msgid "Account"
@@ -1779,6 +1792,10 @@ msgstr "모든 보낸 사람"
 #: app/(app)/[emailAccountId]/settings/CleanupDraftsSection.tsx
 msgid "All stale drafts were edited by you, so none were removed."
 msgstr "오래된 초안이 모두 직접 수정한 것이라 삭제된 항목이 없어요."
+
+#: components/tags/TagFilterChip.tsx
+msgid "All tags"
+msgstr "모든 태그"
 
 #: components/DatePickerWithRange.tsx
 msgid "All time"
@@ -2490,7 +2507,7 @@ msgstr "뒤로"
 
 #: app/(app)/[emailAccountId]/mail/use-end-snooze.ts
 msgid "Back in your inbox"
-msgstr ""
+msgstr "받은편지함으로 돌아왔습니다"
 
 #: components/AccountCommandList.tsx
 msgid "Back to commands"
@@ -2503,7 +2520,7 @@ msgstr "받은편지함으로 돌아가기"
 #: app/(app)/[emailAccountId]/mail/ReaderToolbar.tsx
 #: app/(app)/[emailAccountId]/mail/ThreadRowActions.tsx
 msgid "Back to inbox now"
-msgstr ""
+msgstr "지금 받은편지함으로 이동"
 
 #: components/assistant-chat/examples-dialog.tsx
 msgid "Back to personas"
@@ -2585,7 +2602,7 @@ msgstr "결제 접근 제한됨"
 
 #: app/(app)/[emailAccountId]/mail/FolderPicker.tsx
 msgid "Bin"
-msgstr ""
+msgstr "휴지통"
 
 #: app/(app)/[emailAccountId]/assistant/settings/SensitiveDataPolicySetting.tsx
 #: app/(app)/[emailAccountId]/bulk-unsubscribe/BulkActions.tsx
@@ -3497,7 +3514,7 @@ msgstr "정리 업데이트를 받을 방법을 선택하세요"
 
 #: app/(app)/[emailAccountId]/mail/MailboxPicker.tsx
 msgid "Choose mailboxes"
-msgstr ""
+msgstr "편지함 선택"
 
 #: components/assistant-chat/examples-dialog.tsx
 msgid "Choose persona"
@@ -3579,6 +3596,12 @@ msgstr "{BRAND_NAME}으로 정리됨"
 msgid "Clear"
 msgstr "지우기"
 
+#: app/(app)/[emailAccountId]/mail/chats/ChatInbox.tsx
+#: app/(app)/[emailAccountId]/mail/MailShell.tsx
+#: app/(app)/[emailAccountId]/storage/FilesScreen.tsx
+msgid "Clear filters"
+msgstr "필터 지우기"
+
 #: app/(app)/[emailAccountId]/storage/FilesScreen.tsx
 msgid "Clear folder filter"
 msgstr "폴더 필터 지우기"
@@ -3614,6 +3637,7 @@ msgstr "클릭하면 모든 보낸 사람을 표시해요"
 #: app/(app)/[emailAccountId]/calendars/CreateBookingLinkDialog.tsx
 #: app/(app)/[emailAccountId]/mail/NewSplitDialog.tsx
 #: components/email-list/AttachmentPreview.tsx
+#: components/tags/TagPicker.tsx
 msgid "Close"
 msgstr "닫기"
 
@@ -4046,7 +4070,7 @@ msgstr "계속"
 
 #: components/email-list/ThreadReplyBar.tsx
 msgid "Continue draft"
-msgstr ""
+msgstr "임시 보관함 이어 쓰기"
 
 #: app/(app)/[emailAccountId]/drive/DriveSetup.tsx
 msgid "Contracts go to Transactions by property address.\n"
@@ -4355,6 +4379,11 @@ msgstr "라벨을 적용하지 못했어요. 다시 시도해 주세요."
 msgid "Couldn't be added"
 msgstr "추가하지 못했습니다"
 
+#: components/tags/use-tag-text.ts
+msgid "Couldn't change tags. Try again."
+msgstr "태그를 변경하지 못했습니다. 다시 시도하세요."
+
+
 #: app/(app)/[emailAccountId]/mail/use-engine-mail-threads.ts
 msgid "Couldn't complete this search."
 msgstr "이 검색을 완료하지 못했어요."
@@ -4377,6 +4406,12 @@ msgstr "{senderName}의 자동 보관을 끄지 못했어요"
 msgid "Couldn't enable auto archive for {senderName}"
 msgstr "{senderName}의 자동 보관을 켜지 못했어요"
 
+#: app/(app)/[emailAccountId]/mail/chats/ChatInbox.tsx
+#: app/(app)/[emailAccountId]/mail/MailShell.tsx
+#: app/(app)/[emailAccountId]/storage/FilesScreen.tsx
+msgid "Couldn't filter by tag. Try again."
+msgstr "태그로 필터링하지 못했습니다. 다시 시도하세요."
+
 #. placeholder {0}: unreverted.size
 #: app/(app)/[emailAccountId]/mail/use-thread-actions.ts
 msgid "Couldn't fully reverse {0, plural, one {# conversation} other {# conversations}} that only partly changed. Check them and try again."
@@ -4389,7 +4424,7 @@ msgstr "공개 컨텍스트를 불러오지 못했어요"
 #. placeholder {0}: failedNames.join(", ")
 #: app/(app)/[emailAccountId]/mail/ScheduledMailboxesList.tsx
 msgid "Couldn't load scheduled emails of: {0}"
-msgstr ""
+msgstr "다음 편지함의 예약 메일을 불러오지 못했습니다: {0}"
 
 #: app/(app)/[emailAccountId]/compose/ComposeEmailForm.tsx
 msgid "Couldn't load the files"
@@ -4417,7 +4452,7 @@ msgstr "대화를 이동하지 못했어요. 다시 시도해 주세요."
 
 #: app/(app)/[emailAccountId]/mail/use-end-snooze.ts
 msgid "Couldn't move it back to the inbox"
-msgstr ""
+msgstr "받은편지함으로 되돌리지 못했습니다"
 
 #: app/(app)/[emailAccountId]/mail/ThreadReader.tsx
 msgid "Couldn't open this conversation"
@@ -4467,7 +4502,7 @@ msgstr "서버에 연결하지 못해 되돌릴 수 없었어요. 다시 시도�
 #. placeholder {0}: failedNames.join(", ")
 #: app/(app)/[emailAccountId]/mail/SnoozedListNote.tsx
 msgid "Couldn't read the snooze times of: {0}"
-msgstr ""
+msgstr "다음 편지함의 다시 알림 시간을 읽지 못했습니다: {0}"
 
 #: app/(app)/[emailAccountId]/mail/MailShell.tsx
 msgid "Couldn't refresh search results. Showing previously loaded emails."
@@ -4498,7 +4533,7 @@ msgstr "이 답변을 저장하지 못했습니다"
 
 #: app/(app)/[emailAccountId]/mail/use-end-snooze.ts
 msgid "Couldn't snooze it again"
-msgstr ""
+msgstr "다시 알림을 설정하지 못했습니다"
 
 #: app/(app)/[emailAccountId]/compose/useComposeDraft.ts
 msgid "Couldn't sync this draft to your mailbox. It's saved on this device and we'll keep trying."
@@ -4697,6 +4732,14 @@ msgstr "사용자 지정"
 msgid "Custom rules"
 msgstr "사용자 지정 규칙"
 
+#: components/tags/TagChips.tsx
+msgid "customer or supplier"
+msgstr "고객 또는 공급업체"
+
+#: components/tags/TagPicker.tsx
+msgid "Customer or supplier"
+msgstr "고객 또는 공급업체"
+
 #: app/(app)/[emailAccountId]/onboarding/StepWho.tsx
 msgid "Customer Support"
 msgstr "고객 지원"
@@ -4812,6 +4855,7 @@ msgstr "정의"
 #: components/assistant-chat/DeleteChatDialog.tsx
 #: components/ConfirmDialog.tsx
 #: components/snippets/SnippetsManager.tsx
+#: components/tags/TagPicker.tsx
 #: lib/shortcuts/registry.ts
 #: utils/action-display-messages.ts
 #: utils/action-display.tsx
@@ -6822,7 +6866,7 @@ msgstr "최근 첨부 파일 {0, plural, other {#개}} 분류 중..."
 
 #: app/(app)/[emailAccountId]/mail/FolderPicker.tsx
 msgid "Filter"
-msgstr ""
+msgstr "필터"
 
 #: app/(app)/[emailAccountId]/compose/RavenDrivePickerDialog.tsx
 msgid "Filter this folder"
@@ -7994,7 +8038,7 @@ msgstr "Inbox Zero는 Gmail이나 Outlook에서 작동하므로 바꿀 필요가
 
 #: app/(app)/[emailAccountId]/mail/ThreadRow.tsx
 msgid "Inbox:"
-msgstr ""
+msgstr "받은편지함:"
 
 #: components/assistant-chat/tools.tsx
 msgid "Include"
@@ -8851,6 +8895,15 @@ msgstr "법률 사건"
 msgid "Legal cases"
 msgstr "법률 사건"
 
+#: components/tags/TagChips.tsx
+msgid "legal"
+msgstr "법무"
+
+#: components/tags/TagPicker.tsx
+msgid "Legal"
+msgstr "법무"
+
+
 #: app/(app)/premium/ManageSubscription.tsx
 msgid "Lemon invoices"
 msgstr "Lemon 청구서"
@@ -9122,11 +9175,15 @@ msgstr "메일 설정"
 
 #: app/(app)/settings/MailboxAppearanceSetting.tsx
 msgid "Mailbox name"
-msgstr ""
+msgstr "편지함 이름"
 
 #: app/(app)/settings/MailboxAppearanceSetting.tsx
 msgid "Mailbox saved"
-msgstr ""
+msgstr "편지함을 저장했습니다"
+
+#: components/tags/TagPicker.tsx
+msgid "Make “{name}” as"
+msgstr "“{name}” 만들기:"
 
 #: app/(app)/organization/[organizationId]/teams/[teamId]/TeamDetail.tsx
 msgid "Make lead"
@@ -9670,6 +9727,10 @@ msgstr "선택 작업 더 보기"
 msgid "More signatures"
 msgstr "서명 더 보기"
 
+#: components/tags/TagChips.tsx
+msgid "more tags"
+msgstr "태그 더 있음"
+
 #: utils/automation-jobs/defaults.ts
 msgid "Morning"
 msgstr "아침"
@@ -9796,7 +9857,7 @@ msgstr "이름(선택)"
 
 #: app/(app)/settings/MailboxAppearanceSetting.tsx
 msgid "Name and colour in lists"
-msgstr ""
+msgstr "목록의 이름과 색상"
 
 #: app/(app)/[emailAccountId]/assistant/settings/SignaturesSetting.tsx
 msgid "Name the signature and set its content."
@@ -9872,12 +9933,17 @@ msgstr "새 메시지"
 msgid "New Message"
 msgstr "새 메시지"
 
+#: components/tags/TagPicker.tsx
+msgid "New name for {name}"
+msgstr "{name}의 새 이름"
+
 #: app/(app)/organization/[organizationId]/rules/OrgRuleDialog.tsx
 msgid "New organization rule"
 msgstr "새 조직 규칙"
 
 #: app/(app)/[emailAccountId]/projects/ProjectList.tsx
 #: components/AddToProject.tsx
+#: components/tags/TagPicker.tsx
 msgid "New project"
 msgstr "새 프로젝트"
 
@@ -9931,7 +9997,7 @@ msgstr "다음 전송 예정: {0}경"
 
 #: app/(app)/[emailAccountId]/mail/ReaderToolbar.tsx
 msgid "Next email"
-msgstr ""
+msgstr "다음 이메일"
 
 #: app/(app)/[emailAccountId]/mail/MailPreviewOverlay.tsx
 msgid "Next email from chat"
@@ -10440,6 +10506,10 @@ msgstr "선택된 탭이 없어요"
 msgid "No tabs yet"
 msgstr "아직 탭이 없어요"
 
+#: components/tags/TagPicker.tsx
+msgid "No tags yet. Type a name to make one."
+msgstr "아직 태그가 없습니다. 이름을 입력해 만드세요."
+
 #: app/(app)/[emailAccountId]/calendars/CalendarSettings.tsx
 msgid "No timezone found."
 msgstr "시간대를 찾을 수 없어요."
@@ -10564,13 +10634,19 @@ msgstr "아직 아무것도 없습니다. 이메일이나 파일을 열고 프�
 msgid "Nothing left to review"
 msgstr "검토할 항목이 없어요"
 
+#: app/(app)/[emailAccountId]/mail/chats/ChatInbox.tsx
+#: app/(app)/[emailAccountId]/mail/MailShell.tsx
+#: app/(app)/[emailAccountId]/storage/FilesScreen.tsx
+msgid "Nothing matches"
+msgstr "일치하는 항목이 없습니다"
+
 #: app/(app)/[emailAccountId]/outputs/OutputsList.tsx
 msgid "Nothing saved yet. Ask the assistant something and press Save."
 msgstr "아직 저장된 것이 없습니다. 어시스턴트에게 물어보고 저장을 눌러보세요."
 
 #: app/(app)/[emailAccountId]/mail/ScheduledMailboxesList.tsx
 msgid "Nothing scheduled."
-msgstr ""
+msgstr "예약된 항목이 없습니다."
 
 #: app/(app)/[emailAccountId]/mail/ScheduledEmailList.tsx
 msgid "Nothing scheduled. Emails you send later show up here until they're on their way."
@@ -11344,7 +11420,7 @@ msgstr "최근 이메일로 미리보기"
 
 #: app/(app)/[emailAccountId]/mail/ReaderToolbar.tsx
 msgid "Previous email"
-msgstr ""
+msgstr "이전 이메일"
 
 #: app/(app)/[emailAccountId]/mail/MailPreviewOverlay.tsx
 msgid "Previous email from chat"
@@ -11428,6 +11504,10 @@ msgstr "처리 중..."
 #: app/(app)/[emailAccountId]/assistant/bulk-run-rules-reducer.ts
 msgid "Progress: {completed}/{total} emails completed"
 msgstr "진행률: 이메일 {total}개 중 {completed}개 완료"
+
+#: components/tags/TagChips.tsx
+msgid "project"
+msgstr "프로젝트"
 
 #: app/(app)/[emailAccountId]/projects/ProjectTag.tsx
 #: components/NewProjectForm.tsx
@@ -11838,6 +11918,10 @@ msgstr "추천 서명 설정을 업데이트했어요!"
 msgid "Refresh email"
 msgstr "이메일 새로고침"
 
+#: components/tags/TagChips.tsx
+msgid "Refuse tag {name}"
+msgstr "태그 {name} 거부"
+
 #: app/(app)/[emailAccountId]/settings/WebhookGenerate.tsx
 msgid "Regenerate secret"
 msgstr "시크릿 다시 생성"
@@ -11955,6 +12039,10 @@ msgstr "대기 중인 메시지 삭제"
 msgid "Remove range"
 msgstr "범위 제거"
 
+#: components/tags/TagChips.tsx
+msgid "Remove tag {name}"
+msgstr "태그 {name} 제거"
+
 #: app/(app)/[emailAccountId]/settings/CleanupDraftsSection.tsx
 msgid "Remove unedited drafts created by {BRAND_NAME} that are older than {savedCleanupDays, plural, one {# day} other {# days}}."
 msgstr "{BRAND_NAME}이(가) 만든 초안 중 수정하지 않은 초안을 {savedCleanupDays, plural, other {#일}} 넘게 지난 경우 삭제해요."
@@ -12005,6 +12093,7 @@ msgstr "제거 중..."
 #: app/(app)/[emailAccountId]/projects/ProjectPage.tsx
 #: app/(app)/organization/[organizationId]/teams/[teamId]/TeamDetail.tsx
 #: components/assistant-chat/ChatHistoryItem.tsx
+#: components/tags/TagPicker.tsx
 msgid "Rename"
 msgstr "이름 바꾸기"
 
@@ -12238,7 +12327,7 @@ msgstr "활성화 전에 검토"
 
 #: components/email-list/ThreadReplyBar.tsx
 msgid "Review draft reply"
-msgstr ""
+msgstr "답장 초안 검토"
 
 #: app/(app)/[emailAccountId]/quick-bulk-archive/BulkArchiveTab.tsx
 msgid "Review Recommended"
@@ -12613,6 +12702,10 @@ msgstr "이메일에서만 검색"
 #: app/(app)/[emailAccountId]/mail/MailSearchFilters.tsx
 msgid "Search options"
 msgstr "검색 옵션"
+
+#: components/tags/TagPicker.tsx
+msgid "Search or make a tag"
+msgstr "태그 검색 또는 만들기"
 
 #: components/assistant-chat/tools.tsx
 msgid "Search results were unavailable for that request."
@@ -13436,7 +13529,7 @@ msgstr "저장소 페이지에 모든 파일을 표시합니다. 파일 정보�
 
 #: app/(app)/[emailAccountId]/mail/SnoozedListNote.tsx
 msgid "Shows what was snoozed here, with the time it comes back."
-msgstr ""
+msgstr "여기서 다시 알림으로 설정한 항목과 돌아오는 시간을 보여 줍니다."
 
 #: app/(app)/[emailAccountId]/search/SearchScreen.tsx
 msgid "Sign in again"
@@ -13620,7 +13713,7 @@ msgstr "{0}까지 다시 알림"
 
 #: app/(app)/[emailAccountId]/mail/FolderPicker.tsx
 msgid "Snoozed"
-msgstr ""
+msgstr "다시 알림"
 
 #: app/(app)/[emailAccountId]/search/SearchScreen.tsx
 msgid "so far"
@@ -13903,6 +13996,14 @@ msgstr "맞춤 추천"
 msgid "Suggested rule"
 msgstr "추천 규칙"
 
+#: components/tags/use-tag-text.ts
+msgid "Suggestion accepted"
+msgstr "제안을 수락했습니다"
+
+#: components/tags/use-tag-text.ts
+msgid "Suggestion refused"
+msgstr "제안을 거부했습니다"
+
 #: app/(app)/[emailAccountId]/meetings/MeetingDetail.tsx
 #: app/(app)/[emailAccountId]/stats/Stats.tsx
 msgid "Summary"
@@ -14006,6 +14107,48 @@ msgstr "함께 빼기"
 #: app/(app)/[emailAccountId]/projects/ProjectPage.tsx
 msgid "Take over"
 msgstr "넘겨받기"
+
+#: components/tags/TagFilterChip.tsx
+msgid "Tag"
+msgstr "태그"
+
+#: components/tags/use-tag-text.ts
+msgid "Tag added"
+msgstr "태그를 추가했습니다"
+
+#: components/tags/use-tag-text.ts
+msgid "Tag deleted"
+msgstr "태그를 삭제했습니다"
+
+#: components/tags/use-tag-text.ts
+msgid "Tag deleted. Undo brings back its first 10,000 uses."
+msgstr "태그를 삭제했습니다. 실행 취소하면 처음 10,000개 사용이 복원됩니다."
+
+#: components/tags/use-tag-text.ts
+msgid "Tag made and added"
+msgstr "태그를 만들고 추가했습니다"
+
+#: components/tags/TagPicker.tsx
+msgid "Tag options for {name}"
+msgstr "{name} 태그 옵션"
+
+#: components/tags/use-tag-text.ts
+msgid "Tag removed"
+msgstr "태그를 제거했습니다"
+
+#: app/(app)/[emailAccountId]/mail/chats/ChatInbox.tsx
+#: app/(app)/[emailAccountId]/mail/ListToolbar.tsx
+#: app/(app)/[emailAccountId]/mail/ThreadActionsMenu.tsx
+#: app/(app)/[emailAccountId]/storage/FileDetail.tsx
+#: components/tags/TagPicker.tsx
+#: lib/shortcuts/registry.ts
+msgid "Tags"
+msgstr "태그"
+
+#: components/tags/TagPicker.tsx
+msgid "Tags {covered} of {selectedCount}: older emails can't have tags yet"
+msgstr "태그 {covered}/{selectedCount}: 오래된 이메일에는 아직 태그를 붙일 수 없습니다"
+
 
 #: components/app-navigation.ts
 msgid "Talk with your team"
@@ -14600,6 +14743,14 @@ msgstr "이 구독은 Apple을 통해 결제돼요. iPhone 또는 iPad의 구독
 msgid "This subscription is managed through the App Store. To change or cancel it, use your iPhone or iPad subscription settings."
 msgstr "이 구독은 App Store를 통해 관리돼요. 변경하거나 취소하려면 iPhone 또는 iPad의 구독 설정을 이용하세요."
 
+#: app/(app)/[emailAccountId]/mail/chats/ChatInbox.tsx
+msgid "This tag is on more conversations than can be filtered. Showing the first 10,000."
+msgstr "이 태그는 필터링할 수 있는 수보다 많은 대화에 붙어 있습니다. 처음 10,000개를 표시합니다."
+
+#: app/(app)/[emailAccountId]/mail/MailShell.tsx
+msgid "This tag is on more emails than can be filtered. Showing the first 10,000."
+msgstr "이 태그는 필터링할 수 있는 수보다 많은 이메일에 붙어 있습니다. 처음 10,000개를 표시합니다."
+
 #: app/(app)/[emailAccountId]/mail/snooze-command-palette.ts
 msgid "This weekend"
 msgstr "이번 주말"
@@ -14816,6 +14967,14 @@ msgstr "도구를 업데이트했어요"
 msgid "Tools and settings for your account"
 msgstr "Tools and settings for your account"
 
+#: components/tags/TagChips.tsx
+msgid "topic"
+msgstr "주제"
+
+#: components/tags/TagPicker.tsx
+msgid "Topic"
+msgstr "주제"
+
 #: components/ReferralDialog.tsx
 msgid "Total referrals"
 msgstr "총 추천 수"
@@ -14893,7 +15052,9 @@ msgstr "다른 필터나 기간을 시도해 보세요."
 
 #: app/(app)/[emailAccountId]/compose/ComposeEmailForm.tsx
 #: app/(app)/[emailAccountId]/compose/RavenDrivePickerDialog.tsx
+#: app/(app)/[emailAccountId]/mail/chats/ChatInbox.tsx
 #: app/(app)/[emailAccountId]/mail/FailedMailboxesNote.tsx
+#: app/(app)/[emailAccountId]/mail/MailShell.tsx
 #: app/(app)/[emailAccountId]/mail/SenderContextPanel.tsx
 #: app/(app)/[emailAccountId]/mail/ThreadReader.tsx
 #: app/(app)/[emailAccountId]/projects/ItemRow.tsx
@@ -15212,7 +15373,7 @@ msgstr "발신자 구독 취소 중"
 
 #: app/(app)/[emailAccountId]/mail/ThreadRow.tsx
 msgid "Until {snoozedUntilLabel}"
-msgstr ""
+msgstr "{snoozedUntilLabel}까지"
 
 #: app/(app)/[emailAccountId]/outputs/[outputId]/OutputDetail.tsx
 #: app/(app)/[emailAccountId]/projects/ItemRow.tsx
