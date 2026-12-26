@@ -33,10 +33,12 @@ export async function getJsonWithBackoff<T>({
       await sleep(retryDelayMs(response.headers.get("retry-after"), attempt));
       continue;
     }
+    const text = await response.text().catch(() => "");
     throw new StorageSyncHttpError(
       response.status,
       `Storage sync request failed (${response.status})`,
-      (await response.text().catch(() => "")).slice(0, 300),
+      text.slice(0, 300),
+      readErrorReason(text),
     );
   }
 }
@@ -52,4 +54,17 @@ function retryDelayMs(header: string | null, attempt: number) {
 
 function defaultSleep(ms: number) {
   return new Promise<void>((resolve) => setTimeout(resolve, ms));
+}
+
+// Read from the whole body: the stored detail is cut at 300 characters.
+function readErrorReason(text: string) {
+  try {
+    const parsed = JSON.parse(text) as {
+      error?: { errors?: { reason?: unknown }[]; status?: unknown };
+    };
+    const reason = parsed.error?.errors?.[0]?.reason;
+    return typeof reason === "string" ? reason : "";
+  } catch {
+    return "";
+  }
 }

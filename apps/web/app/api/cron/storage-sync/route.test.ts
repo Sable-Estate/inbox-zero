@@ -16,6 +16,7 @@ vi.mock("@/utils/prisma", () => ({
       findMany: vi.fn(async () => [{ emailAccountId: "e1" }]),
     },
     storageConnection: { findMany: vi.fn(async () => []) },
+    orgTeamMember: { findMany: vi.fn(async () => []) },
     storageSyncState: {
       findMany: vi.fn(async () => []),
       groupBy: vi.fn(async () => []),

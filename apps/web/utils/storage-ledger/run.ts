@@ -9,7 +9,7 @@ import { runBoxSource } from "@/utils/storage-ledger/box-source";
 import { runDropboxSource } from "@/utils/storage-ledger/dropbox-source";
 import { isStorageProviderEnabled } from "@/utils/storage/oauth";
 import { getStorageAccessToken } from "@/utils/storage/token";
-import { runGoogleSource } from "@/utils/storage-ledger/google-source";
+import { syncGoogleConnection } from "@/utils/storage-ledger/google-spaces";
 import { runMicrosoftSource } from "@/utils/storage-ledger/microsoft-source";
 import {
   runRavenSource,
@@ -48,21 +48,27 @@ export async function syncStorageForEmailAccount({
   const outcomes: { source: string; outcome: StorageSyncOutcome }[] = [];
 
   for (const connection of connections) {
-    const source = connection.provider === "google" ? "google" : "microsoft";
+    if (connection.provider === "google") {
+      outcomes.push(
+        ...(await syncGoogleConnection({ connection, emailAccountId, logger })),
+      );
+      continue;
+    }
     const target = {
-      source,
+      source: "microsoft",
       emailAccountId,
       driveConnectionId: connection.id,
     } as const;
     const run: RunSource = async (cursor, onPage) => {
       const provider = await createDriveProviderWithRefresh(connection, logger);
-      const token = provider.getAccessToken();
-      return source === "google"
-        ? runGoogleSource({ token, cursor, onPage })
-        : runMicrosoftSource({ token, cursor, onPage });
+      return runMicrosoftSource({
+        token: provider.getAccessToken(),
+        cursor,
+        onPage,
+      });
     };
     outcomes.push({
-      source,
+      source: "microsoft",
       outcome: await syncStorageConnection({ target, run, logger }),
     });
   }

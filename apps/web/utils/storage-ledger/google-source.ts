@@ -9,7 +9,7 @@ import {
 const API = "https://www.googleapis.com/drive/v3";
 const FOLDER_MIME = "application/vnd.google-apps.folder";
 const FILE_FIELDS =
-  "id,name,mimeType,size,parents,webViewLink,createdTime,modifiedTime,owners(emailAddress),shared,md5Checksum,trashed";
+  "id,name,mimeType,size,parents,webViewLink,createdTime,modifiedTime,owners(emailAddress),shared,md5Checksum,trashed,driveId";
 
 type GoogleFile = {
   id: string;
@@ -24,29 +24,81 @@ type GoogleFile = {
   shared?: boolean;
   md5Checksum?: string;
   trashed?: boolean;
+  driveId?: string;
 };
 
-type FileList = { files?: GoogleFile[]; nextPageToken?: string };
+type FileList = {
+  files?: GoogleFile[];
+  nextPageToken?: string;
+  incompleteSearch?: boolean;
+};
 type ChangeList = {
-  changes?: { fileId: string; removed?: boolean; file?: GoogleFile }[];
+  changes?: {
+    changeType?: string;
+    driveId?: string;
+    fileId: string;
+    removed?: boolean;
+    file?: GoogleFile;
+  }[];
   nextPageToken?: string;
   newStartPageToken?: string;
 };
+
+/** The Shared Drive was deleted or this person lost access to it. */
+export class GoogleDriveLostError extends Error {}
+
+const RATE_LIMIT_REASONS = new Set([
+  "rateLimitExceeded",
+  "userRateLimitExceeded",
+  "dailyLimitExceeded",
+  "sharingRateLimitExceeded",
+  "quotaExceeded",
+]);
+
+/** 429 and the 403 forms of a rate limit are never a sign that access is gone. */
+function isRateLimit(error: StorageSyncHttpError) {
+  return (
+    error.status === 429 ||
+    (error.status === 403 && RATE_LIMIT_REASONS.has(error.reason))
+  );
+}
+
+/** Only an answer that says "not found" or "no access" means the drive is lost. */
+function isDriveLost(error: unknown) {
+  return (
+    error instanceof StorageSyncHttpError &&
+    !isRateLimit(error) &&
+    (error.status === 404 || error.status === 403)
+  );
+}
 
 /**
  * Google Drive: a full files.list first, then changes.list from the page token
  * taken before that listing. drive.file connections only ever see files Elite
  * made or opened, which is all the API returns to them.
+ *
+ * With `driveId` it reads that one Shared Drive through its own listing and
+ * change list. Without it, files of the drives in `skipDriveIds` are left to
+ * those passes; `findDrives` lists with corpora=allDrives so the drives a
+ * limited link can see are reported through `onDriveSeen`.
  */
 export async function runGoogleSource({
   token,
   cursor,
+  driveId,
+  skipDriveIds,
+  findDrives = false,
+  onDriveSeen,
   fetchFn = fetch,
   sleep,
   onPage,
 }: {
   token: string;
   cursor: string | null;
+  driveId?: string;
+  skipDriveIds?: ReadonlySet<string>;
+  findDrives?: boolean;
+  onDriveSeen?: (driveId: string) => void;
   fetchFn?: typeof fetch;
   sleep?: (ms: number) => Promise<void>;
   onPage: (page: PassPage) => Promise<void>;
@@ -59,7 +111,12 @@ export async function runGoogleSource({
     name: file.name ?? file.id,
     mimeType: file.mimeType,
     sizeBytes: file.size ? Number(file.size) : undefined,
-    folderPath: await folderPathOf(file.parents?.[0], get, folderPaths),
+    folderPath: await folderPathOf(
+      file.parents?.[0],
+      get,
+      folderPaths,
+      driveId,
+    ),
     createdAt: file.createdTime ? new Date(file.createdTime) : undefined,
     modifiedAt: file.modifiedTime ? new Date(file.modifiedTime) : undefined,
     ownerEmail: file.owners?.[0]?.emailAddress,
@@ -69,12 +126,28 @@ export async function runGoogleSource({
   });
   const isLiveFile = (file: GoogleFile) =>
     !file.trashed && file.mimeType !== FOLDER_MIME;
+  const isOwnFile = (file: GoogleFile) => {
+    if (!file.driveId) return true;
+    onDriveSeen?.(file.driveId);
+    return !skipDriveIds?.has(file.driveId);
+  };
+  // Inside a Shared Drive pass a 404 or a refusal that is not a rate limit
+  // means the drive is gone for this person.
+  const guard = async <T>(call: () => Promise<T>) => {
+    try {
+      return await call();
+    } catch (error) {
+      if (driveId && isDriveLost(error)) throw new GoogleDriveLostError();
+      throw error;
+    }
+  };
 
   if (cursor) {
     try {
       return await runChanges(cursor);
     } catch (error) {
-      // An expired or unknown page token is rejected with 400 or 404.
+      // An expired or unknown page token is rejected with 400 or 404; the
+      // fresh listing then finds out whether the drive itself is gone.
       const invalid =
         error instanceof StorageSyncHttpError &&
         (error.status === 400 || error.status === 404 || error.status === 410);
@@ -84,27 +157,45 @@ export async function runGoogleSource({
   return runFull();
 
   async function runFull(): Promise<PassResult> {
-    const start = await get<{ startPageToken: string }>(
-      `${API}/changes/startPageToken?supportsAllDrives=true`,
+    const startQuery = new URLSearchParams({
+      supportsAllDrives: "true",
+      ...(driveId ? { driveId } : {}),
+    });
+    const start = await guard(() =>
+      get<{ startPageToken: string }>(
+        `${API}/changes/startPageToken?${startQuery}`,
+      ),
     );
+    let incomplete = false;
     let pageToken: string | undefined;
     do {
       const query = new URLSearchParams({
         q: `trashed = false and mimeType != '${FOLDER_MIME}'`,
-        fields: `nextPageToken,files(${FILE_FIELDS})`,
+        fields: `nextPageToken,incompleteSearch,files(${FILE_FIELDS})`,
         pageSize: "200",
         supportsAllDrives: "true",
         includeItemsFromAllDrives: "true",
+        ...(driveId
+          ? { corpora: "drive", driveId }
+          : findDrives
+            ? { corpora: "allDrives" }
+            : {}),
         ...(pageToken ? { pageToken } : {}),
       });
-      const list = await get<FileList>(`${API}/files?${query}`);
+      const list = await guard(() => get<FileList>(`${API}/files?${query}`));
+      // Google says some results may be missing: this listing is never "full".
+      if (list.incompleteSearch) incomplete = true;
       const upserts = await Promise.all(
-        (list.files ?? []).filter(isLiveFile).map(toEntry),
+        (list.files ?? [])
+          .filter((file) => isLiveFile(file) && isOwnFile(file))
+          .map(toEntry),
       );
       await onPage({ upserts, deletedIds: [] });
       pageToken = list.nextPageToken;
     } while (pageToken);
-    return { cursor: start.startPageToken, full: true };
+    return incomplete
+      ? { cursor: null, full: false }
+      : { cursor: start.startPageToken, full: true };
   }
 
   async function runChanges(startToken: string): Promise<PassResult> {
@@ -113,19 +204,28 @@ export async function runGoogleSource({
     while (pageToken) {
       const query = new URLSearchParams({
         pageToken,
-        fields: `nextPageToken,newStartPageToken,changes(fileId,removed,file(${FILE_FIELDS}))`,
+        fields: `nextPageToken,newStartPageToken,changes(changeType,driveId,fileId,removed,file(${FILE_FIELDS}))`,
         pageSize: "200",
         supportsAllDrives: "true",
         includeItemsFromAllDrives: "true",
+        ...(driveId ? { driveId } : {}),
       });
-      const list: ChangeList = await get<ChangeList>(`${API}/changes?${query}`);
+      const list: ChangeList = await guard(() =>
+        get<ChangeList>(`${API}/changes?${query}`),
+      );
       const upserts: LedgerEntry[] = [];
       const deletedIds: string[] = [];
       for (const change of list.changes ?? []) {
+        if (change.changeType === "drive") {
+          if (change.driveId) onDriveSeen?.(change.driveId);
+          continue;
+        }
         if (change.removed || change.file?.trashed)
           deletedIds.push(change.fileId);
-        else if (change.file && isLiveFile(change.file))
-          upserts.push(await toEntry(change.file));
+        else if (change.file && isLiveFile(change.file)) {
+          // A file that moved into a drive read on its own is that pass's now.
+          if (isOwnFile(change.file)) upserts.push(await toEntry(change.file));
+        }
       }
       await onPage({ upserts, deletedIds });
       next = list.newStartPageToken ?? next;
@@ -139,16 +239,22 @@ async function folderPathOf(
   parentId: string | undefined,
   get: <T>(url: string) => Promise<T>,
   cache: Map<string, string>,
+  driveId?: string,
 ): Promise<string> {
-  if (!parentId) return "/";
+  // A Shared Drive's root has the drive's id; Google names it "Drive".
+  if (!parentId || parentId === driveId) return "/";
   const known = cache.get(parentId);
   if (known !== undefined) return known;
   let path = "/";
   try {
     const folder = await get<GoogleFile>(
-      `${API}/files/${encodeURIComponent(parentId)}?fields=id,name,parents&supportsAllDrives=true`,
+      `${API}/files/${encodeURIComponent(parentId)}?fields=id,name,parents,driveId&supportsAllDrives=true`,
     );
-    const parent = await folderPathOf(folder.parents?.[0], get, cache);
+    if (folder.driveId && folder.id === folder.driveId) {
+      cache.set(parentId, "/");
+      return "/";
+    }
+    const parent = await folderPathOf(folder.parents?.[0], get, cache, driveId);
     path = `${parent === "/" ? "" : parent}/${folder.name ?? ""}`;
   } catch (error) {
     if (!(error instanceof StorageSyncHttpError && error.status === 404))
@@ -156,4 +262,77 @@ async function folderPathOf(
   }
   cache.set(parentId, path);
   return path;
+}
+
+export type GoogleDrive = { id: string; name: string };
+
+/**
+ * Every Shared Drive this person is a member of. "limited" when the link may
+ * not call drives.list (the "List all files" and drive.file links): the caller
+ * then finds drives from the files and changes it can see. Any other failure,
+ * a rate limit included, throws, so nothing is ever concluded from it.
+ */
+export async function listGoogleDrives({
+  token,
+  fetchFn = fetch,
+  sleep,
+}: {
+  token: string;
+  fetchFn?: typeof fetch;
+  sleep?: (ms: number) => Promise<void>;
+}): Promise<{ kind: "all"; drives: GoogleDrive[] } | { kind: "limited" }> {
+  const drives: GoogleDrive[] = [];
+  let pageToken: string | undefined;
+  try {
+    do {
+      const query = new URLSearchParams({
+        pageSize: "100",
+        fields: "nextPageToken,drives(id,name)",
+        ...(pageToken ? { pageToken } : {}),
+      });
+      const list = await getJsonWithBackoff<{
+        drives?: { id: string; name?: string }[];
+        nextPageToken?: string;
+      }>({ url: `${API}/drives?${query}`, token, fetchFn, sleep });
+      for (const drive of list.drives ?? [])
+        drives.push({ id: drive.id, name: drive.name ?? "" });
+      pageToken = list.nextPageToken;
+    } while (pageToken);
+  } catch (error) {
+    if (
+      error instanceof StorageSyncHttpError &&
+      error.status === 403 &&
+      !isRateLimit(error)
+    )
+      return { kind: "limited" };
+    throw error;
+  }
+  return { kind: "all", drives };
+}
+
+/** Asks for the drive's startPageToken: "lost" only for 404 or a refusal that is no rate limit. */
+export async function probeGoogleDrive({
+  token,
+  driveId,
+  fetchFn = fetch,
+  sleep,
+}: {
+  token: string;
+  driveId: string;
+  fetchFn?: typeof fetch;
+  sleep?: (ms: number) => Promise<void>;
+}): Promise<"reachable" | "lost"> {
+  const query = new URLSearchParams({ supportsAllDrives: "true", driveId });
+  try {
+    await getJsonWithBackoff({
+      url: `${API}/changes/startPageToken?${query}`,
+      token,
+      fetchFn,
+      sleep,
+    });
+    return "reachable";
+  } catch (error) {
+    if (isDriveLost(error)) return "lost";
+    throw error;
+  }
 }

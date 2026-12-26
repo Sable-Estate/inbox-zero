@@ -29,7 +29,8 @@ export const POST = withError("cron/storage-sync", async (request) => {
   return NextResponse.json(await syncStaleAccounts(request.logger));
 });
 
-// Oldest-synced mailboxes first, so repeated calls cover everyone.
+// Least recently attempted mailboxes first, so repeated calls cover everyone
+// and one broken space cannot keep its mailbox at the front for ever.
 async function syncStaleAccounts(logger: Logger) {
   const startedAt = Date.now();
   const connections = await prisma.driveConnection.findMany({
@@ -46,20 +47,25 @@ async function syncStaleAccounts(logger: Logger) {
     where: { source: "raven_drive" },
     select: { emailAccountId: true },
   });
+  const teamMembers = await prisma.orgTeamMember.findMany({
+    where: { team: { spaceStatus: "READY", pdsDriveId: { not: null } } },
+    select: { member: { select: { emailAccountId: true } } },
+  });
   const accountIds = [
     ...new Set([
       ...connections.map((c) => c.emailAccountId),
       ...storageConnections.map((c) => c.emailAccountId),
       ...ravenStates.map((s) => s.emailAccountId),
+      ...teamMembers.map((t) => t.member.emailAccountId),
     ]),
   ];
   const states = await prisma.storageSyncState.groupBy({
     by: ["emailAccountId"],
     where: { emailAccountId: { in: accountIds } },
-    _min: { lastSyncAt: true },
+    _max: { lastAttemptAt: true },
   });
   const lastSync = new Map(
-    states.map((s) => [s.emailAccountId, s._min.lastSyncAt?.getTime() ?? 0]),
+    states.map((s) => [s.emailAccountId, s._max.lastAttemptAt?.getTime() ?? 0]),
   );
   const due = accountIds
     .sort((a, b) => (lastSync.get(a) ?? 0) - (lastSync.get(b) ?? 0))
