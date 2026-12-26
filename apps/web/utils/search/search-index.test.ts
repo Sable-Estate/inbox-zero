@@ -897,7 +897,7 @@ describe("searchEverything with the index on", () => {
   it("a made-up source needs only its line", async () => {
     liveMail([]);
     ENGINE_SOURCE_LINES.push({
-      source: "calendar",
+      source: "attachment",
       kinds: ["email"],
       group: "email",
       toEntries: (rows: EngineSearchRow[]) =>
@@ -930,12 +930,12 @@ describe("searchEverything with the index on", () => {
           items: [
             {
               ...indexResult().items[0],
-              source: "calendar",
+              source: "attachment",
               item_id: "ms1",
             },
           ],
           connections: [
-            { id: "c1", source: "calendar", sourceRowId: "acc_work" },
+            { id: "c1", source: "attachment", sourceRowId: "acc_work" },
           ],
         }),
       );
@@ -949,7 +949,7 @@ describe("searchEverything with the index on", () => {
 
       expect(
         vi.mocked(searchEngine).mock.calls[0][1].filters?.source,
-      ).toContain("calendar");
+      ).toContain("attachment");
       expect(result.items.map((i) => i.id)).toContain("ms1");
     } finally {
       ENGINE_SOURCE_LINES.pop();
@@ -1196,5 +1196,271 @@ describe("Outlook mail in the index", () => {
       logger,
     });
     expect(result.items).toHaveLength(1);
+  });
+});
+
+describe("calendar events in the one search", () => {
+  const calendarConnection = {
+    id: "cal_work",
+    email: "work@acme.example",
+    emailAccountId: "acc_work",
+  };
+
+  function eventRow(
+    overrides: Partial<SearchResult["items"][number]> = {},
+  ): SearchResult["items"][number] {
+    return {
+      item_id: "ev1",
+      kind: "event",
+      version: 1,
+      op: "upsert",
+      title: "Harbor lease review",
+      people: [
+        { address: "dana@harbor.example", name: "Dana", role: "organizer" },
+      ],
+      dates: {
+        start_at: "2026-03-10T10:00:00.000Z",
+        end_at: "2026-03-10T11:00:00.000Z",
+      },
+      labels: ["Harbor room"],
+      url: "https://calendar.google.com/calendar/event?eid=made-up",
+      connection_id: "c1",
+      source: "calendar",
+      matched: ["query:harbor", "query:harbor:title"],
+      ...overrides,
+    };
+  }
+
+  function eventResult(overrides: Partial<SearchResult> = {}): SearchResult {
+    return indexResult({
+      groups: [{ source: "calendar", kind: "event", count: 1 }],
+      items: [eventRow()],
+      connections: [{ id: "c1", source: "calendar", sourceRowId: "cal_work" }],
+      ...overrides,
+    });
+  }
+
+  beforeEach(() => {
+    prisma.calendarConnection.findMany.mockResolvedValue([
+      calendarConnection,
+    ] as never);
+  });
+
+  it("an event is found with its row, its link and one count", async () => {
+    liveMail([]);
+    vi.mocked(searchEngine).mockResolvedValue(eventResult());
+
+    const result = await searchEverything({
+      userId: "user_1",
+      text: "harbor",
+      logger,
+    });
+
+    expect(vi.mocked(searchEngine).mock.calls[0][1].filters?.kinds).toContain(
+      "event",
+    );
+    expect(result.items).toHaveLength(1);
+    const item = result.items[0];
+    expect(item.kind).toBe("event");
+    expect(item.title).toBe("Harbor lease review");
+    expect(item.account).toBe("work@acme.example");
+    expect(item.people).toEqual(["Dana"]);
+    expect(item.event).toEqual({
+      start: "2026-03-10T10:00:00.000Z",
+      end: "2026-03-10T11:00:00.000Z",
+      allDay: false,
+      place: "Harbor room",
+    });
+    expect(item.open).toEqual({
+      kind: "event",
+      emailAccountId: "acc_work",
+      url: "https://calendar.google.com/calendar/event?eid=made-up",
+    });
+    expect(item.why).toEqual({ kind: "title" });
+    const index = result.sources.find((source) => source.id === "index");
+    expect(index?.indexGroups).toEqual([
+      { kind: "event", shown: 1, total: 1, more: false },
+    ]);
+    expect(index?.count).toBe(1);
+  });
+
+  it("the same meeting in two accounts stands once, naming both", async () => {
+    liveMail([]);
+    prisma.calendarConnection.findMany.mockResolvedValue([
+      calendarConnection,
+      {
+        id: "cal_home",
+        email: "home@acme.example",
+        emailAccountId: "acc_home",
+      },
+    ] as never);
+    vi.mocked(searchEngine).mockResolvedValue(
+      eventResult({
+        groups: [{ source: "calendar", kind: "event", count: 2 }],
+        items: [eventRow(), eventRow({ connection_id: "c2" })],
+        connections: [
+          { id: "c1", source: "calendar", sourceRowId: "cal_work" },
+          { id: "c2", source: "calendar", sourceRowId: "cal_home" },
+        ],
+      }),
+    );
+
+    const result = await searchEverything({
+      userId: "user_1",
+      text: "harbor",
+      logger,
+    });
+
+    expect(result.items).toHaveLength(1);
+    expect(result.items[0].accounts).toEqual([
+      "work@acme.example",
+      "home@acme.example",
+    ]);
+    const index = result.sources.find((source) => source.id === "index");
+    expect(index?.indexGroups).toEqual([
+      { kind: "event", shown: 1, total: 1, more: false },
+    ]);
+  });
+
+  it("an all-day event is whole UTC days", async () => {
+    liveMail([]);
+    vi.mocked(searchEngine).mockResolvedValue(
+      eventResult({
+        items: [
+          eventRow({
+            dates: {
+              start_at: "2026-03-10T00:00:00.000Z",
+              end_at: "2026-03-11T00:00:00.000Z",
+            },
+          }),
+        ],
+      }),
+    );
+
+    const result = await searchEverything({
+      userId: "user_1",
+      text: "harbor",
+      logger,
+    });
+
+    expect(result.items[0].event?.allDay).toBe(true);
+  });
+
+  it("index off: no event request and the answer is today's, field for field", async () => {
+    vi.mocked(getEngineConfig).mockReturnValue(null);
+    liveMail([makeMessage()]);
+
+    const before = await searchEverything({
+      userId: "user_1",
+      text: "harbor",
+      sources: ["mail", "chats", "files"],
+      logger,
+    });
+    const after = await searchEverything({
+      userId: "user_1",
+      text: "harbor",
+      logger,
+    });
+
+    expect(searchEngine).not.toHaveBeenCalled();
+    expect(after).toEqual(before);
+    expect(after.items.some((item) => item.kind === "event")).toBe(false);
+  });
+
+  it("events asked alone with the index off ask nothing and find nothing", async () => {
+    vi.mocked(getEngineConfig).mockReturnValue(null);
+    liveMail([makeMessage()]);
+
+    const result = await searchEverything({
+      userId: "user_1",
+      text: "harbor",
+      sources: ["events"],
+      logger,
+    });
+
+    expect(searchEngine).not.toHaveBeenCalled();
+    expect(result.items).toEqual([]);
+    expect(result.sources).toEqual([]);
+  });
+
+  it("another person's event never appears", async () => {
+    liveMail([]);
+    vi.mocked(searchEngine).mockResolvedValue(
+      eventResult({
+        connections: [
+          { id: "c1", source: "calendar", sourceRowId: "cal_someone_else" },
+        ],
+      }),
+    );
+
+    const result = await searchEverything({
+      userId: "user_1",
+      text: "harbor",
+      logger,
+    });
+
+    expect(result.items).toEqual([]);
+    const where = prisma.calendarConnection.findMany.mock.calls[0][0]?.where;
+    expect(where).toMatchObject({ emailAccount: { userId: "user_1" } });
+  });
+
+  it("a removed calendar gives nothing", async () => {
+    liveMail([]);
+    prisma.calendarConnection.findMany.mockResolvedValue([] as never);
+    vi.mocked(searchEngine).mockResolvedValue(eventResult());
+
+    const result = await searchEverything({
+      userId: "user_1",
+      text: "harbor",
+      logger,
+    });
+
+    expect(result.items).toEqual([]);
+  });
+
+  it("a chosen mailbox keeps only its own events", async () => {
+    liveMail([]);
+    prisma.calendarConnection.findMany.mockResolvedValue([
+      calendarConnection,
+      {
+        id: "cal_home",
+        email: "home@acme.example",
+        emailAccountId: "acc_home",
+      },
+    ] as never);
+    vi.mocked(searchEngine).mockResolvedValue(
+      eventResult({
+        items: [eventRow(), eventRow({ connection_id: "c2", item_id: "ev2" })],
+        connections: [
+          { id: "c1", source: "calendar", sourceRowId: "cal_work" },
+          { id: "c2", source: "calendar", sourceRowId: "cal_home" },
+        ],
+      }),
+    );
+
+    const result = await searchEverything({
+      userId: "user_1",
+      text: "harbor",
+      emailAccountIds: ["acc_work"],
+      logger,
+    });
+
+    expect(result.items.map((item) => item.id)).toEqual(["ev1"]);
+  });
+
+  it("the AI tool gives events with kind, start and end", async () => {
+    liveMail([]);
+    vi.mocked(searchEngine).mockResolvedValue(eventResult());
+
+    const result = await searchEverythingForMcp({
+      userId: "user_1",
+      text: "harbor",
+      logger,
+    });
+
+    expect(result.items).toHaveLength(1);
+    expect(result.items[0].kind).toBe("event");
+    expect(result.items[0].event?.start).toBe("2026-03-10T10:00:00.000Z");
+    expect(result.items[0].event?.end).toBe("2026-03-10T11:00:00.000Z");
   });
 });

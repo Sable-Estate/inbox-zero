@@ -20,7 +20,7 @@ export type SearchStreamLine =
       totals: SearchTotals;
     };
 
-const searchSourceSchema = z.enum(["mail", "chats", "files"]);
+const searchSourceSchema = z.enum(["mail", "chats", "files", "events"]);
 
 const isoDateStringSchema = z.string().trim().min(1).refine(isFullSearchDate, {
   message: "Must be a full day or full time (ISO 8601)",

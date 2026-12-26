@@ -426,4 +426,201 @@ describe("SearchScreen", () => {
     expect(screen.getByText("Search everything")).toBeTruthy();
     expect(mocks.fetch).not.toHaveBeenCalled();
   });
+
+  function eventItem(
+    id: string,
+    overrides: {
+      title?: string;
+      url?: string | null;
+      event?: Partial<NonNullable<SearchItem["event"]>>;
+    } = {},
+  ): SearchItem {
+    const event = {
+      start: "2026-03-10T10:00:00.000Z",
+      end: "2026-03-10T11:00:00.000Z",
+      allDay: false,
+      place: "Harbor room",
+      ...overrides.event,
+    };
+    return {
+      kind: "event",
+      id,
+      account: "work@example.com",
+      accounts: ["work@example.com"],
+      title: overrides.title ?? "Harbor lease review",
+      people: ["Dana"],
+      date: event.start,
+      snippet: "",
+      threadId: null,
+      open: {
+        kind: "event",
+        emailAccountId: "account-work",
+        url:
+          overrides.url === undefined
+            ? "https://calendar.google.com/calendar/event?eid=made-up"
+            : overrides.url,
+      },
+      event,
+    };
+  }
+
+  function indexStatus(
+    indexGroups: NonNullable<SearchSourceStatus["indexGroups"]> = [],
+  ): SearchSourceStatus {
+    return status({ id: "index", kind: "index", label: "Index", indexGroups });
+  }
+
+  it("an Events group after Files, with its count and its chip", async () => {
+    const file = fileItem("f1");
+    const event = eventItem("ev1");
+    const sources = [
+      status(),
+      indexStatus([
+        { kind: "file", shown: 1, total: 1, more: false },
+        { kind: "event", shown: 1, total: 1, more: false },
+      ]),
+    ];
+    mocks.fetch.mockResolvedValue(
+      streamResponse([
+        sourceLine(sources[0], [file]),
+        sourceLine(sources[1], [event]),
+        doneLine([file, event], sources),
+      ]),
+    );
+    renderScreen("?q=lease");
+    await waitFor(() => {
+      expect(screen.getByText("Harbor lease review")).toBeTruthy();
+    });
+    expect(
+      screen.getAllByRole("heading", { level: 2 }).map((h) => h.textContent),
+    ).toEqual(["Files (1)", "Events (1)"]);
+    expect(screen.getByRole("button", { name: /Events/ }).textContent).toBe(
+      "Events1",
+    );
+    const row = screen.getByRole("link", { name: /Harbor lease review/ });
+    expect(row.getAttribute("href")).toBe(
+      "https://calendar.google.com/calendar/event?eid=made-up",
+    );
+    expect(row.getAttribute("target")).toBe("_blank");
+    expect(row.getAttribute("rel")).toBe("noopener noreferrer");
+    expect(row.textContent).toContain("Dana");
+    expect(row.textContent).toContain("Harbor room");
+    expect(row.textContent).toContain("work@example.com");
+  });
+
+  it("the Events chip asks the index for events alone", async () => {
+    const event = eventItem("ev1");
+    const sources = [
+      indexStatus([{ kind: "event", shown: 1, total: 1, more: false }]),
+    ];
+    mocks.fetch.mockResolvedValue(
+      streamResponse([
+        sourceLine(sources[0], [event]),
+        doneLine([event], sources),
+      ]),
+    );
+    renderScreen("?q=lease");
+    await waitFor(() => {
+      expect(screen.getByRole("button", { name: /Events/ })).toBeTruthy();
+    });
+    fireEvent.click(screen.getByRole("button", { name: /Events/ }));
+    await waitFor(() => {
+      expect(mocks.fetch).toHaveBeenCalledWith(
+        "/api/search?text=lease&sources=events",
+        expect.anything(),
+      );
+    });
+  });
+
+  it("index off: no Events chip and no Events group", async () => {
+    const email = emailItem("a1", "Harbor lease");
+    const file = fileItem("f1");
+    const sources = [status()];
+    mocks.fetch.mockResolvedValue(
+      streamResponse([
+        sourceLine(sources[0], [email, file]),
+        doneLine([email, file], sources),
+      ]),
+    );
+    renderScreen("?q=lease");
+    await waitFor(() => {
+      expect(screen.getByText("Lease.pdf")).toBeTruthy();
+    });
+    expect(screen.queryByRole("button", { name: /Events/ })).toBeNull();
+    expect(
+      screen.getAllByRole("heading", { level: 2 }).map((h) => h.textContent),
+    ).toEqual(["Emails (1)", "Files (1)"]);
+  });
+
+  it("an event without a safe link is a row, not a link", async () => {
+    const linked = eventItem("ev1");
+    const unlinked = eventItem("ev2", {
+      title: "No link meeting",
+      url: "https://evil.example/event",
+    });
+    const sources = [indexStatus()];
+    mocks.fetch.mockResolvedValue(
+      streamResponse([
+        sourceLine(sources[0], [linked, unlinked]),
+        doneLine([linked, unlinked], sources),
+      ]),
+    );
+    renderScreen("?q=lease");
+    await waitFor(() => {
+      expect(screen.getByText("No link meeting")).toBeTruthy();
+    });
+    expect(screen.getAllByRole("link")).toHaveLength(1);
+  });
+
+  it("an all-day event shows the same day in three zones, a timed one its own hour", async () => {
+    const allDay = eventItem("ev-day", {
+      title: "All-day standup",
+      event: {
+        start: "2026-03-10T00:00:00.000Z",
+        end: "2026-03-11T00:00:00.000Z",
+        allDay: true,
+      },
+    });
+    const timed = eventItem("ev-time", { title: "Timed review" });
+    const sources = [indexStatus()];
+    mocks.fetch.mockResolvedValue(
+      streamResponse([
+        sourceLine(sources[0], [allDay, timed]),
+        doneLine([allDay, timed], sources),
+      ]),
+    );
+
+    const dayTexts: string[] = [];
+    const timeTexts: string[] = [];
+    try {
+      for (const zone of ["UTC", "America/Los_Angeles", "Asia/Tokyo"]) {
+        vi.stubEnv("TZ", zone);
+        const { unmount } = renderScreen("?q=lease");
+        await waitFor(() => {
+          expect(screen.getByText("All-day standup")).toBeTruthy();
+        });
+        dayTexts.push(
+          screen.getByRole("link", { name: /All-day standup/ }).textContent ??
+            "",
+        );
+        timeTexts.push(
+          screen.getByRole("link", { name: /Timed review/ }).textContent ?? "",
+        );
+        unmount();
+      }
+    } finally {
+      vi.unstubAllEnvs();
+    }
+
+    // The same day in every zone, and no hour on an all-day row.
+    expect(new Set(dayTexts).size).toBe(1);
+    expect(dayTexts[0]).toContain("Mar 10");
+    expect(dayTexts[0]).toContain("2026");
+    expect(dayTexts[0]).not.toMatch(/\d{1,2}:\d{2}/);
+    // The timed row really does follow the browser's zone.
+    expect(new Set(timeTexts).size).toBe(3);
+    expect(timeTexts[0]).toContain("10:00 AM");
+    expect(timeTexts[1]).toContain("3:00 AM");
+    expect(timeTexts[2]).toContain("7:00 PM");
+  });
 });

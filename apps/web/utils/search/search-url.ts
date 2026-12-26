@@ -1,6 +1,6 @@
 import type { ParsedSearchQuery } from "@/utils/search/search-words";
 
-export type SearchKindFilter = "all" | "email" | "chat" | "file";
+export type SearchKindFilter = "all" | "email" | "chat" | "file" | "event";
 
 export type SearchPageState = {
   q: string;
@@ -14,7 +14,15 @@ const KIND_FILTERS: readonly SearchKindFilter[] = [
   "email",
   "chat",
   "file",
+  "event",
 ];
+
+const KIND_SOURCES = {
+  email: "mail",
+  chat: "chats",
+  file: "files",
+  event: "events",
+} as const;
 
 /** Text, words, kinds and mailboxes live in the address, so a link repeats the search. */
 export function readSearchPageState(params: URLSearchParams): SearchPageState {
@@ -64,11 +72,7 @@ export function buildSearchApiQuery(
   if (after) query.from = after.value;
   const before = parsed.words.filter((word) => word.key === "before").at(-1);
   if (before) query.to = before.value;
-  if (kind !== "all") {
-    query.sources = [
-      kind === "email" ? "mail" : kind === "chat" ? "chats" : "files",
-    ];
-  }
+  if (kind !== "all") query.sources = [KIND_SOURCES[kind]];
   if (accountIds && accountIds.length > 0) query.emailAccountIds = accountIds;
   return query;
 }

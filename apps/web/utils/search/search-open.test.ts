@@ -151,4 +151,56 @@ describe("searchItemOpenTarget", () => {
       folder: "Harbor lease",
     });
   });
+
+  function eventItem(url: string | null): SearchItem {
+    return {
+      kind: "event",
+      id: "ev1",
+      account: "work@example.com",
+      accounts: ["work@example.com"],
+      title: "Harbor lease review",
+      people: [],
+      date: "2026-03-10T10:00:00.000Z",
+      snippet: "",
+      threadId: null,
+      open: { kind: "event", emailAccountId: "account-work", url },
+      event: {
+        start: "2026-03-10T10:00:00.000Z",
+        end: "2026-03-10T11:00:00.000Z",
+        allDay: false,
+        place: null,
+      },
+    };
+  }
+
+  it.each([
+    "https://calendar.google.com/calendar/event?eid=made-up",
+    "https://www.google.com/calendar/event?eid=made-up",
+    "https://outlook.office.com/calendar/item/made-up",
+    "https://outlook.office365.com/calendar/item/made-up",
+    "https://outlook.live.com/calendar/0/deeplink/made-up",
+  ])("an event opens its own calendar link in a new tab: %s", (url) => {
+    expect(searchItemOpenTarget(eventItem(url), "account-work")).toEqual({
+      type: "external",
+      href: url,
+    });
+  });
+
+  it.each([
+    null,
+    "",
+    "http://calendar.google.com/calendar/event?eid=made-up",
+    "https://evil.example/calendar/event?eid=made-up",
+    "https://calendar.google.com.evil.example/event",
+    "https://www.google.com/mail/event?eid=made-up",
+    "https://outlook.office.com/mail/id/made-up",
+    "javascript:alert(1)",
+    "data:text/html,made-up",
+    "not a url",
+  ])("a link that is not https or another site is no link: %s", (url) => {
+    expect(searchItemOpenTarget(eventItem(url), "account-work")).toEqual({
+      type: "none",
+      folder: null,
+    });
+  });
 });

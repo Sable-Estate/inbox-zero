@@ -15,7 +15,7 @@ export const searchEverythingInputShape = {
     .string()
     .optional()
     .describe(
-      'Words to find across mail, chats and files. Wrap the whole text in double quotes (e.g. "harbor lease") for an exact phrase; otherwise every word is searched literally in any order.',
+      'Words to find across mail, chats, files and calendar events. Wrap the whole text in double quotes (e.g. "harbor lease") for an exact phrase; otherwise every word is searched literally in any order.',
     ),
   person: z
     .string()
@@ -42,10 +42,10 @@ export const searchEverythingInputShape = {
       "Only items on or before this ISO 8601 date; a date without a time includes the whole UTC day, and a value with a time is used as given.",
     ),
   sources: z
-    .array(z.enum(["mail", "chats", "files"]))
+    .array(z.enum(["mail", "chats", "files", "events"]))
     .optional()
     .describe(
-      "Which sources to search. Defaults to all three: mail, chats and files.",
+      "Which sources to search. Defaults to all four: mail, chats, files and calendar events. Events come only from the index, so with the index off they are not searched.",
     ),
   limit: z
     .number()
