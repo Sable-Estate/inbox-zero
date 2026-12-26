@@ -993,6 +993,48 @@ describe.skipIf(!process.env.RUN_DB_TESTS)("Engine link", () => {
     ).toBe(1);
   });
 
+  it("one relink id that throws is counted and the other mailbox, the due lane and the rest still go", async () => {
+    await seedUser("engine-c");
+    await queue("engine-b", makeItems(2, "b"));
+    registerEngineFeed("gmail", fakeFeed([]));
+    failPersonCreate((userId) => userId === "engine-a");
+
+    const result = await run();
+
+    expect(result.failed).toBe(1);
+    expect(
+      await prisma.enginePerson.count({ where: { userId: "engine-c" } }),
+    ).toBe(1);
+    expect(
+      await prisma.enginePerson.count({ where: { userId: "engine-a" } }),
+    ).toBe(0);
+    expect(accepted.map((i) => i.item_id)).toEqual(
+      makeItems(2, "b").map((i) => i.item_id),
+    );
+  });
+
+  it("100 relink ids that always fail do not keep a good one waiting", async () => {
+    await prisma.user.deleteMany({ where: { id: { in: users } } });
+    registerEngineFeed("gmail", fakeFeed([]));
+    const bad = Array.from(
+      { length: 100 },
+      (_, i) => `engine-bad-${String(i).padStart(3, "0")}`,
+    );
+    await seedMailboxes(bad);
+    await seedMailboxes(["engine-good"]);
+    failPersonCreate((userId) => userId.startsWith("engine-bad-"));
+
+    let linked = false;
+    for (let pass = 0; pass < 6 && !linked; pass++) {
+      await run(pass * MINUTE);
+      linked =
+        (await prisma.enginePerson.count({
+          where: { userId: "engine-good" },
+        })) === 1;
+    }
+    expect(linked).toBe(true);
+  });
+
   it("a removal answered 400 is tried again with a growing wait, and other connections' removals go out", async () => {
     await queue("engine-a", makeItems(2));
     await queue("engine-b", makeItems(2, "b"));
@@ -1385,6 +1427,38 @@ async function seedUser(id: string) {
       userId: id,
       accountId: account.id,
     },
+  });
+}
+
+function failPersonCreate(fails: (userId: string) => boolean) {
+  const create = prisma.enginePerson.create.bind(prisma.enginePerson);
+  vi.spyOn(prisma.enginePerson, "create").mockImplementation(((
+    args: Parameters<typeof create>[0],
+  ) => {
+    if (fails(String(args.data.userId))) throw new Error("made-up failure");
+    return create(args);
+  }) as never);
+}
+
+async function seedMailboxes(ids: string[]) {
+  await prisma.user.createMany({
+    data: ids.map((id) => ({ id, email: `${id}@example.invalid` })),
+  });
+  await prisma.account.createMany({
+    data: ids.map((id) => ({
+      id: `acc-${id}`,
+      userId: id,
+      provider: "google",
+      providerAccountId: `${id}-google`,
+    })),
+  });
+  await prisma.emailAccount.createMany({
+    data: ids.map((id) => ({
+      id,
+      email: `${id}@example.invalid`,
+      userId: id,
+      accountId: `acc-${id}`,
+    })),
   });
 }
 
