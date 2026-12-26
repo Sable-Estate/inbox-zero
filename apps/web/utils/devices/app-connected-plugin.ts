@@ -48,7 +48,7 @@ export async function logAppConnected({
   await recordSignInEvent({
     userId,
     event: "APP_CONNECTED",
-    appName: client?.name || "MCP application",
+    appName: client?.name || "AI app",
     ...getRequestDevice(headers),
   });
 }

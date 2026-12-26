@@ -19,7 +19,7 @@ export async function listMcpConnections(userId: string) {
   const deploymentScopes: string[] = getMcpScopes();
   return consents.map((consent) => ({
     clientId: consent.clientId,
-    name: consent.client.name || "MCP application",
+    name: consent.client.name || "AI app",
     scopes: consent.scopes.filter((scope) => deploymentScopes.includes(scope)),
     createdAt: consent.createdAt,
     updatedAt: consent.updatedAt,
@@ -46,7 +46,7 @@ export async function revokeMcpConnection({
     prisma.oauthRefreshToken.deleteMany({ where: { userId, clientId } }),
     prisma.oauthConsent.deleteMany({ where: { userId, clientId } }),
   ]);
-  return { appName: consent.client.name || "MCP application" };
+  return { appName: consent.client.name || "AI app" };
 }
 
 export async function reduceMcpConnectionScopes({

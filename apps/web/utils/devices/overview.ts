@@ -196,7 +196,11 @@ export async function getDevicesOverview({
       ...device,
       signedInAt: device.signedInAt.toISOString(),
     })),
-    aiApps: aiApps.map((app) => ({ id: app.clientId, name: app.name })),
+    aiApps: aiApps.map((app) => ({
+      id: app.clientId,
+      // listMcpConnections names an unnamed app with an internal term.
+      name: app.name === "MCP application" ? "AI app" : app.name,
+    })),
     accessKeys: accessKeys.flatMap((key) =>
       key.emailAccountId && emailByMailbox.has(key.emailAccountId)
         ? [
