@@ -4466,7 +4466,7 @@ msgstr "{list}を読み込めませんでした。ほかは表示されていま
 
 #: app/(app)/[emailAccountId]/today/TodayPage.tsx
 msgid "Couldn't read the calendar of {list}."
-msgstr ""
+msgstr "{list} のカレンダーを読み込めませんでした。"
 
 #. placeholder {0}: failedNames.join(", ")
 #: app/(app)/[emailAccountId]/mail/SnoozedListNote.tsx
@@ -10506,7 +10506,7 @@ msgstr "未設定"
 
 #: app/(app)/[emailAccountId]/today/TodayPage.tsx
 msgid "Not every email was checked."
-msgstr ""
+msgstr "すべてのメールを確認できたわけではありません。"
 
 #: app/(app)/[emailAccountId]/calendars/BookingLinksSection.tsx
 msgid "not live"

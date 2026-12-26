@@ -4466,7 +4466,7 @@ msgstr "无法读取{list}。其他内容已显示。"
 
 #: app/(app)/[emailAccountId]/today/TodayPage.tsx
 msgid "Couldn't read the calendar of {list}."
-msgstr ""
+msgstr "无法读取 {list} 的日历。"
 
 #. placeholder {0}: failedNames.join(", ")
 #: app/(app)/[emailAccountId]/mail/SnoozedListNote.tsx
@@ -10506,7 +10506,7 @@ msgstr "未配置"
 
 #: app/(app)/[emailAccountId]/today/TodayPage.tsx
 msgid "Not every email was checked."
-msgstr ""
+msgstr "并非所有邮件都已检查。"
 
 #: app/(app)/[emailAccountId]/calendars/BookingLinksSection.tsx
 msgid "not live"

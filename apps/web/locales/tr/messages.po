@@ -4466,7 +4466,7 @@ msgstr "{list} okunamadı. Diğerleri gösteriliyor."
 
 #: app/(app)/[emailAccountId]/today/TodayPage.tsx
 msgid "Couldn't read the calendar of {list}."
-msgstr ""
+msgstr "{list} takvimi okunamadı."
 
 #. placeholder {0}: failedNames.join(", ")
 #: app/(app)/[emailAccountId]/mail/SnoozedListNote.tsx
@@ -10506,7 +10506,7 @@ msgstr "Yapılandırılmadı"
 
 #: app/(app)/[emailAccountId]/today/TodayPage.tsx
 msgid "Not every email was checked."
-msgstr ""
+msgstr "Tüm e-postalar kontrol edilmedi."
 
 #: app/(app)/[emailAccountId]/calendars/BookingLinksSection.tsx
 msgid "not live"

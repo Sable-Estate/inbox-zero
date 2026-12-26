@@ -4466,7 +4466,7 @@ msgstr "Nie udało się odczytać: {list}. Pozostałe są pokazane."
 
 #: app/(app)/[emailAccountId]/today/TodayPage.tsx
 msgid "Couldn't read the calendar of {list}."
-msgstr ""
+msgstr "Nie udało się odczytać kalendarza {list}."
 
 #. placeholder {0}: failedNames.join(", ")
 #: app/(app)/[emailAccountId]/mail/SnoozedListNote.tsx
@@ -10506,7 +10506,7 @@ msgstr "Nieskonfigurowane"
 
 #: app/(app)/[emailAccountId]/today/TodayPage.tsx
 msgid "Not every email was checked."
-msgstr ""
+msgstr "Nie sprawdzono wszystkich e-maili."
 
 #: app/(app)/[emailAccountId]/calendars/BookingLinksSection.tsx
 msgid "not live"
