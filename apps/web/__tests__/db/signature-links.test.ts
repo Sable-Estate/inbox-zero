@@ -28,7 +28,10 @@ vi.mock("@/env", async (importOriginal) => {
 
 import prisma from "@/utils/prisma";
 import { FakeEngine } from "@/__tests__/helpers/engine-fake";
-import type { FakeContact } from "@/__tests__/helpers/engine-fake-books";
+import {
+  fakeContact,
+  type FakeContact,
+} from "@/__tests__/helpers/engine-fake-books";
 import { forgetAddressBookSupport } from "@/utils/engine/address-books/support";
 import {
   REREAD_AFTER_MS,
@@ -130,6 +133,44 @@ describe.skipIf(!process.env.RUN_DB_TESTS)("LinkedIn from signatures", () => {
       },
     ]);
     expect(logged.join("\n")).not.toMatch(/example\.invalid|linkedin/);
+  });
+
+  it("sends the address the read email came from, among several", async () => {
+    const two = ["mia@example.invalid", "mia.work@example.invalid"];
+    engine.people.contacts.set(personId, [
+      contact("mia", { written_to: true, addresses: two }),
+    ]);
+    engine.people.timeline.get("mia")![2] = {
+      connection_id: connectionId,
+      item_id: "from-2",
+      direction: "from",
+      address: "MIA.work@example.invalid",
+    };
+    await run();
+    expect(engine.books.links.map((l) => l.address)).toEqual([two[1]]);
+  });
+
+  it("takes the address from the email when the timeline names none", async () => {
+    const two = ["mia@example.invalid", "mia.work@example.invalid"];
+    engine.people.contacts.set(personId, [
+      contact("mia", { written_to: true, addresses: two }),
+    ]);
+    bodies.set("from-2", { ...signed(), from: two[1] });
+    await run();
+    expect(engine.books.links.map((l) => l.address)).toEqual([two[1]]);
+  });
+
+  it("several addresses and none named: nothing is sent, and it is not read again", async () => {
+    engine.people.contacts.set(personId, [
+      contact("mia", {
+        written_to: true,
+        addresses: ["mia@example.invalid", "mia.work@example.invalid"],
+      }),
+    ]);
+    await run();
+    expect(engine.books.links).toEqual([]);
+    await run(DAY);
+    expect(reads).toEqual(["from-2"]);
   });
 
   it("again only after a newer email, and not within a week", async () => {
@@ -401,16 +442,13 @@ async function run(afterMs = 7 * HOUR) {
 }
 
 function contact(id: string, over: Partial<FakeContact> = {}): FakeContact {
-  return {
+  return fakeContact({
     id,
-    address: `${id}@example.invalid`,
+    addresses: [`${id}@example.invalid`],
     item_count: 2,
     newest_date: "2026-12-01T10:00:00Z",
-    written_to: false,
-    saved: false,
-    linkedin: null,
     ...over,
-  };
+  });
 }
 
 async function seedUser(id: string) {

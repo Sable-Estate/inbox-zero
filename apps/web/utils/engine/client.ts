@@ -4,6 +4,9 @@ import {
 } from "@/utils/engine/claim";
 import { requireEngineConfig, type EngineConfig } from "@/utils/engine/config";
 import type {
+  EngineSharedItem,
+  EngineSubject,
+  EngineSubjectDetail,
   AddressBookListing,
   AddressBookPageRequest,
   AddressBookPageResponse,
@@ -17,6 +20,7 @@ import type {
   FeedHealthResponse,
   IngestRequest,
   IngestResponse,
+  ProjectKind,
   ReconcileRequest,
   ReconcileResponse,
   SearchRequest,
@@ -172,7 +176,7 @@ export function sendLinkedinDecision(
   subject: EngineClaimSubject,
   request: LinkedinDecisionRequest,
 ) {
-  return call<{ ok: true }>({
+  return call<{ decision: { id: string } }>({
     method: "POST",
     path: "/v1/decisions",
     body: request,
@@ -248,6 +252,164 @@ export function takeTagOff(
     path: `/v1/tags/${encodeURIComponent(tagId)}/items/remove`,
     body,
     subject,
+  });
+}
+
+// One click that refuses or accepts a suggested tag. The answer carries the
+// decision's id, which is what undoes it (a plain take-off would not: the
+// engine keeps it as a refusal that nothing puts on again as suggested).
+export function decideTagSuggestion(
+  subject: EngineClaimSubject,
+  tagId: string,
+  action: "refuse" | "accept",
+  body: TagTargets,
+  timeoutMs?: number,
+) {
+  return call<{ decision: { id: string } }>({
+    method: "POST",
+    path: "/v1/decisions",
+    body: { kind: "tag", action, tag_id: tagId, ...body },
+    subject,
+    timeoutMs,
+  });
+}
+
+export function undoDecision(subject: EngineClaimSubject, decisionId: string) {
+  return call<{ undone: true }>({
+    method: "POST",
+    path: `/v1/decisions/${encodeURIComponent(decisionId)}/undo`,
+    body: {},
+    subject,
+  });
+}
+
+const subjectPath = (id: string) => `/v1/subjects/${encodeURIComponent(id)}`;
+
+export function createSubject(
+  subject: EngineClaimSubject,
+  body: { name: string; type: ProjectKind },
+) {
+  return call<EngineSubject>({
+    method: "POST",
+    path: "/v1/subjects",
+    body,
+    subject,
+  });
+}
+
+export function listSubjects(subject: EngineClaimSubject) {
+  return call<{ subjects: EngineSubject[] }>({
+    method: "GET",
+    path: "/v1/subjects",
+    subject,
+  });
+}
+
+export function getSubject(subject: EngineClaimSubject, id: string) {
+  return call<EngineSubjectDetail>({
+    method: "GET",
+    path: subjectPath(id),
+    subject,
+  });
+}
+
+export function updateSubject(
+  subject: EngineClaimSubject,
+  id: string,
+  body: { name?: string; archived?: boolean; owner_id?: string },
+) {
+  return call<EngineSubject>({
+    method: "POST",
+    path: subjectPath(id),
+    body,
+    subject,
+  });
+}
+
+export function deleteSubject(subject: EngineClaimSubject, id: string) {
+  return call<{ removed: true }>({
+    method: "DELETE",
+    path: subjectPath(id),
+    subject,
+  });
+}
+
+export function addSubjectMember(
+  subject: EngineClaimSubject,
+  id: string,
+  personId: string,
+) {
+  return call<{ added: true }>({
+    method: "POST",
+    path: `${subjectPath(id)}/members`,
+    body: { person_id: personId },
+    subject,
+  });
+}
+
+export function removeSubjectMember(
+  subject: EngineClaimSubject,
+  id: string,
+  personId: string,
+) {
+  return call<{ removed: true }>({
+    method: "DELETE",
+    path: `${subjectPath(id)}/members/${encodeURIComponent(personId)}`,
+    subject,
+  });
+}
+
+// Repeating the same share gives back the same share id.
+export function createShare(
+  subject: EngineClaimSubject,
+  id: string,
+  body: { connection_id: string; item_id: string },
+) {
+  return call<EngineSharedItem>({
+    method: "POST",
+    path: `${subjectPath(id)}/shares`,
+    body,
+    subject,
+  });
+}
+
+export function sharesMine(subject: EngineClaimSubject) {
+  return call<{ copies: EngineSharedItem[]; live_refs: EngineSharedItem[] }>({
+    method: "GET",
+    path: "/v1/shares/mine",
+    subject,
+  });
+}
+
+export function removeShare(subject: EngineClaimSubject, shareId: string) {
+  return call<{ removed: true }>({
+    method: "DELETE",
+    path: `/v1/shares/${encodeURIComponent(shareId)}`,
+    subject,
+  });
+}
+
+// Service only: no claim is sent.
+export function personLeft(personId: string, orgId: string) {
+  return call<{ hidden: true }>({
+    method: "POST",
+    path: `/v1/people/${encodeURIComponent(personId)}/left`,
+    body: { org_id: orgId },
+  });
+}
+
+export function removedCopies() {
+  return call<{ share_ids: string[]; output_ids?: string[] }>({
+    method: "GET",
+    path: "/v1/copies/removed",
+  });
+}
+
+export function confirmRemovedCopies(shareIds: string[]) {
+  return call<{ confirmed: true }>({
+    method: "POST",
+    path: "/v1/copies/removed/confirm",
+    body: { share_ids: shareIds },
   });
 }
 

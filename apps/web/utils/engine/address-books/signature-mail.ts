@@ -16,6 +16,8 @@ const logger = createScopedLogger("engine-signatures");
 export type MailBody = MailText & {
   // Mail of a mailing list is never read for a signature.
   list: boolean;
+  // The address the message was sent from, when the mail names it.
+  from?: string;
 };
 
 export type ReadMailBody = (
@@ -46,12 +48,16 @@ export const readMailBody: ReadMailBody = async (connection, itemId) => {
     const headers = new Set(
       (data.payload?.headers ?? []).map((h) => (h.name ?? "").toLowerCase()),
     );
+    const fromHeader = data.payload?.headers?.find(
+      (h) => (h.name ?? "").toLowerCase() === "from",
+    )?.value;
     const parsed = parseMessage(data as MessageWithPayload);
     return {
       html: parsed.textHtml,
       text: parsed.textPlain,
       list: headers.has("list-id") || headers.has("list-unsubscribe"),
       reply: headers.has("in-reply-to") || headers.has("references"),
+      from: addressOf(fromHeader),
     };
   }
   const client = await getOutlookClientForEmail({
@@ -70,12 +76,13 @@ export const readMailBody: ReadMailBody = async (connection, itemId) => {
         .getClient()
         .api(`/me/messages/${encodeURIComponent(itemId)}`)
         .header("Prefer", 'IdType="ImmutableId"')
-        .select("uniqueBody,body,internetMessageHeaders")
+        .select("uniqueBody,body,internetMessageHeaders,from")
         .options({ signal })
         .get() as Promise<{
         uniqueBody?: { contentType?: string; content?: string } | null;
         body?: { contentType?: string; content?: string } | null;
         internetMessageHeaders?: { name?: string }[] | null;
+        from?: { emailAddress?: { address?: string } | null } | null;
       }>,
   );
   // What Outlook calls the unique body is what this message adds to the thread.
@@ -90,5 +97,14 @@ export const readMailBody: ReadMailBody = async (connection, itemId) => {
     text: body?.contentType === "text" ? body.content : undefined,
     list: names.has("list-id") || names.has("list-unsubscribe"),
     reply: names.has("in-reply-to") || names.has("references"),
+    from: addressOf(message.from?.emailAddress?.address),
   };
 };
+
+// "Name <a@b.c>" or "a@b.c" to the bare address.
+function addressOf(value: string | null | undefined): string | undefined {
+  if (!value) return;
+  const angle = value.match(/<([^<>\s]+@[^<>\s]+)>/);
+  const bare = angle?.[1] ?? value.trim();
+  return /^[^\s@<>]+@[^\s@<>]+$/.test(bare) ? bare : undefined;
+}
