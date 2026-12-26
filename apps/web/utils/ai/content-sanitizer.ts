@@ -1,12 +1,16 @@
 import * as he from "he";
 import { emailToContent, type EmailToContentOptions } from "@/utils/mail";
-import { removeHiddenHtml } from "@/utils/ai/hidden-html";
+import {
+  MIN_HIDDEN_PIECE_LENGTH,
+  removeHiddenHtml,
+} from "@/utils/ai/hidden-html";
 import { readableText } from "@/utils/ai/readable-text";
 import type { ParsedMessage } from "@/utils/types";
 
 const PREVIEW_MAX_LENGTH = 200;
 const EMPTY_HTML = "<p></p>";
-const MIN_HIDDEN_PIECE_LENGTH = 8;
+const HTML_TAG =
+  /<\/?(?:p|div|br|span|a|b|i|u|em|strong|ul|ol|li|table|tr|td|th|h[1-6]|html|body|head|style|font|img|hr|blockquote|pre|center)\b[^>]*>/i;
 const ROUGH_HIDDEN_SCAN_LIMIT = 1_000_000;
 const VOID_TAGS = new Set(["br", "hr", "img", "input", "meta", "link", "wbr"]);
 const HIDDEN_ATTRIBUTES =
@@ -19,7 +23,20 @@ export function emailToContentForAI(
   email: EmailText,
   contentOptions?: EmailToContentOptions,
 ) {
-  return readableText(emailToContent(readableEmail(email), contentOptions));
+  try {
+    return readableText(emailToContent(readableEmail(email), contentOptions));
+  } catch {
+    return readableText(
+      emailToContent(
+        {
+          textHtml: undefined,
+          textPlain: email.textPlain || roughText(email.textHtml ?? ""),
+          snippet: email.snippet,
+        },
+        contentOptions,
+      ),
+    );
+  }
 }
 
 /**
@@ -49,7 +66,7 @@ export function readablePreview(email: EmailText): string {
 
 /** A description that may be html, such as a calendar entry's, as a reader sees it. */
 export function readableDescription(text: string): string {
-  if (!/<[a-z][\s\S]*>/i.test(text)) return readableText(text);
+  if (!HTML_TAG.test(text)) return readableText(text);
   return emailToContentForAI(
     { textHtml: text, textPlain: "", snippet: "" },
     { maxLength: 0 },

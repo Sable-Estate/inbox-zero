@@ -679,3 +679,222 @@ describe("readableDescription", () => {
     );
   });
 });
+
+describe("emailToContentForAI after review of nested and unusual styles", () => {
+  it("keeps a link and an image inside a zero font size wrapper", () => {
+    const text = emailToContentForAI(
+      {
+        textHtml: `<table><tr><td style="font-size:0"><a href="https://example.com/x"><span style="font-size:16px">Buy now</span></a><img alt="Summer sale" src="a.png"></td></tr></table>`,
+        textPlain: "",
+        snippet: "",
+      },
+      { includeLinkUrls: true, includeImageAltText: true },
+    );
+    expect(text).toContain("Buy now");
+    expect(text).toContain("Summer sale");
+  });
+
+  it("drops the destination of a link that is not visible", () => {
+    const text = emailToContentForAI(
+      {
+        textHtml: `<p>Hello</p><div style="visibility:hidden"><a href="https://example.com/${SECRET}">link ${SECRET}</a></div>`,
+        textPlain: "",
+        snippet: "",
+      },
+      { includeLinkUrls: true },
+    );
+    expect(text).toContain("Hello");
+    expect(text).not.toContain(SECRET);
+  });
+
+  it("keeps white text on a dark box when a rule is not understood", () => {
+    expect(
+      read(
+        `<style>td[class="hero"]{background:#036}</style><body bgcolor="#ffffff"><table><tr><td class="hero" style="color:#fff">Hello</td></tr></table></body>`,
+      ),
+    ).toContain("Hello");
+    expect(
+      read(
+        `<style>@media (min-width:1px){.h{background:#036}}</style><body bgcolor="#ffffff"><p class="h" style="color:#fff">Hello</p></body>`,
+      ),
+    ).toContain("Hello");
+  });
+
+  it.each([
+    [
+      "an attribute selector",
+      `<style>[data-x]{display:none}</style><div data-x="1">${SECRET}</div>`,
+    ],
+    [
+      "an attribute value selector",
+      `<style>td[class="x"]{display:none}</style><table><tr><td class="x">${SECRET}</td></tr></table>`,
+    ],
+    [
+      "a list of media queries",
+      `<style>@media screen, print{.x{display:none}}</style><div class="x">${SECRET}</div>`,
+    ],
+    [
+      "a stray brace",
+      `<style>}.x{display:none}</style><div class="x">${SECRET}</div>`,
+    ],
+    ["a css escape", `<div style="display:n\\6fne">${SECRET}</div>`],
+    [
+      "an invalid opacity after a valid one",
+      `<div style="opacity:0;opacity:foo">${SECRET}</div>`,
+    ],
+    ["a font size in em", `<span style="font-size:0.01em">${SECRET}</span>`],
+    ["a font size in percent", `<span style="font-size:1%">${SECRET}</span>`],
+    ["a calc font size", `<span style="font-size:calc(0px)">${SECRET}</span>`],
+    [
+      "an offset in percent",
+      `<div style="position:absolute;left:-9999%">${SECRET}</div>`,
+    ],
+    [
+      "an offset in inches",
+      `<div style="position:absolute;left:-100in">${SECRET}</div>`,
+    ],
+    [
+      "a logical margin",
+      `<div style="margin-inline-start:-9999px">${SECRET}</div>`,
+    ],
+    [
+      "the translate property",
+      `<div style="translate:-9999px">${SECRET}</div>`,
+    ],
+    ["the scale property", `<div style="scale:0">${SECRET}</div>`],
+    [
+      "a matrix that scales to nothing",
+      `<div style="transform:matrix(0,0,0,0,0,0)">${SECRET}</div>`,
+    ],
+    ["a tiny scale", `<div style="transform:scale(0.001)">${SECRET}</div>`],
+    [
+      "a see-through white on white",
+      `<span style="color:rgba(255,255,255,.99)">${SECRET}</span>`,
+    ],
+    [
+      "a very light grey on white",
+      `<span style="color:#f4f4f4">${SECRET}</span>`,
+    ],
+    [
+      "a zero percent box",
+      `<div style="height:0%;width:0%;overflow:hidden">${SECRET}</div>`,
+    ],
+    ["a closed dialog", `<dialog>${SECRET}</dialog>`],
+    ["a data list", `<datalist><option value="${SECRET}"></option></datalist>`],
+    [
+      "an image sized to nothing by a style",
+      `<img alt="${SECRET}" style="width:0;height:0">`,
+    ],
+    ["an image width given as 0px", `<img alt="${SECRET}" width="0px">`],
+  ])("removes %s", (_name, html) => {
+    const text = emailToContentForAI(
+      { textHtml: `<p>Hello</p>${html}`, textPlain: "", snippet: "" },
+      { includeImageAltText: true },
+    );
+    expect(text).toContain("Hello");
+    expect(text).not.toContain(SECRET);
+  });
+
+  it.each([
+    [
+      "a minimum width that keeps a zero width box open",
+      `<div style="width:0;min-width:100%;overflow:hidden">Hello</div>`,
+    ],
+    [
+      "a table cell ellipsis",
+      `<table><tr><td style="max-width:0;width:100%;overflow:hidden">Hello</td></tr></table>`,
+    ],
+    [
+      "a zero height cell",
+      `<table><tr><td style="height:0;overflow:hidden">Hello</td></tr></table>`,
+    ],
+    [
+      "a zero height inline span",
+      `<span style="height:0;overflow:hidden">Hello</span>`,
+    ],
+    [
+      "a screen rule that shows what was hidden",
+      `<style>.m{display:none}@media screen and (min-width:1px){.m{display:block!important}}</style><p class="m">Hello</p>`,
+    ],
+    [
+      "a font element with a size inside a zero font size",
+      `<div style="font-size:0"><font size="3">Hello</font></div>`,
+    ],
+    [
+      "an initial font size inside a zero font size",
+      `<div style="font-size:0"><span style="font-size:initial">Hello</span></div>`,
+    ],
+    [
+      "a button in a white text parent",
+      `<div style="color:#fff"><button>Hello</button></div>`,
+    ],
+    [
+      "a see-through dark background",
+      `<div style="background:#000"><span style="background:rgba(0,0,0,.5);color:#fff">Hello</span></div>`,
+    ],
+    ["light grey on white", `<span style="color:#eeeeee">Hello</span>`],
+  ])("keeps %s", (_name, html) => {
+    expect(read(html)).toContain("Hello");
+  });
+
+  it("does not stall on a long selector over nested markup", () => {
+    const html = `<style>x div div div div div div div p{color:red}</style>${"<div>".repeat(60)}<p>Hello</p>${"</div>".repeat(60)}`;
+    const start = performance.now();
+    expect(read(html)).toContain("Hello");
+    expect(performance.now() - start).toBeLessThan(1000);
+  });
+
+  it.each([
+    [
+      "a long run of open brackets",
+      `<p style="background:${"a( ".repeat(60_000)}">Hello</p>`,
+    ],
+    [
+      "a long run of spaces in a colour",
+      `<p style="color:a${" ".repeat(150_000)}b">Hello</p>`,
+    ],
+    [
+      "thousands of selectors in one rule",
+      `<style>${"a,".repeat(60_000)}a{color:red}.x{display:none}</style><div class="x">${SECRET}</div><p>Hello</p>`,
+    ],
+    [
+      "thousands of rules",
+      `<style>${"zz{color:red}".repeat(8000)}.x{display:none}</style><div class="x">${SECRET}</div><p>Hello</p>`,
+    ],
+  ])("reads %s quickly", (_name, html) => {
+    const start = performance.now();
+    expect(read(html)).toContain("Hello");
+    expect(performance.now() - start).toBeLessThan(2000);
+  });
+
+  it("keeps the many rules of an email that applies to many elements fast", () => {
+    const html = `<style>${"div{color:red}".repeat(2000)}</style>${"<div>x</div>".repeat(4000)}`;
+    const start = performance.now();
+    read(html);
+    expect(performance.now() - start).toBeLessThan(1500);
+  });
+
+  it.each([
+    3000, 7000, 10_000,
+  ])("flattens markup nested %s levels deep and still cleans it", (depth) => {
+    const html = `<style>.x{display:none}.w{color:#fff}</style>${"<div>".repeat(depth)}Hello<span class="x">${SECRET}</span><span class="w">${SECRET}</span>${"</div>".repeat(depth)}`;
+    const text = read(html);
+    expect(text).toContain("Hello");
+    expect(text).not.toContain(SECRET);
+  });
+
+  it("does not throw on nesting that html to text cannot walk", () => {
+    const html = `${"<div>".repeat(40_000)}Hello${"</div>".repeat(40_000)}`;
+    expect(() => read(html)).not.toThrow();
+  });
+
+  it("leaves plain text descriptions alone, including angle brackets", () => {
+    expect(
+      readableDescription(
+        "Questions: Bob <bob@example.com>\nJoin: <https://zoom.example/j/1>",
+      ),
+    ).toBe(
+      "Questions: Bob <bob@example.com>\nJoin: <https://zoom.example/j/1>",
+    );
+  });
+});

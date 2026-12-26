@@ -1,5 +1,7 @@
 import { load, type CheerioAPI } from "cheerio";
 import {
+  blend,
+  contrastRatio,
   parseAttributeColor,
   parseColor,
   type Rgba,
@@ -12,8 +14,12 @@ type ElementNode = Extract<
   { name: string; attribs: Record<string, string> }
 >;
 type Declarations = Map<string, string>;
+type ParsedDeclarations = {
+  declarations: Declarations;
+  important: Set<string>;
+};
 // null: not set. "unknown": set to something we cannot compare (image,
-// gradient, variable, partial transparency), so text on it always stays.
+// gradient, variable, form control), so text on it always stays.
 type PaintState = Rgba | "unknown" | null;
 type Paint = {
   color: PaintState;
@@ -21,39 +27,88 @@ type Paint = {
   tinyText: boolean;
   invisible: boolean;
 };
-type Compound = { tag: string; classes: string[]; id?: string };
+type Compound = {
+  tag: string;
+  classes: string[];
+  id?: string;
+  attributes: Array<{ name: string; value?: string }>;
+};
 type Selector = { compounds: Compound[]; combinators: Array<" " | ">"> };
-type StyleRule = {
-  declarations: Declarations;
-  important: Set<string>;
+type StyleRule = ParsedDeclarations & {
   specificity: number;
   order: number;
   selector: Selector;
 };
-type ParsedRule = {
-  selector: string;
-  declarations: Declarations;
-  important: Set<string>;
+type ParsedRule = ParsedDeclarations & { selector: string };
+type ParsedStyleRules = {
+  rules: ParsedRule[];
+  colorUncertain: boolean;
+  hidingUncertain: boolean;
 };
+type StackItem = { node: AnyNode; paint: Paint; depth: number };
 type ParentNode = { children: AnyNode[] };
 type Linked = { prev: AnyNode | null; next: AnyNode | null };
 
+export const MIN_HIDDEN_PIECE_LENGTH = 8;
+
 const NO_DECLARATIONS: Declarations = new Map();
 const MAX_STYLE_LENGTH = 300_000;
+const MAX_INLINE_STYLE_LENGTH = 20_000;
+const MAX_VALUE_LENGTH = 2000;
 const MAX_STYLE_RULES = 5000;
+const MAX_RULE_COMPARISONS = 3_000_000;
+const MAX_MATCH_STEPS = 200;
+const MAX_SELECTOR_PARTS = 8;
+const MAX_NESTING = 300;
 const MAX_HIDDEN_PIECES = 100;
 const MAX_HIDDEN_PIECE_LENGTH = 2000;
 const MAX_AT_RULE_DEPTH = 3;
-const SAME_COLOR_TOLERANCE = 10;
+const SAME_COLOR_CONTRAST = 1.1;
 const INVISIBLE_ALPHA = 0.02;
+const WHITE: Rgba = { r: 255, g: 255, b: 255, a: 1 };
 const REMOVED_TAGS = new Set([
   "script",
   "style",
   "head",
   "title",
+  "desc",
   "template",
+  "datalist",
   "meta",
   "link",
+]);
+const FORM_CONTROLS = new Set(["button", "select", "textarea", "option"]);
+const TABLE_PARTS = new Set(["td", "th", "tr", "tbody", "thead", "tfoot"]);
+const INLINE_TAGS = new Set([
+  "span",
+  "a",
+  "b",
+  "i",
+  "u",
+  "em",
+  "strong",
+  "font",
+  "small",
+  "big",
+  "code",
+  "s",
+  "label",
+  "abbr",
+  "cite",
+  "mark",
+  "sub",
+  "sup",
+  "q",
+]);
+const BOX_DISPLAYS = new Set([
+  "block",
+  "inline-block",
+  "flex",
+  "inline-flex",
+  "grid",
+  "inline-grid",
+  "flow-root",
+  "list-item",
 ]);
 const RELEVANT_PROPERTIES = new Set([
   "display",
@@ -67,11 +122,23 @@ const RELEVANT_PROPERTIES = new Set([
   "top",
   "bottom",
   "inset",
+  "inset-inline",
+  "inset-inline-start",
+  "inset-inline-end",
+  "inset-block",
+  "inset-block-start",
+  "inset-block-end",
   "margin",
   "margin-left",
   "margin-top",
+  "margin-inline",
+  "margin-inline-start",
+  "margin-block",
+  "margin-block-start",
   "text-indent",
   "transform",
+  "translate",
+  "scale",
   "clip",
   "clip-path",
   "height",
@@ -88,6 +155,50 @@ const RELEVANT_PROPERTIES = new Set([
   "background",
   "background-color",
   "background-image",
+]);
+const STYLESHEET_HIDING_PROPERTIES = new Set([
+  "display",
+  "visibility",
+  "opacity",
+]);
+const OFFSET_PROPERTIES = [
+  "text-indent",
+  "margin-left",
+  "margin-top",
+  "margin-inline-start",
+  "margin-block-start",
+];
+const POSITIONED_OFFSET_PROPERTIES = [
+  "left",
+  "right",
+  "top",
+  "bottom",
+  "inset-inline-start",
+  "inset-inline-end",
+  "inset-block-start",
+  "inset-block-end",
+];
+const OFFSET_SHORTHANDS = ["margin", "margin-inline", "margin-block"];
+const POSITIONED_OFFSET_SHORTHANDS = ["inset", "inset-inline", "inset-block"];
+const LENGTH_PROPERTIES = new Set([
+  "height",
+  "width",
+  "max-height",
+  "max-width",
+  "min-height",
+  "min-width",
+  "left",
+  "right",
+  "top",
+  "bottom",
+  "margin-left",
+  "margin-top",
+  "text-indent",
+]);
+const COLOR_PROPERTIES = new Set([
+  "color",
+  "background-color",
+  "-webkit-text-fill-color",
 ]);
 const DISPLAY_VALUES = new Set([
   "none",
@@ -111,7 +222,9 @@ const DISPLAY_VALUES = new Set([
   "list-item",
   "contents",
   "flow-root",
+  "flow",
   "run-in",
+  "ruby",
   "inherit",
   "initial",
   "unset",
@@ -150,9 +263,17 @@ const BACKGROUND_KEYWORDS = new Set([
   "content-box",
   "text",
 ]);
+const ABSOLUTE_FONT_SIZES =
+  /^(?:xx-small|x-small|small|medium|large|x-large|xx-large|xxx-large|initial|unset)$/;
+const ATTRIBUTE_SELECTOR =
+  /\[\s*([\w-]+)\s*(?:=\s*(?:"([^"]*)"|'([^']*)'|([^\]\s]*)))?\s*\]/g;
 const SIMPLE_COMPOUND = /^(\*|[a-z][a-z0-9-]*)?((?:[.#][\w-]+)*)$/i;
 const IGNORED_PSEUDO = /:(?:hover|active|focus|visited|link|target)|::/i;
 const AFFECTS_COLOR = /(?:^|[\s;{])(?:background|color)[\w-]*\s*:/i;
+const AFFECTS_HIDING = /(?:^|[\s;{])(?:display|visibility|opacity)\s*:/i;
+const FUNCTION_VALUE = /\b(?:calc|var|min|max|clamp|env)\(/;
+const LENGTH_VALUE =
+  /^(?:-?\d*\.?\d+(?:[a-z%]+)?|auto|none|inherit|initial|unset|revert|normal|fit-content|max-content|min-content)$/;
 
 /** The html without what a reader never sees, and the text that was taken out. */
 export function removeHiddenHtml(html: string): {
@@ -163,16 +284,17 @@ export function removeHiddenHtml(html: string): {
   const sheet = collectStyleSheet($);
 
   const removals: AnyNode[] = [];
-  const stack: Array<{ node: AnyNode; paint: Paint }> = [];
-  pushChildren(stack, $.root().get(0), {
-    color: null,
-    background: null,
-    tinyText: false,
-    invisible: false,
-  });
+  const unwraps: ElementNode[] = [];
+  const stack: StackItem[] = [];
+  pushChildren(
+    stack,
+    $.root().get(0),
+    { color: null, background: null, tinyText: false, invisible: false },
+    0,
+  );
 
   while (stack.length > 0) {
-    const { node, paint } = stack.pop()!;
+    const { node, paint, depth } = stack.pop()!;
 
     if (node.type === "comment") {
       removals.push(node);
@@ -185,7 +307,7 @@ export function removeHiddenHtml(html: string): {
         node.data.trim() &&
         (paint.tinyText ||
           paint.invisible ||
-          isSameAsBackground(paint, sheet.knowsEveryRule))
+          isSameAsBackground(paint, sheet.knowsEveryRule()))
       ) {
         removals.push(node);
       }
@@ -194,15 +316,19 @@ export function removeHiddenHtml(html: string): {
 
     if (!isElement(node)) continue;
 
-    if (REMOVED_TAGS.has(node.name) || "hidden" in node.attribs) {
+    if (
+      REMOVED_TAGS.has(node.name) ||
+      "hidden" in node.attribs ||
+      (node.name === "dialog" && !("open" in node.attribs))
+    ) {
       removals.push(node);
       continue;
     }
 
     const declarations = sheet.declarationsFor(node);
     if (
-      isHiddenByDeclarations(declarations) ||
-      isHiddenImage(node) ||
+      isHiddenByDeclarations(node, declarations) ||
+      isHiddenImage(node, declarations) ||
       (node.name === "input" && node.attribs.type === "hidden")
     ) {
       removals.push(node);
@@ -212,32 +338,41 @@ export function removeHiddenHtml(html: string): {
     const childPaint = changesPaint(node, declarations, paint)
       ? paintFor(node, declarations, paint)
       : paint;
-    if (
-      (childPaint.tinyText || childPaint.invisible) &&
-      (node.name === "img" || node.name === "a")
-    ) {
-      removals.push(node);
-      continue;
+    if (childPaint.invisible) {
+      if (node.name === "img") {
+        removals.push(node);
+        continue;
+      }
+      if (node.name === "a") Reflect.deleteProperty(node.attribs, "href");
     }
-    pushChildren(stack, node, childPaint);
+
+    // Markup nested far deeper than any page is flattened so that every later
+    // step can walk it.
+    const tooDeep = depth >= MAX_NESTING;
+    if (tooDeep) unwraps.push(node);
+    pushChildren(stack, node, childPaint, tooDeep ? depth : depth + 1);
   }
 
   const hiddenText = collectHiddenText(removals);
   detach(removals);
+  for (let index = unwraps.length - 1; index >= 0; index--) {
+    unwrap(unwraps[index]);
+  }
 
   return { html: $.root().html() ?? "", hiddenText };
 }
 
 function pushChildren(
-  stack: Array<{ node: AnyNode; paint: Paint }>,
+  stack: StackItem[],
   parent: AnyNode | undefined,
   paint: Paint,
+  depth: number,
 ) {
   if (!parent || !("children" in parent)) return;
   const children = parent.children as AnyNode[];
   // Reversed, so nodes are visited in document order.
   for (let index = children.length - 1; index >= 0; index--) {
-    stack.push({ node: children[index], paint });
+    stack.push({ node: children[index], paint, depth });
   }
 }
 
@@ -252,52 +387,47 @@ function collectHiddenText(removals: AnyNode[]) {
     if (node.type === "comment") continue;
     if (isElement(node) && REMOVED_TAGS.has(node.name)) continue;
     const text = textOf(node).replace(/\s+/g, " ").trim();
-    if (text) pieces.push(text.slice(0, MAX_HIDDEN_PIECE_LENGTH));
+    if (text.length >= MIN_HIDDEN_PIECE_LENGTH) {
+      pieces.push(text.slice(0, MAX_HIDDEN_PIECE_LENGTH));
+    }
   }
   return pieces;
 }
 
-function findStyleElements(root: AnyNode | undefined) {
-  const found: ElementNode[] = [];
-  const stack: AnyNode[] = root ? [root] : [];
-  while (stack.length > 0) {
-    const node = stack.pop()!;
-    if (isElement(node) && node.name === "style") found.push(node);
-    else if ("children" in node) {
-      const children = node.children as AnyNode[];
-      for (let index = children.length - 1; index >= 0; index--) {
-        stack.push(children[index]);
-      }
-    }
-  }
-  return found;
-}
-
-function collectClassesAndIds(root: AnyNode | undefined) {
+function scanDocument(root: AnyNode | undefined) {
+  const styles: ElementNode[] = [];
   const classes = new Set<string>();
   const ids = new Set<string>();
+  const tags = new Set<string>();
   const stack: AnyNode[] = root ? [root] : [];
+
   while (stack.length > 0) {
     const node = stack.pop()!;
     if (isElement(node)) {
+      tags.add(node.name);
+      if (node.name === "style") styles.push(node);
       if (node.attribs.id) ids.add(node.attribs.id);
       if (node.attribs.class) {
         for (const name of node.attribs.class.split(/\s+/)) classes.add(name);
       }
     }
     if ("children" in node) {
-      for (const child of node.children as AnyNode[]) stack.push(child);
+      const children = node.children as AnyNode[];
+      for (let index = children.length - 1; index >= 0; index--) {
+        stack.push(children[index]);
+      }
     }
   }
-  return { classes, ids };
+  return { styles, classes, ids, tags };
 }
 
 function canApply(
   selector: Selector,
-  present: { classes: Set<string>; ids: Set<string> },
+  present: { classes: Set<string>; ids: Set<string>; tags: Set<string> },
 ) {
   return selector.compounds.every(
     (compound) =>
+      (compound.tag === "*" || present.tags.has(compound.tag)) &&
       compound.classes.every((name) => present.classes.has(name)) &&
       (!compound.id || present.ids.has(compound.id)),
   );
@@ -334,50 +464,76 @@ function detach(removals: AnyNode[]) {
   }
 
   for (const [parent, removed] of byParent) {
-    const kept = parent.children.filter((child) => !removed.has(child));
-    parent.children = kept;
-    kept.forEach((child, index) => {
-      const linked = child as unknown as Linked;
-      linked.prev = kept[index - 1] ?? null;
-      linked.next = kept[index + 1] ?? null;
-    });
+    relink(
+      parent,
+      parent.children.filter((child) => !removed.has(child)),
+    );
   }
 }
 
-function collectStyleSheet($: CheerioAPI) {
-  const parsedRules: ParsedRule[] = [];
-  let knowsEveryRule = true;
+function unwrap(node: ElementNode) {
+  const parent = node.parent as unknown as ParentNode | null;
+  if (!parent) return;
+  const index = parent.children.indexOf(node);
+  if (index === -1) return;
+  const children = node.children as AnyNode[];
+  for (const child of children) {
+    (child as unknown as { parent: unknown }).parent = parent;
+  }
+  relink(parent, [
+    ...parent.children.slice(0, index),
+    ...children,
+    ...parent.children.slice(index + 1),
+  ]);
+}
 
-  for (const element of findStyleElements($.root().get(0))) {
+function relink(parent: ParentNode, children: AnyNode[]) {
+  parent.children = children;
+  children.forEach((child, index) => {
+    const linked = child as unknown as Linked;
+    linked.prev = children[index - 1] ?? null;
+    linked.next = children[index + 1] ?? null;
+  });
+}
+
+function collectStyleSheet($: CheerioAPI) {
+  const document = scanDocument($.root().get(0));
+  const parsedRules: ParsedRule[] = [];
+  let colorUncertain = false;
+  let hidingUncertain = false;
+
+  for (const element of document.styles) {
     const applies = appliesToScreen(element.attribs.media?.toLowerCase());
     if (applies === "never") continue;
     const css = textOf(element, MAX_STYLE_LENGTH);
     if (applies === "maybe") {
-      if (AFFECTS_COLOR.test(css)) knowsEveryRule = false;
+      colorUncertain ||= AFFECTS_COLOR.test(css);
+      hidingUncertain ||= AFFECTS_HIDING.test(css);
       continue;
     }
     const parsed = parseStyleRules(css, 0);
-    parsedRules.push(...parsed.rules);
-    if (parsed.uncertain) knowsEveryRule = false;
+    for (const rule of parsed.rules) parsedRules.push(rule);
+    colorUncertain ||= parsed.colorUncertain;
+    hidingUncertain ||= parsed.hidingUncertain;
   }
 
   const byKey = new Map<string, StyleRule[]>();
-  const present =
-    parsedRules.length > 0 ? collectClassesAndIds($.root().get(0)) : null;
   let order = 0;
   for (const parsed of parsedRules) {
     if (order >= MAX_STYLE_RULES) {
-      knowsEveryRule = false;
+      colorUncertain = true;
+      hidingUncertain = true;
       break;
     }
     if (IGNORED_PSEUDO.test(parsed.selector)) continue;
     const selector = parseSelector(parsed.selector);
     if (!selector) {
-      if (hasPaintProperty(parsed.declarations)) knowsEveryRule = false;
+      if (hasPaintProperty(parsed.declarations)) colorUncertain = true;
+      if (hasHidingProperty(parsed.declarations)) hidingUncertain = true;
       continue;
     }
-    // A rule that names a class or id the email never uses cannot apply.
-    if (present && !canApply(selector, present)) continue;
+    // A rule that names a class, id or tag the email never uses cannot apply.
+    if (!canApply(selector, document)) continue;
     const rule: StyleRule = {
       declarations: parsed.declarations,
       important: parsed.important,
@@ -396,11 +552,27 @@ function collectStyleSheet($: CheerioAPI) {
     else byKey.set(key, [rule]);
   }
 
+  const inlineStyles = new Map<string, ParsedDeclarations>();
+  let comparisons = 0;
+
+  function inlineDeclarations(style: string | undefined) {
+    if (!style) return null;
+    const cached = inlineStyles.get(style);
+    if (cached) return cached;
+    const parsed = parseDeclarations(style.slice(0, MAX_INLINE_STYLE_LENGTH));
+    inlineStyles.set(style, parsed);
+    return parsed;
+  }
+
   function declarationsFor(element: ElementNode): Declarations {
+    const inline = inlineDeclarations(element.attribs.style);
     const matching: StyleRule[] = [];
-    if (byKey.size > 0) {
+    if (byKey.size > 0 && comparisons <= MAX_RULE_COMPARISONS) {
       const consider = (key: string) => {
-        for (const rule of byKey.get(key) ?? []) {
+        const bucket = byKey.get(key);
+        if (!bucket) return;
+        comparisons += bucket.length;
+        for (const rule of bucket) {
           if (matchesSelector(element, rule.selector)) matching.push(rule);
         }
       };
@@ -416,7 +588,7 @@ function collectStyleSheet($: CheerioAPI) {
         (a, b) => a.specificity - b.specificity || a.order - b.order,
       );
     }
-    if (matching.length === 0 && !element.attribs.style) return NO_DECLARATIONS;
+    if (matching.length === 0) return inline?.declarations ?? NO_DECLARATIONS;
 
     const result: Declarations = new Map();
     const important = new Set<string>();
@@ -429,44 +601,59 @@ function collectStyleSheet($: CheerioAPI) {
 
     for (const rule of matching) {
       for (const [property, value] of rule.declarations) {
+        if (hidingUncertain && STYLESHEET_HIDING_PROPERTIES.has(property)) {
+          continue;
+        }
         apply(property, value, rule.important.has(property));
       }
     }
-    const inline = parseDeclarations(element.attribs.style);
-    for (const [property, value] of inline.declarations) {
-      apply(property, value, inline.important.has(property));
+    if (inline) {
+      for (const [property, value] of inline.declarations) {
+        apply(property, value, inline.important.has(property));
+      }
     }
     return result;
   }
 
-  return { declarationsFor, knowsEveryRule };
+  return {
+    declarationsFor,
+    knowsEveryRule: () =>
+      !colorUncertain && comparisons <= MAX_RULE_COMPARISONS,
+  };
 }
 
 function appliesToScreen(media: string | undefined) {
-  const query = media?.trim();
-  if (!query) return "always";
-  if (/^(?:only\s+)?(?:screen|all)$/.test(query)) return "always";
-  if (/^(?:only\s+)?(?:print|speech)$/.test(query)) return "never";
+  const parts = (media ?? "")
+    .split(",")
+    .map((part) => part.trim())
+    .filter(Boolean);
+  if (parts.length === 0) return "always";
+  if (parts.some((part) => /^(?:only\s+)?(?:screen|all)$/.test(part)))
+    return "always";
+  if (parts.every((part) => /^(?:only\s+)?(?:print|speech)$/.test(part)))
+    return "never";
   return "maybe";
 }
 
-function parseStyleRules(
-  css: string,
-  depth: number,
-): { rules: ParsedRule[]; uncertain: boolean } {
+function parseStyleRules(css: string, depth: number): ParsedStyleRules {
   const text = css.replace(/\/\*[\s\S]*?\*\//g, "").replace(/<!--|-->/g, " ");
   const rules: ParsedRule[] = [];
-  let uncertain = false;
+  let colorUncertain = false;
+  let hidingUncertain = false;
   let position = 0;
 
   while (position < text.length) {
+    if (rules.length >= MAX_STYLE_RULES * 2) {
+      colorUncertain = true;
+      hidingUncertain = true;
+      break;
+    }
     const open = text.indexOf("{", position);
     if (open === -1) break;
     const prelude = text.slice(position, open);
-    const statementEnd = prelude.lastIndexOf(";");
-    const selectorText = (
-      statementEnd === -1 ? prelude : prelude.slice(statementEnd + 1)
-    ).trim();
+    const selectorText = prelude
+      .slice(Math.max(prelude.lastIndexOf(";"), prelude.lastIndexOf("}")) + 1)
+      .trim();
 
     if (selectorText.startsWith("@")) {
       const end = skipBlock(text, open);
@@ -479,19 +666,22 @@ function parseStyleRules(
         const applies = appliesToScreen(query);
         if (applies === "never") continue;
         if (applies === "maybe") {
-          if (AFFECTS_COLOR.test(inner)) uncertain = true;
+          colorUncertain ||= AFFECTS_COLOR.test(inner);
+          hidingUncertain ||= AFFECTS_HIDING.test(inner);
           continue;
         }
       } else if (name !== "supports" && name !== "layer") {
         continue;
       }
       if (depth >= MAX_AT_RULE_DEPTH) {
-        uncertain = true;
+        colorUncertain = true;
+        hidingUncertain = true;
         continue;
       }
       const nested = parseStyleRules(inner, depth + 1);
-      rules.push(...nested.rules);
-      uncertain = uncertain || nested.uncertain;
+      for (const rule of nested.rules) rules.push(rule);
+      colorUncertain ||= nested.colorUncertain;
+      hidingUncertain ||= nested.hidingUncertain;
       continue;
     }
 
@@ -501,7 +691,7 @@ function parseStyleRules(
     position = end + 1;
     if (body.declarations.size === 0) continue;
 
-    for (const selector of selectorText.split(",")) {
+    for (const selector of new Set(selectorText.split(","))) {
       const trimmed = selector.trim();
       if (!trimmed) continue;
       rules.push({
@@ -512,7 +702,7 @@ function parseStyleRules(
     }
   }
 
-  return { rules, uncertain };
+  return { rules, colorUncertain, hidingUncertain };
 }
 
 function skipBlock(text: string, open: number) {
@@ -527,24 +717,27 @@ function skipBlock(text: string, open: number) {
   return text.length;
 }
 
-function parseDeclarations(style: string | undefined, onlyRelevant = false) {
+function parseDeclarations(
+  style: string,
+  onlyRelevant = false,
+): ParsedDeclarations {
   const declarations: Declarations = new Map();
   const important = new Set<string>();
-  if (!style) return { declarations, important };
 
   for (const declaration of style.replace(/\/\*[\s\S]*?\*\//g, "").split(";")) {
     const separator = declaration.indexOf(":");
     if (separator === -1) continue;
     const property = declaration.slice(0, separator).trim().toLowerCase();
     if (onlyRelevant && !RELEVANT_PROPERTIES.has(property)) continue;
-    let value = declaration
-      .slice(separator + 1)
-      .trim()
-      .toLowerCase();
-    if (!value) continue;
-    const isImportant = /!\s*important\s*$/.test(value);
-    if (isImportant) value = value.replace(/\s*!\s*important\s*$/, "");
-    if (!isValidValue(property, value)) continue;
+    let value = unescapeCss(declaration.slice(separator + 1).trim());
+    if (!value || value.length > MAX_VALUE_LENGTH) continue;
+    value = value.toLowerCase();
+
+    const bang = value.lastIndexOf("!");
+    const isImportant =
+      bang !== -1 && /^!\s*important$/.test(value.slice(bang).trim());
+    if (isImportant) value = value.slice(0, bang).trim();
+    if (!value || !isValidValue(property, value)) continue;
     if (important.has(property) && !isImportant) continue;
     declarations.delete(property);
     declarations.set(property, value);
@@ -554,17 +747,56 @@ function parseDeclarations(style: string | undefined, onlyRelevant = false) {
   return { declarations, important };
 }
 
+function unescapeCss(value: string) {
+  if (!value.includes("\\")) return value;
+  return value.replace(
+    /\\([0-9a-f]{1,6})\s?|\\(.)/gi,
+    (_match, hex: string | undefined, character: string | undefined) => {
+      if (character) return character;
+      const code = Number.parseInt(hex ?? "", 16);
+      return code > 0 && code <= 0x10_ff_ff ? String.fromCodePoint(code) : "";
+    },
+  );
+}
+
 // A browser ignores a declaration with a value it does not know and keeps the
 // one before it.
 function isValidValue(property: string, value: string) {
-  if (property === "display") return DISPLAY_VALUES.has(value.split(/\s+/)[0]);
+  if (FUNCTION_VALUE.test(value)) return true;
+  if (property === "display") {
+    const words = value.split(/\s+/);
+    return words.length <= 2 && words.every((word) => DISPLAY_VALUES.has(word));
+  }
   if (property === "visibility") return VISIBILITY_VALUES.has(value);
+  if (property === "opacity") {
+    return /^(?:\d*\.?\d+%?|inherit|initial|unset|revert)$/.test(value);
+  }
+  if (property === "font-size") {
+    return (
+      LENGTH_VALUE.test(value) ||
+      ABSOLUTE_FONT_SIZES.test(value) ||
+      /^(?:smaller|larger)$/.test(value)
+    );
+  }
+  if (COLOR_PROPERTIES.has(property)) {
+    return (
+      parseColor(value) !== null ||
+      /^(?:inherit|initial|unset|revert|currentcolor|[a-z-]+\()/.test(value)
+    );
+  }
+  if (LENGTH_PROPERTIES.has(property)) return LENGTH_VALUE.test(value);
   return true;
 }
 
 function hasPaintProperty(declarations: Declarations) {
   return [...declarations.keys()].some(
     (property) => property.startsWith("background") || property === "color",
+  );
+}
+
+function hasHidingProperty(declarations: Declarations) {
+  return [...declarations.keys()].some((property) =>
+    STYLESHEET_HIDING_PROPERTIES.has(property),
   );
 }
 
@@ -592,7 +824,9 @@ function parseSelector(text: string): Selector | null {
 
   if (compounds.length === 0 || pending) return null;
   dropImpliedTableBody(compounds, combinators);
-  return { compounds, combinators };
+  return compounds.length > MAX_SELECTOR_PARTS
+    ? null
+    : { compounds, combinators };
 }
 
 // Markup without a tbody still has one in a browser, so a plain tbody in a
@@ -602,16 +836,23 @@ function dropImpliedTableBody(
   combinators: Array<" " | ">">,
 ) {
   for (let index = compounds.length - 2; index > 0; index--) {
-    const { tag, classes, id } = compounds[index];
-    if (tag !== "tbody" || classes.length > 0 || id) continue;
+    const { tag, classes, id, attributes } = compounds[index];
+    if (tag !== "tbody" || classes.length > 0 || id || attributes.length > 0) {
+      continue;
+    }
     compounds.splice(index, 1);
     combinators.splice(index, 1);
   }
 }
 
 function parseCompound(token: string): Compound | null {
-  const match = SIMPLE_COMPOUND.exec(token);
-  if (!match || !token) return null;
+  if (!token) return null;
+  const attributes = [...token.matchAll(ATTRIBUTE_SELECTOR)].map((match) => ({
+    name: match[1].toLowerCase(),
+    value: match[2] ?? match[3] ?? match[4],
+  }));
+  const match = SIMPLE_COMPOUND.exec(token.replace(ATTRIBUTE_SELECTOR, ""));
+  if (!match) return null;
   const rest = match[2] ?? "";
   const ids = [...rest.matchAll(/#([\w-]+)/g)].map((part) => part[1]);
   if (ids.length > 1) return null;
@@ -619,12 +860,19 @@ function parseCompound(token: string): Compound | null {
     tag: (match[1] ?? "*").toLowerCase(),
     classes: [...rest.matchAll(/\.([\w-]+)/g)].map((part) => part[1]),
     id: ids[0],
+    attributes,
   };
 }
 
 function matchesCompound(element: ElementNode, compound: Compound) {
   if (compound.tag !== "*" && compound.tag !== element.name) return false;
   if (compound.id && element.attribs.id !== compound.id) return false;
+  for (const { name, value } of compound.attributes) {
+    const actual = element.attribs[name];
+    if (actual === undefined) return false;
+    if (value !== undefined && actual.toLowerCase() !== value.toLowerCase())
+      return false;
+  }
   if (compound.classes.length === 0) return true;
   const present = new Set(element.attribs.class?.split(/\s+/));
   return compound.classes.every((className) => present.has(className));
@@ -633,22 +881,28 @@ function matchesCompound(element: ElementNode, compound: Compound) {
 function matchesSelector(element: ElementNode, selector: Selector) {
   const last = selector.compounds.length - 1;
   if (!matchesCompound(element, selector.compounds[last])) return false;
-  return last === 0 || matchesAncestors(element, selector, last - 1);
+  return (
+    last === 0 ||
+    matchesAncestors(element, selector, last - 1, { steps: MAX_MATCH_STEPS })
+  );
 }
 
+// The step budget stops nested markup from making a long selector explode.
 function matchesAncestors(
   element: ElementNode,
   selector: Selector,
   index: number,
+  budget: { steps: number },
 ): boolean {
   const compound = selector.compounds[index];
   const direct = selector.combinators[index] === ">";
   let ancestor = element.parent as AnyNode | null;
 
   while (ancestor && isElement(ancestor)) {
+    if (--budget.steps < 0) return false;
     if (
       matchesCompound(ancestor, compound) &&
-      (index === 0 || matchesAncestors(ancestor, selector, index - 1))
+      (index === 0 || matchesAncestors(ancestor, selector, index - 1, budget))
     ) {
       return true;
     }
@@ -665,7 +919,10 @@ function specificityOf(selector: string) {
   return ids * 10_000 + classes * 100 + tags;
 }
 
-function isHiddenByDeclarations(declarations: Declarations) {
+function isHiddenByDeclarations(
+  element: ElementNode,
+  declarations: Declarations,
+) {
   if (declarations.size === 0) return false;
 
   if (firstToken(declarations.get("display")) === "none") return true;
@@ -674,7 +931,7 @@ function isHiddenByDeclarations(declarations: Declarations) {
   return (
     isFarOffScreen(declarations) ||
     isClippedAway(declarations) ||
-    isCollapsedBox(declarations)
+    isCollapsedBox(element, declarations)
   );
 }
 
@@ -683,101 +940,155 @@ function firstToken(value: string | undefined) {
 }
 
 function splitValues(value: string | undefined) {
-  return value?.match(/[^\s(]+\([^)]*\)|\S+/g) ?? [];
+  if (!value) return [];
+  const parts: string[] = [];
+  let depth = 0;
+  let start = -1;
+  for (let index = 0; index < value.length; index++) {
+    const character = value[index];
+    if (character === "(") depth++;
+    else if (character === ")" && depth > 0) depth--;
+    const isSpace =
+      character === " " ||
+      character === "\t" ||
+      character === "\n" ||
+      character === "\r" ||
+      character === "\f";
+    if (isSpace && depth === 0) {
+      if (start !== -1) {
+        parts.push(value.slice(start, index));
+        start = -1;
+      }
+    } else if (start === -1) {
+      start = index;
+    }
+  }
+  if (start !== -1) parts.push(value.slice(start));
+  return parts;
 }
 
+function singleCalcTerm(value: string) {
+  const calc = /^calc\(\s*([^()]*?)\s*\)$/.exec(value);
+  return calc ? calc[1] : value;
+}
+
+const PIXELS_PER_UNIT: Record<string, number> = {
+  px: 1,
+  pt: 4 / 3,
+  pc: 16,
+  em: 16,
+  rem: 16,
+  ex: 8,
+  ch: 8,
+  in: 96,
+  cm: 96 / 2.54,
+  mm: 96 / 25.4,
+  q: 96 / 101.6,
+  vw: 10,
+  vh: 10,
+  vmin: 10,
+  vmax: 10,
+};
+
 function toPixels(value: string | undefined): number | null {
-  let text = value?.trim() ?? "";
-  const calc = /^calc\(\s*([^()]*?)\s*\)$/.exec(text);
-  if (calc) text = calc[1];
-  const match = /^(-?\d*\.?\d+)(px|pt|em|rem|vw|vh|vmin|vmax)?$/.exec(text);
+  const text = singleCalcTerm(value?.trim() ?? "");
+  const match = /^(-?\d*\.?\d+)([a-z]+)?$/.exec(text);
   if (!match) return null;
   const amount = Number.parseFloat(match[1]);
-  switch (match[2]) {
-    case "em":
-    case "rem":
-      return amount * 16;
-    case "pt":
-      return amount * (4 / 3);
-    case "vw":
-    case "vh":
-    case "vmin":
-    case "vmax":
-      return amount * 10;
-    default:
-      return amount;
-  }
+  if (!match[2]) return amount === 0 ? 0 : null;
+  const factor = PIXELS_PER_UNIT[match[2]];
+  return factor === undefined ? null : amount * factor;
+}
+
+function toPercent(value: string | undefined): number | null {
+  const match = /^(-?\d*\.?\d+)%$/.exec(singleCalcTerm(value?.trim() ?? ""));
+  return match ? Number.parseFloat(match[1]) : null;
+}
+
+function isZeroSize(value: string | undefined) {
+  const token = firstToken(value);
+  return toPixels(token) === 0 || toPercent(token) === 0;
 }
 
 // null: the size follows the parent's, so nothing changes.
 function isTinyFontSize(value: string): boolean | null {
-  const token = firstToken(value);
-  const match = /^(-?\d*\.?\d+)(px|pt|em|rem|%)?$/.exec(token);
-  if (!match) {
-    return /^(?:inherit|smaller|larger|initial|unset)$/.test(token)
-      ? null
-      : false;
-  }
+  const token = singleCalcTerm(firstToken(value));
+  if (ABSOLUTE_FONT_SIZES.test(token)) return false;
+  const match = /^(-?\d*\.?\d+)(px|pt|em|rem|%|vw|vh|vmin|vmax|[a-z]+)?$/.exec(
+    token,
+  );
+  if (!match) return null;
   const amount = Number.parseFloat(match[1]);
   const unit = match[2];
   if (amount <= 0) return true;
-  if (unit === "px" || unit === "pt") return amount <= 1;
-  if (unit === "rem") return amount <= 0.1;
-  if (unit === "em" || unit === "%") return null;
-  return false;
+  if (unit === "%") return amount <= 5 ? true : null;
+  if (unit === "em") return amount <= 0.1 ? true : null;
+  const pixels = toPixels(token);
+  return pixels === null ? false : pixels <= 1;
 }
 
 function fontShorthandIsTiny(value: string): boolean | null {
   for (const token of splitValues(value)) {
-    const size = /^(-?\d*\.?\d+(?:px|pt|em|rem|%))(?:\/.*)?$/.exec(token);
+    const size = /^(-?\d*\.?\d+(?:[a-z]+|%))(?:\/.*)?$/.exec(token);
     if (size) return isTinyFontSize(size[1]);
   }
   return /^0(?:\/|\s|$)/.test(value) ? true : null;
 }
 
-function isOffScreen(pixels: number | null) {
-  return pixels !== null && (pixels <= -1000 || pixels >= 5000);
+function isOffScreenToken(token: string) {
+  const pixels = toPixels(token);
+  if (pixels !== null) return pixels <= -1000 || pixels >= 5000;
+  const percent = toPercent(token);
+  return percent !== null && Math.abs(percent) >= 500;
 }
 
 function isFarOffScreen(declarations: Declarations) {
   const positioned = ["absolute", "fixed", "relative", "sticky"].includes(
     firstToken(declarations.get("position")),
   );
-  const single = ["text-indent", "margin-left", "margin-top"];
-  if (positioned) single.push("left", "right", "top", "bottom");
+  const single = positioned
+    ? [...OFFSET_PROPERTIES, ...POSITIONED_OFFSET_PROPERTIES]
+    : OFFSET_PROPERTIES;
   for (const property of single) {
-    if (isOffScreen(toPixels(firstToken(declarations.get(property)))))
+    if (isOffScreenToken(firstToken(declarations.get(property)))) return true;
+  }
+
+  const shorthands = positioned
+    ? [...OFFSET_SHORTHANDS, ...POSITIONED_OFFSET_SHORTHANDS]
+    : OFFSET_SHORTHANDS;
+  for (const property of shorthands) {
+    if (splitValues(declarations.get(property)).some(isOffScreenToken))
       return true;
   }
 
-  const shorthands = positioned ? ["margin", "inset"] : ["margin"];
-  for (const property of shorthands) {
-    if (
-      splitValues(declarations.get(property)).some((part) =>
-        isOffScreen(toPixels(part)),
-      )
-    )
-      return true;
-  }
+  const translate = splitValues(declarations.get("translate"));
+  if (translate.some(isOffScreenToken)) return true;
+  const scale = splitValues(declarations.get("scale"));
+  if (scale.length > 0 && scale.every(isNearZeroNumber)) return true;
 
   const transform = declarations.get("transform");
   if (!transform) return false;
   for (const match of transform.matchAll(/(\w+)\(([^)]*)\)/g)) {
+    const name = match[1];
     const args = match[2].split(",").map((part) => part.trim());
-    if (match[1].startsWith("translate")) {
-      for (const arg of args) {
-        if (arg.endsWith("%")) {
-          if (Math.abs(Number.parseFloat(arg)) >= 500) return true;
-        } else if (isOffScreen(toPixels(arg))) return true;
-      }
-    }
+    if (name.startsWith("translate") && args.some(isOffScreenToken))
+      return true;
+    if (name.startsWith("scale") && args.every(isNearZeroNumber)) return true;
     if (
-      match[1].startsWith("scale") &&
-      args.every((arg) => Number.parseFloat(arg) === 0)
+      name === "matrix" &&
+      args.length === 6 &&
+      ((isNearZeroNumber(args[0]) && isNearZeroNumber(args[3])) ||
+        isOffScreenToken(args[4]) ||
+        isOffScreenToken(args[5]))
     )
       return true;
   }
   return false;
+}
+
+function isNearZeroNumber(value: string) {
+  const amount = Number.parseFloat(value);
+  return Number.isFinite(amount) && Math.abs(amount) <= 0.01;
 }
 
 function isClippedAway(declarations: Declarations) {
@@ -804,9 +1115,7 @@ function isClippedAway(declarations: Declarations) {
       .split(/\s+/)
       .filter(Boolean);
     if (sides.some((side) => (toPixels(side) ?? 0) >= 1000)) return true;
-    const [top, right = top, bottom = top, left = right] = sides.map((side) =>
-      side.endsWith("%") ? Number.parseFloat(side) : null,
-    );
+    const [top, right = top, bottom = top, left = right] = sides.map(toPercent);
     if (top !== null && bottom !== null && top + bottom >= 100) return true;
     if (left !== null && right !== null && left + right >= 100) return true;
   }
@@ -824,39 +1133,54 @@ function isClippedAway(declarations: Declarations) {
   );
 }
 
-function isCollapsedBox(declarations: Declarations) {
+function isCollapsedBox(element: ElementNode, declarations: Declarations) {
   const clipsOverflow = ["overflow", "overflow-x", "overflow-y"].some(
     (property) =>
       /^(?:hidden|clip)$/.test(firstToken(declarations.get(property))),
   );
-  if (!clipsOverflow) return false;
+  if (!clipsOverflow || ignoresBoxSize(element, declarations)) return false;
+
+  const declared = (property: string) =>
+    firstToken(declarations.get(property)) !== "";
+  // A minimum size of anything but zero keeps the box open.
+  const open = (property: string) =>
+    declared(property) && !isZeroSize(declarations.get(property));
+  const flat =
+    !open("min-height") &&
+    (isZeroSize(declarations.get("height")) ||
+      (isZeroSize(declarations.get("max-height")) && !declared("height")));
+  const narrow =
+    !open("min-width") &&
+    (isZeroSize(declarations.get("width")) ||
+      (isZeroSize(declarations.get("max-width")) && !declared("width")));
+  if (flat || narrow) return true;
 
   const size = (property: string) =>
     toPixels(firstToken(declarations.get(property)));
-  const height = size("height");
-  const maxHeight = size("max-height");
-  const width = size("width");
-  const maxWidth = size("max-width");
-
-  const flat =
-    (size("min-height") ?? 0) <= 0 &&
-    ((height !== null && height <= 0) ||
-      (maxHeight !== null && maxHeight <= 0));
-  const narrow =
-    (size("min-width") ?? 0) <= 0 &&
-    ((width !== null && width <= 0) || (maxWidth !== null && maxWidth <= 0));
-  if (flat || narrow) return true;
-
-  const boxHeight = height ?? maxHeight;
-  const boxWidth = width ?? maxWidth;
+  const boxHeight = size("height") ?? size("max-height");
+  const boxWidth = size("width") ?? size("max-width");
   return (
     boxHeight !== null && boxWidth !== null && boxHeight <= 1 && boxWidth <= 1
   );
 }
 
-function isHiddenImage(element: ElementNode) {
+// Table cells grow to their content and inline text has no box of its own.
+function ignoresBoxSize(element: ElementNode, declarations: Declarations) {
+  if (!TABLE_PARTS.has(element.name) && !INLINE_TAGS.has(element.name))
+    return false;
+  return !BOX_DISPLAYS.has(firstToken(declarations.get("display")));
+}
+
+function isHiddenImage(element: ElementNode, declarations: Declarations) {
   if (element.name !== "img") return false;
-  return element.attribs.width === "0" || element.attribs.height === "0";
+  const isZero = (attribute: string | undefined) =>
+    attribute !== undefined && Number.parseFloat(attribute) === 0;
+  return (
+    isZero(element.attribs.width) ||
+    isZero(element.attribs.height) ||
+    isZeroSize(declarations.get("width")) ||
+    isZeroSize(declarations.get("height"))
+  );
 }
 
 function changesPaint(
@@ -864,10 +1188,10 @@ function changesPaint(
   declarations: Declarations,
   inherited: Paint,
 ) {
-  if (declarations.size > 0) return true;
+  if (declarations.size > 0 || FORM_CONTROLS.has(element.name)) return true;
   const { attribs } = element;
   if (attribs.bgcolor || attribs.background) return true;
-  if (element.name === "font" && attribs.color) return true;
+  if (element.name === "font" && (attribs.color || attribs.size)) return true;
   if (element.name === "body" && attribs.text) return true;
   return (
     element.name === "a" && Boolean(attribs.href) && inherited.color !== null
@@ -888,12 +1212,18 @@ function paintFor(
         ? element.attribs.text
         : undefined;
   if (attributeColor) color = toPaintState(parseAttributeColor(attributeColor));
+  // The size attribute of a font element sets a size of its own.
+  if (element.name === "font" && element.attribs.size) tinyText = false;
   // Only a link with a destination takes the browser's link colour.
   if (element.name === "a" && element.attribs.href) color = null;
 
-  let layerImage = Boolean(element.attribs.background);
+  let layerImage =
+    Boolean(element.attribs.background) || FORM_CONTROLS.has(element.name);
   let layerColor: PaintState = element.attribs.bgcolor
-    ? toBackgroundState(parseAttributeColor(element.attribs.bgcolor))
+    ? toBackgroundState(
+        parseAttributeColor(element.attribs.bgcolor),
+        background,
+      )
     : null;
   const hasTextFill = declarations.has("-webkit-text-fill-color");
 
@@ -911,13 +1241,16 @@ function paintFor(
         break;
       case "background-color":
         if (value !== "inherit")
-          layerColor = toBackgroundState(parseColor(value));
+          layerColor = toBackgroundState(parseColor(value), background);
         break;
       case "background": {
         const parsed = parseBackground(value);
         layerImage = parsed.hasImage;
         if (parsed.unknown) layerColor = "unknown";
-        else layerColor = parsed.color ? toBackgroundState(parsed.color) : null;
+        else
+          layerColor = parsed.color
+            ? toBackgroundState(parsed.color, background)
+            : null;
         break;
       }
       case "font-size": {
@@ -949,35 +1282,27 @@ function toPaintState(color: Rgba | null): PaintState {
   return color ?? "unknown";
 }
 
-// A background that does not paint leaves the one behind it showing.
-function toBackgroundState(color: Rgba | null): PaintState {
+// A background that does not paint leaves the one behind it showing; a
+// see-through one is mixed with it.
+function toBackgroundState(color: Rgba | null, behind: PaintState): PaintState {
   if (!color) return "unknown";
   if (color.a <= INVISIBLE_ALPHA) return null;
-  if (color.a < 1) return "unknown";
-  return color;
+  if (color.a >= 1) return color;
+  if (behind === "unknown") return "unknown";
+  return blend(color, behind ?? WHITE);
 }
 
+// Inferring from colours only happens when every rule of the email is known:
+// a rule that is not understood may paint the background anywhere.
 function isSameAsBackground(paint: Paint, knowsEveryRule: boolean) {
   const { color, background } = paint;
   if (!color || color === "unknown" || background === "unknown") return false;
   if (color.a <= INVISIBLE_ALPHA) return true;
-  if (color.a < 1) return false;
+  if (!knowsEveryRule) return false;
 
-  if (background === null) {
-    if (!knowsEveryRule) return false;
-    return (
-      distance(color, { r: 255, g: 255, b: 255, a: 1 }) <= SAME_COLOR_TOLERANCE
-    );
-  }
-  return distance(color, background) <= SAME_COLOR_TOLERANCE;
-}
-
-function distance(a: Rgba, b: Rgba) {
-  return Math.max(
-    Math.abs(a.r - b.r),
-    Math.abs(a.g - b.g),
-    Math.abs(a.b - b.b),
-  );
+  const behind = background ?? WHITE;
+  const shown = color.a < 1 ? blend(color, behind) : color;
+  return contrastRatio(shown, behind) <= SAME_COLOR_CONTRAST;
 }
 
 function parseBackground(value: string) {

@@ -212,6 +212,37 @@ describe("connector tools hand over the text a reader sees", () => {
     expect(result.text).not.toContain(SECRET);
   });
 
+  it.each([
+    [
+      "a mime type with a charset",
+      "page.bin",
+      "text/html; charset=utf-8",
+      "utf8",
+    ],
+    ["utf-16 text", "page.html", "text/html", "utf16le"],
+  ])("a web page attachment with %s is cleaned", async (_name, filename, mimeType, encoding) => {
+    const html = `<p>Invoice</p><div hidden>${SECRET}</div>`;
+    const bytes =
+      encoding === "utf16le"
+        ? Buffer.concat([
+            Buffer.from([0xff, 0xfe]),
+            Buffer.from(html, "utf16le"),
+          ])
+        : Buffer.from(html);
+
+    const result = await readContent({
+      content: bytes,
+      filename,
+      mimeType,
+      maxChars: 1000,
+      depth: 0,
+      logger,
+    });
+
+    expect(result.text).toContain("Invoice");
+    expect(result.text).not.toContain(SECRET);
+  });
+
   it("chat messages: text, sender and conversation", async () => {
     vi.mocked(searchChatMessages).mockResolvedValue([
       {

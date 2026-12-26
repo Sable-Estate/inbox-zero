@@ -135,12 +135,15 @@ function readableHtmlFile<
   T extends { content: Buffer; filename: string; mimeType: string },
 >(input: T): T {
   const isHtml =
-    input.mimeType.toLowerCase() === "text/html" ||
-    /\.html?$/i.test(input.filename);
+    input.mimeType.toLowerCase().startsWith("text/html") ||
+    /\.x?html?$/i.test(input.filename);
   if (!isHtml) return input;
+  const { content } = input;
+  const utf16 = content[0] === 0xff && content[1] === 0xfe;
+  const text = content.toString(utf16 ? "utf16le" : "utf8");
   return {
     ...input,
-    content: Buffer.from(readableDescription(input.content.toString("utf8"))),
+    content: Buffer.from(readableDescription(text)),
     mimeType: "text/plain",
   };
 }

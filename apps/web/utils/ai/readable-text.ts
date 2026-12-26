@@ -1,5 +1,8 @@
 const ALWAYS_INVISIBLE =
   /\u034F|\u17B4|\u17B5|\u180F|[\u00AD\u115F\u1160\u180E\u200B\u202A-\u202E\u2060-\u2065\u2066-\u206F\u3164\uFEFF\uFFA0\uFFF9-\uFFFB\u{1D173}-\u{1D17A}\u{E0000}-\u{E00FF}\u{E01F0}-\u{E0FFF}]/gu;
+// Cheap test that lets plain text skip the replacements below.
+const MAY_NEED_CLEANING =
+  /[\u00AD\u061C\u115F\u1160\u200B-\u200F\u202A-\u202E\u2060-\u206F\u3164\uFEFF\uFFA0\uFFF9-\uFFFB\uD834\uDB40]|\u034F|\u17B4|\u17B5|[\u180B-\u180F]|[\uFE00-\uFE0F]/;
 const SELECTOR_OR_MARK_RUN = /[\uFE0E\uFE0F]{2,}|[\u200E\u200F\u061C]{3,}/g;
 const VARIATION_SELECTOR_RUN =
   /[\u180B-\u180D\uFE00-\uFE0D\u{E0100}-\u{E01EF}]+/gu;
@@ -17,7 +20,7 @@ const SCRIPT_USING_JOINERS =
  * joiners that emoji and scripts need stay.
  */
 export function readableText(text: string): string {
-  if (!text) return text;
+  if (!text || !MAY_NEED_CLEANING.test(text)) return text;
 
   return text
     .replace(ALWAYS_INVISIBLE, "")
