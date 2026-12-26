@@ -10,6 +10,7 @@ import {
 import {
   clearUploadLedgerEntry,
   getUploadLedgerEntry,
+  replaceUploadedWithReservation,
   reserveUploadSlot,
   saveUploadLedgerEntry,
   uploadLedgerKey,
@@ -57,6 +58,7 @@ export async function createBrowserUpload(input: CreateBrowserUploadInput) {
     contentHash,
   });
   let entry = await getUploadLedgerEntry(ledgerKey);
+  let reserved = false;
   if (entry?.status === "creating")
     throw new Error("This file is already being uploaded. Try again shortly.");
   if (entry?.status === "uploaded") {
@@ -82,11 +84,15 @@ export async function createBrowserUpload(input: CreateBrowserUploadInput) {
       (existing.parent_file_id || "root") === (input.folderId || "root")
     )
       return resultFor(randomUUID(), space.driveId, entry, input.partHashes);
+    if (!(await replaceUploadedWithReservation(ledgerKey)))
+      throw new Error(
+        "This file is already being uploaded. Try again shortly.",
+      );
+    reserved = true;
     entry = null;
-    await clearUploadLedgerEntry(ledgerKey);
   }
   if (!entry) {
-    if (!(await reserveUploadSlot(ledgerKey)))
+    if (!reserved && !(await reserveUploadSlot(ledgerKey)))
       throw new Error(
         "This file is already being uploaded. Try again shortly.",
       );

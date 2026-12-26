@@ -30,6 +30,14 @@ vi.mock("@/utils/redis", () => ({
     del: vi.fn(async (key: string) => {
       redisStore.delete(key);
     }),
+    eval: vi.fn(async (_script: string, keys: string[], args: string[]) => {
+      const current = redisStore.get(keys[0]) as
+        | { status?: string }
+        | undefined;
+      if (current?.status !== "uploaded") return 0;
+      redisStore.set(keys[0], JSON.parse(args[0]));
+      return 1;
+    }),
   },
 }));
 vi.mock("@/utils/mcp/pds", async (importOriginal) => ({
@@ -264,6 +272,47 @@ describe("browser uploads", () => {
       const ledger = redisStore.get(record.ledgerKey) as { status: string };
       ledger.status = "uploaded";
     }
+  });
+
+  it("allows only one replacement when an uploaded file is stale", async () => {
+    const small = { ...input, size: 5, partHashes: [testHashes[4]] };
+    const first = await createBrowserUpload(small);
+    await uploadBrowserPart({
+      ...small,
+      uploadId: first.uploadId,
+      partNumber: 1,
+      content: testParts[4],
+      partHash: testHashes[4],
+    });
+    await completeBrowserUpload({ ...small, uploadId: first.uploadId });
+    let creates = 0;
+    pdsCall.mockImplementation(async (_config, path) => {
+      if (path === "/v2/file/get")
+        return {
+          file_id: "file-one",
+          size: 5,
+          parent_file_id: "other",
+        };
+      if (path === "/v2/drive/get")
+        return { used_size: 0, total_size: 100 * 1024 * 1024 };
+      if (path === "/v2/file/create") {
+        creates++;
+        return { file_id: "file-new", upload_id: "provider-upload-new" };
+      }
+      return {};
+    });
+
+    const attempts = await Promise.allSettled([
+      createBrowserUpload(small),
+      createBrowserUpload(small),
+    ]);
+    expect(
+      attempts.filter(({ status }) => status === "fulfilled"),
+    ).toHaveLength(1);
+    expect(attempts.filter(({ status }) => status === "rejected")).toHaveLength(
+      1,
+    );
+    expect(creates).toBe(1);
   });
 
   it("hashes the ordered part digest list", () => {
