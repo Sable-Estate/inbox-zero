@@ -14440,6 +14440,10 @@ msgstr "Esta suscripción se factura a través de Apple. Gestiónala o cancélal
 msgid "This subscription is managed through the App Store. To change or cancel it, use your iPhone or iPad subscription settings."
 msgstr "Esta suscripción se gestiona a través del App Store. Para cambiarla o cancelarla, usa la configuración de suscripciones de tu iPhone o iPad."
 
+#: app/(app)/[emailAccountId]/mail/chats/ChatInbox.tsx
+msgid "This tag is on more conversations than can be filtered. Showing the first 10,000."
+msgstr "Esta etiqueta está en más conversaciones de las que se pueden filtrar. Se muestran las primeras 10 000."
+
 #: app/(app)/[emailAccountId]/mail/MailShell.tsx
 msgid "This tag is on more emails than can be filtered. Showing the first 10,000."
 msgstr "Esta etiqueta está en más correos de los que se pueden filtrar. Se muestran los primeros 10 000."

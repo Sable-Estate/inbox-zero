@@ -14440,6 +14440,10 @@ msgstr "Bu abonelik Apple üzerinden faturalandırılır. iPhone veya iPad abone
 msgid "This subscription is managed through the App Store. To change or cancel it, use your iPhone or iPad subscription settings."
 msgstr "Bu abonelik App Store üzerinden yönetilir. Değiştirmek veya iptal etmek için iPhone ya da iPad abonelik ayarlarınızı kullanın."
 
+#: app/(app)/[emailAccountId]/mail/chats/ChatInbox.tsx
+msgid "This tag is on more conversations than can be filtered. Showing the first 10,000."
+msgstr "Bu etiket, filtrelenebilecekten daha fazla konuşmada var. İlk 10.000 gösteriliyor."
+
 #: app/(app)/[emailAccountId]/mail/MailShell.tsx
 msgid "This tag is on more emails than can be filtered. Showing the first 10,000."
 msgstr "Bu etiket, filtrelenebilecekten daha fazla e-postada var. İlk 10.000 gösteriliyor."

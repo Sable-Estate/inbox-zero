@@ -32,6 +32,7 @@ vi.mock("@/utils/user/release-mailbox", () => ({
 
 import prisma from "@/utils/prisma";
 import { FakeEngine } from "@/__tests__/helpers/engine-fake";
+import { ingest, putTagOn } from "@/utils/engine/client";
 import { runEngineSync } from "@/utils/engine/run";
 import { createRunClock } from "@/utils/engine/run-clock";
 import { runStoreFeeds } from "@/utils/engine/store-feeds/run";
@@ -103,7 +104,11 @@ describe.skipIf(!process.env.RUN_DB_TESTS)("Engine tags on chats", () => {
     expect(read.tags[key]?.map((u) => u.name)).toEqual(["Customer"]);
     expect(read.tags[placeKey(place("random", "link-a"))]).toEqual([]);
 
-    const tagged = await taggedConversations("chat-tag-a", made!.tag.id);
+    const { conversations: tagged, truncated } = await taggedConversations(
+      "chat-tag-a",
+      made!.tag.id,
+    );
+    expect(truncated).toBe(false);
     expect(tagged).toEqual([
       { chatConnectionId: "link-a", providerConversationIds: ["general"] },
     ]);
@@ -115,6 +120,46 @@ describe.skipIf(!process.env.RUN_DB_TESTS)("Engine tags on chats", () => {
     expect(
       await listChatConversations({ emailAccountId: "chat-tag-a", only: [] }),
     ).toEqual([]);
+  });
+
+  it("more than 10,000 tagged conversations: the filter says it stopped", async () => {
+    const made = await createTagOnPlaces({
+      userId: "chat-tag-a",
+      name: "Huge",
+      kind: "topic",
+      places: [place("general", "link-a")],
+    });
+    const link = await prisma.engineConnection.findFirstOrThrow({
+      where: { source: "slack", sourceRowId: "link-a", retiredAt: null },
+    });
+    const person = await prisma.enginePerson.findFirstOrThrow({
+      where: { userId: "chat-tag-a" },
+    });
+    const ids = Array.from({ length: 10_001 }, (_, i) => `huge-${i}`);
+    await ingest({
+      person_id: person.id,
+      org_id: person.orgId,
+      connection_id: link.id,
+      source: "slack",
+      epoch: link.epoch,
+      batch_id: "huge",
+      items: ids.map((id) => ({
+        item_id: `conversation/${id}`,
+        kind: "message" as const,
+        version: 1,
+        op: "upsert" as const,
+      })),
+    });
+    const subject = { personId: person.id, orgId: person.orgId };
+    for (let i = 0; i < ids.length; i += 500)
+      await putTagOn(subject, made!.tag.id, {
+        items: ids.slice(i, i + 500).map((id) => ({
+          connection_id: link.id,
+          item_id: `conversation/${id}`,
+        })),
+      });
+    const { truncated } = await taggedConversations("chat-tag-a", made!.tag.id);
+    expect(truncated).toBe(true);
   });
 
   it("another person's conversation id takes no tag and shows none", async () => {

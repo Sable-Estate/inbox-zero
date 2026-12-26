@@ -332,6 +332,17 @@ export function ChatInbox({ emailAccountId }: { emailAccountId: string }) {
                 role="listbox"
                 aria-label={t`Conversations`}
               >
+                {tag && data?.forTag === tag && data.truncated ? (
+                  <div
+                    role="status"
+                    className="px-4 py-2 text-muted-foreground text-sm"
+                  >
+                    <Trans>
+                      This tag is on more conversations than can be filtered.
+                      Showing the first 10,000.
+                    </Trans>
+                  </div>
+                ) : null}
                 {conversations.map((conversation, index) => (
                   <ConversationRow
                     key={conversation.id}

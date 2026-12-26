@@ -58,11 +58,12 @@ async function getChatReadConversations({
   includeDone: boolean;
   tag?: string;
 }) {
+  const tagged = tag ? await taggedConversations(userId, tag) : undefined;
   const conversations = await listChatConversations({
     emailAccountId,
     source,
     includeDone,
-    only: tag ? await taggedConversations(userId, tag) : undefined,
+    only: tagged?.conversations,
   });
   const places = conversations.map((c) => ({
     kind: "conversation" as const,
@@ -74,6 +75,7 @@ async function getChatReadConversations({
     (await readPlaceTags(userId, places, { offline: true }));
 
   return {
+    truncated: tagged?.truncated ?? false,
     conversations: conversations.map((conversation) => ({
       id: conversation.id,
       provider: conversation.provider,

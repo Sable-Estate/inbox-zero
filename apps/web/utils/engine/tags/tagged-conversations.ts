@@ -7,8 +7,8 @@ const PAGE = 500;
 const CONVERSATION_PREFIX = "conversation/";
 
 // The conversations that carry a tag, per chat link of ours and by provider
-// conversation id. Throws on any engine failure: the caller must never show an
-// unfiltered list instead.
+// conversation id; `truncated` when there are more than the limit. Throws on
+// any engine failure: the caller must never show an unfiltered list instead.
 export async function taggedConversations(userId: string, tagId: string) {
   // Read first: a press that is sent meanwhile is then in the engine's answer.
   const waiting = await waitingItemsOfTag(userId, tagId);
@@ -64,8 +64,13 @@ export async function taggedConversations(userId: string, tagId: string) {
     if (link)
       byLink.set(link, [...(byLink.get(link) ?? []), f.providerConversationId]);
   }
-  return [...byLink].map(([chatConnectionId, providerConversationIds]) => ({
-    chatConnectionId,
-    providerConversationIds,
-  }));
+  return {
+    conversations: [...byLink].map(
+      ([chatConnectionId, providerConversationIds]) => ({
+        chatConnectionId,
+        providerConversationIds,
+      }),
+    ),
+    truncated: !!cursor || found.length > MAX_CONVERSATIONS,
+  };
 }

@@ -14440,6 +14440,10 @@ msgstr "이 구독은 Apple을 통해 결제돼요. iPhone 또는 iPad의 구독
 msgid "This subscription is managed through the App Store. To change or cancel it, use your iPhone or iPad subscription settings."
 msgstr "이 구독은 App Store를 통해 관리돼요. 변경하거나 취소하려면 iPhone 또는 iPad의 구독 설정을 이용하세요."
 
+#: app/(app)/[emailAccountId]/mail/chats/ChatInbox.tsx
+msgid "This tag is on more conversations than can be filtered. Showing the first 10,000."
+msgstr "이 태그는 필터링할 수 있는 수보다 많은 대화에 붙어 있습니다. 처음 10,000개를 표시합니다."
+
 #: app/(app)/[emailAccountId]/mail/MailShell.tsx
 msgid "This tag is on more emails than can be filtered. Showing the first 10,000."
 msgstr "이 태그는 필터링할 수 있는 수보다 많은 이메일에 붙어 있습니다. 처음 10,000개를 표시합니다."
