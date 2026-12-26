@@ -299,7 +299,9 @@ describe.skipIf(!process.env.RUN_DB_TESTS)("People pages", () => {
       const undone = await undoContactDecisionAction("pp-ben", {
         decisionId: decision,
       });
-      expect(undone?.serverError).toEqual(expect.any(String));
+      expect(undone?.serverError).toBe(
+        "This could not be undone. Try again in a moment.",
+      );
     }
 
     world.signedIn = "pp-ana";
@@ -313,6 +315,14 @@ describe.skipIf(!process.env.RUN_DB_TESTS)("People pages", () => {
       status: "ok",
       data: [expect.objectContaining({ thread: "th-ana" })],
     });
+
+    // The refusals above left her own decisions as they were.
+    for (const decision of [anaDecision, anaOpenDecision]) {
+      const undone = await undoContactDecisionAction("pp-ana", {
+        decisionId: decision,
+      });
+      expect(undone?.serverError).toBeUndefined();
+    }
   });
 
   it("a person who has left the organization is told this page isn't available", async () => {
