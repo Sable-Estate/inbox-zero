@@ -204,6 +204,16 @@ describe("Raven Drive screen", () => {
     );
   });
 
+  it("leaves file shortcuts alone on row controls", async () => {
+    renderScreen();
+    await screen.findByText("Alpha");
+    const star = screen.getAllByRole("button", { name: "Add star" })[0];
+    fireEvent.keyDown(star, { key: "Delete" });
+    fireEvent.keyDown(star, { key: "F2" });
+    expect(mocks.remove).not.toHaveBeenCalled();
+    expect(screen.queryByRole("dialog")).toBeNull();
+  });
+
   it("polls only pending rows with the same task before reporting Done", async () => {
     mocks.remove
       .mockResolvedValueOnce({
@@ -351,10 +361,14 @@ describe("Raven Drive screen", () => {
       return Response.json({ ...files, nextMarker: "page-2" });
     });
     renderScreen();
+    fireEvent.focus(await screen.findByRole("button", { name: /Zed.html/ }));
     fireEvent.click(await screen.findByRole("button", { name: "Show more" }));
     expect(await screen.findByText("Aardvark.pdf")).not.toBeNull();
     expect(screen.getByText("Alpha")).not.toBeNull();
     expect(screen.queryByRole("button", { name: "Show more" })).toBeNull();
+    fireEvent.keyDown(screen.getByTestId("raven-drive-list"), { key: "F2" });
+    expect(await screen.findByDisplayValue("Zed.html")).not.toBeNull();
+    fireEvent.keyDown(screen.getByRole("dialog"), { key: "Escape" });
 
     mocks.remove.mockResolvedValueOnce({
       data: {

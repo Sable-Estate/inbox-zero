@@ -146,7 +146,7 @@ function RavenDriveInner() {
   );
   const openItem = listedOpenItem ?? metadata?.item ?? null;
   const [selected, setSelected] = useState<Set<string>>(new Set());
-  const [focused, setFocused] = useState(0);
+  const [focused, setFocused] = useState<string | null>(null);
   const [dialog, setDialog] = useState<
     "new" | "rename" | "move" | "share" | null
   >(null);
@@ -154,7 +154,7 @@ function RavenDriveInner() {
   const [text, setText] = useState("");
   const fileInput = useRef<HTMLInputElement>(null);
   const folderInput = useRef<HTMLInputElement>(null);
-  const rowRefs = useRef<(HTMLButtonElement | null)[]>([]);
+  const rowRefs = useRef<Record<string, HTMLButtonElement | null>>({});
 
   const nextMarker =
     listKey in markers
@@ -258,7 +258,7 @@ function RavenDriveInner() {
     }
   }, [spaceData, spaces.length, mutateSpaces]);
   useEffect(() => {
-    rowRefs.current[focused]?.focus();
+    if (focused) rowRefs.current[focused]?.focus();
   }, [focused]);
 
   const run = async (
@@ -674,25 +674,37 @@ function RavenDriveInner() {
               onKeyDown={(event) => {
                 const target = event.target;
                 if (
-                  target instanceof HTMLInputElement ||
-                  target instanceof HTMLTextAreaElement ||
-                  (target instanceof HTMLElement && target.isContentEditable)
+                  target !== event.currentTarget &&
+                  target !== rowRefs.current[focused ?? ""]
                 )
                   return;
+                const focusedIndex = Math.max(
+                  0,
+                  shownItems.findIndex((item) => item.id === focused),
+                );
+                const focusedItem =
+                  shownItems.find((item) => item.id === focused) ??
+                  shownItems[0];
                 if (event.key === "ArrowDown") {
                   event.preventDefault();
-                  setFocused(Math.min(focused + 1, shownItems.length - 1));
+                  setFocused(
+                    shownItems[
+                      Math.min(focusedIndex + 1, shownItems.length - 1)
+                    ]?.id ?? null,
+                  );
                 } else if (event.key === "ArrowUp") {
                   event.preventDefault();
-                  setFocused(Math.max(focused - 1, 0));
-                } else if (event.key === "Enter" && shownItems[focused])
-                  open(shownItems[focused]);
+                  setFocused(
+                    shownItems[Math.max(focusedIndex - 1, 0)]?.id ?? null,
+                  );
+                } else if (event.key === "Enter" && focusedItem)
+                  open(focusedItem);
                 else if (event.key === "Escape") setParams({ file: null });
-                else if (event.key === "Delete" && shownItems[focused])
-                  remove([shownItems[focused].id]);
-                else if (event.key === "F2" && shownItems[focused]) {
-                  setParams({ file: shownItems[focused].id });
-                  setText(shownItems[focused].name);
+                else if (event.key === "Delete" && focusedItem)
+                  remove([focusedItem.id]);
+                else if (event.key === "F2" && focusedItem) {
+                  setParams({ file: focusedItem.id });
+                  setText(focusedItem.name);
                   setDialog("rename");
                 }
               }}
@@ -761,11 +773,11 @@ function RavenDriveInner() {
                       <FileRow
                         file={toStorageFile(item)}
                         selected={openItem?.id === item.id}
-                        focused={focused === index}
+                        focused={focused === item.id}
                         onOpen={() => open(item)}
-                        onFocus={() => setFocused(index)}
+                        onFocus={() => setFocused(item.id)}
                         rowRef={(element) => {
-                          rowRefs.current[index] = element;
+                          rowRefs.current[item.id] = element;
                         }}
                       />
                       {moving[item.id] && (
