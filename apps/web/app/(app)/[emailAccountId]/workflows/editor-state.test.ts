@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { DraftWorkflow } from "@/utils/workflows/draft/types";
-import { problemsOf, toContent } from "./editor-state";
+import { problemsOf, settleMailboxes, toContent } from "./editor-state";
 
 const base = (over: Partial<DraftWorkflow> = {}): DraftWorkflow => ({
   name: "Plan",
@@ -89,5 +89,46 @@ describe("editor problems", () => {
       }),
     );
     expect(days.trigger).toMatchObject({ days: [0, 3] });
+  });
+});
+
+describe("mailboxes of the steps when saving", () => {
+  const box = (id: string) => ({ connectionId: id, source: "gmail" });
+  const steps = [
+    {
+      id: "a",
+      do: "find",
+      instruction: "x",
+      source: "gmail",
+      connection_id: "old",
+    },
+    {
+      id: "b",
+      do: "send",
+      instruction: "y",
+      to: ["me"],
+      source: "gmail",
+      connection_id: "old",
+    },
+  ] as DraftWorkflow["steps"];
+
+  it("asks only for a step that sends or forwards, and drops the old mailbox of the others", () => {
+    const result = settleMailboxes(steps, [box("one"), box("two")]);
+    expect(result.ask).toEqual(["b"]);
+    expect(result.steps[0]).not.toHaveProperty("connection_id");
+    expect(result.steps[0]).not.toHaveProperty("source");
+  });
+
+  it("replaces the old mailbox of a sending step without a question when only one is linked", () => {
+    const result = settleMailboxes(steps, [box("one")]);
+    expect(result.ask).toEqual([]);
+    expect(result.steps[1]).toMatchObject({ connection_id: "one" });
+    expect(result.steps[0]).not.toHaveProperty("connection_id");
+  });
+
+  it("asks nothing when only a find step has an old mailbox", () => {
+    const result = settleMailboxes([steps[0]], [box("one"), box("two")]);
+    expect(result.ask).toEqual([]);
+    expect(result.steps[0]).not.toHaveProperty("connection_id");
   });
 });

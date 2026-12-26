@@ -29,6 +29,7 @@ import {
   parseRecipients,
   type Problem,
   problemsOf,
+  settleMailboxes,
   toContent,
 } from "./editor-state";
 import {
@@ -106,29 +107,13 @@ export function WorkflowEditor({
     setShowProblems(true);
     if (problemsOf(draft).length > 0) return;
     const mailboxes = options?.mailboxes ?? [];
-    // A mailbox that isn't linked any more has to be replaced; one that was
-    // never set is left to Raven Elite.
-    const unlinked = draft.steps.filter(
-      (step) =>
-        step.connection_id &&
-        !mailboxes.some((m) => m.connectionId === step.connection_id),
-    );
-    if (unlinked.length > 0 && mailboxes.length > 1) {
-      setNeedMailbox(unlinked.map((step) => step.id));
+    const settled = settleMailboxes(draft.steps, mailboxes);
+    if (settled.ask.length > 0) {
+      setNeedMailbox(settled.ask);
       return;
     }
     setNeedMailbox([]);
-    const content = toContent({
-      ...draft,
-      steps: draft.steps.map((step) => {
-        if (!unlinked.includes(step)) return step;
-        const { source: _s, connection_id: _c, ...rest } = step;
-        const use = mailboxes[0];
-        return use && (step.do === "send" || step.do === "forward")
-          ? { ...rest, source: use.source, connection_id: use.connectionId }
-          : rest;
-      }),
-    });
+    const content = toContent({ ...draft, steps: settled.steps });
     const key = `${existing?.id ?? "new"}:${baseVersion}:${JSON.stringify(content)}`;
     if (!requestIds.current.has(key))
       requestIds.current.set(key, crypto.randomUUID());
