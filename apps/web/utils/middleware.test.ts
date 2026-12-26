@@ -404,7 +404,9 @@ describe("Middleware", () => {
 
       const response = await withAuth(vi.fn())(mockReq, mockContext);
 
-      const marker = response.cookies.get(SIGNED_OUT_ELSEWHERE_COOKIE)?.value;
+      const marker = (response as NextResponse).cookies.get(
+        SIGNED_OUT_ELSEWHERE_COOKIE,
+      )?.value;
       expect(marker).toBe(hashSessionToken("secret-1"));
       expect(marker).not.toBe("1");
     });
