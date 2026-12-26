@@ -644,6 +644,10 @@ msgstr "{folders, plural, one {# cartella} other {# cartelle}}, {files, plural, 
 msgid "{formattedPrice}/mo"
 msgstr "{formattedPrice}/mese"
 
+#: app/(app)/[emailAccountId]/search/SearchScreen.tsx
+msgid "{headingCount} results"
+msgstr "{headingCount} risultati"
+
 #: components/assistant-chat/tools.tsx
 msgid "{hiddenCount, plural, one {+ # more sender not shown} other {+ # more senders not shown}}"
 msgstr "{hiddenCount, plural, one {+ # altro mittente non mostrato} other {+ altri # mittenti non mostrati}}"
@@ -909,6 +913,10 @@ msgstr "{unhandledCount, plural, one {Hai # email non letta nella posta in arriv
 #: app/(app)/[emailAccountId]/meetings/MeetingRecorderOnboarding.tsx
 msgid "{userEmail} connected"
 msgstr "{userEmail} collegato"
+
+#: app/(app)/[emailAccountId]/search/SearchScreen.tsx
+msgid "{visibleCount, plural, one {# result} other {# results}}"
+msgstr "{visibleCount, plural, one {# risultato} other {# risultati}}"
 
 #. placeholder {0}: headingTotal.toLocaleString()
 #: app/(app)/[emailAccountId]/search/SearchScreen.tsx
@@ -4491,14 +4499,6 @@ msgid "Create Category"
 msgstr "Crea categoria"
 
 #: utils/mcp/permission-label.ts
-#~ msgid "Create drafts, organize mail and files, and manage rules"
-#~ msgstr "Creare bozze, organizzare email e file e gestire le regole"
-
-#: utils/mcp/permission-label.ts
-#~ msgid "Create drafts, organize mail, and manage rules"
-#~ msgstr "Creare bozze, organizzare le email e gestire le regole"
-
-#: utils/mcp/permission-label.ts
 msgid "Create drafts, save answers, organize mail and files, and manage rules"
 msgstr "Creare bozze, salvare risposte, organizzare email e file e gestire le regole"
 
@@ -6846,6 +6846,11 @@ msgstr "Abbiamo scritto un follow-up per te"
 #: app/(app)/[emailAccountId]/channels/Channels.tsx
 msgid "Follow-up reminders"
 msgstr "Promemoria di follow-up"
+
+#. placeholder {0}: pageState.q
+#: app/(app)/[emailAccountId]/search/SearchScreen.tsx
+msgid "for “{0}”"
+msgstr "per “{0}”"
 
 #: app/(app)/[emailAccountId]/assistant/AvailableActionsPanel.tsx
 msgid "For developers: trigger external integrations by sending email data to a custom URL"
@@ -16135,16 +16140,3 @@ msgstr "La tua voce"
 #: app/(app)/[emailAccountId]/calendars/CreateBookingLinkDialog.tsx
 msgid "your-name"
 msgstr "il-tuo-nome"
-
-#: app/(app)/[emailAccountId]/search/SearchScreen.tsx
-msgid "{visibleCount, plural, one {# result} other {# results}}"
-msgstr "{visibleCount, plural, one {# risultato} other {# risultati}}"
-
-#. placeholder {0}: pageState.q
-#: app/(app)/[emailAccountId]/search/SearchScreen.tsx
-msgid "for “{0}”"
-msgstr "per “{0}”"
-
-#: app/(app)/[emailAccountId]/search/SearchScreen.tsx
-msgid "{headingCount} results"
-msgstr "{headingCount} risultati"

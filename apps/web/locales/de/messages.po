@@ -644,6 +644,10 @@ msgstr "{folders, plural, one {# Ordner} other {# Ordner}}, {files, plural, one 
 msgid "{formattedPrice}/mo"
 msgstr "{formattedPrice}/Monat"
 
+#: app/(app)/[emailAccountId]/search/SearchScreen.tsx
+msgid "{headingCount} results"
+msgstr "{headingCount} Ergebnisse"
+
 #: components/assistant-chat/tools.tsx
 msgid "{hiddenCount, plural, one {+ # more sender not shown} other {+ # more senders not shown}}"
 msgstr "{hiddenCount, plural, one {+ # weiterer Absender nicht angezeigt} other {+ # weitere Absender nicht angezeigt}}"
@@ -909,6 +913,10 @@ msgstr "{unhandledCount, plural, one {Du hast # ungelesene E-Mail in deinem Post
 #: app/(app)/[emailAccountId]/meetings/MeetingRecorderOnboarding.tsx
 msgid "{userEmail} connected"
 msgstr "{userEmail} verbunden"
+
+#: app/(app)/[emailAccountId]/search/SearchScreen.tsx
+msgid "{visibleCount, plural, one {# result} other {# results}}"
+msgstr "{visibleCount, plural, one {# Ergebnis} other {# Ergebnisse}}"
 
 #. placeholder {0}: headingTotal.toLocaleString()
 #: app/(app)/[emailAccountId]/search/SearchScreen.tsx
@@ -4491,14 +4499,6 @@ msgid "Create Category"
 msgstr "Kategorie erstellen"
 
 #: utils/mcp/permission-label.ts
-#~ msgid "Create drafts, organize mail and files, and manage rules"
-#~ msgstr "Entwürfe erstellen, E-Mails und Dateien organisieren und Regeln verwalten"
-
-#: utils/mcp/permission-label.ts
-#~ msgid "Create drafts, organize mail, and manage rules"
-#~ msgstr "Entwürfe erstellen, E-Mails organisieren und Regeln verwalten"
-
-#: utils/mcp/permission-label.ts
 msgid "Create drafts, save answers, organize mail and files, and manage rules"
 msgstr "Entwürfe erstellen, Antworten speichern, E-Mails und Dateien organisieren und Regeln verwalten"
 
@@ -6846,6 +6846,11 @@ msgstr "Nachfass-Entwurf für dich erstellt"
 #: app/(app)/[emailAccountId]/channels/Channels.tsx
 msgid "Follow-up reminders"
 msgstr "Nachfass-Erinnerungen"
+
+#. placeholder {0}: pageState.q
+#: app/(app)/[emailAccountId]/search/SearchScreen.tsx
+msgid "for “{0}”"
+msgstr "für „{0}“"
 
 #: app/(app)/[emailAccountId]/assistant/AvailableActionsPanel.tsx
 msgid "For developers: trigger external integrations by sending email data to a custom URL"
@@ -16135,16 +16140,3 @@ msgstr "Deine Stimme"
 #: app/(app)/[emailAccountId]/calendars/CreateBookingLinkDialog.tsx
 msgid "your-name"
 msgstr "dein-name"
-
-#: app/(app)/[emailAccountId]/search/SearchScreen.tsx
-msgid "{visibleCount, plural, one {# result} other {# results}}"
-msgstr "{visibleCount, plural, one {# Ergebnis} other {# Ergebnisse}}"
-
-#. placeholder {0}: pageState.q
-#: app/(app)/[emailAccountId]/search/SearchScreen.tsx
-msgid "for “{0}”"
-msgstr "für „{0}“"
-
-#: app/(app)/[emailAccountId]/search/SearchScreen.tsx
-msgid "{headingCount} results"
-msgstr "{headingCount} Ergebnisse"
