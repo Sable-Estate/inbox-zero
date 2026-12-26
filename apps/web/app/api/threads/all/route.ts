@@ -9,6 +9,10 @@ import { threadsQuery } from "@/utils/threads/validation";
 import { labelIdsToThreadsQuery } from "@/utils/split-inbox/split-query";
 import { createPageBuffer } from "@/utils/redis/thread-page-buffer";
 import { withTimeout } from "@/utils/today/with-timeout";
+import {
+  NOT_YOUR_MAILBOX,
+  pickRequestedAccount,
+} from "@/utils/today/own-account";
 import { MAX_SPLIT_LABELS } from "@/utils/split-inbox/split-constants";
 
 export const maxDuration = 30;
@@ -20,6 +24,8 @@ const querySchema = z.object({
   // A split can cover several labels, and each account resolves them by name.
   labelNames: z.array(z.string().trim().min(1).max(255)).max(MAX_SPLIT_LABELS),
   // Today shares `limit` between mailboxes: each reads its share plus this many.
+  // Reads only this one of the person's mailboxes (Today's "Try again").
+  emailAccountId: z.string().min(1).optional(),
   spread: z.coerce.number().int().min(0).max(10).optional(),
   isUnread: z
     .enum(["true", "false"])
@@ -33,25 +39,36 @@ export type GetAllThreadsResponse = Awaited<
 
 export const GET = withAuth("threads/all", async (request) => {
   const { searchParams } = new URL(request.url);
-  const { cursor, limit, isUnread, labelNames, q, spread } = querySchema.parse({
-    ...Object.fromEntries(searchParams),
-    labelNames: searchParams.getAll("labelNames"),
-  });
+  const { cursor, limit, isUnread, labelNames, q, spread, emailAccountId } =
+    querySchema.parse({
+      ...Object.fromEntries(searchParams),
+      labelNames: searchParams.getAll("labelNames"),
+    });
   const accounts = await getConnectedEmailAccounts({
     userId: request.auth.userId,
     includeInAllAccounts: true,
   });
+  // A mailbox read again keeps the share it had among all of them.
   const pageLimit =
     spread === undefined
       ? limit
       : Math.min(limit, Math.ceil(limit / accounts.length) + spread);
+  const picked = pickRequestedAccount(accounts, emailAccountId ?? null);
+  if (!picked.ok) {
+    return NextResponse.json(NOT_YOUR_MAILBOX, { status: 404 });
+  }
   const result = await loadCombinedThreads({
-    accounts,
-    pageBuffer: createPageBuffer({
-      kind: "combined",
-      userId: request.auth.userId,
-      query: { q, labelNames, isUnread, limit },
-    }),
+    accounts: picked.accounts,
+    // Today asks every mailbox side by side.
+    concurrency: spread === undefined ? undefined : picked.accounts.length,
+    // A single mailbox read again has no page to continue from.
+    pageBuffer: emailAccountId
+      ? undefined
+      : createPageBuffer({
+          kind: "combined",
+          userId: request.auth.userId,
+          query: { q, labelNames, isUnread, limit },
+        }),
     cursor: cursor ?? null,
     limit,
     logger: request.logger,

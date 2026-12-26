@@ -150,30 +150,31 @@ describe("today routes", () => {
       ["user-2", "box-1"],
     ]) {
       const headers = { "x-test-user": self, "X-Email-Account-ID": other };
-      const waiting = await (
-        await getWaiting(
-          request(`/api/user/today/waiting?emailAccountId=${other}`, headers),
+      const paths = [
+        "/api/user/today/waiting?",
+        `/api/user/today/meetings?${WINDOW}&`,
+        "/api/user/today/messages?",
+      ];
+      const routes = [getWaiting, getMeetings, getMessages];
+      for (const [index, path] of paths.entries()) {
+        // Asking for someone else's mailbox is refused and shows nothing.
+        const foreign = await routes[index](
+          request(`${path}emailAccountId=${other}`, headers),
           {} as never,
-        )
-      ).json();
-      const meetings = await (
-        await getMeetings(
-          request(
-            `/api/user/today/meetings?${WINDOW}&emailAccountId=${other}`,
-            headers,
-          ),
-          {} as never,
-        )
-      ).json();
-      const messages = await (
-        await getMessages(
-          request(`/api/user/today/messages?emailAccountId=${other}`, headers),
-          {} as never,
-        )
-      ).json();
-      const text = JSON.stringify([waiting, meetings, messages]);
-      expect(text).toContain(self === "user-1" ? "box-1" : "box-2");
-      expect(text).not.toContain(other);
+        );
+        expect(foreign.status).toBe(404);
+        expect(JSON.stringify(await foreign.json())).not.toContain(other);
+        // Without a mailbox, or with one's own, only one's own is read.
+        const own = self === "user-1" ? "box-1" : "box-2";
+        for (const query of ["", `emailAccountId=${own}`]) {
+          const mine = await routes[index](
+            request(`${path}${query}`, headers),
+            {} as never,
+          );
+          expect(mine.status).toBe(200);
+          expect(JSON.stringify(await mine.json())).not.toContain(other);
+        }
+      }
     }
     for (const call of getConnectedEmailAccounts.mock.calls) {
       expect(call[0]).toMatchObject({ includeInAllAccounts: true });

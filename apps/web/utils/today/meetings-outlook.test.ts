@@ -111,4 +111,72 @@ describe("Outlook events in Today", () => {
       allDayEnd: "2026-12-27",
     });
   });
+
+  // The date is the one the creator chose, whoever looks at it.
+  it.each([
+    // creator, start and end as Graph gives them in UTC, viewer, expected
+    [
+      "New Zealand Standard Time",
+      "2026-12-25T11:00:00.0000000",
+      "2026-12-26T11:00:00.0000000",
+      "America/Los_Angeles",
+      "2026-12-26",
+      "2026-12-27",
+    ],
+    [
+      "Pacific Standard Time",
+      "2026-12-26T08:00:00.0000000",
+      "2026-12-27T08:00:00.0000000",
+      "Pacific/Auckland",
+      "2026-12-26",
+      "2026-12-27",
+    ],
+    [
+      "Pacific Standard Time",
+      "2026-12-26T08:00:00.0000000",
+      "2026-12-27T08:00:00.0000000",
+      "Asia/Tokyo",
+      "2026-12-26",
+      "2026-12-27",
+    ],
+    // The clocks go back in Los Angeles on 1 November: a day of 25 hours.
+    [
+      "Pacific Standard Time",
+      "2026-11-01T07:00:00.0000000",
+      "2026-11-02T08:00:00.0000000",
+      "Pacific/Auckland",
+      "2026-11-01",
+      "2026-11-02",
+    ],
+    [
+      "America/Los_Angeles",
+      "2026-11-01T07:00:00.0000000",
+      "2026-11-02T08:00:00.0000000",
+      "Europe/Paris",
+      "2026-11-01",
+      "2026-11-02",
+    ],
+  ])("keeps the creator's date: made in %s, seen in %s", async (creatorZone, start, end, viewerZone, dayStart, dayEnd) => {
+    process.env.TZ = "UTC";
+    graph.value = [
+      {
+        id: "day",
+        subject: "Day off",
+        isAllDay: true,
+        originalStartTimeZone: creatorZone,
+        originalEndTimeZone: creatorZone,
+        start: { dateTime: start, timeZone: "UTC" },
+        end: { dateTime: end, timeZone: "UTC" },
+      },
+    ];
+    const { events } = await load(
+      viewerZone,
+      "2026-10-30T00:00:00Z",
+      "2026-11-05T00:00:00Z",
+    );
+    expect(events[0]).toMatchObject({
+      allDayStart: dayStart,
+      allDayEnd: dayEnd,
+    });
+  });
 });

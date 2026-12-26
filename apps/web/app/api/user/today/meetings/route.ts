@@ -2,6 +2,10 @@ import { NextResponse } from "next/server";
 import { withAuth } from "@/utils/middleware";
 import { getConnectedEmailAccounts } from "@/utils/email/connected-accounts";
 import {
+  NOT_YOUR_MAILBOX,
+  pickRequestedAccount,
+} from "@/utils/today/own-account";
+import {
   isValidTimeZone,
   loadMeetings,
   parseMeetingWindow,
@@ -26,8 +30,15 @@ export const GET = withAuth("user/today/meetings", async (request) => {
     userId: request.auth.userId,
     includeInAllAccounts: true,
   });
-  const result = await loadMeetings({
+  const picked = pickRequestedAccount(
     accounts,
+    searchParams.get("emailAccountId"),
+  );
+  if (!picked.ok) {
+    return NextResponse.json(NOT_YOUR_MAILBOX, { status: 404 });
+  }
+  const result = await loadMeetings({
+    accounts: picked.accounts,
     timeMin: window.timeMin,
     timeMax: window.timeMax,
     timeZone: isValidTimeZone(zone) ? zone : "UTC",

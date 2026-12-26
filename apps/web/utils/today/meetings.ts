@@ -4,6 +4,7 @@ import { fetchCalendarEventsInWindow } from "@/utils/calendar/fetch-events-in-wi
 import type { CalendarEvent } from "@/utils/calendar/event-types";
 import type { Logger } from "@/utils/logger";
 import { withTimeout } from "@/utils/today/with-timeout";
+import { toIanaZone } from "@/utils/today/windows-zones";
 import { isMicrosoftProvider } from "@/utils/email/provider-types";
 
 const MAX_WINDOW_MS = 8 * 86_400_000;
@@ -188,6 +189,8 @@ function toMeetingRow(
   const event = isMicrosoftProvider(provider) ? fromGraph(rawEvent) : rawEvent;
   const isAllDay = event.isAllDay === true;
   const outlookAllDay = isAllDay && isMicrosoftProvider(provider);
+  // The date is the creator's: the event's own zone, else the viewer's.
+  const eventZone = toIanaZone(event.originalTimeZone) ?? timeZone;
   return {
     id: event.id,
     emailAccountId,
@@ -198,10 +201,10 @@ function toMeetingRow(
     ...(isAllDay
       ? {
           allDayStart: outlookAllDay
-            ? dateInZone(event.startTime, timeZone)
+            ? dateInZone(event.startTime, eventZone)
             : event.startTime.toISOString().slice(0, 10),
           allDayEnd: outlookAllDay
-            ? dateInZone(event.endTime, timeZone)
+            ? dateInZone(event.endTime, eventZone)
             : event.endTime.toISOString().slice(0, 10),
         }
       : {}),
@@ -236,7 +239,7 @@ function wallClockAsUtc(date: Date) {
 }
 
 // An all-day event starts at midnight in its own calendar's zone, which Graph
-// gives as a UTC instant. The nearest midnight of the viewer's zone is its date.
+// gives as a UTC instant. The nearest midnight of that zone is its date.
 function dateInZone(instant: Date, timeZone: string) {
   const parts = new Intl.DateTimeFormat("en-CA", {
     timeZone,

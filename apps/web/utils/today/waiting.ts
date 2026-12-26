@@ -1,6 +1,5 @@
 import prisma from "@/utils/prisma";
 import { createEmailProvider } from "@/utils/email/provider";
-import { runWithBoundedConcurrency } from "@/utils/async";
 import {
   extractEmailAddress,
   extractNameFromEmail,
@@ -15,10 +14,11 @@ import type { EmailThread } from "@/utils/email/types";
 
 export const WAITING_WINDOW_DAYS = 30;
 export const TODAY_BLOCK_ROWS = 5;
-const READ_CONCURRENCY = 4;
-const CANDIDATES_PER_ACCOUNT = 12;
-// Provider reads for this block, all mailboxes together.
+// Accepted: with several mailboxes each gives its newest two or three, so
+// "newest" is by mailbox, not across all of them.
+// Provider reads for this block, all mailboxes together (at least two each).
 const MAX_THREAD_READS = 12;
+const MIN_READS_PER_ACCOUNT = 2;
 
 type WaitingAccount = { id: string; provider: string; email: string };
 
@@ -33,140 +33,116 @@ export type WaitingRow = {
 
 export async function loadWaitingThreads({
   accounts,
+  mailboxCount = accounts.length,
   now,
   logger,
 }: {
   accounts: WaitingAccount[];
+  /** All the person's mailboxes, so reading one of them keeps its own share. */
+  mailboxCount?: number;
   now: Date;
   logger: Logger;
 }) {
   const since = new Date(now.getTime() - WAITING_WINDOW_DAYS * 86_400_000);
-  const failedAccountIds: string[] = [];
-
-  const perAccount = await Promise.all(
-    accounts.map(async (account) => {
-      try {
-        const rows = await prisma.threadTracker.findMany({
-          where: {
-            emailAccountId: account.id,
-            type: "AWAITING",
-            resolved: false,
-            sentAt: { gte: since },
-          },
-          orderBy: { sentAt: "desc" },
-          distinct: ["threadId"],
-          take: CANDIDATES_PER_ACCOUNT,
-          select: { threadId: true, messageId: true, sentAt: true },
-        });
-        return rows.map((row) => ({ ...row, account }));
-      } catch (error) {
-        logger.error("Failed to read waiting threads", {
-          error,
-          emailAccountId: account.id,
-        });
-        failedAccountIds.push(account.id);
-        return [];
-      }
-    }),
+  const readsPerAccount = Math.max(
+    MIN_READS_PER_ACCOUNT,
+    Math.ceil(MAX_THREAD_READS / Math.max(1, mailboxCount)),
   );
 
-  // The newest of every mailbox first, then the second of each, so one busy
-  // mailbox cannot use up the reads.
-  const candidates = interleave(
-    perAccount.map((list) =>
-      [...list].sort((a, b) => b.sentAt.getTime() - a.sentAt.getTime()),
+  // Every mailbox is asked side by side: a slow one holds up only itself.
+  const perAccount = await Promise.all(
+    accounts.map((account) =>
+      readAccount({ account, since, readsPerAccount, logger }),
     ),
   );
 
-  const providers = new Map<
-    string,
-    Promise<{ getThread: (id: string) => Promise<EmailThread> } | null>
-  >();
-  const providerFor = (account: WaitingAccount) => {
-    let provider = providers.get(account.id);
-    if (!provider) {
-      provider = createEmailProvider({
-        emailAccountId: account.id,
-        provider: account.provider,
-        logger: logger.with({ emailAccountId: account.id }),
-      }).catch((error) => {
-        logger.error("Failed to open mailbox for waiting threads", {
-          error,
-          emailAccountId: account.id,
-        });
-        if (!failedAccountIds.includes(account.id))
-          failedAccountIds.push(account.id);
-        return null;
-      });
-      providers.set(account.id, provider);
-    }
-    return provider;
-  };
+  const failedAccountIds = perAccount.flatMap((item) =>
+    item.failed ? [item.account.id] : [],
+  );
+  const moreAccountIds = perAccount.flatMap((item) =>
+    item.hasMore ? [item.account.id] : [],
+  );
+  const rows = perAccount
+    .flatMap((item) => item.found)
+    .sort((a, b) => b.sentAt - a.sentAt)
+    .slice(0, TODAY_BLOCK_ROWS)
+    .map(({ row }) => row);
+  // Threads a limit left unread: "nobody is waited on" cannot be said of them.
+  return { rows, failedAccountIds, moreAccountIds };
+}
 
+async function readAccount({
+  account,
+  since,
+  readsPerAccount,
+  logger,
+}: {
+  account: WaitingAccount;
+  since: Date;
+  readsPerAccount: number;
+  logger: Logger;
+}) {
   const found: Array<{ row: WaitingRow; sentAt: number }> = [];
-  let attempted = 0;
-  let skipped = 0;
-  for (let i = 0; i < candidates.length; ) {
-    if (found.length >= TODAY_BLOCK_ROWS || attempted >= MAX_THREAD_READS)
-      break;
-    const batch = candidates
-      .slice(i, i + READ_CONCURRENCY)
-      .filter((candidate) => {
-        const failed = failedAccountIds.includes(candidate.account.id);
-        if (failed) skipped++;
-        return !failed;
-      })
-      .slice(0, MAX_THREAD_READS - attempted);
-    i += READ_CONCURRENCY;
-    attempted += batch.length;
-    const results = await runWithBoundedConcurrency({
-      items: batch,
-      concurrency: READ_CONCURRENCY,
-      run: async (candidate) => {
-        const provider = await providerFor(candidate.account);
-        if (!provider) return null;
-        return withTimeout(provider.getThread(candidate.threadId));
+  let failed = false;
+  let hasMore = false;
+  try {
+    // One more than is read tells whether the mailbox holds more.
+    const tracked = await prisma.threadTracker.findMany({
+      where: {
+        emailAccountId: account.id,
+        type: "AWAITING",
+        resolved: false,
+        sentAt: { gte: since },
       },
+      orderBy: { sentAt: "desc" },
+      distinct: ["threadId"],
+      take: MAX_THREAD_READS + 1,
+      select: { threadId: true, messageId: true, sentAt: true },
     });
-    for (const { item, result } of results) {
-      if (found.length >= TODAY_BLOCK_ROWS) break;
+    hasMore = tracked.length > readsPerAccount;
+    const candidates = tracked.slice(0, readsPerAccount);
+    if (!candidates.length) return { account, found, failed, hasMore };
+
+    // Connecting counts against the same 8 seconds as the read itself.
+    const provider = createEmailProvider({
+      emailAccountId: account.id,
+      provider: account.provider,
+      logger: logger.with({ emailAccountId: account.id }),
+    });
+    provider.catch(() => undefined);
+    const results = await Promise.allSettled(
+      candidates.map((candidate) =>
+        withTimeout(
+          provider.then((opened) => opened.getThread(candidate.threadId)),
+        ),
+      ),
+    );
+    results.forEach((result, index) => {
       if (result.status === "rejected") {
         // Only a thread that is gone is left out; any other failure must not
         // look like "you are waiting on no one".
         if (!isThreadNotFoundError(result.reason)) {
-          logger.error("Failed to read a waiting thread", {
-            error: result.reason,
-            emailAccountId: item.account.id,
-          });
-          if (!failedAccountIds.includes(item.account.id))
-            failedAccountIds.push(item.account.id);
+          if (!failed)
+            logger.error("Failed to read a waiting thread", {
+              error: result.reason,
+              emailAccountId: account.id,
+            });
+          failed = true;
         }
-        continue;
+        return;
       }
-      if (!result.value) continue;
-      const row = toWaitingRow(result.value, item);
-      if (row) found.push({ row, sentAt: item.sentAt.getTime() });
-    }
+      const candidate = candidates[index];
+      const row = toWaitingRow(result.value, { ...candidate, account });
+      if (row) found.push({ row, sentAt: candidate.sentAt.getTime() });
+    });
+  } catch (error) {
+    logger.error("Failed to read waiting threads", {
+      error,
+      emailAccountId: account.id,
+    });
+    failed = true;
   }
-
-  const rows = found.sort((a, b) => b.sentAt - a.sentAt).map(({ row }) => row);
-  // Threads a limit left unread: "nobody is waited on" cannot be said of them.
-  const unchecked =
-    rows.length >= TODAY_BLOCK_ROWS
-      ? 0
-      : Math.max(0, candidates.length - attempted - skipped);
-  return { rows, failedAccountIds, unchecked };
-}
-
-function interleave<T>(lists: T[][]) {
-  const merged: T[] = [];
-  const longest = Math.max(0, ...lists.map((list) => list.length));
-  for (let rank = 0; rank < longest; rank++) {
-    for (const list of lists) {
-      if (rank < list.length) merged.push(list[rank]);
-    }
-  }
-  return merged;
+  return { account, found, failed, hasMore };
 }
 
 function toWaitingRow(

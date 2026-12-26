@@ -2,6 +2,10 @@ import { NextResponse } from "next/server";
 import { env } from "@/env";
 import { withAuth } from "@/utils/middleware";
 import { getConnectedEmailAccounts } from "@/utils/email/connected-accounts";
+import {
+  NOT_YOUR_MAILBOX,
+  pickRequestedAccount,
+} from "@/utils/today/own-account";
 import { loadUnansweredChats } from "@/utils/today/messages";
 
 export type GetTodayMessagesResponse = Awaited<
@@ -20,8 +24,15 @@ export const GET = withAuth("user/today/messages", async (request) => {
     userId: request.auth.userId,
     includeInAllAccounts: true,
   });
-  const result = await loadUnansweredChats({
+  const picked = pickRequestedAccount(
     accounts,
+    new URL(request.url).searchParams.get("emailAccountId"),
+  );
+  if (!picked.ok) {
+    return NextResponse.json(NOT_YOUR_MAILBOX, { status: 404 });
+  }
+  const result = await loadUnansweredChats({
+    accounts: picked.accounts,
     logger: request.logger,
   });
   return NextResponse.json(result);
