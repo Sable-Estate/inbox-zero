@@ -26,6 +26,9 @@ type Paint = {
   background: PaintState;
   tinyText: boolean;
   invisible: boolean;
+  // A rule that is not applied may colour this text, so the colours are not
+  // compared.
+  colorDoubt: boolean;
 };
 type Compound = {
   tag: string;
@@ -38,14 +41,18 @@ type StyleRule = ParsedDeclarations & {
   specificity: number;
   order: number;
   selector: Selector;
+  paints: boolean;
+  mayShow: boolean;
+  source: string;
 };
+type Bucket = StyleRule[];
 type ParsedRule = ParsedDeclarations & { selector: string };
 type ParsedStyleRules = {
   rules: ParsedRule[];
-  colorUncertain: boolean;
-  hidingUncertain: boolean;
   // Classes, ids and tags that a rule we do not apply may show again.
   touched: Set<string>;
+  // Classes, ids and tags that a rule we do not apply may colour.
+  colored: Set<string>;
 };
 type StackItem = {
   node: AnyNode;
@@ -64,6 +71,8 @@ const MAX_INLINE_STYLE_LENGTH = 20_000;
 const MAX_VALUE_LENGTH = 2000;
 const MAX_STYLE_RULES = 5000;
 const MAX_RULE_COMPARISONS = 3_000_000;
+const MAX_PAINT_COMPARISONS = 1_000_000;
+const MAX_SIMPLE_CHECKS = 3_000_000;
 const MAX_MATCH_STEPS = 200;
 const MAX_SELECTOR_PARTS = 8;
 const MAX_NESTING = 300;
@@ -316,7 +325,13 @@ export function removeHiddenHtml(html: string): {
     pushChildren(
       stack,
       root as unknown as AnyNode,
-      { color: null, background: null, tinyText: false, invisible: false },
+      {
+        color: null,
+        background: null,
+        tinyText: false,
+        invisible: false,
+        colorDoubt: sheet.rootDoubt,
+      },
       0,
       root,
     );
@@ -334,9 +349,7 @@ export function removeHiddenHtml(html: string): {
       node.data = readableText(node.data);
       if (
         node.data.trim() &&
-        (paint.tinyText ||
-          paint.invisible ||
-          isSameAsBackground(paint, sheet.knowsEveryRule()))
+        (paint.tinyText || paint.invisible || isSameAsBackground(paint))
       ) {
         removals.push(node);
       }
@@ -354,7 +367,7 @@ export function removeHiddenHtml(html: string): {
       continue;
     }
 
-    const declarations = sheet.declarationsFor(node);
+    const { declarations, colorDoubt } = sheet.declarationsFor(node);
     if (
       isHiddenByDeclarations(node, declarations) ||
       isHiddenImage(node, declarations) ||
@@ -364,9 +377,12 @@ export function removeHiddenHtml(html: string): {
       continue;
     }
 
-    const childPaint = changesPaint(node, declarations, paint)
+    let childPaint = changesPaint(node, declarations, paint)
       ? paintFor(node, declarations, paint)
       : paint;
+    if (colorDoubt && !childPaint.colorDoubt) {
+      childPaint = { ...childPaint, colorDoubt: true };
+    }
     if (childPaint.invisible) {
       if (node.name === "img") {
         removals.push(node);
@@ -545,81 +561,99 @@ function collectStyleSheet($: CheerioAPI) {
   const document = scanDocument($.root().get(0));
   const parsedRules: ParsedRule[] = [];
   const touched = new Set<string>();
-  let colorUncertain = false;
-  let hidingUncertain = false;
+  const colored = new Set<string>();
 
   for (const element of document.styles) {
     const applies = appliesToScreen(element.attribs.media?.toLowerCase());
     if (applies === "never") continue;
     const css = textOf(element, MAX_STYLE_LENGTH);
     const parsed = parseStyleRules(css, 0);
-    if (applies === "maybe") {
-      colorUncertain ||= AFFECTS_COLOR.test(css);
-      hidingUncertain ||= parsed.hidingUncertain;
-      noteTouched(touched, parsed.rules);
-      continue;
-    }
-    for (const rule of parsed.rules) parsedRules.push(rule);
-    colorUncertain ||= parsed.colorUncertain;
-    hidingUncertain ||= parsed.hidingUncertain;
+    if (applies === "maybe") noteLeftOut(parsed.rules, touched, colored);
+    else for (const rule of parsed.rules) parsedRules.push(rule);
     for (const key of parsed.touched) touched.add(key);
+    for (const key of parsed.colored) colored.add(key);
   }
 
-  const byKey = new Map<string, StyleRule[]>();
-  let order = 0;
-  for (const parsed of parsedRules) {
-    if (order >= MAX_STYLE_RULES) {
-      colorUncertain = true;
-      hidingUncertain = true;
-      break;
-    }
-    if (IGNORED_PSEUDO.test(parsed.selector)) continue;
+  const candidates: StyleRule[] = [];
+  parsedRules.forEach((parsed, order) => {
+    if (IGNORED_PSEUDO.test(parsed.selector)) return;
+    const paints = hasPaintProperty(parsed.declarations);
     const selector = parseSelector(parsed.selector);
     if (!selector) {
-      if (hasPaintProperty(parsed.declarations)) colorUncertain = true;
-      noteTouched(touched, [parsed]);
-      continue;
+      noteLeftOut([parsed], touched, colored);
+      return;
     }
     // A rule that names a class, id or tag the email never uses cannot apply.
-    if (!canApply(selector, document)) continue;
+    if (!canApply(selector, document)) return;
     // A rule for a page or table body that the markup leaves out.
     const last = selector.compounds[selector.compounds.length - 1];
     if (
-      hasPaintProperty(parsed.declarations) &&
+      paints &&
       isPlainTag(last, ["html", "body"]) &&
       !document.tags.has(last.tag)
     ) {
-      colorUncertain = true;
+      colored.add("<*>");
     }
-    const rule: StyleRule = {
+    candidates.push({
       declarations: parsed.declarations,
       important: parsed.important,
       specificity: specificityOf(parsed.selector),
-      order: order++,
+      order,
       selector,
-    };
+      paints,
+      mayShow: mayShowAgain(parsed.declarations),
+      source: parsed.selector,
+    });
+  });
+
+  // Rules that can hide come first, so rules that only colour use what is left.
+  const hidingRules = candidates.filter((rule) => !isPaintOnly(rule));
+  const paintRules = candidates.filter(isPaintOnly);
+  const kept = hidingRules.slice(0, MAX_STYLE_RULES);
+  kept.push(...paintRules.slice(0, MAX_STYLE_RULES - kept.length));
+  const keptSet = new Set(kept);
+  noteLeftOut(
+    candidates
+      .filter((rule) => !keptSet.has(rule))
+      .map((rule) => ({
+        selector: rule.source,
+        declarations: rule.declarations,
+      })),
+    touched,
+    colored,
+  );
+
+  const hidingBuckets = new Map<string, Bucket>();
+  const paintBuckets = new Map<string, Bucket>();
+  for (const rule of kept.sort((a, b) => a.order - b.order)) {
+    const last = rule.selector.compounds[rule.selector.compounds.length - 1];
     const key = last.id
       ? `#${last.id}`
       : last.classes[0]
         ? `.${last.classes[0]}`
         : `<${last.tag}>`;
-    const bucket = byKey.get(key);
+    const buckets = isPaintOnly(rule) ? paintBuckets : hidingBuckets;
+    const bucket = buckets.get(key);
     if (bucket) bucket.push(rule);
-    else byKey.set(key, [rule]);
+    else buckets.set(key, [rule]);
   }
 
   const inlineStyles = new Map<string, ParsedDeclarations>();
-  let comparisons = 0;
+  let hidingComparisons = 0;
+  let paintComparisons = 0;
+  let simpleChecks = 0;
 
-  function mayBeShown(element: ElementNode) {
-    if (hidingUncertain) return true;
-    if (touched.size === 0) return false;
-    if (touched.has("<*>") || touched.has(`<${element.name}>`)) return true;
-    if (element.attribs.id && touched.has(`#${element.attribs.id}`))
-      return true;
-    return (element.attribs.class?.split(/\s+/) ?? []).some((name) =>
-      touched.has(`.${name}`),
-    );
+  function keysOf(element: ElementNode) {
+    const keys = [`<${element.name}>`, "<*>"];
+    if (element.attribs.id) keys.push(`#${element.attribs.id}`);
+    for (const name of element.attribs.class?.split(/\s+/) ?? []) {
+      if (name) keys.push(`.${name}`);
+    }
+    return keys;
+  }
+
+  function isNamedBy(keys: string[], names: Set<string>) {
+    return names.size > 0 && keys.some((key) => names.has(key));
   }
 
   function inlineDeclarations(style: string | undefined) {
@@ -631,36 +665,55 @@ function collectStyleSheet($: CheerioAPI) {
     return parsed;
   }
 
-  function declarationsFor(element: ElementNode): Declarations {
+  function declarationsFor(element: ElementNode) {
     const inline = inlineDeclarations(element.attribs.style);
+    const keys = keysOf(element);
     const matching: StyleRule[] = [];
-    if (byKey.size > 0 && comparisons <= MAX_RULE_COMPARISONS) {
-      const consider = (key: string) => {
-        const bucket = byKey.get(key);
-        if (!bucket) return;
-        comparisons += bucket.length;
-        for (const rule of bucket) {
-          if (comparisons > MAX_RULE_COMPARISONS) return;
-          const budget = { steps: MAX_MATCH_STEPS };
-          if (matchesSelector(element, rule.selector, budget)) {
+    let colorDoubt = isNamedBy(keys, colored);
+    let skippedShow = false;
+
+    const consider = (bucket: Bucket | undefined, hiding: boolean) => {
+      if (!bucket) return;
+      for (const rule of bucket) {
+        const { compounds } = rule.selector;
+        if (compounds.length === 1) {
+          if (++simpleChecks > MAX_SIMPLE_CHECKS) {
+            skippedShow ||= rule.mayShow;
+            colorDoubt ||= rule.paints;
+          } else if (matchesCompound(element, compounds[0])) {
             matching.push(rule);
           }
-          comparisons += MAX_MATCH_STEPS - budget.steps;
+          continue;
         }
-      };
-      consider(`<${element.name}>`);
-      consider("<*>");
-      if (element.attribs.id) consider(`#${element.attribs.id}`);
-      if (element.attribs.class) {
-        for (const className of element.attribs.class.split(/\s+/)) {
-          if (className) consider(`.${className}`);
+        const spent = hiding ? hidingComparisons : paintComparisons;
+        if (spent > (hiding ? MAX_RULE_COMPARISONS : MAX_PAINT_COMPARISONS)) {
+          skippedShow ||= rule.mayShow;
+          colorDoubt ||= rule.paints;
+          continue;
         }
+        const budget = { steps: MAX_MATCH_STEPS };
+        if (matchesSelector(element, rule.selector, budget)) {
+          matching.push(rule);
+        }
+        const used = 1 + MAX_MATCH_STEPS - budget.steps;
+        if (hiding) hidingComparisons += used;
+        else paintComparisons += used;
       }
-      matching.sort(
-        (a, b) => a.specificity - b.specificity || a.order - b.order,
-      );
+    };
+    if (hidingBuckets.size > 0) {
+      for (const key of keys) consider(hidingBuckets.get(key), true);
     }
-    if (matching.length === 0) return inline?.declarations ?? NO_DECLARATIONS;
+    if (paintBuckets.size > 0) {
+      for (const key of keys) consider(paintBuckets.get(key), false);
+    }
+
+    if (matching.length === 0) {
+      return {
+        declarations: inline?.declarations ?? NO_DECLARATIONS,
+        colorDoubt,
+      };
+    }
+    matching.sort((a, b) => a.specificity - b.specificity || a.order - b.order);
 
     const result: Declarations = new Map();
     const important = new Set<string>();
@@ -671,7 +724,7 @@ function collectStyleSheet($: CheerioAPI) {
       if (isImportant) important.add(property);
     };
 
-    const uncertain = mayBeShown(element);
+    const uncertain = skippedShow || isNamedBy(keys, touched);
     for (const rule of matching) {
       for (const [property, value] of rule.declarations) {
         if (uncertain && STYLESHEET_HIDING_PROPERTIES.has(property)) continue;
@@ -683,31 +736,78 @@ function collectStyleSheet($: CheerioAPI) {
         apply(property, value, inline.important.has(property));
       }
     }
-    return result;
+    return { declarations: result, colorDoubt };
   }
 
-  return {
-    declarationsFor,
-    knowsEveryRule: () =>
-      !colorUncertain && comparisons <= MAX_RULE_COMPARISONS,
-  };
+  return { declarationsFor, rootDoubt: colored.has("<*>") };
 }
 
-// Rules we do not apply may show an element again, so the elements they name
-// keep the text that other rules would hide.
-function noteTouched(
-  touched: Set<string>,
+// Rules we do not apply may show an element again or colour it, so the
+// elements they name keep the text that other rules would hide.
+function noteLeftOut(
   rules: Array<{ selector: string; declarations: Declarations }>,
+  touched: Set<string>,
+  colored: Set<string>,
 ) {
   for (const { selector, declarations } of rules) {
-    if (!hasHidingProperty(declarations)) continue;
-    if (selector.includes("*")) touched.add("<*>");
-    for (const match of selector.matchAll(/([.#]?)([a-z_][\w-]*)/gi)) {
-      touched.add(
-        match[1] ? `${match[1]}${match[2]}` : `<${match[2].toLowerCase()}>`,
-      );
+    if (hasHidingProperty(declarations)) {
+      if (selector.includes("*")) touched.add("<*>");
+      for (const match of selector.matchAll(/([.#]?)([a-z_][\w-]*)/gi)) {
+        touched.add(
+          match[1] ? `${match[1]}${match[2]}` : `<${match[2].toLowerCase()}>`,
+        );
+      }
     }
+    if (hasPaintProperty(declarations))
+      colored.add(keyOfLastCompound(selector));
   }
+}
+
+// The class, id or tag that the last part of a selector names; "<*>" when it
+// cannot be told.
+function keyOfLastCompound(selector: string) {
+  if (selector.includes("(")) return "<*>";
+  const tail =
+    selector
+      .trim()
+      .split(/[\s>+~]+/)
+      .pop() ?? "";
+  const plain = tail.replace(/\[[^\]]*\]/g, "").replace(/::?[\w-]+/g, "");
+  const id = /#([\w-]+)/.exec(plain);
+  if (id) return `#${id[1]}`;
+  const name = /\.([\w-]+)/.exec(plain);
+  if (name) return `.${name[1]}`;
+  const tag = /^[a-z][\w-]*/i.exec(plain);
+  return tag ? `<${tag[0].toLowerCase()}>` : "<*>";
+}
+
+function isPaintOnly(rule: { declarations: Declarations }) {
+  return ![...rule.declarations.keys()].some(
+    (property) =>
+      !(
+        property.startsWith("background") ||
+        property === "color" ||
+        property === "-webkit-text-fill-color"
+      ),
+  );
+}
+
+// True when a rule can set display, visibility or opacity to something that
+// shows the element.
+function mayShowAgain(declarations: Declarations) {
+  for (const property of STYLESHEET_HIDING_PROPERTIES) {
+    const value = declarations.get(property);
+    if (value === undefined) continue;
+    if (property === "display" && firstToken(value) === "none") continue;
+    if (property === "visibility" && /^(?:hidden|collapse)$/.test(value))
+      continue;
+    if (property === "opacity") {
+      const opacity = Number.parseFloat(value);
+      if (Number.isFinite(opacity) && opacity <= INVISIBLE_ALPHA) continue;
+    }
+    return true;
+  }
+  return false;
 }
 
 function appliesToScreen(media: string | undefined) {
@@ -727,16 +827,10 @@ function parseStyleRules(css: string, depth: number): ParsedStyleRules {
   const text = css.replace(/\/\*[\s\S]*?\*\//g, "").replace(/<!--|-->/g, " ");
   const rules: ParsedRule[] = [];
   const touched = new Set<string>();
-  let colorUncertain = false;
-  let hidingUncertain = false;
+  const colored = new Set<string>();
   let position = 0;
 
   while (position < text.length) {
-    if (rules.length >= MAX_STYLE_RULES * 2) {
-      colorUncertain = true;
-      hidingUncertain = true;
-      break;
-    }
     const open = text.indexOf("{", position);
     if (open === -1) break;
     const prelude = text.slice(position, open);
@@ -761,21 +855,17 @@ function parseStyleRules(css: string, depth: number): ParsedStyleRules {
       } else if (name !== "layer") {
         continue;
       }
+      // A block nested too deep is left out; what it may show or colour is
+      // noted.
       if (depth >= MAX_AT_RULE_DEPTH) {
-        colorUncertain = true;
-        hidingUncertain = true;
+        noteLeftOut(looseRules(inner), touched, colored);
         continue;
       }
       const nested = parseStyleRules(inner, depth + 1);
-      if (conditional) {
-        colorUncertain ||= AFFECTS_COLOR.test(inner);
-        noteTouched(touched, nested.rules);
-      } else {
-        for (const rule of nested.rules) rules.push(rule);
-        colorUncertain ||= nested.colorUncertain;
-        for (const key of nested.touched) touched.add(key);
-      }
-      hidingUncertain ||= nested.hidingUncertain;
+      if (conditional) noteLeftOut(nested.rules, touched, colored);
+      else for (const rule of nested.rules) rules.push(rule);
+      for (const key of nested.touched) touched.add(key);
+      for (const key of nested.colored) colored.add(key);
       continue;
     }
 
@@ -796,7 +886,21 @@ function parseStyleRules(css: string, depth: number): ParsedStyleRules {
     }
   }
 
-  return { rules, colorUncertain, hidingUncertain, touched };
+  return { rules, touched, colored };
+}
+
+// The rules of a block that is not read as a whole.
+function looseRules(text: string) {
+  const rules: Array<{ selector: string; declarations: Declarations }> = [];
+  for (const match of text.matchAll(/([^{}]+)\{([^{}]*)\}/g)) {
+    const { declarations } = parseDeclarations(match[2], true);
+    if (declarations.size === 0) continue;
+    for (const selector of match[1].split(",")) {
+      if (selector.trim())
+        rules.push({ selector: selector.trim(), declarations });
+    }
+  }
+  return rules;
 }
 
 function skipBlock(text: string, open: number) {
@@ -1316,6 +1420,7 @@ function paintFor(
   inherited: Paint,
 ): Paint {
   let { color, background, tinyText, invisible } = inherited;
+  const { colorDoubt } = inherited;
 
   const attributeColor =
     element.name === "font"
@@ -1394,7 +1499,7 @@ function paintFor(
     background = "unknown";
   } else if (layerColor !== null) background = layerColor;
 
-  return { color, background, tinyText, invisible };
+  return { color, background, tinyText, invisible, colorDoubt };
 }
 
 function toPaintState(color: Rgba | null): PaintState {
@@ -1411,13 +1516,13 @@ function toBackgroundState(color: Rgba | null, behind: PaintState): PaintState {
   return blend(color, behind ?? WHITE);
 }
 
-// Inferring from colours only happens when every rule of the email is known:
-// a rule that is not understood may paint the background anywhere.
-function isSameAsBackground(paint: Paint, knowsEveryRule: boolean) {
+// Inferring from colours only happens where every rule that can apply is
+// known: a rule that is not understood may paint the text or its background.
+function isSameAsBackground(paint: Paint) {
   const { color, background } = paint;
   if (!color || color === "unknown" || background === "unknown") return false;
   if (color.a <= INVISIBLE_ALPHA) return true;
-  if (!knowsEveryRule) return false;
+  if (paint.colorDoubt) return false;
 
   const behind = background ?? WHITE;
   const shown = color.a < 1 ? blend(color, behind) : color;
