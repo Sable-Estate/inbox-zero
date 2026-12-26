@@ -238,6 +238,35 @@ describe("FilesScreen list", () => {
     ).toBeTruthy();
   });
 
+  it("names each drive kind once when two mailboxes' drives of one kind fail", async () => {
+    renderScreen();
+    await waitFor(() => {
+      expect(screen.getByText("f1.pdf")).toBeTruthy();
+    });
+    act(() => {
+      mocks.actionOpts?.onSuccess({
+        data: {
+          outcomes: [
+            { source: "google", outcome: { status: "error" } },
+            { source: "google", outcome: { status: "error" } },
+          ],
+        },
+      });
+    });
+    const note = await screen.findByRole("status");
+    expect(note.textContent).toContain("Google Drive couldn't be updated.");
+    expect(note.textContent).not.toContain("Google Drive, Google Drive");
+  });
+
+  it("does not ask to connect a drive when the Raven Drive filter has nothing", async () => {
+    net.files = { files: [], sources: [] };
+    renderScreen("?drive=raven_drive");
+    await waitFor(() => {
+      expect(screen.getByText("No files here yet.")).toBeTruthy();
+    });
+    expect(screen.queryByText(/Connect a drive/)).toBeNull();
+  });
+
   it("invites connecting a drive when none has files", async () => {
     net.files = { files: [], sources: [] };
     renderScreen();

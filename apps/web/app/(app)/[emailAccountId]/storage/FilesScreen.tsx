@@ -148,6 +148,7 @@ export function FilesScreen() {
   const isLoading = !data && !error;
   const openFile = files.find((file) => file.id === params.file) ?? null;
   const noDrives = sources.length === 0;
+  const driveFiltered = drive !== "all";
 
   // A new filter starts a fresh list rather than paging the old one.
   const previousFilterKey = useRef(filterKey);
@@ -206,9 +207,13 @@ export function FilesScreen() {
     syncStorageAction.bind(null, emailAccountId),
     {
       onSuccess: ({ data: result }) => {
-        const failed = (result?.outcomes ?? [])
-          .filter((entry) => entry.outcome.status === "error")
-          .map((entry) => entry.source);
+        const failed = [
+          ...new Set(
+            (result?.outcomes ?? [])
+              .filter((entry) => entry.outcome.status === "error")
+              .map((entry) => entry.source),
+          ),
+        ];
         setFailedSources(failed);
         if (!failed.length) toastSuccess({ description: t`Files updated` });
         mutate();
@@ -447,7 +452,11 @@ export function FilesScreen() {
                   ))}
                   {files.length === 0 && (
                     <div className="px-4 py-8 text-sm text-muted-foreground">
-                      {noDrives ? (
+                      {noDrives && driveFiltered ? (
+                        <p>
+                          <Trans>No files here yet.</Trans>
+                        </p>
+                      ) : noDrives ? (
                         <>
                           <p>
                             <Trans>

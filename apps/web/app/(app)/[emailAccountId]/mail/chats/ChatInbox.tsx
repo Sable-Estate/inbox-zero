@@ -17,6 +17,7 @@ import {
   useRef,
   useState,
 } from "react";
+import Link from "next/link";
 import useSWR from "swr";
 import type { GetChatReadConversationResponse } from "@/app/api/chat-read/conversations/[conversationId]/route";
 import type { GetChatReadConnectionsResponse } from "@/app/api/chat-read/connections/route";
@@ -42,6 +43,7 @@ import {
   setChatDoneAction,
 } from "@/utils/actions/chat-read";
 import { fetchWithAccount } from "@/utils/fetch";
+import { prefixPath } from "@/utils/path";
 import {
   chatLastLine,
   chatMessageTokens,
@@ -322,8 +324,14 @@ export function ChatInbox({ emailAccountId }: { emailAccountId: string }) {
             {connected.length === 0 ? (
               <p className="px-4 py-6 text-sm text-muted-foreground">
                 <Trans>
-                  Connect Slack or Teams in Settings to see your conversations
-                  here.
+                  Connect Slack or Teams in{" "}
+                  <Link
+                    href={prefixPath(emailAccountId, "/channels")}
+                    className="underline underline-offset-4"
+                  >
+                    Settings
+                  </Link>{" "}
+                  to see your conversations here.
                 </Trans>
               </p>
             ) : (
