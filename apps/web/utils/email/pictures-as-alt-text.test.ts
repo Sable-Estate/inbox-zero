@@ -321,6 +321,11 @@ describe("picturesAsAltText definitions under text", () => {
     expect(picturesAsAltText(text)).toBe(text);
   });
 
+  it("keeps text after an indented paragraph of a list item", () => {
+    const text = `- one\n\n    para\n[a]: ${PIC}\n\n![a]`;
+    expect(picturesAsAltText(text)).toBe(text);
+  });
+
   it.each([
     ["the start of the text", `[a]: ${PIC}\n![a]`, "\na"],
     ["a blank line", `Notes\n\n[a]: ${PIC}\n\n![a]`, "Notes\n\n\n\na"],

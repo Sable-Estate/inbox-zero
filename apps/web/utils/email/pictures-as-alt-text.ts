@@ -91,6 +91,7 @@ function readStructure(source: string): Scan {
   // can't follow directly.
   let paragraph = false;
   let previousQuotes = 0;
+  let inList = false;
   let nextBacktick = -2;
 
   for (let lineStart = 0; lineStart < length; ) {
@@ -157,7 +158,11 @@ function readStructure(source: string): Scan {
       continue;
     }
 
-    const indentedCode = !paragraph && indentWidth(source, content) >= 4;
+    const indent = indentWidth(source, content);
+    if (containers.lists > 0) inList = true;
+    else if (indent === 0) inList = false;
+    // Inside a list item an indented line continues the item.
+    const indentedCode = !paragraph && !inList && indent >= 4;
     paragraph =
       !blankInContainers &&
       !indentedCode &&
