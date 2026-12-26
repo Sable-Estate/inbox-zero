@@ -363,20 +363,71 @@ export class FakeContacts {
     return { status: 200, body: { contacts: page, next_cursor } };
   }
 
-  readTimeline(body: any, person: string): BookReply {
+  // An old id of a contact joined into another still finds it.
+  joined = new Map<string, string>();
+  // contact id -> open items, as the engine gives them
+  openItemsOf = new Map<string, Record<string, unknown>[]>();
+
+  private find(person: string, id: string) {
+    const real = this.joined.get(id) ?? id;
+    return (this.contacts.get(person) ?? []).find((c) => c.id === real);
+  }
+
+  get(id: string, person: string): BookReply {
+    const contact = this.find(person, id);
+    if (!contact) return fail(404, "not_found");
+    const { refused: _refused, ...rest } = contact;
+    return { status: 200, body: rest };
+  }
+
+  // The id is compared literally, as the real engine does.
+  openItems(body: any, person: string): BookReply {
     if (!body || Object.keys(body).join() !== "contact")
       return fail(400, "invalid_request");
-    const own = (this.contacts.get(person) ?? []).some(
+    const contact = (this.contacts.get(person) ?? []).find(
       (c) => c.id === body.contact,
     );
-    if (!own) return fail(404, "not_found");
-    return {
-      status: 200,
-      body: { items: this.timeline.get(body.contact) ?? [] },
-    };
+    if (!contact) return fail(404, "not_found");
+    const items = (this.openItemsOf.get(contact.id) ?? []).filter(
+      (i) => !this.settled.has(`${person}|${i.thread}`),
+    );
+    return { status: 200, body: { items } };
+  }
+
+  // person|thread of open items that were answered: done or kept.
+  private readonly settled = new Set<string>();
+
+  readTimeline(body: any, person: string): BookReply {
+    if (
+      !body ||
+      typeof body !== "object" ||
+      Object.keys(body).some(
+        (k) => !["contact", "cursor", "limit"].includes(k),
+      ) ||
+      typeof body.contact !== "string"
+    )
+      return fail(400, "invalid_request");
+    const contact = this.find(person, body.contact);
+    if (!contact) return fail(404, "not_found");
+    const limit = body.limit ?? 50;
+    const all =
+      this.timeline.get(contact.id) ?? this.timeline.get(body.contact) ?? [];
+    const fingerprint = `${person}|${contact.id}|${limit}`;
+    let start = 0;
+    if (body.cursor !== undefined) {
+      const [f, o] = String(body.cursor).split("#");
+      start = Number(o);
+      if (f !== fingerprint || !Number.isInteger(start) || start < 0)
+        return fail(400, "invalid_cursor");
+    }
+    const items = all.slice(start, start + limit);
+    const next_cursor =
+      start + limit < all.length ? `${fingerprint}#${start + limit}` : null;
+    return { status: 200, body: { items, next_cursor } };
   }
 
   decide(body: any, person: string): BookReply {
+    if (body?.kind === "open_item") return this.decideOpenItem(body, person);
     if (
       !body ||
       Object.keys(body).sort().join() !== "action,contact,kind,url" ||
@@ -386,13 +437,11 @@ export class FakeContacts {
       !LINKEDIN.test(body.url)
     )
       return fail(400, "invalid_request");
-    const contact = (this.contacts.get(person) ?? []).find(
-      (c) => c.id === body.contact,
-    );
+    const contact = this.find(person, body.contact);
     if (!contact) return fail(404, "not_found");
     const id = `linkedin-decision-${this.decisions.length + 1}`;
     this.decisions.push({ id, person, body, undone: false });
-    this.newest.set(`${person}|${body.contact}`, id);
+    this.newest.set(`${person}|${contact.id}`, id);
     contact.refused ??= [];
     this.before.set(id, {
       refused: [...contact.refused],
@@ -408,6 +457,27 @@ export class FakeContacts {
     return { status: 200, body: { decision: { id } } };
   }
 
+  private decideOpenItem(body: any, person: string): BookReply {
+    const keys = Object.keys(body).sort().join();
+    if (
+      !["action,kind,thread", "action,contact,kind,thread"].includes(keys) ||
+      !["done", "keep", "them_waiting"].includes(body.action) ||
+      typeof body.thread !== "string"
+    )
+      return fail(400, "invalid_request");
+    if (body.contact !== undefined && !this.find(person, body.contact))
+      return fail(404, "not_found");
+    const key = `${person}|${body.thread}`;
+    const id = `open-decision-${this.decisions.length + 1}`;
+    this.decisions.push({ id, person, body, undone: false });
+    this.newest.set(key, id);
+    this.openBefore.set(id, this.settled.has(key));
+    if (body.action === "done") this.settled.add(key);
+    return { status: 200, body: { decision: { id } } };
+  }
+
+  private readonly openBefore = new Map<string, boolean>();
+
   hasDecision(id: string) {
     return this.decisions.some((d) => d.id === id);
   }
@@ -417,11 +487,17 @@ export class FakeContacts {
     if (!decision || decision.person !== person) return fail(404, "not_found");
     // A repeated undo is answered as done.
     if (decision.undone) return { status: 200, body: { undone: true } };
-    if (this.newest.get(`${person}|${decision.body.contact}`) !== id)
+    if (decision.body.kind === "open_item") {
+      const key = `${person}|${decision.body.thread}`;
+      if (this.newest.get(key) !== id) return fail(409, "undo_outdated");
+      if (this.openBefore.get(id)) this.settled.add(key);
+      else this.settled.delete(key);
+      decision.undone = true;
+      return { status: 200, body: { undone: true } };
+    }
+    const contact = this.find(person, decision.body.contact);
+    if (this.newest.get(`${person}|${contact?.id}`) !== id)
       return fail(409, "undo_outdated");
-    const contact = (this.contacts.get(person) ?? []).find(
-      (c) => c.id === decision.body.contact,
-    );
     const before = this.before.get(id);
     if (!contact || !before) return fail(404, "not_found");
     contact.refused = before.refused;
