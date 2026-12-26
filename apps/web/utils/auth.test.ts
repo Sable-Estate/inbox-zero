@@ -413,11 +413,14 @@ describe("handleLinkAccount", () => {
       accountId: "account_1",
       account: { provider: "google" },
     } as any);
-    prisma.user.findUnique.mockImplementation(async ({ where }) =>
+    prisma.user.findUnique.mockImplementation((async ({
+      where,
+    }: {
+      where: { id?: string };
+    }) =>
       where.id
         ? ({ email: "old@example.com", name: "Test User", image: null } as any)
-        : null,
-    );
+        : null) as never);
     prisma.$transaction.mockResolvedValue([{ id: "mailbox" }, {}] as never);
     const context = { path, params: { id: "google" }, context: {} as any };
     const options = (betterAuthConfig as any).options;

@@ -43,6 +43,7 @@ beforeEach(() => {
   vi.mocked(createPdsShareLink).mockResolvedValue({
     shareId: "share-one",
     url: "https://links.invalid/share-one",
+    password: undefined,
     expiresAt: "2027-01-02T12:00:00.000Z",
   });
   vi.mocked(prisma.ravenDriveLink.create).mockResolvedValue({} as never);

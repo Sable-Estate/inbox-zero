@@ -188,6 +188,7 @@ export async function uploadBrowserPart(
     fetchFn: space.fetchFn,
     logger: input.logger,
     partNumber: input.partNumber,
+    sleepFn: (ms) => new Promise((resolve) => setTimeout(resolve, ms)),
   });
   if (!response.ok) throw new Error("Raven Drive refused this file part.");
   entry.completedParts = [...entry.completedParts, input.partNumber].sort(

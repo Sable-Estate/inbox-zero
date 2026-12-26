@@ -160,7 +160,7 @@ function RavenDriveInner() {
             spaceId: space.kind === "team" ? space.id : undefined,
           });
           if (result.data?.folder.id) return result.data.folder.id;
-          throw new Error(getActionErrorMessage(result.error));
+          throw new Error(getActionErrorMessage(result));
         },
       });
       refresh();
@@ -182,12 +182,16 @@ function RavenDriveInner() {
   }, [focused]);
 
   const run = async (
-    action: Promise<{ data?: unknown; error?: unknown }>,
+    action: Promise<{
+      data?: unknown;
+      serverError?: unknown;
+      validationErrors?: unknown;
+    }>,
     undo?: () => Promise<void>,
   ) => {
     const result = await action;
-    if (result.error) {
-      toastError({ description: getActionErrorMessage(result.error) });
+    if (result.serverError || result.validationErrors) {
+      toastError({ description: getActionErrorMessage(result) });
       refresh();
       return null;
     }
@@ -263,9 +267,9 @@ function RavenDriveInner() {
         taskIds,
         spaceId: activeSpace.kind === "team" ? activeSpace.id : undefined,
       });
-      if (result.error || !result.data) {
+      if (result.serverError || result.validationErrors || !result.data) {
         setMoving({});
-        toastError({ description: getActionErrorMessage(result.error) });
+        toastError({ description: getActionErrorMessage(result) });
         refresh();
         return;
       }
@@ -279,7 +283,9 @@ function RavenDriveInner() {
         ),
       );
       if (Object.keys(nextTasks).length > 0) {
-        setMoving(nextTasks);
+        setMoving(
+          Object.fromEntries(Object.keys(nextTasks).map((id) => [id, true])),
+        );
         setTimeout(() => attempt(nextTasks), 1000);
         return;
       }
@@ -947,8 +953,7 @@ function ShareDialog({
             await copy(result.data.url);
             mutate();
             onDone();
-          } else
-            toastError({ description: getActionErrorMessage(result.error) });
+          } else toastError({ description: getActionErrorMessage(result) });
         }}
       >
         <Trans>Copy link</Trans>

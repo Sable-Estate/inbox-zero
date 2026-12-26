@@ -15,6 +15,16 @@ const inputSchema = z.object({
     .max(10_000),
 });
 
+const SAFE_UPLOAD_ERRORS = new Set([
+  "This file is already being uploaded. Try again shortly.",
+  "There is not enough room in this drive space.",
+  "Raven Drive did not start the upload.",
+  "A file can have at most 10,000 parts.",
+  "The file parts do not match its size.",
+  "The file size is invalid.",
+  "The file part hashes are invalid.",
+]);
+
 export const POST = withEmailAccount(
   "user/raven-drive/uploads",
   async (request) => {
@@ -34,7 +44,7 @@ export const POST = withEmailAccount(
         errorName: error instanceof Error ? error.name : typeof error,
       });
       const message =
-        error instanceof Error && !("status" in error)
+        error instanceof Error && SAFE_UPLOAD_ERRORS.has(error.message)
           ? error.message
           : "Could not start the upload.";
       return NextResponse.json({ error: message }, { status: 400 });
