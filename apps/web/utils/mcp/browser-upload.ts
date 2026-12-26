@@ -83,6 +83,7 @@ export async function createBrowserUpload(input: CreateBrowserUploadInput) {
     )
       return resultFor(randomUUID(), space.driveId, entry, input.partHashes);
     entry = null;
+    await clearUploadLedgerEntry(ledgerKey);
   }
   if (!entry) {
     if (!(await reserveUploadSlot(ledgerKey)))

@@ -14,15 +14,19 @@ const {
   putPart: vi.fn(),
   renewPartUploadUrl: vi.fn(),
   resolveDriveSpace: vi.fn(),
+  findExistingFile: vi.fn(),
 }));
 
 vi.mock("@/utils/redis", () => ({
   redis: {
     get: vi.fn(async (key: string) => redisStore.get(key) ?? null),
-    set: vi.fn(async (key: string, value: unknown) => {
-      redisStore.set(key, value);
-      return "OK";
-    }),
+    set: vi.fn(
+      async (key: string, value: unknown, options?: { nx?: boolean }) => {
+        if (options?.nx && redisStore.has(key)) return null;
+        redisStore.set(key, value);
+        return "OK";
+      },
+    ),
     del: vi.fn(async (key: string) => {
       redisStore.delete(key);
     }),
@@ -33,6 +37,7 @@ vi.mock("@/utils/mcp/pds", async (importOriginal) => ({
   pdsCall,
   putPart,
   renewPartUploadUrl,
+  findExistingFile,
 }));
 vi.mock("@/utils/mcp/drive-folders", () => ({ resolveDriveSpace }));
 
@@ -202,9 +207,11 @@ describe("browser uploads", () => {
     }
     pdsCall.mockImplementation(async (_config, path) => {
       if (path === "/v2/file/complete") throw new Error("response lost");
-      if (path === "/v2/file/get")
-        return { file_id: "file-one", size: input.size, status: "available" };
       return {};
+    });
+    findExistingFile.mockResolvedValue({
+      fileId: "file-one",
+      size: input.size,
     });
 
     await expect(
