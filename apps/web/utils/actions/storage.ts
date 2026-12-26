@@ -2,8 +2,12 @@
 
 import { z } from "zod";
 import prisma from "@/utils/prisma";
+import { createRunClock } from "@/utils/engine/run-clock";
 import { actionClient } from "@/utils/actions/safe-action";
 import { syncStorageForEmailAccount } from "@/utils/storage-ledger/run";
+
+// What is left is read by the next refresh or the cron.
+const REFRESH_BUDGET_MS = 40 * 1000;
 
 export const syncStorageAction = actionClient
   .metadata({ name: "syncStorage" })
@@ -13,6 +17,7 @@ export const syncStorageAction = actionClient
       emailAccountId,
       includeRaven: true,
       logger,
+      clock: createRunClock(new Date(), undefined, REFRESH_BUDGET_MS),
     });
     return { outcomes };
   });

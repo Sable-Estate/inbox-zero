@@ -229,39 +229,148 @@ export class FakeEngine {
   }
 
   private search(claim: { sub: string }, b: any) {
+    const fold = (value: unknown) =>
+      String(value ?? "")
+        .toLowerCase()
+        .normalize("NFD")
+        .replace(/[\u0300-\u036f]/g, "")
+        .replace(/ß/g, "ss")
+        .replace(/ø/g, "o")
+        .replace(/ł/g, "l")
+        .replace(/ς/g, "σ");
     const words = String(b.query ?? "")
-      .toLowerCase()
       .split(/\s+/)
-      .filter(Boolean);
-    const items: unknown[] = [];
+      .filter(Boolean)
+      .map(fold);
+    const filters = b.filters ?? {};
+    const subject =
+      filters.subject === undefined ? null : fold(filters.subject);
+    const thread = filters.thread as string | undefined;
+    const limit = b.limit ?? 50;
+    const fingerprint = JSON.stringify([claim.sub, b.query ?? "", filters]);
+    let offset = 0;
+    if (b.cursor) {
+      const decoded = decodeCursor(b.cursor);
+      if (!decoded || decoded.f !== fingerprint)
+        return error(400, "invalid_cursor");
+      offset = decoded.o;
+    }
+
+    const wantedTags = filters.item_tags as string[] | undefined;
+    if (wantedTags) {
+      for (const t of wantedTags) {
+        const tag = this.tags.get(t);
+        if (!tag || tag.person !== claim.sub) return error(404, "not_found");
+      }
+    }
+
+    type Hit = Record<string, any> & { _date?: string };
+    const hits: Hit[] = [];
     for (const [id, c] of this.connections) {
       if (c.personId !== claim.sub || c.hidden) continue;
+      if (filters.source && !filters.source.includes(c.source)) continue;
       for (const item of c.items.values()) {
-        const title = String(item.title ?? "").toLowerCase();
-        const wanted = b.filters?.item_tags as string[] | undefined;
+        if (item.op !== "upsert") continue;
+        if (filters.kinds && !filters.kinds.includes(item.kind)) continue;
         if (
-          wanted &&
-          !wanted.every(
+          wantedTags &&
+          !wantedTags.every(
             (t) =>
               this.tagUses.get(`${id}|${item.item_id}|${t}`)?.suggested ===
               false,
           )
         )
           continue;
-        const kinds = b.filters?.kinds as string[] | undefined;
-        if (kinds && !kinds.includes(String(item.kind))) continue;
-        if (item.op === "upsert" && words.every((w) => title.includes(w))) {
-          items.push({
-            ...item,
-            connection_id: id,
-            source: c.source,
-            matched: words,
-          });
+        const title = fold(item.title);
+        const labels = ((item.labels ?? []) as string[]).map(fold);
+        const people = (item.people ?? []) as {
+          name?: string;
+          address?: string;
+          handle?: string;
+        }[];
+        const personFields = people.flatMap((p) =>
+          [p.name, p.address, p.handle].filter(Boolean).map(fold),
+        );
+        if (thread) {
+          const links = (item.links ?? {}) as {
+            provider_thread_id?: string;
+            message_id?: string;
+            in_reply_to?: string;
+            references?: string[];
+          };
+          const ids = [
+            links.provider_thread_id,
+            links.message_id,
+            links.in_reply_to,
+            ...(links.references ?? []),
+          ];
+          if (!ids.includes(thread)) continue;
         }
+        if (subject !== null && !title.includes(subject)) continue;
+        if (filters.people) {
+          const ok = (filters.people as (string | string[])[]).every(
+            (entry) => {
+              const alts = Array.isArray(entry) ? entry : [entry];
+              return alts.some((a) => {
+                const fa = fold(a);
+                return people.some(
+                  (p) => fold(p.address) === fa || fold(p.handle) === fa,
+                );
+              });
+            },
+          );
+          if (!ok) continue;
+        }
+        const dates = (item.dates ?? {}) as {
+          sent_at?: string;
+          created_at?: string;
+          start_at?: string;
+        };
+        const dateStr = dates.sent_at ?? dates.created_at ?? dates.start_at;
+        if (filters.dates?.from && (!dateStr || dateStr < filters.dates.from))
+          continue;
+        if (filters.dates?.to && (!dateStr || dateStr > filters.dates.to))
+          continue;
+        const matched: string[] = [];
+        let all = true;
+        for (const w of words) {
+          const inTitle = title.includes(w);
+          const inLabel = labels.some((l) => l.includes(w));
+          const inPerson = personFields.some((p) => p.includes(w));
+          if (!inTitle && !inLabel && !inPerson) {
+            all = false;
+            break;
+          }
+          matched.push(`query:${w}`);
+          if (inTitle) matched.push(`query:${w}:title`);
+          if (inLabel) matched.push(`query:${w}:label`);
+          if (inPerson) matched.push(`query:${w}:person`);
+        }
+        if (!all) continue;
+        if (subject !== null) matched.push("filter:subject");
+        if (filters.people) matched.push("filter:people");
+        if (thread) matched.push("filter:thread");
+        hits.push({
+          ...item,
+          connection_id: id,
+          source: c.source,
+          matched,
+          _date: dateStr,
+        });
       }
     }
+
+    hits.sort((a, b) => {
+      const ta = a._date ? Date.parse(a._date) : Number.NEGATIVE_INFINITY;
+      const tb = b._date ? Date.parse(b._date) : Number.NEGATIVE_INFINITY;
+      if (tb !== ta) return tb - ta;
+      const ka = `${a.connection_id}|${a.item_id}`;
+      const kb = `${b.connection_id}|${b.item_id}`;
+      return ka < kb ? -1 : ka > kb ? 1 : 0;
+    });
+
     const counts = new Map<string, number>();
-    for (const i of items as { source: string; kind: string }[]) {
+    for (const i of hits) {
       const key = `${i.source}|${i.kind}`;
       counts.set(key, (counts.get(key) ?? 0) + 1);
     }
@@ -269,21 +378,17 @@ export class FakeEngine {
       const [source, kind] = key.split("|");
       return { source, kind, count };
     });
-    const wantedTags = b.filters?.item_tags as string[] | undefined;
-    if (wantedTags) {
-      for (const t of wantedTags) {
-        const tag = this.tags.get(t);
-        if (!tag || tag.person !== claim.sub) return error(404, "not_found");
-      }
-    }
-    const limit = Number(b.limit ?? 50);
-    const start = b.cursor ? Number(b.cursor) : 0;
-    const page = items.slice(start, start + limit);
-    const more = start + limit < items.length;
+    const items = hits
+      .slice(offset, offset + limit)
+      .map(({ _date, ...rest }) => rest);
+    const next_cursor =
+      offset + limit < hits.length
+        ? encodeCursor({ o: offset + limit, f: fingerprint })
+        : null;
     return reply(200, {
       groups,
-      items: page,
-      next_cursor: more ? String(start + limit) : null,
+      items,
+      next_cursor,
       indexed_through: {},
       live_sources: [],
     });
@@ -509,6 +614,21 @@ function reply(status: number, body: unknown) {
     status,
     headers: { "content-type": "application/json" },
   });
+}
+
+function encodeCursor(value: { o: number; f: string }) {
+  return Buffer.from(JSON.stringify(value)).toString("base64url");
+}
+
+function decodeCursor(cursor: string): { o: number; f: string } | null {
+  try {
+    const parsed = JSON.parse(Buffer.from(cursor, "base64url").toString());
+    return typeof parsed?.o === "number" && typeof parsed?.f === "string"
+      ? parsed
+      : null;
+  } catch {
+    return null;
+  }
 }
 
 function error(status: number, code: string) {

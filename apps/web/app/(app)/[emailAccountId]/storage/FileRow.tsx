@@ -16,6 +16,7 @@ import {
 } from "@/components/tags/use-tags";
 import { cn } from "@/utils";
 import { formatWhen, type StorageFileItem } from "./file-list";
+import { sourceWithSpace } from "@/utils/storage-ledger/space-label";
 
 export function FileRow({
   file,
@@ -73,7 +74,7 @@ export function FileRow({
           {subtitle}
         </span>
         <span className="shrink-0 text-xs text-muted-foreground">
-          {file.sourceLabel}
+          {sourceWithSpace(file)}
         </span>
       </span>
       {tags.length ? (

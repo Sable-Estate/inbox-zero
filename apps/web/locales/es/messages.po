@@ -644,6 +644,10 @@ msgstr "{folders, plural, one {# carpeta} other {# carpetas}}, {files, plural, o
 msgid "{formattedPrice}/mo"
 msgstr "{formattedPrice}/mes"
 
+#: app/(app)/[emailAccountId]/search/SearchScreen.tsx
+msgid "{headingCount} results"
+msgstr "{headingCount} resultados"
+
 #: components/assistant-chat/tools.tsx
 msgid "{hiddenCount, plural, one {+ # more sender not shown} other {+ # more senders not shown}}"
 msgstr "{hiddenCount, plural, one {+ # remitente más no mostrado} other {+ # remitentes más no mostrados}}"
@@ -797,6 +801,11 @@ msgstr "{senderCount, plural, one {Cancelaste la suscripción a # remitente} oth
 msgid "{sendersCount, plural, one {# sender} other {# senders}}"
 msgstr "{sendersCount, plural, one {# remitente} other {# remitentes}}"
 
+#. placeholder {0}: group.total.toLocaleString()
+#: app/(app)/[emailAccountId]/search/SearchScreen.tsx
+msgid "{shown} of about {0}"
+msgstr "{shown} de unos {0}"
+
 #: app/(app)/[emailAccountId]/assistant/settings/SyncToExtensionSetting.tsx
 msgid "{skipped, plural, one {# already existed} other {# already existed}}"
 msgstr "{skipped, plural, one {# ya existía} other {# ya existían}}"
@@ -916,6 +925,11 @@ msgstr "{userEmail} conectado"
 #: app/(app)/[emailAccountId]/search/SearchScreen.tsx
 msgid "{visibleCount, plural, one {# result} other {# results}}"
 msgstr "{visibleCount, plural, one {# resultado} other {# resultados}}"
+
+#. placeholder {0}: headingTotal.toLocaleString()
+#: app/(app)/[emailAccountId]/search/SearchScreen.tsx
+msgid "{visibleCount} of about {0}"
+msgstr "{visibleCount} de unos {0}"
 
 #: app/(app)/[emailAccountId]/bulk-unsubscribe/UnsubscribeShareCard.tsx
 msgid "{yearlyEmails, plural, one {fewer email a year} other {fewer emails a year}}"
@@ -2451,6 +2465,10 @@ msgstr "Volver a la bandeja ahora"
 #: components/assistant-chat/examples-dialog.tsx
 msgid "Back to personas"
 msgstr "Volver a los perfiles"
+
+#: app/(app)/[emailAccountId]/search/SearchScreen.tsx
+msgid "Back to search"
+msgstr "Volver a la búsqueda"
 
 #: lib/shortcuts/registry.ts
 msgid "Back to the app"
@@ -6965,6 +6983,10 @@ msgstr "Encontré 12 boletines de la semana pasada. Archivándolos ahora."
 msgid "Found in your sent mail"
 msgstr "Encontrada en tu correo enviado"
 
+#: app/(app)/[emailAccountId]/search/SearchScreen.tsx
+msgid "Found inside"
+msgstr "Encontrado dentro"
+
 #: components/assistant-chat/message-part.tsx
 msgid "Found matching memories"
 msgstr "Se encontraron recuerdos coincidentes"
@@ -7946,6 +7968,11 @@ msgstr "Incluir tus analíticas en las estadísticas de la organización"
 #: app/(app)/[emailAccountId]/compose/ComposeAttachmentList.tsx
 msgid "Included from the message you are forwarding"
 msgstr "Incluido del mensaje que estás reenviando"
+
+#. placeholder {0}: formatFreshnessTime(freshness.through)
+#: app/(app)/[emailAccountId]/search/SearchScreen.tsx
+msgid "Indexed up to {0}"
+msgstr "Indexado hasta {0}"
 
 #: app/(app)/[emailAccountId]/onboarding/StepWho.tsx
 msgid "Individual"
@@ -9216,6 +9243,24 @@ msgstr "Motivo de la coincidencia"
 #: app/(app)/[emailAccountId]/mail/MessageActionsMenu.tsx
 msgid "Matched rule:"
 msgstr "Regla coincidente:"
+
+#: app/(app)/[emailAccountId]/search/SearchScreen.tsx
+msgid "Matched the file name"
+msgstr "Coincidió el nombre del archivo"
+
+#. placeholder {0}: why.name
+#: app/(app)/[emailAccountId]/search/SearchScreen.tsx
+msgid "Matched the label {0}"
+msgstr "Coincidió la etiqueta {0}"
+
+#. placeholder {0}: why.name
+#: app/(app)/[emailAccountId]/search/SearchScreen.tsx
+msgid "Matched the person {0}"
+msgstr "Coincidió la persona {0}"
+
+#: app/(app)/[emailAccountId]/search/SearchScreen.tsx
+msgid "Matched the title"
+msgstr "Coincidió el título"
 
 #: app/(app)/[emailAccountId]/assistant/FixWithChat.tsx
 msgid "Matched:"
@@ -10503,6 +10548,10 @@ msgstr "Sin conexión. Vuelve a conectarte para publicar tu comentario."
 #: components/email-list/ThreadDeliveryStatus.tsx
 msgid "Offline. Showing the last known status."
 msgstr "Sin conexión. Se muestra el último estado conocido."
+
+#: app/(app)/[emailAccountId]/search/SearchScreen.tsx
+msgid "Older email is still being indexed."
+msgstr "Los correos antiguos aún se están indexando."
 
 #: app/(app)/[emailAccountId]/mail/NewSplitDialog.tsx
 msgid "Older than"
@@ -15825,6 +15874,10 @@ msgstr "¿Qué pestañas quieres?"
 #: app/(app)/[emailAccountId]/briefs/Onboarding.tsx
 msgid "Who they are, their company, and role"
 msgstr "Quiénes son, su empresa y su cargo"
+
+#: app/(app)/[emailAccountId]/search/SearchScreen.tsx
+msgid "Whole conversation"
+msgstr "Conversación completa"
 
 #: app/(app)/[emailAccountId]/assistant/FixWithChat.tsx
 msgid "Why should this rule have been applied? (optional)"

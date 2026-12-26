@@ -57,12 +57,18 @@ export function reconcile(
   });
 }
 
-export function search(subject: EngineClaimSubject, request: SearchRequest) {
+export function search(
+  subject: EngineClaimSubject,
+  request: SearchRequest,
+  options?: { signal?: AbortSignal; timeoutMs?: number },
+) {
   return call<SearchResponse>({
     method: "POST",
     path: "/v1/search",
     body: request,
     subject,
+    timeoutMs: options?.timeoutMs ?? DEFAULT_TIMEOUT_MS,
+    signal: options?.signal,
   });
 }
 
@@ -170,21 +176,24 @@ async function call<T>({
   body,
   subject,
   timeoutMs = DEFAULT_TIMEOUT_MS,
+  signal,
 }: {
   method: "GET" | "POST" | "DELETE";
   path: string;
   body?: unknown;
   subject?: EngineClaimSubject;
   timeoutMs?: number;
+  signal?: AbortSignal;
 }): Promise<T> {
   const config = requireEngineConfig();
+  const timeout = AbortSignal.timeout(timeoutMs);
   let response: Response;
   try {
     response = await fetch(`${config.url}${path}`, {
       method,
       headers: headers(config, subject),
       body: body === undefined ? undefined : JSON.stringify(body),
-      signal: AbortSignal.timeout(timeoutMs),
+      signal: signal ? AbortSignal.any([timeout, signal]) : timeout,
     });
   } catch (error) {
     const timedOut = error instanceof Error && error.name === "TimeoutError";

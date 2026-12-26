@@ -644,6 +644,10 @@ msgstr "{folders, plural, one {폴더 #개} other {폴더 #개}}, {files, plural
 msgid "{formattedPrice}/mo"
 msgstr "{formattedPrice}/월"
 
+#: app/(app)/[emailAccountId]/search/SearchScreen.tsx
+msgid "{headingCount} results"
+msgstr "결과 {headingCount}개"
+
 #: components/assistant-chat/tools.tsx
 msgid "{hiddenCount, plural, one {+ # more sender not shown} other {+ # more senders not shown}}"
 msgstr "{hiddenCount, plural, one {+ 보낸 사람 #명 더 있음 (표시 안 됨)} other {+ 보낸 사람 #명 더 있음 (표시 안 됨)}}"
@@ -797,6 +801,11 @@ msgstr "{senderCount, plural, one {보낸 사람 #명의 구독을 취소했어�
 msgid "{sendersCount, plural, one {# sender} other {# senders}}"
 msgstr "{sendersCount, plural, one {보낸 사람 #명} other {보낸 사람 #명}}"
 
+#. placeholder {0}: group.total.toLocaleString()
+#: app/(app)/[emailAccountId]/search/SearchScreen.tsx
+msgid "{shown} of about {0}"
+msgstr "{shown} / 약 {0}"
+
 #: app/(app)/[emailAccountId]/assistant/settings/SyncToExtensionSetting.tsx
 msgid "{skipped, plural, one {# already existed} other {# already existed}}"
 msgstr "{skipped, plural, one {#개는 이미 있었어요} other {#개는 이미 있었어요}}"
@@ -916,6 +925,11 @@ msgstr "{userEmail} 연결됨"
 #: app/(app)/[emailAccountId]/search/SearchScreen.tsx
 msgid "{visibleCount, plural, one {# result} other {# results}}"
 msgstr "{visibleCount, plural, one {#개 결과} other {#개 결과}}"
+
+#. placeholder {0}: headingTotal.toLocaleString()
+#: app/(app)/[emailAccountId]/search/SearchScreen.tsx
+msgid "{visibleCount} of about {0}"
+msgstr "{visibleCount} / 약 {0}"
 
 #: app/(app)/[emailAccountId]/bulk-unsubscribe/UnsubscribeShareCard.tsx
 msgid "{yearlyEmails, plural, one {fewer email a year} other {fewer emails a year}}"
@@ -2451,6 +2465,10 @@ msgstr "지금 받은편지함으로 이동"
 #: components/assistant-chat/examples-dialog.tsx
 msgid "Back to personas"
 msgstr "페르소나로 돌아가기"
+
+#: app/(app)/[emailAccountId]/search/SearchScreen.tsx
+msgid "Back to search"
+msgstr "검색으로 돌아가기"
 
 #: lib/shortcuts/registry.ts
 msgid "Back to the app"
@@ -6965,6 +6983,10 @@ msgstr "지난주 뉴스레터 12개를 찾았어요. 지금 보관할게요."
 msgid "Found in your sent mail"
 msgstr "보낸 메일에서 찾았어요"
 
+#: app/(app)/[emailAccountId]/search/SearchScreen.tsx
+msgid "Found inside"
+msgstr "내용에서 찾음"
+
 #: components/assistant-chat/message-part.tsx
 msgid "Found matching memories"
 msgstr "일치하는 메모리를 찾았어요"
@@ -7946,6 +7968,11 @@ msgstr "조직 통계에 내 분석 포함"
 #: app/(app)/[emailAccountId]/compose/ComposeAttachmentList.tsx
 msgid "Included from the message you are forwarding"
 msgstr "전달하는 메시지에서 가져온 내용"
+
+#. placeholder {0}: formatFreshnessTime(freshness.through)
+#: app/(app)/[emailAccountId]/search/SearchScreen.tsx
+msgid "Indexed up to {0}"
+msgstr "{0}까지 색인됨"
 
 #: app/(app)/[emailAccountId]/onboarding/StepWho.tsx
 msgid "Individual"
@@ -9216,6 +9243,24 @@ msgstr "일치한 이유"
 #: app/(app)/[emailAccountId]/mail/MessageActionsMenu.tsx
 msgid "Matched rule:"
 msgstr "일치한 규칙:"
+
+#: app/(app)/[emailAccountId]/search/SearchScreen.tsx
+msgid "Matched the file name"
+msgstr "파일 이름 일치"
+
+#. placeholder {0}: why.name
+#: app/(app)/[emailAccountId]/search/SearchScreen.tsx
+msgid "Matched the label {0}"
+msgstr "라벨 {0} 일치"
+
+#. placeholder {0}: why.name
+#: app/(app)/[emailAccountId]/search/SearchScreen.tsx
+msgid "Matched the person {0}"
+msgstr "인물 {0} 일치"
+
+#: app/(app)/[emailAccountId]/search/SearchScreen.tsx
+msgid "Matched the title"
+msgstr "제목 일치"
 
 #: app/(app)/[emailAccountId]/assistant/FixWithChat.tsx
 msgid "Matched:"
@@ -10503,6 +10548,10 @@ msgstr "오프라인 상태예요. 댓글을 게시하려면 다시 연결해 �
 #: components/email-list/ThreadDeliveryStatus.tsx
 msgid "Offline. Showing the last known status."
 msgstr "오프라인 상태예요. 마지막으로 확인된 상태를 표시하고 있어요."
+
+#: app/(app)/[emailAccountId]/search/SearchScreen.tsx
+msgid "Older email is still being indexed."
+msgstr "이전 이메일을 아직 색인 중입니다."
 
 #: app/(app)/[emailAccountId]/mail/NewSplitDialog.tsx
 msgid "Older than"
@@ -15825,6 +15874,10 @@ msgstr "어떤 탭을 사용하시겠어요?"
 #: app/(app)/[emailAccountId]/briefs/Onboarding.tsx
 msgid "Who they are, their company, and role"
 msgstr "누구인지, 소속 회사와 역할"
+
+#: app/(app)/[emailAccountId]/search/SearchScreen.tsx
+msgid "Whole conversation"
+msgstr "전체 대화"
 
 #: app/(app)/[emailAccountId]/assistant/FixWithChat.tsx
 msgid "Why should this rule have been applied? (optional)"

@@ -256,11 +256,14 @@ describe("search_everything mailbox budget", () => {
           name: "Harbor-Lease.pdf",
           source: "google",
           sourceLabel: "Google Drive",
+          spaceId: null,
+          spaceName: null,
           mimeType: "application/pdf",
           folder: "/Contracts",
           sizeBytes: 1000,
           modifiedAt: new Date("2026-03-11T09:00:00.000Z"),
           link: "https://drive.google.com/file/d/file-1/view",
+          openUrl: "https://drive.google.com/file/d/file-1/view",
           fileId: "file-1",
           owner: null,
           sourceSenderName: null,
@@ -268,6 +271,7 @@ describe("search_everything mailbox budget", () => {
         },
       ],
       nextCursor: undefined,
+      sources: [],
     });
 
     const result = await searchEverythingForMcp({

@@ -46,7 +46,7 @@ export function liveSourcesSql() {
     FROM "CalendarConnection" cal JOIN "EmailAccount" ea ON ea.id = cal."emailAccountId"
     WHERE cal."isConnected"
     UNION ALL
-    SELECT 'raven_drive', ea.id, ea."userId", ${Prisma.raw(hash(`'raven:' || ea.id`))}, false
+    SELECT DISTINCT 'raven_drive', ea.id, ea."userId", ${Prisma.raw(hash(`'raven:' || ea.id`))}, false
     FROM "StorageSyncState" s JOIN "EmailAccount" ea ON ea.id = s."emailAccountId"
     WHERE s.source = 'raven_drive'
   `;

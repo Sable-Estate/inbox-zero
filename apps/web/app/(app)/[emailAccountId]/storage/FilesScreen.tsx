@@ -56,6 +56,7 @@ export function FilesScreen() {
     q: parseAsString.withDefault(""),
     folder: parseAsString.withDefault(""),
     tag: parseAsString.withDefault(""),
+    space: parseAsString.withDefault(""),
     file: parseAsString.withDefault(""),
   });
   const drive = params.drive;
@@ -72,6 +73,8 @@ export function FilesScreen() {
   });
   const tag = tagStatus === "ready" ? (activeTag ?? "") : "";
   const tagWaiting = tagStatus === "loading" || tagStatus === "failed";
+  // "own" pins the person's own files; an id pins that team space / Shared Drive.
+  const space = params.space;
 
   const [modifiedFrom, setModifiedFrom] = useState("");
   const [modifiedTo, setModifiedTo] = useState("");
@@ -86,6 +89,7 @@ export function FilesScreen() {
     query,
     folder,
     tag,
+    space,
     modifiedFrom,
     modifiedTo,
     senderEmail,
@@ -106,6 +110,7 @@ export function FilesScreen() {
     if (query.trim()) search.set("query", query.trim());
     if (folder) search.set("folder", folder);
     if (tag) search.set("tag", tag);
+    if (space) search.set("space", space === "own" ? "" : space);
     if (modifiedFrom) search.set("modifiedFrom", modifiedFrom);
     if (modifiedTo) search.set("modifiedTo", modifiedTo);
     if (senderEmail.trim()) search.set("senderEmail", senderEmail.trim());
@@ -222,6 +227,7 @@ export function FilesScreen() {
   if (query.trim()) exportSearch.set("query", query.trim());
   if (folder) exportSearch.set("folder", folder);
   if (tag) exportSearch.set("tag", tag);
+  if (space) exportSearch.set("space", space === "own" ? "" : space);
   if (modifiedFrom) exportSearch.set("modifiedFrom", modifiedFrom);
   if (modifiedTo) exportSearch.set("modifiedTo", modifiedTo);
   if (senderEmail.trim()) exportSearch.set("senderEmail", senderEmail.trim());
@@ -386,7 +392,7 @@ export function FilesScreen() {
                 <button
                   type="button"
                   aria-label={t`Clear folder filter`}
-                  onClick={() => setParams({ folder: null })}
+                  onClick={() => setParams({ folder: null, space: null })}
                 >
                   <XIcon className="size-3.5" />
                 </button>
@@ -494,7 +500,13 @@ export function FilesScreen() {
               file={openFile}
               isPhone={isPhone}
               onBack={close}
-              onShowFolder={(value) => setParams({ folder: value, file: null })}
+              onShowFolder={(value, spaceId) =>
+                setParams({
+                  folder: value,
+                  space: spaceId ?? "own",
+                  file: null,
+                })
+              }
             />
           ) : (
             <div className="hidden flex-1 items-center justify-center text-sm text-muted-foreground md:flex">
