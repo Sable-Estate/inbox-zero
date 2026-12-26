@@ -39,7 +39,7 @@ describe("Raven Drive preference", () => {
     expect(result?.data).toEqual({ enabled: true });
     expect(prisma.user.update).toHaveBeenCalledWith({
       where: { id: "user-1" },
-      data: { ravenDriveEnabled: true },
+      data: { ravenDriveEnabled: true, driveProvisioningAttemptedAt: null },
     });
     expect(provisionDriveForUser).toHaveBeenCalledWith(
       expect.objectContaining({ userId: "user-1" }),

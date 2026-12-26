@@ -22,5 +22,11 @@ export function clearRavenDriveChoice(
   ctx: GenericEndpointContext | null | undefined,
 ) {
   if (ctx?.getCookie?.(RAVEN_DRIVE_CHOICE_COOKIE) === undefined) return;
-  ctx.setCookie(RAVEN_DRIVE_CHOICE_COOKIE, "", { maxAge: 0, path: "/" });
+  // Same attributes the cookie was set with, so the removal also lands on the
+  // cross-site POST that company sign-in and Apple answer with.
+  ctx.setCookie(RAVEN_DRIVE_CHOICE_COOKIE, "", {
+    maxAge: 0,
+    path: "/",
+    ...(ctx.context?.secureCookies ? { sameSite: "none", secure: true } : {}),
+  });
 }

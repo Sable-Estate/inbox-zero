@@ -185,6 +185,20 @@ describe("betterAuthConfig", () => {
       });
     });
 
+    it("company sign-in: a new person created by the POST callback with the cookie gets the drive off", async () => {
+      const ctx = {
+        ...signUpContext("off"),
+        method: "POST",
+        path: "/sso/saml2/callback/acme",
+      };
+      await expect(
+        (betterAuthConfig as any).options.databaseHooks.user.create.before(
+          { email: "new@example.invalid" },
+          ctx,
+        ),
+      ).resolves.toEqual({ data: { ravenDriveEnabled: false } });
+    });
+
     it("new person, switch untouched: drive", async () => {
       await expect(create(undefined).result).resolves.toBeUndefined();
     });

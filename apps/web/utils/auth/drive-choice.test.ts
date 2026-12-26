@@ -40,6 +40,17 @@ describe("clearRavenDriveChoice", () => {
     }
   });
 
+  it("on https the removal carries SameSite=None; Secure like the cookie", () => {
+    const ctx = { ...ctxWith("off"), context: { secureCookies: true } };
+    clearRavenDriveChoice(ctx);
+    expect(ctx.setCookie).toHaveBeenCalledWith("raven_drive_choice", "", {
+      maxAge: 0,
+      path: "/",
+      sameSite: "none",
+      secure: true,
+    });
+  });
+
   it("sets nothing when there is no cookie", () => {
     const ctx = ctxWith(undefined);
     clearRavenDriveChoice(ctx);

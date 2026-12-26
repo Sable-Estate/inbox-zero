@@ -42,9 +42,7 @@ export function RavenDriveSection() {
     {
       refreshInterval: (latest) =>
         latest?.configured &&
-        latest.enabled &&
-        !latest.ready &&
-        !latest.linkEnded &&
+        latest.status === "setting-up" &&
         Date.now() < pollUntil
           ? POLL_EVERY_MS
           : 0,
@@ -74,13 +72,13 @@ export function RavenDriveSection() {
           <Description data={data} pollOver={pollOver} />
         </ItemDescription>
       </ItemContent>
-      {data.linkEnded ? null : (
+      {data.status === "link-ended" ? null : (
         <ItemActions>
           <Switch
             className={TOUCH_TARGET}
             aria-label={t`Raven Drive`}
             aria-describedby="raven-drive-setting-description"
-            checked={data.enabled}
+            checked={data.status !== "off"}
             disabled={isExecuting}
             onCheckedChange={(enabled) => execute({ enabled })}
           />
@@ -97,9 +95,12 @@ function Description({
   data: Extract<RavenDrivePreferenceResponse, { configured: true }>;
   pollOver: boolean;
 }) {
-  if (data.linkEnded) return <Trans>Ask your administrator</Trans>;
-  if (!data.enabled) return <Trans>Your files are kept.</Trans>;
-  if (data.ready) return <Trans>Your own space for files.</Trans>;
+  if (data.status === "link-ended")
+    return <Trans>Ask your administrator</Trans>;
+  if (data.status === "off") return <Trans>Your files are kept.</Trans>;
+  if (data.status === "ready") return <Trans>Your own space for files.</Trans>;
+  if (data.status === "unavailable")
+    return <Trans>Your drive isn't ready yet. Ask your administrator.</Trans>;
   if (!pollOver) return <Trans>Raven Drive is being set up</Trans>;
   return <Trans>Setting up is taking longer. It will finish on its own.</Trans>;
 }

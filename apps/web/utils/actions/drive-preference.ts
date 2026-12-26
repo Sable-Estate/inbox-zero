@@ -15,7 +15,10 @@ export const updateRavenDrivePreferenceAction = actionClientUser
     if (enabled) await assertDriveCanBeEnabled(userId);
     await prisma.user.update({
       where: { id: userId },
-      data: { ravenDriveEnabled: enabled },
+      // Turning on starts a fresh attempt, so an old failure isn't shown as the result.
+      data: enabled
+        ? { ravenDriveEnabled: true, driveProvisioningAttemptedAt: null }
+        : { ravenDriveEnabled: false },
     });
     if (enabled) {
       after(() =>

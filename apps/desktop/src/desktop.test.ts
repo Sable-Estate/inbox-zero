@@ -197,7 +197,7 @@ describe("desktop shell helpers", () => {
     );
   });
 
-  it("carries a Raven Drive 'off' choice in the system-browser start URL only", () => {
+  it("carries the Raven Drive choice, on or off, in the system-browser start URL", () => {
     expect(
       getDesktopBrowserStartUrl(
         "https://www.getinboxzero.com",
@@ -214,6 +214,13 @@ describe("desktop shell helpers", () => {
         "google",
         "challenge",
         { ravenDrive: true },
+      ),
+    ).toContain("&drive=on");
+    expect(
+      getDesktopBrowserStartUrl(
+        "https://www.getinboxzero.com",
+        "google",
+        "challenge",
       ),
     ).not.toContain("drive=");
   });

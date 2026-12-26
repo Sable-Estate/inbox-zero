@@ -43,14 +43,17 @@ export const GET = withError("mobile-auth/browser-start", async (request) => {
 
   const response = NextResponse.redirect(started.authorizationURL, 302);
   // The desktop app's own window has no cookie for this browser, so this page
-  // sets (or clears) the sign-up choice before the provider redirect.
-  response.headers.append(
-    "set-cookie",
-    buildRavenDriveChoiceCookie(
-      !isRavenDriveChoiceOff(request.nextUrl.searchParams.get("drive")),
-      { secure: new URL(getMobileAuthBaseUrlOrigin()).protocol === "https:" },
-    ),
-  );
+  // sets (or clears) the sign-up choice before the provider redirect. Without
+  // the parameter an existing choice stays as it is.
+  const drive = request.nextUrl.searchParams.get("drive");
+  if (drive !== null) {
+    response.headers.append(
+      "set-cookie",
+      buildRavenDriveChoiceCookie(!isRavenDriveChoiceOff(drive), {
+        secure: new URL(getMobileAuthBaseUrlOrigin()).protocol === "https:",
+      }),
+    );
+  }
   for (const cookie of started.setCookies) {
     response.headers.append("set-cookie", cookie);
   }

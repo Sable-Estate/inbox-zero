@@ -36,12 +36,7 @@ vi.mock("@/components/Toast", () => ({ toastError: vi.fn() }));
 
 import { RavenDriveSection } from "@/app/(app)/settings/RavenDriveSection";
 
-const ready = {
-  configured: true,
-  enabled: true,
-  ready: true,
-  linkEnded: false,
-};
+const ready = { configured: true, status: "ready" };
 
 describe("settings: Raven Drive", () => {
   beforeEach(() => vi.clearAllMocks());
@@ -60,20 +55,20 @@ describe("settings: Raven Drive", () => {
   });
 
   it("off keeps the files and only stores the choice", () => {
-    state.data = { ...ready, enabled: true };
+    state.data = ready;
     render(<RavenDriveSection />);
     fireEvent.click(screen.getByRole("switch", { name: "Raven Drive" }));
     expect(state.execute).toHaveBeenCalledWith({ enabled: false });
 
     cleanup();
-    state.data = { ...ready, enabled: false };
+    state.data = { ...ready, status: "off" };
     render(<RavenDriveSection />);
     expect(screen.getByText("Your files are kept.")).toBeTruthy();
   });
 
   it("on sets up again: says so and asks every few seconds, for two minutes at most", () => {
     vi.useFakeTimers();
-    state.data = { ...ready, ready: false };
+    state.data = { ...ready, status: "setting-up" };
     render(<RavenDriveSection />);
     expect(screen.getByText("Raven Drive is being set up")).toBeTruthy();
     expect(state.options.refreshInterval(state.data)).toBe(3000);
@@ -93,21 +88,37 @@ describe("settings: Raven Drive", () => {
 
   it("switching on starts a fresh two minutes", () => {
     vi.useFakeTimers();
-    state.data = { ...ready, enabled: false, ready: false };
+    state.data = { ...ready, status: "off" };
     render(<RavenDriveSection />);
     vi.advanceTimersByTime(5 * 60 * 1000);
     expect(
-      state.options.refreshInterval({ ...ready, enabled: true, ready: false }),
+      state.options.refreshInterval({ ...ready, status: "setting-up" }),
     ).toBe(0);
     state.actionOptions.onSuccess({ input: { enabled: true } });
     expect(state.mutate).toHaveBeenCalled();
   });
 
   it("link ended shows who to ask, with no switch", () => {
-    state.data = { ...ready, linkEnded: true };
+    state.data = { ...ready, status: "link-ended" };
     render(<RavenDriveSection />);
     expect(screen.getByText("Ask your administrator")).toBeTruthy();
     expect(screen.queryByRole("switch")).toBeNull();
     expect(state.options.refreshInterval(state.data)).toBe(0);
+  });
+
+  it.each([
+    "no organization, shared key, no match or failed",
+  ])("setting up can't succeed (%s): stops asking and says who to ask", () => {
+    vi.useFakeTimers();
+    state.data = { ...ready, status: "unavailable" };
+    render(<RavenDriveSection />);
+    expect(
+      screen.getByText("Your drive isn't ready yet. Ask your administrator."),
+    ).toBeTruthy();
+    expect(screen.queryByText(/finish on its own/)).toBeNull();
+    expect(state.options.refreshInterval(state.data)).toBe(0);
+    // Still possible to switch it off.
+    fireEvent.click(screen.getByRole("switch", { name: "Raven Drive" }));
+    expect(state.execute).toHaveBeenCalledWith({ enabled: false });
   });
 });

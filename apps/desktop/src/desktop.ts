@@ -85,7 +85,8 @@ export function getDesktopBrowserStartUrl(
   const url = new URL("/api/mobile-auth/browser-start", appOrigin);
   url.searchParams.set("provider", provider);
   url.searchParams.set("codeChallenge", codeChallenge);
-  if (options.ravenDrive === false) url.searchParams.set("drive", "off");
+  if (options.ravenDrive !== undefined)
+    url.searchParams.set("drive", options.ravenDrive ? "on" : "off");
   return url.toString();
 }
 

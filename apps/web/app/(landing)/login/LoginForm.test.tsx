@@ -416,7 +416,7 @@ describe("LoginForm", () => {
       expect(readCookie()).toBe("raven_drive_choice=off");
     });
 
-    it("each way in: desktop sends the choice in the address, only when off", async () => {
+    it("each way in: desktop sends the choice in the address, on and off", async () => {
       const startAuth = vi.fn().mockResolvedValue(undefined);
       window.inboxZeroDesktop = { startAuth };
       render(
@@ -430,6 +430,7 @@ describe("LoginForm", () => {
       await waitFor(() =>
         expect(startAuth).toHaveBeenLastCalledWith("google", {
           callbackPath: "/welcome-redirect",
+          ravenDrive: true,
         }),
       );
 

@@ -61,6 +61,12 @@ export function LoginForm({
     searchParams?.get("drive") !== "off",
   );
   const driveParam = showRavenDrive && !driveEnabled ? "off" : undefined;
+  // The desktop app says "on" as well, which clears an old choice in the browser.
+  const desktopDriveParam = showRavenDrive
+    ? driveEnabled
+      ? "on"
+      : "off"
+    : undefined;
 
   // The cookie always matches what the switch shows, so an old cookie from an
   // abandoned sign-in can't turn the drive off behind a switch that says on.
@@ -79,7 +85,11 @@ export function LoginForm({
     trackAuthStarted(posthog, "google");
     try {
       if (
-        await startDesktopAuthIfAvailable("google", callbackURL, driveParam)
+        await startDesktopAuthIfAvailable(
+          "google",
+          callbackURL,
+          desktopDriveParam,
+        )
       ) {
         return;
       }
@@ -125,7 +135,7 @@ export function LoginForm({
       errorCallbackURL,
       setLoading: setLoadingMicrosoft,
       posthog,
-      ravenDrive: driveParam,
+      ravenDrive: desktopDriveParam,
       writeChoice: showRavenDrive
         ? () => writeRavenDriveChoiceCookie(driveEnabled)
         : undefined,
@@ -184,7 +194,7 @@ export function LoginForm({
               errorCallbackURL,
               setLoading: setLoadingApple,
               posthog,
-              ravenDrive: driveParam,
+              ravenDrive: desktopDriveParam,
               writeChoice: showRavenDrive
                 ? () => writeRavenDriveChoiceCookie(driveEnabled)
                 : undefined,
@@ -292,7 +302,7 @@ async function handleSocialSignIn({
   errorCallbackURL: string;
   setLoading: (loading: boolean) => void;
   posthog: ReturnType<typeof usePostHog>;
-  ravenDrive?: "off";
+  ravenDrive?: "on" | "off";
   writeChoice?: () => void;
 }) {
   setLoading(true);
@@ -355,7 +365,7 @@ function isNetworkSignInError(message: string) {
 async function startDesktopAuthIfAvailable(
   provider: DesktopAuthProvider,
   callbackPath: string,
-  ravenDrive?: "off",
+  ravenDrive?: "on" | "off",
 ) {
   const desktopApp = getInboxZeroDesktopApp();
   if (!desktopApp) return false;
@@ -363,7 +373,7 @@ async function startDesktopAuthIfAvailable(
   // choice goes along in the address the app opens.
   await desktopApp.startAuth(provider, {
     callbackPath,
-    ...(ravenDrive ? { ravenDrive: false } : {}),
+    ...(ravenDrive ? { ravenDrive: ravenDrive === "on" } : {}),
   });
   return true;
 }

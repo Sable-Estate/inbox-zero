@@ -1515,8 +1515,8 @@ function getStartAuthRavenDrive(options: unknown): boolean | undefined {
   if (!options || typeof options !== "object" || Array.isArray(options)) {
     return;
   }
-  return "ravenDrive" in options && options.ravenDrive === false
-    ? false
+  return "ravenDrive" in options && typeof options.ravenDrive === "boolean"
+    ? options.ravenDrive
     : undefined;
 }
 

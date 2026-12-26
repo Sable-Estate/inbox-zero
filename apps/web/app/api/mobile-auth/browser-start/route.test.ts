@@ -115,17 +115,17 @@ describe("mobile auth browser-start route", () => {
       name: "off travels as the short-lived cookie",
       query: "&drive=off",
       cookie:
-        "raven_drive_choice=off; Path=/; SameSite=Lax; Secure; Max-Age=900",
+        "raven_drive_choice=off; Path=/; SameSite=None; Secure; Max-Age=900",
     },
     {
       name: "on removes an old cookie",
-      query: "",
-      cookie: "raven_drive_choice=; Path=/; SameSite=Lax; Secure; Max-Age=0",
+      query: "&drive=on",
+      cookie: "raven_drive_choice=; Path=/; SameSite=None; Secure; Max-Age=0",
     },
     {
       name: "a strange value means on",
       query: "&drive=banana",
-      cookie: "raven_drive_choice=; Path=/; SameSite=Lax; Secure; Max-Age=0",
+      cookie: "raven_drive_choice=; Path=/; SameSite=None; Secure; Max-Age=0",
     },
   ])("desktop: $name", async ({ query, cookie }) => {
     const response = await GET(
@@ -138,6 +138,19 @@ describe("mobile auth browser-start route", () => {
     expect(response.headers.getSetCookie()).toContain(cookie);
     expect(response.headers.getSetCookie().join("\n")).toContain(
       "oauth_state=encrypted-oauth-state",
+    );
+  });
+
+  it("desktop: without the parameter an existing choice is left alone", async () => {
+    const response = await GET(
+      new NextRequest(
+        "https://www.getinboxzero.com/api/mobile-auth/browser-start?provider=google&codeChallenge=aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      ),
+      {} as never,
+    );
+
+    expect(response.headers.getSetCookie().join("\n")).not.toContain(
+      "raven_drive_choice",
     );
   });
 

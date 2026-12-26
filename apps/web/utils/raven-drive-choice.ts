@@ -13,8 +13,11 @@ export function buildRavenDriveChoiceCookie(
   enabled: boolean,
   { secure }: { secure: boolean },
 ) {
-  const attributes = ["Path=/", "SameSite=Lax"];
-  if (secure) attributes.push("Secure");
+  // Company sign-in and Apple answer with a cross-site POST, which only
+  // carries SameSite=None cookies, and browsers accept those only when secure.
+  const attributes = secure
+    ? ["Path=/", "SameSite=None", "Secure"]
+    : ["Path=/", "SameSite=Lax"];
   return enabled
     ? [`${RAVEN_DRIVE_CHOICE_COOKIE}=`, ...attributes, "Max-Age=0"].join("; ")
     : [
