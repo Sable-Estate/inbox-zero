@@ -53,6 +53,11 @@ export function normalizeAssistantTagMarkup(content: string) {
     .replace(selfClosingTagPattern, "<$1$2></$1>");
 }
 
+/** Drops every tag the chat would render as a card, in any form it accepts. */
+export function stripAssistantTags(content: string) {
+  return normalizeAssistantTagMarkup(content).replace(assistantTagPattern, "");
+}
+
 function decodeEntityEscapedTags(content: string) {
   let normalized = "";
   let copyFrom = 0;

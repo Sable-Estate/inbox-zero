@@ -43,4 +43,39 @@ describe("stripAssistantMarkup", () => {
     expect(result).not.toContain("<rule-suggestion");
     expect(result).toContain("Done.");
   });
+
+  it.each([
+    [
+      "a > inside a quoted attribute",
+      '<rule-suggestion name="Big" when="amount > $100" do="archive" />',
+    ],
+    [
+      "an email-detail card followed by an email card",
+      '<email-detail threadid="t1"></email-detail>\n<email threadid="t2"></email>',
+    ],
+    [
+      "a self-closing email card followed by one with a closing tag",
+      '<email threadid="t1" />\n<email threadid="t2"></email>',
+    ],
+    [
+      "a rule suggestion with a closing tag",
+      '<rule-suggestion name="x" when="y" do="archive"></rule-suggestion>',
+    ],
+    [
+      "an entity-escaped card",
+      "&lt;email threadid=&quot;t1&quot;&gt;&lt;/email&gt;",
+    ],
+    ["a backslash-escaped card", '\\<email threadid="t1">\\</email>'],
+    ["a card with smart quotes", "<email threadid=“t1”></email>"],
+  ])("leaves nothing of %s", (_name, markup) => {
+    expect(stripAssistantMarkup(markup)).toBe("");
+    expect(stripAssistantMarkup(`Before ${markup} after`)).toMatch(
+      /^Before\s+after$/,
+    );
+  });
+
+  it("keeps text that only looks like a tag", () => {
+    const text = "Use List<String> or <emailer>, if a < b and c > d.";
+    expect(stripAssistantMarkup(text)).toBe(text);
+  });
 });
