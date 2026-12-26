@@ -705,6 +705,10 @@ msgstr "{labelTerm}：“{label}”"
 msgid "{labelText} for {0}"
 msgstr "{labelText}（{0}）"
 
+#: app/(app)/[emailAccountId]/today/TodayRow.tsx
+msgid "{lateDays, plural, one {No reply after # day} other {No reply after # days}}"
+msgstr "{lateDays, plural, one {# 天后仍无回复} other {# 天后仍无回复}}"
+
 #: app/(app)/[emailAccountId]/assistant/settings/cron-schedule-messages.ts
 msgid "{leadingTimes} and {lastTime}"
 msgstr "{leadingTimes} 和 {lastTime}"
@@ -4474,6 +4478,10 @@ msgstr "无法加载此附件。"
 msgid "Couldn't load this mailbox."
 msgstr "无法加载此邮箱。"
 
+#: app/(app)/[emailAccountId]/today/use-waiting-actions.ts
+msgid "Couldn't mark this as done. Try again."
+msgstr "无法标记为已完成。请重试。"
+
 #: app/(app)/[emailAccountId]/mail/LabelPickerDialog.tsx
 msgid "Couldn't move conversations. Please try again."
 msgstr "无法移动对话。请重试。"
@@ -4485,6 +4493,10 @@ msgstr "无法移回收件箱"
 #: app/(app)/[emailAccountId]/mail/ThreadReader.tsx
 msgid "Couldn't open this conversation"
 msgstr "无法打开此对话"
+
+#: app/(app)/[emailAccountId]/today/use-waiting-actions.ts
+msgid "Couldn't open this. Try again."
+msgstr "无法打开。请重试。"
 
 #: app/(app)/[emailAccountId]/mail/use-optimistic-archive.ts
 #: app/(app)/[emailAccountId]/mail/use-thread-actions.ts
@@ -4598,6 +4610,10 @@ msgstr "无法撤销发送"
 #: app/(app)/settings/devices/DevicesAndApps.tsx
 msgid "Couldn't undo that. Try again."
 msgstr "无法撤销。请重试。"
+
+#: app/(app)/[emailAccountId]/today/use-waiting-actions.ts
+msgid "Couldn't undo this. An answer may have come in, so it stays done."
+msgstr "无法撤销。可能已收到回复，因此保持已完成。"
 
 #: app/(app)/[emailAccountId]/mail/use-unsubscribe-sender.ts
 msgid "Couldn't unsubscribe from {senderName}"
@@ -5392,8 +5408,13 @@ msgstr "完成"
 #: app/(app)/[emailAccountId]/bulk-unsubscribe/ResubscribeDialog.tsx
 #: app/(app)/[emailAccountId]/mail/chats/ChatInbox.tsx
 #: app/(app)/[emailAccountId]/mail/MailSetupPanel.tsx
+#: app/(app)/[emailAccountId]/today/WaitingActions.tsx
 msgid "Done"
 msgstr "完成"
+
+#: app/(app)/[emailAccountId]/today/WaitingActions.tsx
+msgid "Done with {name}"
+msgstr "完成：{name}"
 
 #: app/(app)/[emailAccountId]/mail/MessageSourceDialog.tsx
 #: components/email-list/AttachmentPreview.tsx
@@ -7027,6 +7048,14 @@ msgstr "文件夹"
 #: app/(app)/[emailAccountId]/bulk-unsubscribe/ResubscribeDialog.tsx
 msgid "Follow the steps below to receive emails from this sender again."
 msgstr "按照以下步骤，重新接收此发件人的邮件。"
+
+#: app/(app)/[emailAccountId]/today/WaitingActions.tsx
+msgid "Follow up"
+msgstr "跟进"
+
+#: app/(app)/[emailAccountId]/today/WaitingActions.tsx
+msgid "Follow up with {name}"
+msgstr "跟进 {name}"
 
 #: app/(app)/[emailAccountId]/meetings/MeetingDetail.tsx
 msgid "Follow-up draft is ready"
@@ -9387,6 +9416,10 @@ msgstr "已将 {0, plural, other {# 封}}标记为已读"
 #: components/assistant-chat/inline-email-card.tsx
 msgid "Marked {0, plural, one {# of {total} as read} other {# of {total} as read}}"
 msgstr "已将 {0, plural, other {# 封（共 {total} 封）}}标记为已读"
+
+#: app/(app)/[emailAccountId]/today/use-waiting-actions.ts
+msgid "Marked as done"
+msgstr "已标记为完成"
 
 #: app/(app)/[emailAccountId]/bulk-archive/BulkArchiveSettingsModal.tsx
 #: components/assistant-chat/inline-email-card.tsx
@@ -14614,6 +14647,10 @@ msgstr "有未填写的占位符：{0}"
 msgid "These rules were AI generated, feel free to adjust them to your needs."
 msgstr "这些规则由 AI 生成，你可以根据自己的需要随意调整。"
 
+#: app/(app)/[emailAccountId]/today/use-waiting-actions.ts
+msgid "They answered"
+msgstr "对方已回复"
+
 #: components/ai-elements/reasoning.tsx
 #: components/assistant-chat/messages.tsx
 msgid "Thinking..."
@@ -14698,6 +14735,10 @@ msgstr "这封邮件没有主题。"
 #: app/(app)/shared/[conversationId]/SharedConversationReader.tsx
 msgid "This email history is incomplete."
 msgstr "此邮件历史记录不完整。"
+
+#: app/(app)/[emailAccountId]/today/use-waiting-actions.ts
+msgid "This email is no longer waiting for a reply."
+msgstr "这封邮件不再等待回复。"
 
 #: app/(app)/[emailAccountId]/compose/compose-error-messages.ts
 msgid "This email may have been sent. Check Sent before sending again."

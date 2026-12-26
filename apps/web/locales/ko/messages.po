@@ -705,6 +705,10 @@ msgstr "{labelTerm}: \"{label}\""
 msgid "{labelText} for {0}"
 msgstr "{0}의 {labelText}"
 
+#: app/(app)/[emailAccountId]/today/TodayRow.tsx
+msgid "{lateDays, plural, one {No reply after # day} other {No reply after # days}}"
+msgstr "{lateDays, plural, one {#일 후에도 답장 없음} other {#일 후에도 답장 없음}}"
+
 #: app/(app)/[emailAccountId]/assistant/settings/cron-schedule-messages.ts
 msgid "{leadingTimes} and {lastTime}"
 msgstr "{leadingTimes} 및 {lastTime}"
@@ -4474,6 +4478,10 @@ msgstr "이 첨부 파일을 불러오지 못했어요."
 msgid "Couldn't load this mailbox."
 msgstr "이 메일함을 불러오지 못했어요."
 
+#: app/(app)/[emailAccountId]/today/use-waiting-actions.ts
+msgid "Couldn't mark this as done. Try again."
+msgstr "완료로 표시하지 못했습니다. 다시 시도하세요."
+
 #: app/(app)/[emailAccountId]/mail/LabelPickerDialog.tsx
 msgid "Couldn't move conversations. Please try again."
 msgstr "대화를 이동하지 못했어요. 다시 시도해 주세요."
@@ -4485,6 +4493,10 @@ msgstr "받은편지함으로 되돌리지 못했습니다"
 #: app/(app)/[emailAccountId]/mail/ThreadReader.tsx
 msgid "Couldn't open this conversation"
 msgstr "이 대화를 열지 못했어요"
+
+#: app/(app)/[emailAccountId]/today/use-waiting-actions.ts
+msgid "Couldn't open this. Try again."
+msgstr "열 수 없습니다. 다시 시도하세요."
 
 #: app/(app)/[emailAccountId]/mail/use-optimistic-archive.ts
 #: app/(app)/[emailAccountId]/mail/use-thread-actions.ts
@@ -4598,6 +4610,10 @@ msgstr "보내기를 취소하지 못했어요"
 #: app/(app)/settings/devices/DevicesAndApps.tsx
 msgid "Couldn't undo that. Try again."
 msgstr "실행 취소하지 못했습니다. 다시 시도해 주세요."
+
+#: app/(app)/[emailAccountId]/today/use-waiting-actions.ts
+msgid "Couldn't undo this. An answer may have come in, so it stays done."
+msgstr "되돌릴 수 없습니다. 답장이 도착했을 수 있어 완료 상태로 유지됩니다."
 
 #: app/(app)/[emailAccountId]/mail/use-unsubscribe-sender.ts
 msgid "Couldn't unsubscribe from {senderName}"
@@ -5392,8 +5408,13 @@ msgstr "완료"
 #: app/(app)/[emailAccountId]/bulk-unsubscribe/ResubscribeDialog.tsx
 #: app/(app)/[emailAccountId]/mail/chats/ChatInbox.tsx
 #: app/(app)/[emailAccountId]/mail/MailSetupPanel.tsx
+#: app/(app)/[emailAccountId]/today/WaitingActions.tsx
 msgid "Done"
 msgstr "완료"
+
+#: app/(app)/[emailAccountId]/today/WaitingActions.tsx
+msgid "Done with {name}"
+msgstr "{name} 건 완료"
 
 #: app/(app)/[emailAccountId]/mail/MessageSourceDialog.tsx
 #: components/email-list/AttachmentPreview.tsx
@@ -7027,6 +7048,14 @@ msgstr "폴더"
 #: app/(app)/[emailAccountId]/bulk-unsubscribe/ResubscribeDialog.tsx
 msgid "Follow the steps below to receive emails from this sender again."
 msgstr "아래 단계를 따라 이 발신자의 이메일을 다시 받아 보세요."
+
+#: app/(app)/[emailAccountId]/today/WaitingActions.tsx
+msgid "Follow up"
+msgstr "후속 메일"
+
+#: app/(app)/[emailAccountId]/today/WaitingActions.tsx
+msgid "Follow up with {name}"
+msgstr "{name}에게 후속 메일"
 
 #: app/(app)/[emailAccountId]/meetings/MeetingDetail.tsx
 msgid "Follow-up draft is ready"
@@ -9387,6 +9416,10 @@ msgstr "{0, plural, other {#개}} 읽음으로 표시했어요"
 #: components/assistant-chat/inline-email-card.tsx
 msgid "Marked {0, plural, one {# of {total} as read} other {# of {total} as read}}"
 msgstr "{0, plural, other {{total}개 중 #개}} 읽음으로 표시했어요"
+
+#: app/(app)/[emailAccountId]/today/use-waiting-actions.ts
+msgid "Marked as done"
+msgstr "완료로 표시됨"
 
 #: app/(app)/[emailAccountId]/bulk-archive/BulkArchiveSettingsModal.tsx
 #: components/assistant-chat/inline-email-card.tsx
@@ -14614,6 +14647,10 @@ msgstr "채워지지 않은 자리표시자가 있어요: {0}"
 msgid "These rules were AI generated, feel free to adjust them to your needs."
 msgstr "이 규칙은 AI가 생성했어요. 필요에 맞게 자유롭게 조정하세요."
 
+#: app/(app)/[emailAccountId]/today/use-waiting-actions.ts
+msgid "They answered"
+msgstr "답장이 왔습니다"
+
 #: components/ai-elements/reasoning.tsx
 #: components/assistant-chat/messages.tsx
 msgid "Thinking..."
@@ -14698,6 +14735,10 @@ msgstr "이 이메일에는 제목이 없습니다."
 #: app/(app)/shared/[conversationId]/SharedConversationReader.tsx
 msgid "This email history is incomplete."
 msgstr "이 이메일 기록이 불완전해요."
+
+#: app/(app)/[emailAccountId]/today/use-waiting-actions.ts
+msgid "This email is no longer waiting for a reply."
+msgstr "이 이메일은 더 이상 답장을 기다리지 않습니다."
 
 #: app/(app)/[emailAccountId]/compose/compose-error-messages.ts
 msgid "This email may have been sent. Check Sent before sending again."

@@ -705,6 +705,10 @@ msgstr "{labelTerm}: \"{label}\""
 msgid "{labelText} for {0}"
 msgstr "{labelText} voor {0}"
 
+#: app/(app)/[emailAccountId]/today/TodayRow.tsx
+msgid "{lateDays, plural, one {No reply after # day} other {No reply after # days}}"
+msgstr "{lateDays, plural, one {Geen antwoord na # dag} other {Geen antwoord na # dagen}}"
+
 #: app/(app)/[emailAccountId]/assistant/settings/cron-schedule-messages.ts
 msgid "{leadingTimes} and {lastTime}"
 msgstr "{leadingTimes} en {lastTime}"
@@ -4474,6 +4478,10 @@ msgstr "Deze bijlage kon niet worden geladen."
 msgid "Couldn't load this mailbox."
 msgstr "Deze mailbox kon niet worden geladen."
 
+#: app/(app)/[emailAccountId]/today/use-waiting-actions.ts
+msgid "Couldn't mark this as done. Try again."
+msgstr "Kon niet als gedaan worden gemarkeerd. Probeer het opnieuw."
+
 #: app/(app)/[emailAccountId]/mail/LabelPickerDialog.tsx
 msgid "Couldn't move conversations. Please try again."
 msgstr "Gesprekken konden niet worden verplaatst. Probeer het opnieuw."
@@ -4485,6 +4493,10 @@ msgstr "Kon niet terug naar de inbox worden verplaatst"
 #: app/(app)/[emailAccountId]/mail/ThreadReader.tsx
 msgid "Couldn't open this conversation"
 msgstr "Dit gesprek kon niet worden geopend"
+
+#: app/(app)/[emailAccountId]/today/use-waiting-actions.ts
+msgid "Couldn't open this. Try again."
+msgstr "Kon dit niet openen. Probeer het opnieuw."
 
 #: app/(app)/[emailAccountId]/mail/use-optimistic-archive.ts
 #: app/(app)/[emailAccountId]/mail/use-thread-actions.ts
@@ -4598,6 +4610,10 @@ msgstr "Verzenden kon niet ongedaan worden gemaakt"
 #: app/(app)/settings/devices/DevicesAndApps.tsx
 msgid "Couldn't undo that. Try again."
 msgstr "Dat kon niet ongedaan worden gemaakt. Probeer het opnieuw."
+
+#: app/(app)/[emailAccountId]/today/use-waiting-actions.ts
+msgid "Couldn't undo this. An answer may have come in, so it stays done."
+msgstr "Ongedaan maken lukte niet. Er is mogelijk een antwoord binnengekomen, dus het blijft gedaan."
 
 #: app/(app)/[emailAccountId]/mail/use-unsubscribe-sender.ts
 msgid "Couldn't unsubscribe from {senderName}"
@@ -5392,8 +5408,13 @@ msgstr "klaar"
 #: app/(app)/[emailAccountId]/bulk-unsubscribe/ResubscribeDialog.tsx
 #: app/(app)/[emailAccountId]/mail/chats/ChatInbox.tsx
 #: app/(app)/[emailAccountId]/mail/MailSetupPanel.tsx
+#: app/(app)/[emailAccountId]/today/WaitingActions.tsx
 msgid "Done"
 msgstr "Klaar"
+
+#: app/(app)/[emailAccountId]/today/WaitingActions.tsx
+msgid "Done with {name}"
+msgstr "Klaar met {name}"
 
 #: app/(app)/[emailAccountId]/mail/MessageSourceDialog.tsx
 #: components/email-list/AttachmentPreview.tsx
@@ -7027,6 +7048,14 @@ msgstr "Mappen"
 #: app/(app)/[emailAccountId]/bulk-unsubscribe/ResubscribeDialog.tsx
 msgid "Follow the steps below to receive emails from this sender again."
 msgstr "Volg de onderstaande stappen om weer e-mails van deze afzender te ontvangen."
+
+#: app/(app)/[emailAccountId]/today/WaitingActions.tsx
+msgid "Follow up"
+msgstr "Opvolgen"
+
+#: app/(app)/[emailAccountId]/today/WaitingActions.tsx
+msgid "Follow up with {name}"
+msgstr "{name} opvolgen"
 
 #: app/(app)/[emailAccountId]/meetings/MeetingDetail.tsx
 msgid "Follow-up draft is ready"
@@ -9387,6 +9416,10 @@ msgstr "{0, plural, one {# als gelezen gemarkeerd} other {# als gelezen gemarkee
 #: components/assistant-chat/inline-email-card.tsx
 msgid "Marked {0, plural, one {# of {total} as read} other {# of {total} as read}}"
 msgstr "{0, plural, one {# van {total} als gelezen gemarkeerd} other {# van {total} als gelezen gemarkeerd}}"
+
+#: app/(app)/[emailAccountId]/today/use-waiting-actions.ts
+msgid "Marked as done"
+msgstr "Gemarkeerd als gedaan"
 
 #: app/(app)/[emailAccountId]/bulk-archive/BulkArchiveSettingsModal.tsx
 #: components/assistant-chat/inline-email-card.tsx
@@ -14614,6 +14647,10 @@ msgstr "Er is een niet-ingevuld tijdelijk veld: {0}"
 msgid "These rules were AI generated, feel free to adjust them to your needs."
 msgstr "Deze regels zijn door AI gegenereerd; pas ze gerust aan je behoeften aan."
 
+#: app/(app)/[emailAccountId]/today/use-waiting-actions.ts
+msgid "They answered"
+msgstr "Er is geantwoord"
+
 #: components/ai-elements/reasoning.tsx
 #: components/assistant-chat/messages.tsx
 msgid "Thinking..."
@@ -14698,6 +14735,10 @@ msgstr "Deze e-mail heeft geen onderwerp."
 #: app/(app)/shared/[conversationId]/SharedConversationReader.tsx
 msgid "This email history is incomplete."
 msgstr "Deze e-mailgeschiedenis is onvolledig."
+
+#: app/(app)/[emailAccountId]/today/use-waiting-actions.ts
+msgid "This email is no longer waiting for a reply."
+msgstr "Deze e-mail wacht niet meer op antwoord."
 
 #: app/(app)/[emailAccountId]/compose/compose-error-messages.ts
 msgid "This email may have been sent. Check Sent before sending again."
