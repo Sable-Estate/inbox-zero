@@ -169,6 +169,13 @@ describe("Raven Drive screen", () => {
     expect(screen.queryByRole("button", { name: "Open" })).toBeNull();
   });
 
+  it("keeps one full-width list through 820 pixels", async () => {
+    renderScreen();
+    const list = await screen.findByTestId("raven-drive-list");
+    expect(list.parentElement?.className).toContain("min-[821px]:w-");
+    expect(list.parentElement?.className).not.toContain("md:w-");
+  });
+
   it("uses the full width for phone details and returns with Back", async () => {
     mocks.isPhone = true;
     renderScreen();

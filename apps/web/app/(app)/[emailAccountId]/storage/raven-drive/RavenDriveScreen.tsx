@@ -541,7 +541,7 @@ function RavenDriveInner() {
       />
       <div className="flex min-h-0 flex-1">
         {showList && (
-          <div className="flex min-h-0 w-full flex-col border-border md:w-[clamp(320px,45vw,640px)] md:shrink-0 md:border-r">
+          <div className="flex min-h-0 w-full flex-col border-border min-[821px]:w-[clamp(320px,45vw,640px)] min-[821px]:shrink-0 min-[821px]:border-r">
             <div className="flex items-center gap-2 px-3 py-2">
               <DropdownMenu>
                 <DropdownMenuTrigger asChild>
