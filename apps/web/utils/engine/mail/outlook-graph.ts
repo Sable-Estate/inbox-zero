@@ -4,8 +4,9 @@ import type { OutlookClient } from "@/utils/outlook/client-types";
 import { extractErrorInfo } from "@/utils/outlook/retry";
 import type { Priority } from "@/utils/engine/mail/pass-types";
 
-// Only what the engine item has a field for. Never body, bodyPreview, Bcc,
-// contentBytes or other headers.
+// Only what the engine item has a field for. Never body, bodyPreview,
+// contentBytes or other headers. The Bcc is added by `listSelect` only while
+// the engine takes it.
 export const LIST_SELECT = [
   "id",
   "conversationId",
@@ -21,6 +22,9 @@ export const LIST_SELECT = [
   "categories",
   "parentFolderId",
 ].join(",");
+export function listSelect(bcc: boolean) {
+  return bcc ? `${LIST_SELECT},bccRecipients` : LIST_SELECT;
+}
 export const LIST_EXPAND = [
   "attachments($select=id,name,contentType,size,isInline)",
   "singleValueExtendedProperties($filter=id eq 'String 0x1042' or id eq 'String 0x1039' or id eq 'Integer 0x0E08')",
@@ -38,6 +42,7 @@ export type GraphMessage = {
   from?: GraphRecipient | null;
   toRecipients?: GraphRecipient[] | null;
   ccRecipients?: GraphRecipient[] | null;
+  bccRecipients?: GraphRecipient[] | null;
   receivedDateTime?: string | null;
   lastModifiedDateTime?: string | null;
   changeKey?: string | null;
@@ -134,6 +139,22 @@ export function isAllowedMessagesLink(link: string | undefined | null) {
       url.hostname.toLowerCase() === "graph.microsoft.com" &&
       !url.port &&
       /^\/v1\.0\/me\/messages\/?$/i.test(url.pathname)
+    );
+  } catch {
+    return false;
+  }
+}
+
+// The same for the list of the sent folder.
+export function isAllowedSentLink(link: string | undefined | null) {
+  if (!link) return false;
+  try {
+    const url = new URL(link);
+    return (
+      url.protocol === "https:" &&
+      url.hostname.toLowerCase() === "graph.microsoft.com" &&
+      !url.port &&
+      /^\/v1\.0\/me\/mailFolders\/sentitems\/messages\/?$/i.test(url.pathname)
     );
   } catch {
     return false;

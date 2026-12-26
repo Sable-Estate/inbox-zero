@@ -1427,6 +1427,14 @@ msgstr "Dodaj informacje o swojej pracy, projektach lub preferencjach. Asystent 
 msgid "Add Knowledge"
 msgstr "Dodaj wiedzę"
 
+#: components/email-list/ContactLinkedin.tsx
+msgid "Add LinkedIn"
+msgstr "Dodaj LinkedIn"
+
+#: components/email-list/ContactLinkedin.tsx
+msgid "Add LinkedIn to {address}"
+msgstr "Dodaj LinkedIn do {address}"
+
 #: app/(app)/accounts/AddAccount.tsx
 msgid "Add Microsoft"
 msgstr "Dodaj Microsoft"
@@ -2802,6 +2810,7 @@ msgstr "Możemy przełożyć czwartkową rozmowę?"
 #: components/assistant-chat/tools.tsx
 #: components/BulkArchiveCards.tsx
 #: components/ConfirmDialog.tsx
+#: components/email-list/ContactLinkedin.tsx
 #: components/email-list/ThreadDeliveryStatus.tsx
 #: components/FeedbackDialog.tsx
 #: components/InviteMemberModal.tsx
@@ -3279,8 +3288,13 @@ msgid "CC: {cc}"
 msgstr "DW: {cc}"
 
 #: app/(app)/[emailAccountId]/meetings/MeetingRecorderOnboarding.tsx
+#: components/email-list/ContactLinkedin.tsx
 msgid "Change"
 msgstr "Zmień"
+
+#: components/email-list/ContactLinkedin.tsx
+msgid "Change LinkedIn of {address}"
+msgstr "Zmień LinkedIn dla {address}"
 
 #: app/(app)/[emailAccountId]/settings/BillingSection.tsx
 msgid "Change plan"
@@ -8828,6 +8842,18 @@ msgstr "Adres URL linku"
 msgid "LinkedIn & web research"
 msgstr "Research z LinkedIn i internetu"
 
+#: components/email-list/ContactLinkedin.tsx
+msgid "LinkedIn profile address of {address}"
+msgstr "Adres profilu LinkedIn dla {address}"
+
+#: components/email-list/ContactLinkedin.tsx
+msgid "LinkedIn profile of {name}"
+msgstr "Profil LinkedIn: {name}"
+
+#: components/email-list/ContactLinkedin.tsx
+msgid "LinkedIn profile removed from {name}"
+msgstr "Usunięto profil LinkedIn osoby {name}"
+
 #: app/(app)/[emailAccountId]/settings/ConnectedAppsSection.tsx
 msgid "Linking..."
 msgstr "Łączenie..."
@@ -10433,6 +10459,10 @@ msgstr "Nie skonfigurowano"
 #: components/team-comments/CommentComposer.tsx
 msgid "Not shared yet"
 msgstr "Jeszcze nieudostępnione"
+
+#: components/email-list/ContactLinkedin.tsx
+msgid "Not this person"
+msgstr "To nie ta osoba"
 
 #: app/(app)/[emailAccountId]/smart-categories/CreateCategoryButton.tsx
 msgid "Note: editing a category name/description only impacts future categorization. Existing email addresses in this category will not be affected."
@@ -12300,6 +12330,7 @@ msgstr "Sobota"
 #: components/assistant-chat/RenameChatDialog.tsx
 #: components/assistant-chat/save-reply-button.tsx
 #: components/BulkArchiveCards.tsx
+#: components/email-list/ContactLinkedin.tsx
 msgid "Save"
 msgstr "Zapisz"
 
@@ -14041,6 +14072,10 @@ msgstr "Dziękujemy za wpłatę $49.00. Rachunek w załączniku"
 #: providers/ChatProvider.tsx
 msgid "That chat belongs to another email account, so we started a new one. Send your message again."
 msgstr "Ten czat należy do innego konta e-mail, więc rozpoczęliśmy nowy. Wyślij wiadomość jeszcze raz."
+
+#: components/email-list/ContactLinkedin.tsx
+msgid "That is not a LinkedIn profile address."
+msgstr "To nie jest adres profilu LinkedIn."
 
 #: app/(app)/[emailAccountId]/assistant/ConditionSteps.tsx
 msgid "That matches:"

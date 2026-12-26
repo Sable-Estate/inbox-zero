@@ -1427,6 +1427,14 @@ msgstr "仕事、プロジェクト、好みに関する情報を追加します
 msgid "Add Knowledge"
 msgstr "ナレッジを追加"
 
+#: components/email-list/ContactLinkedin.tsx
+msgid "Add LinkedIn"
+msgstr "LinkedIn を追加"
+
+#: components/email-list/ContactLinkedin.tsx
+msgid "Add LinkedIn to {address}"
+msgstr "{address} に LinkedIn を追加"
+
 #: app/(app)/accounts/AddAccount.tsx
 msgid "Add Microsoft"
 msgstr "Microsoft を追加"
@@ -2802,6 +2810,7 @@ msgstr "木曜日の通話を変更できますか？"
 #: components/assistant-chat/tools.tsx
 #: components/BulkArchiveCards.tsx
 #: components/ConfirmDialog.tsx
+#: components/email-list/ContactLinkedin.tsx
 #: components/email-list/ThreadDeliveryStatus.tsx
 #: components/FeedbackDialog.tsx
 #: components/InviteMemberModal.tsx
@@ -3279,8 +3288,13 @@ msgid "CC: {cc}"
 msgstr "CC：{cc}"
 
 #: app/(app)/[emailAccountId]/meetings/MeetingRecorderOnboarding.tsx
+#: components/email-list/ContactLinkedin.tsx
 msgid "Change"
 msgstr "変更"
+
+#: components/email-list/ContactLinkedin.tsx
+msgid "Change LinkedIn of {address}"
+msgstr "{address} の LinkedIn を変更"
 
 #: app/(app)/[emailAccountId]/settings/BillingSection.tsx
 msgid "Change plan"
@@ -8828,6 +8842,18 @@ msgstr "リンクURL"
 msgid "LinkedIn & web research"
 msgstr "LinkedInとウェブのリサーチ"
 
+#: components/email-list/ContactLinkedin.tsx
+msgid "LinkedIn profile address of {address}"
+msgstr "{address} の LinkedIn プロフィールのアドレス"
+
+#: components/email-list/ContactLinkedin.tsx
+msgid "LinkedIn profile of {name}"
+msgstr "{name} の LinkedIn プロフィール"
+
+#: components/email-list/ContactLinkedin.tsx
+msgid "LinkedIn profile removed from {name}"
+msgstr "{name} から LinkedIn プロフィールを削除しました"
+
 #: app/(app)/[emailAccountId]/settings/ConnectedAppsSection.tsx
 msgid "Linking..."
 msgstr "リンク中..."
@@ -10433,6 +10459,10 @@ msgstr "未設定"
 #: components/team-comments/CommentComposer.tsx
 msgid "Not shared yet"
 msgstr "まだ共有されていません"
+
+#: components/email-list/ContactLinkedin.tsx
+msgid "Not this person"
+msgstr "この人ではありません"
 
 #: app/(app)/[emailAccountId]/smart-categories/CreateCategoryButton.tsx
 msgid "Note: editing a category name/description only impacts future categorization. Existing email addresses in this category will not be affected."
@@ -12300,6 +12330,7 @@ msgstr "土曜日"
 #: components/assistant-chat/RenameChatDialog.tsx
 #: components/assistant-chat/save-reply-button.tsx
 #: components/BulkArchiveCards.tsx
+#: components/email-list/ContactLinkedin.tsx
 msgid "Save"
 msgstr "保存"
 
@@ -14041,6 +14072,10 @@ msgstr "$49.00 のお支払いありがとうございます。領収書を添�
 #: providers/ChatProvider.tsx
 msgid "That chat belongs to another email account, so we started a new one. Send your message again."
 msgstr "そのチャットは別のメールアカウントのものだったため、新しいチャットを開始しました。もう一度メッセージを送信してください。"
+
+#: components/email-list/ContactLinkedin.tsx
+msgid "That is not a LinkedIn profile address."
+msgstr "LinkedIn のプロフィールのアドレスではありません。"
 
 #: app/(app)/[emailAccountId]/assistant/ConditionSteps.tsx
 msgid "That matches:"

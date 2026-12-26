@@ -1,4 +1,5 @@
 import { createHash, createHmac } from "node:crypto";
+import { FakeBooks, FakeContacts } from "@/__tests__/helpers/engine-fake-books";
 
 type Item = {
   item_id: string;
@@ -52,6 +53,8 @@ export class FakeEngine {
   // key: connection|item|tag
   tagUses = new Map<string, { suggested: boolean; refused: boolean }>();
   private tagSeq = 0;
+  books = new FakeBooks();
+  people = new FakeContacts();
   // Called with every request before it is answered.
   onRequest: ((r: FakeRequest) => Promise<void> | void) | null = null;
 
@@ -77,7 +80,14 @@ export class FakeEngine {
     const request: FakeRequest = { method, path, body, person: claim?.sub };
     this.requests.push(request);
     await this.onRequest?.(request);
-    if (this.slowMs) await new Promise((r) => setTimeout(r, this.slowMs));
+    if (this.slowMs)
+      await new Promise<void>((resolve, reject) => {
+        const timer = setTimeout(resolve, this.slowMs);
+        init.signal?.addEventListener("abort", () => {
+          clearTimeout(timer);
+          reject(init.signal?.reason);
+        });
+      });
 
     if (this.down !== null)
       return reply(this.down, {
@@ -116,6 +126,33 @@ export class FakeEngine {
       for (const c of this.connections.values())
         if (c.personId === claim!.sub) c.hidden = true;
       return reply(202, { hidden: true });
+    }
+    if (path === "/v1/address-books") {
+      const r =
+        method === "GET"
+          ? this.books.list(claim!.sub, this.connections)
+          : this.books.page(
+              body,
+              claim!.sub,
+              this.connections.get(body?.connection_id),
+            );
+      return reply(r.status, r.body);
+    }
+    if (method === "POST" && path === "/v1/contacts") {
+      const r = this.people.list(body, claim!.sub);
+      return reply(r.status, r.body);
+    }
+    if (method === "POST" && path === "/v1/timeline") {
+      const r = this.people.readTimeline(body, claim!.sub);
+      return reply(r.status, r.body);
+    }
+    if (method === "POST" && path === "/v1/decisions") {
+      const r = this.people.decide(body, claim!.sub);
+      return reply(r.status, r.body);
+    }
+    if (path === "/v1/contact-links" && method === "POST") {
+      const r = this.books.contactLinks(body, claim!.sub, this.connections);
+      return reply(r.status, r.body);
     }
     const tagReply = this.tagRoute(method, path, body, claim!);
     if (tagReply) return tagReply;

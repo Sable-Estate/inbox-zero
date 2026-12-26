@@ -1,6 +1,7 @@
 import type { Prisma } from "@/generated/prisma/client";
 import type { EngineMailItem } from "@/generated/prisma/client";
 import prisma from "@/utils/prisma";
+import { addressBookSupport } from "@/utils/engine/address-books/support";
 import { createScopedLogger } from "@/utils/logger";
 import { LocalMailSyncPausedError } from "@/utils/email/local-mail-sync-budget";
 import {
@@ -78,6 +79,29 @@ export async function runMailReader(connectionId: string, clock: RunClock) {
 
   let next: Prisma.EngineMailReaderUpdateManyMutationInput;
   try {
+    // Only while the engine has the address-book routes. A sure answer is
+    // kept; when there is none (the engine did not answer), the last sure
+    // answer holds, so that the marks of sent mail do not change.
+    const support = await addressBookSupport({
+      personId: link.personId,
+      orgId: link.orgId,
+    }).catch(() => ({ supported: false, definitive: false }));
+    const bcc = support.definitive ? support.supported : reader.bccOn;
+    if (support.definitive && support.supported !== reader.bccOn) {
+      // A sure "no" also starts the list of sent mail over, for the next "yes".
+      await prisma.engineMailReader.updateMany({
+        where: { connectionId, leaseUntil: lease.until },
+        data: {
+          bccOn: support.supported,
+          ...(support.supported ? {} : { bccDone: false, bccCursor: null }),
+        },
+      });
+      reader.bccOn = support.supported;
+      if (!support.supported) {
+        reader.bccDone = false;
+        reader.bccCursor = null;
+      }
+    }
     const outcome = await new Pass({
       connectionId,
       emailAccountId: connection.sourceRowId,
@@ -86,6 +110,7 @@ export async function runMailReader(connectionId: string, clock: RunClock) {
       lease,
       clock,
       state: reader,
+      bcc,
     }).run();
     const wait = outcome === "more" ? 0 : QUIET_MS;
     next = { tries: 0, nextReadAt: new Date(clock.now().getTime() + wait) };
@@ -127,6 +152,7 @@ type PassContext = {
   lease: Lease;
   clock: RunClock;
   state: ReaderState;
+  bcc: boolean;
 };
 
 type Row = Pick<
@@ -155,6 +181,9 @@ class Pass implements PassTools {
   }
   get state() {
     return this.c.state;
+  }
+  get bcc() {
+    return this.c.bcc;
   }
 
   async run(): Promise<Outcome> {
@@ -189,6 +218,10 @@ class Pass implements PassTools {
         continue;
       }
       if (await waits()) return "waiting";
+      if (this.c.bcc && !this.c.state.bccDone && adapter.sentPage) {
+        await adapter.sentPage();
+        continue;
+      }
       if (await adapter.more?.()) continue;
       const outage = this.held.values().next().value;
       if (outage) throw outage.error;

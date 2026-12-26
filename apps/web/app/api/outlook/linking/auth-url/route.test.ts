@@ -1,4 +1,4 @@
-import { NextRequest } from "next/server";
+import { NextRequest, type NextResponse } from "next/server";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { parseSignedOAuthState } from "@/utils/oauth/state";
 
@@ -7,6 +7,7 @@ const {
   mockGetLinkingOAuth2Url,
   mockHasActiveAccountLinkingUser,
   mockFindReconnectTarget,
+  mockFindAccount,
 } = vi.hoisted(() => ({
   mockAuthState: { userId: "user-1" } as { userId: string; emailOtp?: boolean },
   mockGetLinkingOAuth2Url: vi.fn(
@@ -14,6 +15,10 @@ const {
   ),
   mockHasActiveAccountLinkingUser: vi.fn(),
   mockFindReconnectTarget: vi.fn(),
+  mockFindAccount: vi.fn(),
+}));
+vi.mock("@/utils/prisma", () => ({
+  default: { emailAccount: { findUnique: mockFindAccount } },
 }));
 
 vi.mock("@/env", () => ({
@@ -46,8 +51,10 @@ vi.mock("@/utils/oauth/reconnect-target", () => ({
 import { GET } from "./route";
 
 describe("outlook linking auth-url route", () => {
-  const createRequest = () =>
-    new NextRequest("http://localhost:3000/api/outlook/linking/auth-url");
+  const createRequest = (cookie?: string) =>
+    new NextRequest("http://localhost:3000/api/outlook/linking/auth-url", {
+      headers: cookie ? { cookie } : undefined,
+    });
 
   beforeEach(() => {
     vi.clearAllMocks();
@@ -77,5 +84,51 @@ describe("outlook linking auth-url route", () => {
 
     expect(response.status).toBe(200);
     expect(mockGetLinkingOAuth2Url).toHaveBeenCalled();
+  });
+
+  it("Microsoft consent error: next try asks the required only", async () => {
+    const first = await GET(createRequest(), {} as never);
+    expect(first.status).toBe(200);
+    expect(mockGetLinkingOAuth2Url).toHaveBeenLastCalledWith(
+      expect.objectContaining({ requiredOnly: false }),
+    );
+
+    const retry = await GET(
+      createRequest("outlook_consent_error=1"),
+      {} as never,
+    );
+    expect(retry.status).toBe(200);
+    expect(mockGetLinkingOAuth2Url).toHaveBeenLastCalledWith(
+      expect.objectContaining({ requiredOnly: true }),
+    );
+    // used once
+    expect(
+      (retry as NextResponse).cookies.get("outlook_consent_error")?.value ?? "",
+    ).toBe("");
+  });
+
+  it("a reconnect that holds the contacts permission keeps asking for it", async () => {
+    mockFindReconnectTarget.mockResolvedValue({
+      id: "ea-1",
+      email: "a@example.invalid",
+    });
+    const request = () =>
+      new NextRequest(
+        "http://localhost:3000/api/outlook/linking/auth-url?emailAccountId=ea-1",
+        { headers: { cookie: "outlook_consent_error=1" } },
+      );
+    mockFindAccount.mockResolvedValue({
+      account: { scope: "Mail.ReadWrite Contacts.Read" },
+    });
+    await GET(request(), {} as never);
+    expect(mockGetLinkingOAuth2Url).toHaveBeenLastCalledWith(
+      expect.objectContaining({ requiredOnly: false }),
+    );
+    // nothing to lose: the required ones only
+    mockFindAccount.mockResolvedValue({ account: { scope: "Mail.ReadWrite" } });
+    await GET(request(), {} as never);
+    expect(mockGetLinkingOAuth2Url).toHaveBeenLastCalledWith(
+      expect.objectContaining({ requiredOnly: true }),
+    );
   });
 });

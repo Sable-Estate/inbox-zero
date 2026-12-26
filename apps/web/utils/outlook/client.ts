@@ -14,7 +14,7 @@ import {
   getMicrosoftOauthAuthorizeUrl,
   requestMicrosoftToken,
 } from "@/utils/outlook/oauth";
-import { SCOPES } from "@/utils/outlook/scopes";
+import { REQUIRED_SCOPES, SCOPES } from "@/utils/outlook/scopes";
 import {
   isInvalidGrantError,
   MicrosoftAuthExpiredError,
@@ -339,8 +339,10 @@ export const getAccessTokenFromClient = (client: OutlookClient): string =>
 // Helper function to get the OAuth2 URL for linking accounts
 export function getLinkingOAuth2Url({
   loginHint,
+  requiredOnly,
 }: {
   loginHint?: string;
+  requiredOnly?: boolean;
 } = {}) {
   if (!env.MICROSOFT_CLIENT_ID) {
     throw new Error("Microsoft login not enabled - missing client ID");
@@ -350,7 +352,7 @@ export function getLinkingOAuth2Url({
     client_id: env.MICROSOFT_CLIENT_ID,
     response_type: "code",
     redirect_uri: `${env.NEXT_PUBLIC_BASE_URL}/api/outlook/linking/callback`,
-    scope: SCOPES.join(" "),
+    scope: (requiredOnly ? REQUIRED_SCOPES : SCOPES).join(" "),
     // we can't use select_account because we need a new refresh token if the users is stale
     prompt: "consent",
   });

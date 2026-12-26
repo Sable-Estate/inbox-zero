@@ -3438,6 +3438,7 @@ model EnginePerson {
   retiredAt    DateTime?
   leaseUntil   DateTime?
   nextHealthAt DateTime?
+  nextLinkAt   DateTime? // when the signatures of their contacts are looked at next
   createdAt    DateTime  @default(now())
 
   @@unique([userId], map: "EnginePerson_active_userId_key", where: raw("\"retiredAt\" IS NULL"))
@@ -3466,10 +3467,13 @@ model EngineConnection {
   holdUntil      DateTime? // regular batches wait until then
   createdAt      DateTime  @default(now())
 
-  listItems  EngineListItem[]
-  mailReader EngineMailReader?
-  mailItems  EngineMailItem[]
-  tagChanges EngineTagChange[]
+  listItems    EngineListItem[]
+  mailReader   EngineMailReader?
+  mailItems    EngineMailItem[]
+  tagChanges   EngineTagChange[]
+  addressBooks EngineAddressBook[]
+  bookSync     EngineBookSync?
+  contactLinks EngineContactLinkRead[]
 
   @@unique([source, sourceRowId], map: "EngineConnection_active_source_row_key", where: raw("\"retiredAt\" IS NULL"))
   @@index([personId])
@@ -3502,6 +3506,9 @@ model EngineMailReader {
   checkCursor   String? // Outlook: where the check for permanent deletions is
   checkNumber   Int       @default(0) // the check now running or last finished
   checkNextAt   DateTime?
+  bccCursor     String? // sent mail read once more with its Bcc: where the list of it is
+  bccDone       Boolean   @default(false)
+  bccOn         Boolean   @default(false) // the last sure answer: the engine takes the Bcc
 
   connection EngineConnection @relation(fields: [connectionId], references: [id], onDelete: Cascade)
 
@@ -3589,4 +3596,53 @@ model EngineTagChange {
   @@id([connectionId, refKind, ref, tagId])
   @@index([personId])
   @@index([nextTryAt])
+}
+
+// When a mailbox's address books are looked at next, and the limits on it.
+// Times only.
+model EngineBookSync {
+  connectionId String           @id
+  nextAt       DateTime
+  holdUntil    DateTime? // a limit or a daily retry
+  tries        Int              @default(0)
+  leaseUntil   DateTime?
+  connection   EngineConnection @relation(fields: [connectionId], references: [id], onDelete: Cascade)
+
+  @@index([nextAt])
+}
+
+// One address book of one mailbox: provider tokens, run ids, times and counts.
+// Never a name or an address.
+model EngineAddressBook {
+  connectionId String
+  book         String // our name for it: "saved", "other" or "folder:<id>"
+  kind         String // "saved" | "other"
+  syncToken    String? // the provider's, kept only after the engine took the run
+  lastRunId    String? // last run the engine completed
+  lastFullAt   DateTime?
+  nextRunAt    DateTime
+  runId        String? // a run that is under way
+  runMode      String? // "full" | "changes" | "empty"
+  runPage      Int       @default(0)
+  runCursor    String? // the provider's page marker
+  runToken     String? // the new sync token, held until the engine says complete
+  entryCount   Int       @default(0)
+  tries        Int       @default(0)
+  restKey      String? // after a permission was taken back: nothing until the grant changes
+  createdAt    DateTime  @default(now())
+
+  connection EngineConnection @relation(fields: [connectionId], references: [id], onDelete: Cascade)
+
+  @@id([connectionId, book])
+}
+
+// What was last read of a signature for one contact: ids and times only.
+model EngineContactLinkRead {
+  connectionId String
+  contactKey   String // hash of the engine's contact id
+  itemId       String? // the email last read
+  readAt       DateTime
+  connection   EngineConnection @relation(fields: [connectionId], references: [id], onDelete: Cascade)
+
+  @@id([connectionId, contactKey])
 }
