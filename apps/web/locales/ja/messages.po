@@ -356,7 +356,9 @@ msgid "{0} emails"
 msgstr "{0} のメール"
 
 #. placeholder {0}: group.length
+#. placeholder {1}: formatWhen(group[0].date)
 #. placeholder {1}: formatWhen(group[0].sentAt)
+#: app/(app)/[emailAccountId]/contacts/ActivityTab.tsx
 #: app/(app)/[emailAccountId]/projects/ProjectPage.tsx
 msgid "{0} emails · {1}"
 msgstr "{0}件のメール · {1}"
@@ -1274,6 +1276,10 @@ msgstr "90日"
 msgid "A chat that runs your email"
 msgstr "メールを操作するチャット"
 
+#: app/(app)/[emailAccountId]/contacts/ActivityTab.tsx
+msgid "A conversation"
+msgstr "会話"
+
 #: app/(app)/[emailAccountId]/mail/MessageActionsMenu.tsx
 msgid "a deleted rule"
 msgstr "削除されたルール"
@@ -1282,9 +1288,17 @@ msgstr "削除されたルール"
 msgid "A fast app for reading and sending your email."
 msgstr "メールの閲覧と送信ができる高速なアプリ。"
 
+#: app/(app)/[emailAccountId]/contacts/ActivityTab.tsx
+msgid "A file"
+msgstr "ファイル"
+
 #: app/(app)/[emailAccountId]/workflows/AllowSendingDialog.tsx
 msgid "a mailbox that isn't linked any more"
 msgstr "リンクが解除されたメールボックス"
+
+#: app/(app)/[emailAccountId]/contacts/ActivityTab.tsx
+msgid "A meeting"
+msgstr "予定"
 
 #: app/(app)/[emailAccountId]/mail/NewSplitDialog.tsx
 msgid "a month"
@@ -1730,6 +1744,10 @@ msgstr "アドレスまたは「me」をカンマで区切って入力します�
 msgid "Addresses, \"me\", \"sender\" (who wrote the new item) or \"thread\" (everyone on it), separated by commas."
 msgstr "アドレス、「me」、「sender」(新しい項目を書いた人)、「thread」(スレッドの全員)をカンマで区切って入力します。"
 
+#: app/(app)/[emailAccountId]/contacts/ContactPage.tsx
+msgid "Addresses, same person"
+msgstr "アドレス(同じ人)"
+
 #: app/(app)/organization/[organizationId]/Members.tsx
 #: components/InviteMemberModal.tsx
 msgid "Admin"
@@ -2035,6 +2053,11 @@ msgstr "アクションを完了できませんでした。"
 #: app/(app)/[emailAccountId]/compose/compose-error-messages.ts
 msgid "An attachment changed while it was being uploaded."
 msgstr "アップロード中に添付ファイルが変更されました。"
+
+#: app/(app)/[emailAccountId]/contacts/ActivityTab.tsx
+#: app/(app)/[emailAccountId]/contacts/OpenItemsTab.tsx
+msgid "An email"
+msgstr "メール"
 
 #: app/(app)/[emailAccountId]/assistant/RuleDialog.tsx
 msgid "An error occurred while opening this rule. Please contact support at <0>{SUPPORT_EMAIL}</0> if the problem persists."
@@ -2624,6 +2647,10 @@ msgstr "自動通知"
 msgid "Automated notifications and updates"
 msgstr "自動通知とお知らせ"
 
+#: app/(app)/[emailAccountId]/contacts/ContactList.tsx
+msgid "Automatic senders"
+msgstr "自動送信元"
+
 #: app/(app)/[emailAccountId]/bulk-unsubscribe/BulkActions.tsx
 msgid "Automatically archive all current and future emails from these senders. They will no longer appear in your inbox."
 msgstr "これらの送信者からの現在および今後のメールをすべて自動的にアーカイブします。受信トレイには表示されなくなります。"
@@ -2671,6 +2698,7 @@ msgstr "平均応答時間"
 #: app/(app)/[emailAccountId]/assistant/FixWithChat.tsx
 #: app/(app)/[emailAccountId]/compose/DeliveryOptions.tsx
 #: app/(app)/[emailAccountId]/compose/RavenDrivePickerDialog.tsx
+#: app/(app)/[emailAccountId]/contacts/ContactPage.tsx
 #: app/(app)/[emailAccountId]/mail/chats/ChatInbox.tsx
 #: app/(app)/[emailAccountId]/mail/MailSetupPanel.tsx
 #: app/(app)/[emailAccountId]/mail/NewSplitDialog.tsx
@@ -3661,6 +3689,10 @@ msgstr "メールボックスを選択"
 msgid "Choose a person"
 msgstr "ユーザーを選択"
 
+#: app/(app)/[emailAccountId]/contacts/page.tsx
+msgid "Choose a person to see what you have together."
+msgstr "相手を選ぶと、一緒のやり取りが表示されます。"
+
 #: app/(app)/[emailAccountId]/assistant/PersonaDialog.tsx
 msgid "Choose a persona"
 msgstr "ペルソナを選択"
@@ -4270,10 +4302,19 @@ msgstr "接続のオプション"
 msgid "Consultant"
 msgstr "コンサルタント"
 
+#: app/(app)/[emailAccountId]/contacts/ContactList.tsx
 #: app/(app)/config/page.tsx
 #: components/app-navigation.ts
 msgid "Contacts"
 msgstr "連絡先"
+
+#: app/(app)/[emailAccountId]/contacts/ActivityTab.tsx
+#: app/(app)/[emailAccountId]/contacts/ContactList.tsx
+#: app/(app)/[emailAccountId]/contacts/ContactPage.tsx
+#: app/(app)/[emailAccountId]/contacts/OpenItemsTab.tsx
+#: app/(app)/[emailAccountId]/contacts/ProjectsTab.tsx
+msgid "Contacts can't be reached right now"
+msgstr "連絡先に今は接続できません"
 
 #: app/(app)/organization/[organizationId]/rules/OrgActionSteps.tsx
 #: components/assistant-chat/tools.tsx
@@ -5687,6 +5728,7 @@ msgid "done"
 msgstr "完了"
 
 #: app/(app)/[emailAccountId]/bulk-unsubscribe/ResubscribeDialog.tsx
+#: app/(app)/[emailAccountId]/contacts/OpenItemsTab.tsx
 #: app/(app)/[emailAccountId]/mail/chats/ChatInbox.tsx
 #: app/(app)/[emailAccountId]/mail/MailSetupPanel.tsx
 #: app/(app)/[emailAccountId]/today/WaitingActions.tsx
@@ -6215,6 +6257,7 @@ msgstr "メール量の分布"
 #: app/(app)/[emailAccountId]/bulk-unsubscribe/BulkUnsubscribeDesktop.tsx
 #: app/(app)/[emailAccountId]/bulk-unsubscribe/BulkUnsubscribeSkeleton.tsx
 #: app/(app)/[emailAccountId]/bulk-unsubscribe/SenderPanel.tsx
+#: app/(app)/[emailAccountId]/contacts/ContactPage.tsx
 #: app/(app)/[emailAccountId]/projects/ProjectPage.tsx
 #: app/(app)/[emailAccountId]/search/SearchScreen.tsx
 #: app/(app)/[emailAccountId]/stats/ResponseTimeAnalytics.tsx
@@ -6661,6 +6704,7 @@ msgstr "会話の全員"
 msgid "Everyone in the project will see what you add."
 msgstr "プロジェクトの全員が、あなたが追加した内容を見られます。"
 
+#: app/(app)/[emailAccountId]/contacts/ContactPage.tsx
 #: app/(app)/[emailAccountId]/projects/ProjectPage.tsx
 msgid "Everything"
 msgstr "すべて"
@@ -7238,6 +7282,7 @@ msgstr "{filedCount, plural, other {# 件の添付ファイル}}を整理しま�
 msgid "Filed {filedCount, plural, one {# attachment} other {# attachments}}:"
 msgstr "{filedCount, plural, other {# 件の添付ファイル}}を整理しました:"
 
+#: app/(app)/[emailAccountId]/contacts/ContactPage.tsx
 #: app/(app)/[emailAccountId]/projects/ProjectPage.tsx
 #: app/(app)/[emailAccountId]/search/SearchScreen.tsx
 #: app/(app)/[emailAccountId]/storage/FilesScreen.tsx
@@ -7591,6 +7636,10 @@ msgstr "{0}から"
 #: app/(app)/[emailAccountId]/storage/FileRow.tsx
 msgid "From {0}"
 msgstr "{0} から"
+
+#: app/(app)/[emailAccountId]/contacts/ActivityTab.tsx
+msgid "From {first}"
+msgstr "{first}から"
 
 #: app/(app)/[emailAccountId]/mail/MailPreviewOverlay.tsx
 msgid "From chat"
@@ -8072,6 +8121,10 @@ msgstr "{BRAND_NAME}で{senderCount, plural, other {# 件のメーリングリ�
 msgid "I put together a first pass at the roadmap and would love your eyes on it"
 msgstr "ロードマップの初稿を作成しました。ぜひご確認ください"
 
+#: app/(app)/[emailAccountId]/contacts/OpenItemsTab.tsx
+msgid "I'm waiting for them"
+msgstr "相手の返事待ち"
+
 #: app/(app)/[emailAccountId]/settings/DeleteSection.tsx
 msgid "I've already cancelled my subscription"
 msgstr "すでにサブスクリプションを解約しました"
@@ -8459,6 +8512,10 @@ msgstr "プロジェクト {project} の"
 msgid "In the title, names and labels"
 msgstr "タイトル、名前、ラベル内"
 
+#: app/(app)/[emailAccountId]/contacts/ContactList.tsx
+msgid "In your address book"
+msgstr "アドレス帳にあります"
+
 #: app/(app)/[emailAccountId]/calendars/BookingLinksSection.tsx
 msgid "Inactive"
 msgstr "無効"
@@ -8799,6 +8856,10 @@ msgstr "保持"
 msgid "Keep getting these emails"
 msgstr "これらのメールを引き続き受信"
 
+#: app/(app)/[emailAccountId]/contacts/OpenItemsTab.tsx
+msgid "Keep in the list"
+msgstr "リストに残す"
+
 #: components/EndTrialButton.tsx
 msgid "Keep my free trial"
 msgstr "無料トライアルを継続"
@@ -8816,6 +8877,10 @@ msgstr "{count, plural, other {# 件の送信者}}を保持中..."
 #: app/(app)/[emailAccountId]/clean/EmailFirehose.tsx
 msgid "Kept"
 msgstr "保持済み"
+
+#: app/(app)/[emailAccountId]/contacts/OpenItemsTab.tsx
+msgid "Kept in the list"
+msgstr "リストに残しました"
 
 #: app/(app)/[emailAccountId]/briefs/Onboarding.tsx
 msgid "Key context"
@@ -9477,6 +9542,10 @@ msgstr "{name} の LinkedIn プロフィール"
 msgid "LinkedIn profile removed from {name}"
 msgstr "{name} から LinkedIn プロフィールを削除しました"
 
+#: components/email-list/ContactLinkedin.tsx
+msgid "LinkedIn profile saved for {name}"
+msgstr "{name}のLinkedInプロフィールを保存しました"
+
 #: app/(app)/[emailAccountId]/settings/ConnectedAppsSection.tsx
 msgid "Linking..."
 msgstr "リンク中..."
@@ -9635,6 +9704,11 @@ msgstr "送信者を読み込み中"
 msgid "Loading..."
 msgstr "読み込み中..."
 
+#: app/(app)/[emailAccountId]/contacts/ActivityTab.tsx
+#: app/(app)/[emailAccountId]/contacts/ContactList.tsx
+#: app/(app)/[emailAccountId]/contacts/ContactPage.tsx
+#: app/(app)/[emailAccountId]/contacts/OpenItemsTab.tsx
+#: app/(app)/[emailAccountId]/contacts/ProjectsTab.tsx
 #: app/(app)/[emailAccountId]/mail/MailReaderPane.tsx
 #: app/(app)/[emailAccountId]/mail/MessageActionsMenu.tsx
 #: app/(app)/[emailAccountId]/projects/ItemReader.tsx
@@ -9882,6 +9956,7 @@ msgstr "{0, plural, other {# 件}}を既読にしました"
 msgid "Marked {0, plural, one {# of {total} as read} other {# of {total} as read}}"
 msgstr "{0, plural, other {{total}件中#件}}を既読にしました"
 
+#: app/(app)/[emailAccountId]/contacts/OpenItemsTab.tsx
 #: app/(app)/[emailAccountId]/today/use-waiting-actions.ts
 msgid "Marked as done"
 msgstr "完了にしました"
@@ -10247,6 +10322,7 @@ msgid "More"
 msgstr "その他"
 
 #: app/(app)/[emailAccountId]/bulk-unsubscribe/BulkActions.tsx
+#: app/(app)/[emailAccountId]/contacts/OpenItemsTab.tsx
 #: app/(app)/[emailAccountId]/mail/ThreadActionsMenu.tsx
 #: app/(app)/[emailAccountId]/projects/ItemRow.tsx
 #: app/(app)/[emailAccountId]/projects/ProjectPage.tsx
@@ -10796,6 +10872,10 @@ msgstr "「コールドメールではない」とマークしたメールはあ
 msgid "No emails to delete from {name}"
 msgstr "{name}から削除するメールはありません"
 
+#: app/(app)/[emailAccountId]/contacts/ActivityTab.tsx
+msgid "No emails with this person."
+msgstr "この人とのメールはありません。"
+
 #: app/(app)/[emailAccountId]/clean/EmailFirehose.tsx
 msgid "No emails yet"
 msgstr "まだメールはありません"
@@ -10815,6 +10895,10 @@ msgstr "一致するファイルがありません。"
 #: app/(app)/[emailAccountId]/storage/FilesScreen.tsx
 msgid "No files yet. Connect a drive, then look for new files."
 msgstr "まだファイルがありません。ドライブを接続してから、新しいファイルを検索してください。"
+
+#: app/(app)/[emailAccountId]/contacts/ActivityTab.tsx
+msgid "No files yet. Files here are attachments they sent you and files they own in your drives."
+msgstr "ファイルはまだありません。ここには、相手が送った添付ファイルと、相手がドライブに持つファイルが表示されます。"
 
 #: components/FolderSelector.tsx
 msgid "No folder found."
@@ -11178,6 +11262,10 @@ msgstr "なし"
 msgid "None of this sender's emails are in your inbox"
 msgstr "この送信者のメールは受信トレイにありません"
 
+#: app/(app)/[emailAccountId]/contacts/ProjectsTab.tsx
+msgid "None of your projects has an item with this person."
+msgstr "この人に関する項目があるプロジェクトはありません。"
+
 #: app/(app)/[emailAccountId]/compose/ComposeAttachmentList.tsx
 msgid "Not attached"
 msgstr "未添付"
@@ -11274,6 +11362,10 @@ msgstr "ノートテイカーが参加しました"
 msgid "Notetaker settings"
 msgstr "ノートテイカーの設定"
 
+#: app/(app)/[emailAccountId]/contacts/ContactList.tsx
+msgid "Nothing found"
+msgstr "見つかりませんでした"
+
 #: app/(app)/[emailAccountId]/mail/NewSplitDialog.tsx
 msgid "Nothing here yet — these splits need labels this account doesn't have."
 msgstr "まだ何もありません。これらの分割には、このアカウントにないラベルが必要です。"
@@ -11293,6 +11385,10 @@ msgstr "来週の予定はありません。"
 #: app/(app)/settings/devices/DevicesAndApps.tsx
 msgid "Nothing is connected yet."
 msgstr "まだ何も接続されていません。"
+
+#: app/(app)/[emailAccountId]/contacts/OpenItemsTab.tsx
+msgid "Nothing is waiting between you and {first}."
+msgstr "{first}との間で待っているものはありません。"
 
 #: app/(app)/[emailAccountId]/today/TodayPage.tsx
 msgid "Nothing is waiting for your answer."
@@ -11323,6 +11419,10 @@ msgstr "予定はありません。後で送信するメールは、送信され
 #: app/(app)/[emailAccountId]/mail/ThreadReader.tsx
 msgid "Nothing selected"
 msgstr "何も選択されていません"
+
+#: app/(app)/[emailAccountId]/contacts/ActivityTab.tsx
+msgid "Nothing with this person yet."
+msgstr "この人とのやり取りはまだありません。"
 
 #: components/sidebar-cards/SidebarCardStack.tsx
 msgid "Notices"
@@ -11553,6 +11653,10 @@ msgstr "{filename}をドライブで開く"
 msgid "Open booking link"
 msgstr "予約リンクを開く"
 
+#: components/email-list/EmailDetails.tsx
+msgid "Open contact"
+msgstr "連絡先を開く"
+
 #: app/(app)/[emailAccountId]/drive/DriveSetup.tsx
 #: components/assistant-chat/inline-email-card.tsx
 msgid "Open email"
@@ -11596,6 +11700,10 @@ msgstr "Slackで開く"
 #: app/(app)/[emailAccountId]/mail/chats/ChatInbox.tsx
 msgid "Open in Teams"
 msgstr "Teamsで開く"
+
+#: app/(app)/[emailAccountId]/contacts/ContactPage.tsx
+msgid "Open items"
+msgstr "未対応"
 
 #: components/ai-elements/ai-text.tsx
 msgid "Open link"
@@ -11878,9 +11986,17 @@ msgstr "保留中..."
 msgid "People"
 msgstr "メンバー"
 
+#: app/(app)/[emailAccountId]/contacts/ContactList.tsx
+msgid "People appear here once your mail has been read"
+msgstr "メールが読み込まれると、ここに人が表示されます"
+
 #: app/(app)/[emailAccountId]/projects/PeopleTab.tsx
 msgid "People on the emails"
 msgstr "メールの相手"
+
+#: components/app-navigation.ts
+msgid "People, across all your mailboxes"
+msgstr "すべてのメールボックスの人"
 
 #: app/(app)/[emailAccountId]/settings/ResetAnalyticsSection.tsx
 msgid "Permanently delete all analytics"
@@ -12244,6 +12360,7 @@ msgstr "プロジェクトを削除しました"
 msgid "Project update"
 msgstr "プロジェクトの更新"
 
+#: app/(app)/[emailAccountId]/contacts/ContactPage.tsx
 #: app/(app)/[emailAccountId]/projects/ProjectList.tsx
 #: components/app-navigation.ts
 msgid "Projects"
@@ -13455,6 +13572,10 @@ msgstr "アカウントを検索..."
 msgid "Search again"
 msgstr "再検索"
 
+#: app/(app)/[emailAccountId]/contacts/ContactList.tsx
+msgid "Search by name or address"
+msgstr "名前またはアドレスで検索"
+
 #: app/(app)/[emailAccountId]/projects/ProjectDialogs.tsx
 msgid "Search colleagues"
 msgstr "同僚を検索"
@@ -13500,6 +13621,10 @@ msgstr "検索オプション"
 #: components/tags/TagPicker.tsx
 msgid "Search or make a tag"
 msgstr "タグを検索または作成"
+
+#: app/(app)/[emailAccountId]/contacts/ContactList.tsx
+msgid "Search people"
+msgstr "人を検索"
 
 #: components/assistant-chat/tools.tsx
 msgid "Search results were unavailable for that request."
@@ -14304,6 +14429,8 @@ msgid "Show matched emails in your digest summary."
 msgstr "一致したメールをダイジェストの要約に表示します。"
 
 #: app/(app)/[emailAccountId]/bulk-unsubscribe/BulkUnsubscribeSection.tsx
+#: app/(app)/[emailAccountId]/contacts/ActivityTab.tsx
+#: app/(app)/[emailAccountId]/contacts/ContactList.tsx
 #: app/(app)/[emailAccountId]/outputs/OutputsList.tsx
 #: app/(app)/[emailAccountId]/workflows/WorkflowPage.tsx
 #: app/(app)/settings/devices/DevicesHistory.tsx
@@ -15429,6 +15556,10 @@ msgstr "チームを削除します。Raven Drive のスペースとファイル
 msgid "The transcript is still available below."
 msgstr "文字起こしは下に表示されています。"
 
+#: app/(app)/[emailAccountId]/contacts/ContactPage.tsx
+msgid "them"
+msgstr "相手"
+
 #: app/(app)/[emailAccountId]/assistant/RuleForm.tsx
 #: app/(app)/organization/[organizationId]/rules/OrgRuleDialog.tsx
 #: components/assistant-chat/inline-rule-suggestion-card.tsx
@@ -15727,6 +15858,11 @@ msgstr "このミーティングは録画されませんでした"
 msgid "This member has not allowed org admin analytics."
 msgstr "このメンバーは組織管理者による分析を許可していません。"
 
+#: app/(app)/[emailAccountId]/contacts/ActivityTab.tsx
+#: app/(app)/[emailAccountId]/contacts/ContactList.tsx
+#: app/(app)/[emailAccountId]/contacts/ContactPage.tsx
+#: app/(app)/[emailAccountId]/contacts/OpenItemsTab.tsx
+#: app/(app)/[emailAccountId]/contacts/ProjectsTab.tsx
 #: app/(app)/[emailAccountId]/projects/ItemReader.tsx
 #: app/(app)/[emailAccountId]/projects/ProjectPage.tsx
 msgid "This page isn't available"
@@ -15894,6 +16030,10 @@ msgstr "タイトル"
 #: utils/action-item.ts
 msgid "To"
 msgstr "宛先"
+
+#: app/(app)/[emailAccountId]/contacts/ActivityTab.tsx
+msgid "To {first}"
+msgstr "{first}宛"
 
 #: app/(app)/[emailAccountId]/mail/NewSplitDialog.tsx
 msgid "To {recipient}"
@@ -16125,6 +16265,11 @@ msgstr "別のフィルターまたは期間をお試しください。"
 
 #: app/(app)/[emailAccountId]/compose/ComposeEmailForm.tsx
 #: app/(app)/[emailAccountId]/compose/RavenDrivePickerDialog.tsx
+#: app/(app)/[emailAccountId]/contacts/ActivityTab.tsx
+#: app/(app)/[emailAccountId]/contacts/ContactList.tsx
+#: app/(app)/[emailAccountId]/contacts/ContactPage.tsx
+#: app/(app)/[emailAccountId]/contacts/OpenItemsTab.tsx
+#: app/(app)/[emailAccountId]/contacts/ProjectsTab.tsx
 #: app/(app)/[emailAccountId]/mail/chats/ChatInbox.tsx
 #: app/(app)/[emailAccountId]/mail/FailedMailboxesNote.tsx
 #: app/(app)/[emailAccountId]/mail/MailShell.tsx
@@ -16332,6 +16477,8 @@ msgstr "不明"
 
 #: app/(app)/[emailAccountId]/assistant/BulkProcessActivityLog.tsx
 #: app/(app)/[emailAccountId]/assistant/FixWithChat.tsx
+#: app/(app)/[emailAccountId]/contacts/ContactList.tsx
+#: app/(app)/[emailAccountId]/contacts/ContactPage.tsx
 msgid "Unknown"
 msgstr "不明"
 
@@ -16867,9 +17014,17 @@ msgstr "前回比"
 msgid "Waiting"
 msgstr "待機中"
 
+#: app/(app)/[emailAccountId]/contacts/OpenItemsTab.tsx
+msgid "Waiting for {first}"
+msgstr "{first}の返事待ち"
+
 #: utils/mail-engine/engine-delivery.ts
 msgid "Waiting for connection"
 msgstr "接続を待機中"
+
+#: app/(app)/[emailAccountId]/contacts/OpenItemsTab.tsx
+msgid "Waiting for you"
+msgstr "あなたの対応待ち"
 
 #: app/(app)/[emailAccountId]/meetings/MeetingRecorderOnboarding.tsx
 msgid "Waiting in your drafts, never sent"
@@ -17318,6 +17473,10 @@ msgstr "会話全体"
 msgid "Why should this rule have been applied? (optional)"
 msgstr "このルールが適用されるべきだった理由は?(任意)"
 
+#: app/(app)/[emailAccountId]/contacts/ActivityTab.tsx
+msgid "With {first}"
+msgstr "{first}と"
+
 #: app/(app)/[emailAccountId]/workflows/AllowSendingDialog.tsx
 msgid "with its tags"
 msgstr "そのタグ付き"
@@ -17462,6 +17621,10 @@ msgstr "まだどのチームにも参加していません。"
 #: app/(app)/settings/devices/DevicesAndApps.tsx
 msgid "You are not signed in anywhere."
 msgstr "どこにもサインインしていません。"
+
+#: app/(app)/[emailAccountId]/contacts/OpenItemsTab.tsx
+msgid "You are waiting for {first}"
+msgstr "{first}の返事を待っています"
 
 #: app/(app)/[emailAccountId]/today/TodayPage.tsx
 msgid "You aren't waiting on anyone."

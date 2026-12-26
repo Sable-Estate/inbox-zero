@@ -1,0 +1,275 @@
+import { describe, expect, it, vi } from "vitest";
+
+// Runs only against a running stand-in: ENGINE_STUB_URL, ENGINE_STUB_SERVICE_KEY
+// and ENGINE_STUB_CLAIM_KEY (made-up keys the stand-in was started with).
+const stub = { url: process.env.ENGINE_STUB_URL };
+vi.mock("@/env", () => ({
+  env: {
+    ENGINE_URL: process.env.ENGINE_STUB_URL,
+    ENGINE_SERVICE_KEY: process.env.ENGINE_STUB_SERVICE_KEY,
+    ENGINE_CLAIM_KEY: process.env.ENGINE_STUB_CLAIM_KEY,
+  },
+}));
+
+import {
+  findContacts,
+  getContact,
+  ingest,
+  listOpenItems,
+  readTimeline,
+  search,
+  sendLinkedinDecision,
+  sendOpenItemDecision,
+  undoDecision,
+} from "@/utils/engine/client";
+import type { EngineItem } from "@/utils/engine/types";
+
+const run = Math.random().toString(36).slice(2, 8);
+const person = { personId: `pp-${run}`, orgId: `po-${run}` };
+const stranger = { personId: `pp2-${run}`, orgId: `po2-${run}` };
+const connection = `pc-${run}`;
+const epoch = `e-${run}`;
+
+const ann = `ann.${run}@one.example`;
+const bob = `bob.${run}@two.example`;
+const cat = `cat.${run}@three.example`;
+const robot = `noreply.${run}@news.example`;
+const profile = `https://www.linkedin.com/in/ann-made-up-${run}`;
+
+function mail(
+  id: string,
+  sentAt: string,
+  people: NonNullable<EngineItem["people"]>,
+  thread = `thread-${id}`,
+): EngineItem {
+  return {
+    item_id: id,
+    kind: "email",
+    version: 1,
+    op: "upsert",
+    title: `Made-up mail ${id} ${run}`,
+    people,
+    dates: { sent_at: sentAt },
+    container: { thread },
+    links: { provider_thread_id: thread },
+  };
+}
+
+describe.skipIf(!stub.url)("people against the engine stand-in", () => {
+  it("words, paging, capitals, automatic senders, from, to, with and old times", async () => {
+    const items: EngineItem[] = [
+      mail("from-ann", "2026-12-03T10:00:00Z", [
+        { address: ann, name: `Ann Quill${run}`, role: "from" },
+      ]),
+      mail("to-ann", "2026-12-02T10:00:00Z", [
+        { address: ann, name: `Ann Quill${run}`, role: "to" },
+      ]),
+      mail("with-ann", "2026-12-01T10:00:00Z", [
+        { address: bob, name: `Bob Reed${run}`, role: "from" },
+        { address: ann, name: `Ann Quill${run}`, role: "cc" },
+      ]),
+      mail("old-ann", "2009-03-04T10:00:00Z", [
+        { address: ann, name: `Ann Quill${run}`, role: "from" },
+      ]),
+      mail("from-cat", "2026-11-01T10:00:00Z", [
+        { address: cat, name: `Cat Moss${run}`, role: "from" },
+      ]),
+      mail("from-robot", "2026-11-02T10:00:00Z", [
+        { address: robot, name: `Robot${run}`, role: "from" },
+      ]),
+    ];
+    await ingest({
+      person_id: person.personId,
+      org_id: person.orgId,
+      connection_id: connection,
+      source: "gmail",
+      epoch,
+      batch_id: `b-${run}`,
+      items,
+    });
+
+    // `words` finds one of the three people.
+    const byWord = await findContacts(person, { words: `quill${run}` });
+    expect(byWord.contacts).toHaveLength(1);
+    const found = byWord.contacts[0];
+    expect(found.addresses.map((a) => a.toLowerCase())).toContain(ann);
+
+    // An address in other capitals gives the same one.
+    const byAddress = await findContacts(person, {
+      address: ann.toUpperCase(),
+    });
+    expect(byAddress.contacts.map((c) => c.id)).toEqual([found.id]);
+
+    // The contact by its id.
+    const one = await getContact(person, found.id);
+    expect(one).toMatchObject({ id: found.id });
+    expect(one.item_count).toBeGreaterThanOrEqual(4);
+
+    // An automatic sender is marked.
+    const automatic = await findContacts(person, { address: robot });
+    expect(automatic.contacts[0]?.automatic).toBe(true);
+    expect(found.automatic).toBe(false);
+
+    // Paging: no gaps, no doubles; the cursor fits only the same request.
+    const everyone: string[] = [];
+    let cursor: string | undefined;
+    for (let page = 0; page < 10; page++) {
+      const answer = await findContacts(person, { limit: 1, cursor });
+      everyone.push(...answer.contacts.map((c) => c.id));
+      if (!answer.next_cursor) break;
+      cursor = answer.next_cursor;
+    }
+    const all = await findContacts(person, { limit: 50 });
+    expect(everyone).toEqual(all.contacts.map((c) => c.id));
+    expect(new Set(everyone).size).toBe(everyone.length);
+    expect(everyone.length).toBeGreaterThanOrEqual(3);
+    const first = await findContacts(person, { limit: 1 });
+    await expect(
+      findContacts(person, { limit: 2, cursor: first.next_cursor ?? "" }),
+    ).rejects.toMatchObject({ status: 400, code: "invalid_cursor" });
+
+    // Timeline: newest first, from, to and with, old times too.
+    const timeline = await readTimeline(person, { contact: found.id });
+    expect(timeline.next_cursor).toBeNull();
+    const direction = new Map(
+      timeline.items.map((i) => [i.item_id, i.direction]),
+    );
+    expect(direction.get("from-ann")).toBe("from");
+    expect(direction.get("to-ann")).toBe("to");
+    expect(direction.get("with-ann")).toBe("with");
+    expect(timeline.items.at(-1)?.item_id).toBe("old-ann");
+    expect(timeline.items[0].item_id).toBe("from-ann");
+
+    // Timeline paging fits only the same limit.
+    const page1 = await readTimeline(person, { contact: found.id, limit: 2 });
+    expect(page1.items).toHaveLength(2);
+    expect(page1.next_cursor).toEqual(expect.any(String));
+    const page2 = await readTimeline(person, {
+      contact: found.id,
+      limit: 2,
+      cursor: page1.next_cursor ?? "",
+    });
+    expect([...page1.items, ...page2.items].map((i) => i.item_id)).toEqual(
+      timeline.items.map((i) => i.item_id),
+    );
+    await expect(
+      readTimeline(person, {
+        contact: found.id,
+        limit: 3,
+        cursor: page1.next_cursor ?? "",
+      }),
+    ).rejects.toMatchObject({ status: 400 });
+
+    // Search by every address of the person.
+    const searched = await search(person, {
+      filters: { people: [[ann]], kinds: ["email"] },
+      limit: 50,
+    });
+    expect(searched.items.map((i) => i.item_id).sort()).toEqual(
+      ["from-ann", "old-ann", "to-ann", "with-ann"].sort(),
+    );
+  });
+
+  it("Done, then Undo brings the open item back", async () => {
+    await ingest({
+      person_id: person.personId,
+      org_id: person.orgId,
+      connection_id: connection,
+      source: "gmail",
+      epoch,
+      batch_id: `b-open-${run}`,
+      items: [
+        mail(
+          "ask-ann",
+          "2026-12-10T10:00:00Z",
+          [{ address: ann, name: `Ann Quill${run}`, role: "from" }],
+          `thread-open-${run}`,
+        ),
+      ],
+    });
+    const [contact] = (await findContacts(person, { address: ann })).contacts;
+    const before = await listOpenItems(person, { contact: contact.id });
+    const open = before.items.find((i) => i.thread === `thread-open-${run}`);
+    expect(open).toMatchObject({
+      waiting_on: "me",
+      contact_id: contact.id,
+      item: { connection_id: connection },
+    });
+
+    const done = await sendOpenItemDecision(person, {
+      kind: "open_item",
+      action: "done",
+      thread: `thread-open-${run}`,
+      contact: contact.id,
+    });
+    expect(done.decision.id).toEqual(expect.any(String));
+    expect(
+      (await listOpenItems(person, { contact: contact.id })).items.some(
+        (i) => i.thread === `thread-open-${run}`,
+      ),
+    ).toBe(false);
+
+    await undoDecision(person, done.decision.id);
+    expect(
+      (await listOpenItems(person, { contact: contact.id })).items.some(
+        (i) => i.thread === `thread-open-${run}`,
+      ),
+    ).toBe(true);
+  });
+
+  it("LinkedIn: set, refuse and Undo of each", async () => {
+    const [contact] = (await findContacts(person, { address: ann })).contacts;
+    const set = await sendLinkedinDecision(person, {
+      kind: "linkedin",
+      action: "set",
+      contact: contact.id,
+      url: profile,
+    });
+    expect(set.decision.id).toEqual(expect.any(String));
+    expect((await getContact(person, contact.id)).linkedin).toMatchObject({
+      url: profile,
+      from: "hand",
+    });
+
+    const refused = await sendLinkedinDecision(person, {
+      kind: "linkedin",
+      action: "refuse",
+      contact: contact.id,
+      url: profile,
+    });
+    expect((await getContact(person, contact.id)).linkedin).toBeNull();
+
+    await undoDecision(person, refused.decision.id);
+    expect((await getContact(person, contact.id)).linkedin).toMatchObject({
+      url: profile,
+    });
+    await undoDecision(person, set.decision.id).catch((error) => {
+      // Decided again since: the engine says so.
+      expect(error).toMatchObject({ status: 409, code: "undo_outdated" });
+    });
+  });
+
+  it("another person gets 404 and sees nothing", async () => {
+    const [contact] = (await findContacts(person, { address: ann })).contacts;
+    await expect(getContact(stranger, contact.id)).rejects.toMatchObject({
+      status: 404,
+    });
+    await expect(
+      readTimeline(stranger, { contact: contact.id }),
+    ).rejects.toMatchObject({ status: 404 });
+    await expect(
+      listOpenItems(stranger, { contact: contact.id }),
+    ).rejects.toMatchObject({ status: 404 });
+    await expect(
+      sendLinkedinDecision(stranger, {
+        kind: "linkedin",
+        action: "set",
+        contact: contact.id,
+        url: profile,
+      }),
+    ).rejects.toMatchObject({ status: 404 });
+    expect(
+      (await findContacts(stranger, { words: `quill${run}` })).contacts,
+    ).toEqual([]);
+  });
+});

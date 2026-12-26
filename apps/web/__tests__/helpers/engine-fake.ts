@@ -52,9 +52,11 @@ const SEARCH_FILTER_FIELDS = [
   "dates",
   "source",
   "thread",
+  "project",
 ];
 const DECISION_FIELDS = {
   linkedin: ["kind", "action", "contact", "url"],
+  open_item: ["kind", "action", "thread", "contact"],
   tag: ["kind", "action", "tag_id", "items", "threads"],
 };
 
@@ -124,11 +126,25 @@ const KNOWN_FIELDS: { route: RegExp; method: string; fields: string[] }[] = [
     method: "POST",
     fields: ["words", "cursor", "limit", "address", "written_to", "linkedin"],
   },
-  { route: /^\/v1\/timeline$/, method: "POST", fields: ["contact"] },
+  {
+    route: /^\/v1\/timeline$/,
+    method: "POST",
+    fields: ["contact", "cursor", "limit"],
+  },
+  { route: /^\/v1\/open-items$/, method: "POST", fields: ["contact"] },
   {
     route: /^\/v1\/decisions$/,
     method: "POST",
-    fields: ["kind", "action", "contact", "url", "tag_id", "items", "threads"],
+    fields: [
+      "kind",
+      "action",
+      "contact",
+      "url",
+      "tag_id",
+      "items",
+      "threads",
+      "thread",
+    ],
   },
   { route: /^\/v1\/decisions\/[^/]+\/undo$/, method: "POST", fields: [] },
   { route: /^\/v1\/tags$/, method: "POST", fields: ["name", "kind"] },
@@ -347,6 +363,15 @@ export class FakeEngine {
       const r = this.people.readTimeline(body, claim!.sub);
       return reply(r.status, r.body);
     }
+    const oneContact = path.match(/^\/v1\/contacts\/([^/]+)$/);
+    if (method === "GET" && oneContact) {
+      const r = this.people.get(decodeURIComponent(oneContact[1]), claim!.sub);
+      return reply(r.status, r.body);
+    }
+    if (method === "POST" && path === "/v1/open-items") {
+      const r = this.people.openItems(body, claim!.sub);
+      return reply(r.status, r.body);
+    }
     const linkedinUndo = path.match(/^\/v1\/decisions\/([^/]+)\/undo$/);
     if (
       linkedinUndo &&
@@ -404,7 +429,9 @@ export class FakeEngine {
       const own =
         body.kind === "linkedin"
           ? DECISION_FIELDS.linkedin
-          : DECISION_FIELDS.tag;
+          : body.kind === "open_item"
+            ? DECISION_FIELDS.open_item
+            : DECISION_FIELDS.tag;
       unknown.push(...Object.keys(body).filter((k) => !own.includes(k)));
     }
     if (path === "/v1/contact-links")
@@ -614,6 +641,16 @@ export class FakeEngine {
           ];
           if (!ids.includes(thread)) continue;
         }
+        if (filters.project !== undefined) {
+          const subjectRow = this.projects.subjects.get(filters.project);
+          if (
+            !subjectRow?.members.has(claim.sub) ||
+            !this.projects
+              .copiesOf(filters.project)
+              .some((x) => x.connectionId === id && x.itemId === item.item_id)
+          )
+            continue;
+        }
         if (subject !== null && !title.includes(subject)) continue;
         if (filters.people) {
           const ok = (filters.people as (string | string[])[]).every(
@@ -657,6 +694,7 @@ export class FakeEngine {
         if (!all) continue;
         if (subject !== null) matched.push("filter:subject");
         if (filters.people) matched.push("filter:people");
+        if (filters.project !== undefined) matched.push("filter:project");
         if (thread) matched.push("filter:thread");
         hits.push({
           ...item,

@@ -356,7 +356,9 @@ msgid "{0} emails"
 msgstr "{0} 이메일"
 
 #. placeholder {0}: group.length
+#. placeholder {1}: formatWhen(group[0].date)
 #. placeholder {1}: formatWhen(group[0].sentAt)
+#: app/(app)/[emailAccountId]/contacts/ActivityTab.tsx
 #: app/(app)/[emailAccountId]/projects/ProjectPage.tsx
 msgid "{0} emails · {1}"
 msgstr "이메일 {0}개 · {1}"
@@ -1274,6 +1276,10 @@ msgstr "90일"
 msgid "A chat that runs your email"
 msgstr "이메일을 대신 처리하는 채팅"
 
+#: app/(app)/[emailAccountId]/contacts/ActivityTab.tsx
+msgid "A conversation"
+msgstr "대화"
+
 #: app/(app)/[emailAccountId]/mail/MessageActionsMenu.tsx
 msgid "a deleted rule"
 msgstr "삭제된 규칙"
@@ -1282,9 +1288,17 @@ msgstr "삭제된 규칙"
 msgid "A fast app for reading and sending your email."
 msgstr "이메일을 읽고 보낼 수 있는 빠른 앱이에요."
 
+#: app/(app)/[emailAccountId]/contacts/ActivityTab.tsx
+msgid "A file"
+msgstr "파일"
+
 #: app/(app)/[emailAccountId]/workflows/AllowSendingDialog.tsx
 msgid "a mailbox that isn't linked any more"
 msgstr "더 이상 연결되지 않은 메일함"
+
+#: app/(app)/[emailAccountId]/contacts/ActivityTab.tsx
+msgid "A meeting"
+msgstr "일정"
 
 #: app/(app)/[emailAccountId]/mail/NewSplitDialog.tsx
 msgid "a month"
@@ -1730,6 +1744,10 @@ msgstr "주소 또는 \"me\"를 쉼표로 구분하세요."
 msgid "Addresses, \"me\", \"sender\" (who wrote the new item) or \"thread\" (everyone on it), separated by commas."
 msgstr "주소, \"me\", \"sender\"(새 항목을 보낸 사람) 또는 \"thread\"(대화의 모든 사람)를 쉼표로 구분하세요."
 
+#: app/(app)/[emailAccountId]/contacts/ContactPage.tsx
+msgid "Addresses, same person"
+msgstr "주소, 같은 사람"
+
 #: app/(app)/organization/[organizationId]/Members.tsx
 #: components/InviteMemberModal.tsx
 msgid "Admin"
@@ -2035,6 +2053,11 @@ msgstr "작업을 완료하지 못했어요."
 #: app/(app)/[emailAccountId]/compose/compose-error-messages.ts
 msgid "An attachment changed while it was being uploaded."
 msgstr "업로드하는 동안 첨부 파일이 변경되었어요."
+
+#: app/(app)/[emailAccountId]/contacts/ActivityTab.tsx
+#: app/(app)/[emailAccountId]/contacts/OpenItemsTab.tsx
+msgid "An email"
+msgstr "이메일"
 
 #: app/(app)/[emailAccountId]/assistant/RuleDialog.tsx
 msgid "An error occurred while opening this rule. Please contact support at <0>{SUPPORT_EMAIL}</0> if the problem persists."
@@ -2624,6 +2647,10 @@ msgstr "자동 알림"
 msgid "Automated notifications and updates"
 msgstr "자동 알림 및 업데이트"
 
+#: app/(app)/[emailAccountId]/contacts/ContactList.tsx
+msgid "Automatic senders"
+msgstr "자동 발신자"
+
 #: app/(app)/[emailAccountId]/bulk-unsubscribe/BulkActions.tsx
 msgid "Automatically archive all current and future emails from these senders. They will no longer appear in your inbox."
 msgstr "이 보낸 사람들의 현재 및 향후 모든 이메일을 자동으로 보관해요. 더 이상 받은편지함에 표시되지 않아요."
@@ -2671,6 +2698,7 @@ msgstr "평균 응답"
 #: app/(app)/[emailAccountId]/assistant/FixWithChat.tsx
 #: app/(app)/[emailAccountId]/compose/DeliveryOptions.tsx
 #: app/(app)/[emailAccountId]/compose/RavenDrivePickerDialog.tsx
+#: app/(app)/[emailAccountId]/contacts/ContactPage.tsx
 #: app/(app)/[emailAccountId]/mail/chats/ChatInbox.tsx
 #: app/(app)/[emailAccountId]/mail/MailSetupPanel.tsx
 #: app/(app)/[emailAccountId]/mail/NewSplitDialog.tsx
@@ -3661,6 +3689,10 @@ msgstr "메일함 선택"
 msgid "Choose a person"
 msgstr "사람 선택"
 
+#: app/(app)/[emailAccountId]/contacts/page.tsx
+msgid "Choose a person to see what you have together."
+msgstr "사람을 선택하면 함께한 내용을 볼 수 있습니다."
+
 #: app/(app)/[emailAccountId]/assistant/PersonaDialog.tsx
 msgid "Choose a persona"
 msgstr "페르소나 선택"
@@ -4270,10 +4302,19 @@ msgstr "연결 옵션"
 msgid "Consultant"
 msgstr "컨설턴트"
 
+#: app/(app)/[emailAccountId]/contacts/ContactList.tsx
 #: app/(app)/config/page.tsx
 #: components/app-navigation.ts
 msgid "Contacts"
 msgstr "연락처"
+
+#: app/(app)/[emailAccountId]/contacts/ActivityTab.tsx
+#: app/(app)/[emailAccountId]/contacts/ContactList.tsx
+#: app/(app)/[emailAccountId]/contacts/ContactPage.tsx
+#: app/(app)/[emailAccountId]/contacts/OpenItemsTab.tsx
+#: app/(app)/[emailAccountId]/contacts/ProjectsTab.tsx
+msgid "Contacts can't be reached right now"
+msgstr "지금은 연락처에 연결할 수 없습니다"
 
 #: app/(app)/organization/[organizationId]/rules/OrgActionSteps.tsx
 #: components/assistant-chat/tools.tsx
@@ -5687,6 +5728,7 @@ msgid "done"
 msgstr "완료"
 
 #: app/(app)/[emailAccountId]/bulk-unsubscribe/ResubscribeDialog.tsx
+#: app/(app)/[emailAccountId]/contacts/OpenItemsTab.tsx
 #: app/(app)/[emailAccountId]/mail/chats/ChatInbox.tsx
 #: app/(app)/[emailAccountId]/mail/MailSetupPanel.tsx
 #: app/(app)/[emailAccountId]/today/WaitingActions.tsx
@@ -6215,6 +6257,7 @@ msgstr "이메일 수신량 분포"
 #: app/(app)/[emailAccountId]/bulk-unsubscribe/BulkUnsubscribeDesktop.tsx
 #: app/(app)/[emailAccountId]/bulk-unsubscribe/BulkUnsubscribeSkeleton.tsx
 #: app/(app)/[emailAccountId]/bulk-unsubscribe/SenderPanel.tsx
+#: app/(app)/[emailAccountId]/contacts/ContactPage.tsx
 #: app/(app)/[emailAccountId]/projects/ProjectPage.tsx
 #: app/(app)/[emailAccountId]/search/SearchScreen.tsx
 #: app/(app)/[emailAccountId]/stats/ResponseTimeAnalytics.tsx
@@ -6661,6 +6704,7 @@ msgstr "대화의 모든 사람"
 msgid "Everyone in the project will see what you add."
 msgstr "프로젝트의 모든 사람이 추가한 내용을 볼 수 있습니다."
 
+#: app/(app)/[emailAccountId]/contacts/ContactPage.tsx
 #: app/(app)/[emailAccountId]/projects/ProjectPage.tsx
 msgid "Everything"
 msgstr "전체"
@@ -7238,6 +7282,7 @@ msgstr "{filedCount, plural, other {첨부 파일 #개 분류됨}}, {skippedCoun
 msgid "Filed {filedCount, plural, one {# attachment} other {# attachments}}:"
 msgstr "{filedCount, plural, other {첨부 파일 #개 분류됨}}:"
 
+#: app/(app)/[emailAccountId]/contacts/ContactPage.tsx
 #: app/(app)/[emailAccountId]/projects/ProjectPage.tsx
 #: app/(app)/[emailAccountId]/search/SearchScreen.tsx
 #: app/(app)/[emailAccountId]/storage/FilesScreen.tsx
@@ -7591,6 +7636,10 @@ msgstr "{0}에서"
 #: app/(app)/[emailAccountId]/storage/FileRow.tsx
 msgid "From {0}"
 msgstr "{0} 님에게서"
+
+#: app/(app)/[emailAccountId]/contacts/ActivityTab.tsx
+msgid "From {first}"
+msgstr "{first}님이 보냄"
 
 #: app/(app)/[emailAccountId]/mail/MailPreviewOverlay.tsx
 msgid "From chat"
@@ -8072,6 +8121,10 @@ msgstr "방금 {BRAND_NAME}로 이메일 목록 {senderCount, plural, other {#�
 msgid "I put together a first pass at the roadmap and would love your eyes on it"
 msgstr "로드맵 초안을 만들어 봤는데 한번 봐 주시면 정말 좋겠어요"
 
+#: app/(app)/[emailAccountId]/contacts/OpenItemsTab.tsx
+msgid "I'm waiting for them"
+msgstr "상대의 답을 기다리는 중"
+
 #: app/(app)/[emailAccountId]/settings/DeleteSection.tsx
 msgid "I've already cancelled my subscription"
 msgstr "이미 구독을 취소했어요"
@@ -8459,6 +8512,10 @@ msgstr "프로젝트 {project}의"
 msgid "In the title, names and labels"
 msgstr "제목, 이름, 라벨에서"
 
+#: app/(app)/[emailAccountId]/contacts/ContactList.tsx
+msgid "In your address book"
+msgstr "주소록에 있음"
+
 #: app/(app)/[emailAccountId]/calendars/BookingLinksSection.tsx
 msgid "Inactive"
 msgstr "비활성"
@@ -8799,6 +8856,10 @@ msgstr "유지"
 msgid "Keep getting these emails"
 msgstr "이 이메일 계속 받기"
 
+#: app/(app)/[emailAccountId]/contacts/OpenItemsTab.tsx
+msgid "Keep in the list"
+msgstr "목록에 유지"
+
 #: components/EndTrialButton.tsx
 msgid "Keep my free trial"
 msgstr "무료 체험 유지하기"
@@ -8816,6 +8877,10 @@ msgstr "발신자 {count, plural, other {#명}} 유지 중..."
 #: app/(app)/[emailAccountId]/clean/EmailFirehose.tsx
 msgid "Kept"
 msgstr "유지됨"
+
+#: app/(app)/[emailAccountId]/contacts/OpenItemsTab.tsx
+msgid "Kept in the list"
+msgstr "목록에 유지했습니다"
 
 #: app/(app)/[emailAccountId]/briefs/Onboarding.tsx
 msgid "Key context"
@@ -9477,6 +9542,10 @@ msgstr "{name}의 LinkedIn 프로필"
 msgid "LinkedIn profile removed from {name}"
 msgstr "{name}에서 LinkedIn 프로필을 제거했습니다"
 
+#: components/email-list/ContactLinkedin.tsx
+msgid "LinkedIn profile saved for {name}"
+msgstr "{name}님의 LinkedIn 프로필을 저장했습니다"
+
 #: app/(app)/[emailAccountId]/settings/ConnectedAppsSection.tsx
 msgid "Linking..."
 msgstr "연결 중..."
@@ -9635,6 +9704,11 @@ msgstr "발신자를 불러오는 중"
 msgid "Loading..."
 msgstr "불러오는 중..."
 
+#: app/(app)/[emailAccountId]/contacts/ActivityTab.tsx
+#: app/(app)/[emailAccountId]/contacts/ContactList.tsx
+#: app/(app)/[emailAccountId]/contacts/ContactPage.tsx
+#: app/(app)/[emailAccountId]/contacts/OpenItemsTab.tsx
+#: app/(app)/[emailAccountId]/contacts/ProjectsTab.tsx
 #: app/(app)/[emailAccountId]/mail/MailReaderPane.tsx
 #: app/(app)/[emailAccountId]/mail/MessageActionsMenu.tsx
 #: app/(app)/[emailAccountId]/projects/ItemReader.tsx
@@ -9882,6 +9956,7 @@ msgstr "{0, plural, other {#개}} 읽음으로 표시했어요"
 msgid "Marked {0, plural, one {# of {total} as read} other {# of {total} as read}}"
 msgstr "{0, plural, other {{total}개 중 #개}} 읽음으로 표시했어요"
 
+#: app/(app)/[emailAccountId]/contacts/OpenItemsTab.tsx
 #: app/(app)/[emailAccountId]/today/use-waiting-actions.ts
 msgid "Marked as done"
 msgstr "완료로 표시됨"
@@ -10247,6 +10322,7 @@ msgid "More"
 msgstr "더 보기"
 
 #: app/(app)/[emailAccountId]/bulk-unsubscribe/BulkActions.tsx
+#: app/(app)/[emailAccountId]/contacts/OpenItemsTab.tsx
 #: app/(app)/[emailAccountId]/mail/ThreadActionsMenu.tsx
 #: app/(app)/[emailAccountId]/projects/ItemRow.tsx
 #: app/(app)/[emailAccountId]/projects/ProjectPage.tsx
@@ -10796,6 +10872,10 @@ msgstr "‘콜드 이메일 아님’으로 표시한 이메일이 없어요"
 msgid "No emails to delete from {name}"
 msgstr "{name}에서 삭제할 이메일이 없어요"
 
+#: app/(app)/[emailAccountId]/contacts/ActivityTab.tsx
+msgid "No emails with this person."
+msgstr "이 사람과 주고받은 이메일이 없습니다."
+
 #: app/(app)/[emailAccountId]/clean/EmailFirehose.tsx
 msgid "No emails yet"
 msgstr "아직 이메일이 없어요"
@@ -10815,6 +10895,10 @@ msgstr "일치하는 파일이 없습니다."
 #: app/(app)/[emailAccountId]/storage/FilesScreen.tsx
 msgid "No files yet. Connect a drive, then look for new files."
 msgstr "아직 파일이 없습니다. 드라이브를 연결한 후 새 파일을 찾으세요."
+
+#: app/(app)/[emailAccountId]/contacts/ActivityTab.tsx
+msgid "No files yet. Files here are attachments they sent you and files they own in your drives."
+msgstr "아직 파일이 없습니다. 여기에는 상대가 보낸 첨부 파일과 상대가 내 드라이브에 소유한 파일이 표시됩니다."
 
 #: components/FolderSelector.tsx
 msgid "No folder found."
@@ -11178,6 +11262,10 @@ msgstr "없음"
 msgid "None of this sender's emails are in your inbox"
 msgstr "이 발신자의 이메일이 받은편지함에 하나도 없어요"
 
+#: app/(app)/[emailAccountId]/contacts/ProjectsTab.tsx
+msgid "None of your projects has an item with this person."
+msgstr "이 사람과 관련된 항목이 있는 프로젝트가 없습니다."
+
 #: app/(app)/[emailAccountId]/compose/ComposeAttachmentList.tsx
 msgid "Not attached"
 msgstr "첨부되지 않음"
@@ -11274,6 +11362,10 @@ msgstr "노트테이커가 참여했어요"
 msgid "Notetaker settings"
 msgstr "노트테이커 설정"
 
+#: app/(app)/[emailAccountId]/contacts/ContactList.tsx
+msgid "Nothing found"
+msgstr "찾을 수 없습니다"
+
 #: app/(app)/[emailAccountId]/mail/NewSplitDialog.tsx
 msgid "Nothing here yet — these splits need labels this account doesn't have."
 msgstr "아직 아무것도 없어요. 이 탭에는 이 계정에 없는 라벨이 필요해요."
@@ -11293,6 +11385,10 @@ msgstr "다음 주 일정이 없습니다."
 #: app/(app)/settings/devices/DevicesAndApps.tsx
 msgid "Nothing is connected yet."
 msgstr "아직 연결된 항목이 없습니다."
+
+#: app/(app)/[emailAccountId]/contacts/OpenItemsTab.tsx
+msgid "Nothing is waiting between you and {first}."
+msgstr "나와 {first}님 사이에 대기 중인 항목이 없습니다."
 
 #: app/(app)/[emailAccountId]/today/TodayPage.tsx
 msgid "Nothing is waiting for your answer."
@@ -11323,6 +11419,10 @@ msgstr "예약된 항목이 없어요. 나중에 보내도록 설정한 이메�
 #: app/(app)/[emailAccountId]/mail/ThreadReader.tsx
 msgid "Nothing selected"
 msgstr "선택된 항목 없음"
+
+#: app/(app)/[emailAccountId]/contacts/ActivityTab.tsx
+msgid "Nothing with this person yet."
+msgstr "이 사람과 아직 아무것도 없습니다."
 
 #: components/sidebar-cards/SidebarCardStack.tsx
 msgid "Notices"
@@ -11553,6 +11653,10 @@ msgstr "드라이브에서 {filename} 열기"
 msgid "Open booking link"
 msgstr "예약 링크 열기"
 
+#: components/email-list/EmailDetails.tsx
+msgid "Open contact"
+msgstr "연락처 열기"
+
 #: app/(app)/[emailAccountId]/drive/DriveSetup.tsx
 #: components/assistant-chat/inline-email-card.tsx
 msgid "Open email"
@@ -11596,6 +11700,10 @@ msgstr "Slack에서 열기"
 #: app/(app)/[emailAccountId]/mail/chats/ChatInbox.tsx
 msgid "Open in Teams"
 msgstr "Teams에서 열기"
+
+#: app/(app)/[emailAccountId]/contacts/ContactPage.tsx
+msgid "Open items"
+msgstr "미결 항목"
 
 #: components/ai-elements/ai-text.tsx
 msgid "Open link"
@@ -11878,9 +11986,17 @@ msgstr "대기 중..."
 msgid "People"
 msgstr "사람"
 
+#: app/(app)/[emailAccountId]/contacts/ContactList.tsx
+msgid "People appear here once your mail has been read"
+msgstr "메일을 읽고 나면 여기에 사람이 표시됩니다"
+
 #: app/(app)/[emailAccountId]/projects/PeopleTab.tsx
 msgid "People on the emails"
 msgstr "이메일 속 사람들"
+
+#: components/app-navigation.ts
+msgid "People, across all your mailboxes"
+msgstr "모든 메일함의 사람"
 
 #: app/(app)/[emailAccountId]/settings/ResetAnalyticsSection.tsx
 msgid "Permanently delete all analytics"
@@ -12244,6 +12360,7 @@ msgstr "프로젝트를 삭제했습니다"
 msgid "Project update"
 msgstr "프로젝트 업데이트"
 
+#: app/(app)/[emailAccountId]/contacts/ContactPage.tsx
 #: app/(app)/[emailAccountId]/projects/ProjectList.tsx
 #: components/app-navigation.ts
 msgid "Projects"
@@ -13455,6 +13572,10 @@ msgstr "계정 검색..."
 msgid "Search again"
 msgstr "다시 검색"
 
+#: app/(app)/[emailAccountId]/contacts/ContactList.tsx
+msgid "Search by name or address"
+msgstr "이름 또는 주소로 검색"
+
 #: app/(app)/[emailAccountId]/projects/ProjectDialogs.tsx
 msgid "Search colleagues"
 msgstr "동료 검색"
@@ -13500,6 +13621,10 @@ msgstr "검색 옵션"
 #: components/tags/TagPicker.tsx
 msgid "Search or make a tag"
 msgstr "태그 검색 또는 만들기"
+
+#: app/(app)/[emailAccountId]/contacts/ContactList.tsx
+msgid "Search people"
+msgstr "사람 검색"
 
 #: components/assistant-chat/tools.tsx
 msgid "Search results were unavailable for that request."
@@ -14304,6 +14429,8 @@ msgid "Show matched emails in your digest summary."
 msgstr "일치하는 이메일을 요약에 표시해요."
 
 #: app/(app)/[emailAccountId]/bulk-unsubscribe/BulkUnsubscribeSection.tsx
+#: app/(app)/[emailAccountId]/contacts/ActivityTab.tsx
+#: app/(app)/[emailAccountId]/contacts/ContactList.tsx
 #: app/(app)/[emailAccountId]/outputs/OutputsList.tsx
 #: app/(app)/[emailAccountId]/workflows/WorkflowPage.tsx
 #: app/(app)/settings/devices/DevicesHistory.tsx
@@ -15429,6 +15556,10 @@ msgstr "팀이 삭제됩니다. Raven Drive 공간과 파일은 유지됩니다.
 msgid "The transcript is still available below."
 msgstr "녹취록은 아래에서 확인할 수 있어요."
 
+#: app/(app)/[emailAccountId]/contacts/ContactPage.tsx
+msgid "them"
+msgstr "상대"
+
 #: app/(app)/[emailAccountId]/assistant/RuleForm.tsx
 #: app/(app)/organization/[organizationId]/rules/OrgRuleDialog.tsx
 #: components/assistant-chat/inline-rule-suggestion-card.tsx
@@ -15727,6 +15858,11 @@ msgstr "이 회의는 녹화되지 않았어요"
 msgid "This member has not allowed org admin analytics."
 msgstr "이 구성원은 조직 관리자 분석을 허용하지 않았어요."
 
+#: app/(app)/[emailAccountId]/contacts/ActivityTab.tsx
+#: app/(app)/[emailAccountId]/contacts/ContactList.tsx
+#: app/(app)/[emailAccountId]/contacts/ContactPage.tsx
+#: app/(app)/[emailAccountId]/contacts/OpenItemsTab.tsx
+#: app/(app)/[emailAccountId]/contacts/ProjectsTab.tsx
 #: app/(app)/[emailAccountId]/projects/ItemReader.tsx
 #: app/(app)/[emailAccountId]/projects/ProjectPage.tsx
 msgid "This page isn't available"
@@ -15894,6 +16030,10 @@ msgstr "제목"
 #: utils/action-item.ts
 msgid "To"
 msgstr "받는 사람"
+
+#: app/(app)/[emailAccountId]/contacts/ActivityTab.tsx
+msgid "To {first}"
+msgstr "{first}님에게 보냄"
 
 #: app/(app)/[emailAccountId]/mail/NewSplitDialog.tsx
 msgid "To {recipient}"
@@ -16125,6 +16265,11 @@ msgstr "다른 필터나 기간을 시도해 보세요."
 
 #: app/(app)/[emailAccountId]/compose/ComposeEmailForm.tsx
 #: app/(app)/[emailAccountId]/compose/RavenDrivePickerDialog.tsx
+#: app/(app)/[emailAccountId]/contacts/ActivityTab.tsx
+#: app/(app)/[emailAccountId]/contacts/ContactList.tsx
+#: app/(app)/[emailAccountId]/contacts/ContactPage.tsx
+#: app/(app)/[emailAccountId]/contacts/OpenItemsTab.tsx
+#: app/(app)/[emailAccountId]/contacts/ProjectsTab.tsx
 #: app/(app)/[emailAccountId]/mail/chats/ChatInbox.tsx
 #: app/(app)/[emailAccountId]/mail/FailedMailboxesNote.tsx
 #: app/(app)/[emailAccountId]/mail/MailShell.tsx
@@ -16332,6 +16477,8 @@ msgstr "알 수 없음"
 
 #: app/(app)/[emailAccountId]/assistant/BulkProcessActivityLog.tsx
 #: app/(app)/[emailAccountId]/assistant/FixWithChat.tsx
+#: app/(app)/[emailAccountId]/contacts/ContactList.tsx
+#: app/(app)/[emailAccountId]/contacts/ContactPage.tsx
 msgid "Unknown"
 msgstr "알 수 없음"
 
@@ -16867,9 +17014,17 @@ msgstr "이전 대비"
 msgid "Waiting"
 msgstr "대기 중"
 
+#: app/(app)/[emailAccountId]/contacts/OpenItemsTab.tsx
+msgid "Waiting for {first}"
+msgstr "{first}님을 기다리는 중"
+
 #: utils/mail-engine/engine-delivery.ts
 msgid "Waiting for connection"
 msgstr "연결 대기 중"
+
+#: app/(app)/[emailAccountId]/contacts/OpenItemsTab.tsx
+msgid "Waiting for you"
+msgstr "내 답을 기다리는 중"
 
 #: app/(app)/[emailAccountId]/meetings/MeetingRecorderOnboarding.tsx
 msgid "Waiting in your drafts, never sent"
@@ -17318,6 +17473,10 @@ msgstr "전체 대화"
 msgid "Why should this rule have been applied? (optional)"
 msgstr "이 규칙이 적용되었어야 하는 이유는 무엇인가요? (선택)"
 
+#: app/(app)/[emailAccountId]/contacts/ActivityTab.tsx
+msgid "With {first}"
+msgstr "{first}님과 함께"
+
 #: app/(app)/[emailAccountId]/workflows/AllowSendingDialog.tsx
 msgid "with its tags"
 msgstr "해당 태그가 있는"
@@ -17462,6 +17621,10 @@ msgstr "아직 소속된 팀이 없습니다."
 #: app/(app)/settings/devices/DevicesAndApps.tsx
 msgid "You are not signed in anywhere."
 msgstr "어디에도 로그인되어 있지 않습니다."
+
+#: app/(app)/[emailAccountId]/contacts/OpenItemsTab.tsx
+msgid "You are waiting for {first}"
+msgstr "{first}님을 기다리고 있습니다"
 
 #: app/(app)/[emailAccountId]/today/TodayPage.tsx
 msgid "You aren't waiting on anyone."

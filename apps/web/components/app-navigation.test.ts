@@ -17,6 +17,7 @@ const flags = {
   hasOrganization: true,
   workflows: false,
   projects: true,
+  contacts: true,
 };
 
 describe("shared app navigation", () => {
@@ -34,7 +35,7 @@ describe("shared app navigation", () => {
       ...getMoreItems("account-1", flags),
     ].map((item) => item.name);
     expect(visibleNames).not.toEqual(
-      expect.arrayContaining(["Calendar", "Contacts", "Workflows", "Iris"]),
+      expect.arrayContaining(["Calendar", "Workflows", "Iris"]),
     );
   });
 
@@ -76,6 +77,26 @@ describe("shared app navigation", () => {
     expect(
       getMoreItems("account-1", flags).find((item) => item.name === "Projects"),
     ).toMatchObject({ href: "/account-1/projects" });
+  });
+
+  it("shows Contacts under More only where the server says so, never in the main menu", () => {
+    expect(
+      getAppNavigation("account-1", flags).map((item) => item.name),
+    ).not.toContain("Contacts");
+    expect(
+      getMoreItems("account-1", flags).find((item) => item.name === "Contacts"),
+    ).toMatchObject({ href: "/account-1/contacts" });
+    expect(
+      getMoreItems("account-1", { ...flags, contacts: false }).map(
+        (item) => item.name,
+      ),
+    ).not.toContain("Contacts");
+    const contacts = getMoreItems("account-1", flags).find(
+      (item) => item.name === "Contacts",
+    );
+    expect(contacts?.description?.message).toBe(
+      "People, across all your mailboxes",
+    );
   });
 
   it("opens Today at its own page and marks it active there only", () => {
@@ -202,6 +223,7 @@ describe("shared app navigation", () => {
     ["/account-1/storage", "Files"],
     ["/account-1/storage/folder-1", "Files"],
     ["/account-1/more", "More"],
+    ["/account-1/contacts/c1", "More"],
     ["/account-1/drive", "More"],
     ["/account-1/settings", "More"],
     ["/account-1/search", null],

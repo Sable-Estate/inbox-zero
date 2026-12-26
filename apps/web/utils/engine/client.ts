@@ -14,7 +14,12 @@ import type {
   ContactLinkResponse,
   ContactsRequest,
   ContactsResponse,
+  EngineContact,
+  DecisionResponse,
   LinkedinDecisionRequest,
+  OpenItemDecisionRequest,
+  OpenItemsRequest,
+  OpenItemsResponse,
   TimelineRequest,
   TimelineResponse,
   FeedHealthResponse,
@@ -172,10 +177,52 @@ export function findContacts(
 export function readTimeline(
   subject: EngineClaimSubject,
   request: TimelineRequest,
+  options?: { signal?: AbortSignal; timeoutMs?: number },
 ) {
   return call<TimelineResponse>({
     method: "POST",
     path: "/v1/timeline",
+    body: request,
+    subject,
+    timeoutMs: options?.timeoutMs,
+    signal: options?.signal,
+  });
+}
+
+export function getContact(
+  subject: EngineClaimSubject,
+  contactId: string,
+  options?: { signal?: AbortSignal },
+) {
+  return call<EngineContact>({
+    method: "GET",
+    path: `/v1/contacts/${encodeURIComponent(contactId)}`,
+    subject,
+    signal: options?.signal,
+  });
+}
+
+// Always the id the contact call just returned: after a join the engine
+// compares the id literally and an old one gives an empty list.
+export function listOpenItems(
+  subject: EngineClaimSubject,
+  request: OpenItemsRequest,
+) {
+  return call<OpenItemsResponse>({
+    method: "POST",
+    path: "/v1/open-items",
+    body: request,
+    subject,
+  });
+}
+
+export function sendOpenItemDecision(
+  subject: EngineClaimSubject,
+  request: OpenItemDecisionRequest,
+) {
+  return call<DecisionResponse>({
+    method: "POST",
+    path: "/v1/decisions",
     body: request,
     subject,
   });
@@ -185,7 +232,7 @@ export function sendLinkedinDecision(
   subject: EngineClaimSubject,
   request: LinkedinDecisionRequest,
 ) {
-  return call<{ decision: { id: string } }>({
+  return call<DecisionResponse>({
     method: "POST",
     path: "/v1/decisions",
     body: request,
