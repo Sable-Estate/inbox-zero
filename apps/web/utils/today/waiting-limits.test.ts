@@ -45,6 +45,7 @@ describe("waiting reads", () => {
     held.count = 20;
     prisma.threadTracker.findMany.mockImplementation((async (args: {
       where: { emailAccountId: string };
+      take: number;
     }) => {
       const box = args.where.emailAccountId;
       // box-1 holds the twelve newest of all.

@@ -87,7 +87,7 @@ const thread = (id: string) => ({
       snippet: "first words",
       subject: `Subject ${id}`,
       internalDate: String(Date.now()),
-      labelIds: [],
+      labelIds: [] as string[],
       headers: { from: "Sam <sam@example.com>", to: "", subject: "", date: "" },
     },
   ],

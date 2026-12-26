@@ -8,7 +8,9 @@ import {
 } from "@/utils/today/own-account";
 import { getSwitchedOnReplyRules } from "@/utils/today/rules";
 
-export type GetTodayWaitingResponse = Awaited<ReturnType<typeof getData>>;
+export type GetTodayWaitingResponse = NonNullable<
+  Awaited<ReturnType<typeof getData>>
+>;
 
 export const GET = withAuth("user/today/waiting", async (request) => {
   const data = await getData(request);
