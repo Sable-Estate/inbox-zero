@@ -118,6 +118,44 @@ export async function resolvePlaces(
     }
   }
 
+  const conversationPlaces = places.filter((p) => p.kind === "conversation");
+  if (conversationPlaces.length) {
+    // Slack and Teams: the conversation is the item, because messages go after
+    // 30 days. The engine's connection is the chat link.
+    const rows = await prisma.chatReadConversation.findMany({
+      where: {
+        id: { in: conversationPlaces.map((p) => p.conversationId) },
+        connection: { emailAccount: { userId } },
+      },
+      select: {
+        id: true,
+        providerConversationId: true,
+        connection: { select: { id: true, provider: true } },
+      },
+    });
+    for (const place of conversationPlaces) {
+      const row = rows.find((r) => r.id === place.conversationId);
+      const link = row
+        ? byLink.get(
+            `${row.connection.provider === "SLACK" ? "slack" : "teams"}|${row.connection.id}`,
+          )
+        : undefined;
+      targets.set(
+        placeKey(place),
+        row && link
+          ? [
+              {
+                connectionId: link.id,
+                source: link.source,
+                refKind: "item",
+                ref: `conversation/${row.providerConversationId}`,
+              },
+            ]
+          : [],
+      );
+    }
+  }
+
   return {
     subject: { personId: person.id, orgId: person.orgId },
     targets,
