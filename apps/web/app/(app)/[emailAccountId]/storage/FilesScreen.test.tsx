@@ -270,6 +270,19 @@ describe("FilesScreen list", () => {
     expect(screen.queryByText(/Connect a drive/)).toBeNull();
   });
 
+  it("says No files match, and never Connect a drive, for a search word under the Raven Drive filter", async () => {
+    for (const sources of [[], ["google"]]) {
+      net.files = { files: [], sources };
+      const view = renderScreen("?drive=raven_drive&q=lease");
+      await waitFor(() => {
+        expect(screen.getByText("No files match.")).toBeTruthy();
+      });
+      expect(screen.queryByText(/Connect a drive/)).toBeNull();
+      expect(screen.queryByText("No files here yet.")).toBeNull();
+      view.unmount();
+    }
+  });
+
   it("says No files here yet under a drive filter that is empty while another drive has files", async () => {
     net.files = { files: [], sources: ["google"] };
     renderScreen("?drive=raven_drive");
