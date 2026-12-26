@@ -174,6 +174,7 @@ beforeEach(() => {
   vi.mocked(searchStorageFiles).mockResolvedValue({
     files: [],
     nextCursor: undefined,
+    sources: [],
   });
 });
 
@@ -260,6 +261,9 @@ describe("search_everything mailbox budget", () => {
           sizeBytes: 1000,
           modifiedAt: new Date("2026-03-11T09:00:00.000Z"),
           link: "https://drive.google.com/file/d/file-1/view",
+          fileId: "file-1",
+          owner: null,
+          sourceSenderName: null,
           sourceMessageId: null,
         },
       ],

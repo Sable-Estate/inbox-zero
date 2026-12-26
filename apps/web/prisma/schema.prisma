@@ -118,6 +118,7 @@ model User {
   apiKeys ApiKey[]
 
   emailAccounts EmailAccount[]
+  savedOutputs  SavedOutput[]
 
   // Referral relationships
   referralsMade    Referral[]        @relation("ReferrerUser")
@@ -297,6 +298,7 @@ model EmailAccount {
   classificationFeedback ClassificationFeedback[]
   mailSplits             MailSplit[]
   mailWork               MailWork[]
+  savedOutputSources     SavedOutputSource[]
 
   @@index([mailCheckNextTryAt])
   @@index([userId])
@@ -1658,6 +1660,67 @@ model ChatMessage {
   chat   Chat   @relation(fields: [chatId], references: [id], onDelete: Cascade)
 
   @@index([chatId])
+}
+
+enum SavedOutputSourceKind {
+  EMAIL
+  CHAT
+  FILE
+}
+
+// An assistant reply (or an AI app's answer, via the save_output MCP tool)
+// that the person chose to keep. Visible to that person only, from any of
+// their mailboxes.
+model SavedOutput {
+  id        String    @id @default(cuid())
+  createdAt DateTime  @default(now())
+  updatedAt DateTime  @updatedAt
+  deletedAt DateTime?
+
+  userId String
+  user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  title   String
+  text    String  @db.Text
+  appName String? // null = from the Assistant; otherwise the AI app's name
+
+  /// The chat message id, or (for an AI app) a hash of userId, client, title,
+  /// text and sources — makes saving the same answer twice one row.
+  requestKey String
+  madeAt     DateTime
+
+  sources SavedOutputSource[]
+
+  @@unique([userId, requestKey])
+  @@index([userId, deletedAt, madeAt])
+}
+
+// One source an output is based on. Looked up and resolved at save time —
+// title and link never come from the AI app. emailAccountId is cleared when
+// the mailbox is unlinked, at which point title/link are cleared too.
+model SavedOutputSource {
+  id        String   @id @default(cuid())
+  createdAt DateTime @default(now())
+
+  order Int
+  kind  SavedOutputSourceKind
+
+  emailAccountId String?
+  emailAccount   EmailAccount? @relation(fields: [emailAccountId], references: [id], onDelete: SetNull)
+
+  messageId      String? // email
+  threadId       String? // email
+  conversationId String? // chat (ChatReadConversation.id)
+  fileId         String? // file (StorageFile.id)
+
+  title String?
+  link  String?
+
+  savedOutputId String
+  savedOutput   SavedOutput @relation(fields: [savedOutputId], references: [id], onDelete: Cascade)
+
+  @@index([savedOutputId, order])
+  @@index([emailAccountId])
 }
 
 model ChatCompaction {
@@ -3439,7 +3502,7 @@ model EngineMailItem {
   messageId    String
   seq          Int     @default(autoincrement())
   version      BigInt? // empty until sent
-  mark         String? // Gmail historyId of the message when it was read
+  mark         String? // provider history id or stored-feed payload hash
   files        Int     @default(0)
   due          Int     @default(0)
 

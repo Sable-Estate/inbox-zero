@@ -61,9 +61,10 @@ vi.mock("@/hooks/useApiKeys", () => ({
 }));
 
 const rulesOnly = "Manage rules, including rules that act on your mail";
-const mailWrite = "Create drafts, organize mail, and manage rules";
+const mailWrite =
+  "Create drafts, save answers, organize mail, and manage rules";
 const mailAndFilesWrite =
-  "Create drafts, organize mail and files, and manage rules";
+  "Create drafts, save answers, organize mail and files, and manage rules";
 
 describe("MCP permissions on the consent page and in settings", () => {
   afterEach(cleanup);

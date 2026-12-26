@@ -143,6 +143,8 @@ import {
   unsnoozeThreadsForMcp,
   unsnoozeThreadsInputShape,
 } from "@/utils/mcp/workflow-tools";
+import { saveOutputInputShape } from "@/utils/mcp/save-output";
+import { saveOutputFromMcp } from "@/utils/outputs/save-output-from-mcp";
 
 const logger = createScopedLogger("mcp-server");
 type ToolResultData = Record<string, unknown>;
@@ -194,7 +196,7 @@ export async function handleMcpServerRequest(
     { name: `${BRAND_NAME} MCP`, version: "1.0.0" },
     {
       instructions: env.MCP_MAILBOX_TOOLS_ENABLED
-        ? "Use search_everything to search across all linked mailboxes, chats and files at once, and list_email_accounts when targeting a specific inbox. Browse and search one inbox with list_threads, search_inbox and read_thread; organize with update_threads, labels, snooze and sender tools; send_email and schedule_email show a preview first and send only when called again with its confirmationId after the user agrees. Search and read tools return mail; create_draft saves a mailbox draft and never sends (with replyToMessageId, optionally replyAll, it makes a threaded reply that quotes the original with its images; with forwardMessageId and to it makes a forward carrying the original and its attachments); attach_to_draft adds a file (up to 18 MB, from an email, a link or base64) to a draft; save_to_drive saves any file (up to 100 MB) to Raven Drive; files under 18 MB are attached to the email, and a file over 18 MB is saved and returns an expiring share link to put in the email body (before create_draft); never pass large files as base64. To read what an attachment says, call read_thread for its messageId and attachmentId, then read_attachment (PDF, Word, Excel, PowerPoint, text, CSV, pictures and zip/tar archives). list_drive_files, read_drive_file (opens a file already in Raven Drive), create_drive_folder, rename_drive_item, move_drive_item, delete_drive_item (recycle bin only, kept up to 180 days), list_recycle_bin and restore_drive_item work in the signed-in person's own Raven Drive space, or in a team space of theirs when given its spaceId from list_drive_spaces; search_storage_files searches the ledger of files across Raven Drive, Google Drive, OneDrive, Dropbox and Box. send_draft (requires send permission) sends an existing draft, with its attachments, using the same preview and confirmationId; give sendAt to send later, then list_scheduled_sends and cancel_scheduled_send manage the waiting emails. Rules that send (REPLY, FORWARD, SEND_EMAIL, NOTIFY_SENDER, CALL_WEBHOOK) need the send permission and the same preview and confirmationId once, when saved. Rule and stats tools accept emailAccountId or emailAddress and default to the first linked account."
+        ? "Use search_everything to search across all linked mailboxes, chats and files at once, and list_email_accounts when targeting a specific inbox. Browse and search one inbox with list_threads, search_inbox and read_thread; organize with update_threads, labels, snooze and sender tools; send_email and schedule_email show a preview first and send only when called again with its confirmationId after the user agrees. Search and read tools return mail; create_draft saves a mailbox draft and never sends (with replyToMessageId, optionally replyAll, it makes a threaded reply that quotes the original with its images; with forwardMessageId and to it makes a forward carrying the original and its attachments); attach_to_draft adds a file (up to 18 MB, from an email, a link or base64) to a draft; save_to_drive saves any file (up to 100 MB) to Raven Drive; files under 18 MB are attached to the email, and a file over 18 MB is saved and returns an expiring share link to put in the email body (before create_draft); never pass large files as base64. To read what an attachment says, call read_thread for its messageId and attachmentId, then read_attachment (PDF, Word, Excel, PowerPoint, text, CSV, pictures and zip/tar archives). list_drive_files, read_drive_file (opens a file already in Raven Drive), create_drive_folder, rename_drive_item, move_drive_item, delete_drive_item (recycle bin only, kept up to 180 days), list_recycle_bin and restore_drive_item work in the signed-in person's own Raven Drive space, or in a team space of theirs when given its spaceId from list_drive_spaces; search_storage_files searches the ledger of files across Raven Drive, Google Drive, OneDrive, Dropbox and Box. send_draft (requires send permission) sends an existing draft, with its attachments, using the same preview and confirmationId; give sendAt to send later, then list_scheduled_sends and cancel_scheduled_send manage the waiting emails. Rules that send (REPLY, FORWARD, SEND_EMAIL, NOTIFY_SENDER, CALL_WEBHOOK) need the send permission and the same preview and confirmationId once, when saved. When the user asks to save, keep or remember an answer, call save_output with its text and the sources it's based on. Rule and stats tools accept emailAccountId or emailAddress and default to the first linked account."
         : "Use list_email_accounts when targeting a specific inbox. Rule and stats tools accept emailAccountId or emailAddress and default to the first linked account.",
     },
   );
@@ -804,6 +806,35 @@ export async function handleMcpServerRequest(
               ? args.clientMutationId
               : undefined,
           ...accountSelector(args),
+          logger: toolLogger,
+        }),
+      ),
+    );
+
+    server.registerTool(
+      "save_output",
+      {
+        title: "Save output",
+        description:
+          "Save an answer to the signed-in person's Outputs so they can find it later, with the sources it's based on. Use when the user asks to save, keep or remember an answer. The title and text are stored as given; each source's title and link are looked up from its ids. Saving the same answer again updates it instead of duplicating it.",
+        inputSchema: saveOutputInputShape,
+        annotations: { ...mailboxWriteAnnotations, title: "Save output" },
+      },
+      runTool("save_output", "mcp:write", async (args) =>
+        saveOutputFromMcp({
+          userId,
+          clientId: session.clientId,
+          title: String(args.title),
+          text: String(args.text),
+          sources: Array.isArray(args.sources)
+            ? (args.sources as Array<{
+                kind: "email" | "chat" | "file";
+                emailAccountId?: string;
+                messageId?: string;
+                conversationId?: string;
+                fileId?: string;
+              }>)
+            : [],
           logger: toolLogger,
         }),
       ),
