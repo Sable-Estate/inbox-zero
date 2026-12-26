@@ -34,7 +34,11 @@ export async function GET(
         referer: request.headers.get("referer"),
       })
     ) {
-      after(() => recordSentMessageOpen(token));
+      const load = {
+        method: request.method,
+        userAgent: request.headers.get("user-agent"),
+      };
+      after(() => recordSentMessageOpen(token, load));
     }
   } catch {
     // Always return the pixel so the response does not reveal whether a token exists.

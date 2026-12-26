@@ -13,23 +13,33 @@ export type SentMessageOpenState = {
   firstOpenedAt: string | null;
   lastOpenedAt: string | null;
   openCount: number;
+  autoLoadedAt?: string | null;
 };
 
 export function SentMessageOpenStatus({
   compact = false,
   open,
+  recipientCount = 1,
 }: {
   compact?: boolean;
   open: SentMessageOpenState;
+  /** The picture is the same for every recipient, so with more than one we never say who. */
+  recipientCount?: number;
 }) {
   const { i18n } = useLingui();
-  const detail = describeSentMessageOpen(open, i18n);
+  const { text, hint } = describeSentMessageOpen(open, recipientCount, i18n);
+  const detail = (
+    <>
+      {text}
+      {hint ? <span className="block text-xs opacity-80">{hint}</span> : null}
+    </>
+  );
   const opened = Boolean(open.firstOpenedAt);
 
   if (compact && !opened) return null;
 
   return (
-    <Tooltip content={detail}>
+    <Tooltip contentComponent={detail}>
       <span
         className={cn(
           "inline-flex shrink-0 items-center",
@@ -45,9 +55,21 @@ export function SentMessageOpenStatus({
   );
 }
 
-function describeSentMessageOpen(open: SentMessageOpenState, i18n: I18n) {
+function describeSentMessageOpen(
+  open: SentMessageOpenState,
+  recipientCount: number,
+  i18n: I18n,
+): { text: string; hint?: string } {
   const firstOpenedAt = parseDate(open.firstOpenedAt);
-  if (!firstOpenedAt) return i18n._(msg`Not opened yet`);
+  if (!firstOpenedAt) {
+    if (open.autoLoadedAt) {
+      return { text: i18n._(msg`Delivered. Can't tell if it was read`) };
+    }
+    return {
+      text: i18n._(msg`No open seen`),
+      hint: i18n._(msg`Some mail apps don't report it`),
+    };
+  }
 
   const formatRelative = (date: Date) =>
     formatDistanceToNow(date, {
@@ -55,20 +77,35 @@ function describeSentMessageOpen(open: SentMessageOpenState, i18n: I18n) {
       locale: getDateFnsLocale(i18n.locale),
     });
 
+  const multiple = recipientCount > 1;
+
   if (open.openCount > 1) {
     const lastOpened = formatRelative(
       parseDate(open.lastOpenedAt) ?? firstOpenedAt,
     );
-    return i18n._(
-      msg`${plural(open.openCount, {
-        one: `Opened # time · Last opened ${lastOpened}`,
-        other: `Opened # times · Last opened ${lastOpened}`,
-      })}`,
-    );
+    return {
+      text: multiple
+        ? i18n._(
+            msg`${plural(open.openCount, {
+              one: `Opened by someone # time · Last opened ${lastOpened}`,
+              other: `Opened by someone # times · Last opened ${lastOpened}`,
+            })}`,
+          )
+        : i18n._(
+            msg`${plural(open.openCount, {
+              one: `Opened # time · Last opened ${lastOpened}`,
+              other: `Opened # times · Last opened ${lastOpened}`,
+            })}`,
+          ),
+    };
   }
 
   const firstOpened = formatRelative(firstOpenedAt);
-  return i18n._(msg`Opened ${firstOpened}`);
+  return {
+    text: multiple
+      ? i18n._(msg`Opened by someone ${firstOpened}`)
+      : i18n._(msg`Opened ${firstOpened}`),
+  };
 }
 
 function parseDate(value: string | null) {

@@ -1,6 +1,8 @@
 import { describe, expect, it } from "vitest";
 import {
   appendSentMessageOpenPixel,
+  classifySentMessageOpenLoad,
+  countSentMessageRecipients,
   chunkSentMessageOpenThreadIds,
   isSameOriginSentMessageOpenRequest,
   isSentMessageOpenPixelUrl,
@@ -133,5 +135,64 @@ describe("mergeSentMessageOpenResponses", () => {
     ).toEqual({
       opens: { msg1: { openCount: 1 }, msg2: { openCount: 2 } },
     });
+  });
+});
+
+describe("classifySentMessageOpenLoad", () => {
+  const sentAt = new Date("2026-12-26T12:00:00.000Z");
+  const after = (seconds: number) =>
+    new Date(sentAt.getTime() + seconds * 1000);
+  const browser = "Mozilla/5.0 (X11; Linux x86_64) Browser/1.0";
+
+  it.each([
+    ["GET by a browser after a minute", "GET", browser, 60, "person"],
+    ["HEAD", "HEAD", browser, 60, "automatic"],
+    ["head in lower case", "head", browser, 60, "automatic"],
+    ["Apple Mail Privacy Protection", "GET", "Mozilla/5.0", 60, "automatic"],
+    ["Apple with spaces around", "GET", " Mozilla/5.0 ", 60, "automatic"],
+    ["no user agent", "GET", null, 60, "automatic"],
+    ["empty user agent", "GET", "", 60, "automatic"],
+    ["after 2 seconds", "GET", browser, 2, "automatic"],
+    ["exactly 5 seconds", "GET", browser, 5, "automatic"],
+    ["after 6 seconds", "GET", browser, 6, "person"],
+    [
+      "Gmail picture proxy",
+      "GET",
+      "Mozilla/5.0 (Windows NT 5.1; rv:11.0) Gecko Firefox/11.0 (via ggpht.com GoogleImageProxy)",
+      60,
+      "person",
+    ],
+    [
+      "Outlook after download pictures",
+      "GET",
+      "Microsoft Office/16.0 (Windows NT 10.0; Microsoft Outlook 16.0)",
+      3600,
+      "person",
+    ],
+  ])("%s", (_name, method, userAgent, seconds, expected) => {
+    expect(
+      classifySentMessageOpenLoad({
+        method,
+        userAgent,
+        sentAt,
+        loadedAt: after(seconds),
+      }),
+    ).toBe(expected);
+  });
+});
+
+describe("countSentMessageRecipients", () => {
+  it("counts each address once across to, cc and bcc", () => {
+    expect(
+      countSentMessageRecipients({
+        to: '"Doe, Jo" <jo@example.com>, Al <al@example.com>',
+        cc: "JO@example.com",
+      }),
+    ).toBe(2);
+  });
+
+  it("is 1 for one recipient and 0 for none", () => {
+    expect(countSentMessageRecipients({ to: "a@example.com" })).toBe(1);
+    expect(countSentMessageRecipients(undefined)).toBe(0);
   });
 });

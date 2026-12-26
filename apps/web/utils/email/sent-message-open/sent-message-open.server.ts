@@ -12,6 +12,7 @@ import type { EmailProvider } from "@/utils/email/types";
 import type { SendEmailBody } from "@/utils/types/mail";
 import {
   appendSentMessageOpenPixel,
+  classifySentMessageOpenLoad,
   isSentMessageOpenToken,
   sentMessageOpenPath,
   stripSentMessageOpenPixels,
@@ -145,9 +146,33 @@ export async function associateSentMessageOpen({
   }
 }
 
-export async function recordSentMessageOpen(token: string) {
+export async function recordSentMessageOpen(
+  token: string,
+  load: { method: string; userAgent: string | null },
+) {
   if (!isAuthenticSentMessageOpenToken(token)) return;
+  const row = await prisma.sentMessageOpen.findUnique({
+    where: { token },
+    select: { createdAt: true },
+  });
+  if (!row) return;
   const now = new Date();
+  // The row is created just before the provider is asked to send.
+  const kind = classifySentMessageOpenLoad({
+    method: load.method,
+    userAgent: load.userAgent,
+    sentAt: row.createdAt,
+    loadedAt: now,
+  });
+
+  if (kind === "automatic") {
+    await prisma.sentMessageOpen.updateMany({
+      where: { token, firstOpenedAt: null },
+      data: { autoLoadedAt: now },
+    });
+    return;
+  }
+
   const firstOpen = await prisma.sentMessageOpen.updateMany({
     where: { token, firstOpenedAt: null },
     data: { firstOpenedAt: now, lastOpenedAt: now, openCount: 1 },
