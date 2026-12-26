@@ -3954,6 +3954,10 @@ msgstr "Posta kurulumunu kapat"
 msgid "Close sender profile"
 msgstr "Gönderen profilini kapat"
 
+#: app/(app)/[emailAccountId]/storage/RavenDriveUploadPanel.tsx
+msgid "Close upload"
+msgstr "Yüklemeyi kapat"
+
 #: app/(app)/[emailAccountId]/mail/ThreadRow.tsx
 msgid "Code copied"
 msgstr "Kod kopyalandı"
@@ -7469,6 +7473,7 @@ msgid "Folder created!"
 msgstr "Klasör oluşturuldu!"
 
 #: app/(app)/[emailAccountId]/drive/AllowedFolders.tsx
+#: app/(app)/[emailAccountId]/storage/raven-drive/RavenDriveScreen.tsx
 #: app/(app)/organization/[organizationId]/rules/OrgActionSteps.tsx
 #: utils/action-item.ts
 msgid "Folder name"
@@ -10493,6 +10498,10 @@ msgstr "Yukarı taşı: {0}"
 msgid "Move conversations"
 msgstr "Konuşmaları taşı"
 
+#: app/(app)/[emailAccountId]/storage/raven-drive/RavenDriveScreen.tsx
+msgid "Move here"
+msgstr "Buraya taşı"
+
 #. placeholder {0}: index + 1
 #: app/(app)/[emailAccountId]/workflows/WorkflowEditor.tsx
 msgid "Move step {0} down"
@@ -10524,11 +10533,6 @@ msgstr "Gelen kutusuna taşı"
 msgid "Move to review"
 msgstr "İncelemeye taşı"
 
-#. placeholder {0}: current.name
-#: app/(app)/[emailAccountId]/storage/raven-drive/RavenDriveScreen.tsx
-msgid "Move to the top of {0}, or enter a folder ID."
-msgstr "{0} köküne taşıyın veya klasör kimliği girin."
-
 #: components/assistant-chat/tools.tsx
 msgid "Move to trash"
 msgstr "Çöp kutusuna taşı"
@@ -10557,7 +10561,7 @@ msgstr "Çöp kutusuna taşınıyor..."
 
 #: app/(app)/[emailAccountId]/storage/raven-drive/RavenDriveScreen.tsx
 msgid "Moving..."
-msgstr ""
+msgstr "Taşınıyor..."
 
 #: app/(app)/[emailAccountId]/mail/LabelPickerDialog.tsx
 msgid "Moving…"

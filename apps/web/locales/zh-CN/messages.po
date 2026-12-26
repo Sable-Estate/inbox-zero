@@ -3954,6 +3954,10 @@ msgstr "关闭邮件设置"
 msgid "Close sender profile"
 msgstr "关闭发件人资料"
 
+#: app/(app)/[emailAccountId]/storage/RavenDriveUploadPanel.tsx
+msgid "Close upload"
+msgstr "关闭上传"
+
 #: app/(app)/[emailAccountId]/mail/ThreadRow.tsx
 msgid "Code copied"
 msgstr "代码已复制"
@@ -7469,6 +7473,7 @@ msgid "Folder created!"
 msgstr "文件夹已创建！"
 
 #: app/(app)/[emailAccountId]/drive/AllowedFolders.tsx
+#: app/(app)/[emailAccountId]/storage/raven-drive/RavenDriveScreen.tsx
 #: app/(app)/organization/[organizationId]/rules/OrgActionSteps.tsx
 #: utils/action-item.ts
 msgid "Folder name"
@@ -10493,6 +10498,10 @@ msgstr "将 {0} 上移"
 msgid "Move conversations"
 msgstr "移动会话"
 
+#: app/(app)/[emailAccountId]/storage/raven-drive/RavenDriveScreen.tsx
+msgid "Move here"
+msgstr "移动到此处"
+
 #. placeholder {0}: index + 1
 #: app/(app)/[emailAccountId]/workflows/WorkflowEditor.tsx
 msgid "Move step {0} down"
@@ -10524,11 +10533,6 @@ msgstr "移至收件箱"
 msgid "Move to review"
 msgstr "移至待审核"
 
-#. placeholder {0}: current.name
-#: app/(app)/[emailAccountId]/storage/raven-drive/RavenDriveScreen.tsx
-msgid "Move to the top of {0}, or enter a folder ID."
-msgstr "移动到 {0} 的顶层，或输入文件夹 ID。"
-
 #: components/assistant-chat/tools.tsx
 msgid "Move to trash"
 msgstr "移到废纸篓"
@@ -10557,7 +10561,7 @@ msgstr "正在移到废纸篓..."
 
 #: app/(app)/[emailAccountId]/storage/raven-drive/RavenDriveScreen.tsx
 msgid "Moving..."
-msgstr ""
+msgstr "正在移动..."
 
 #: app/(app)/[emailAccountId]/mail/LabelPickerDialog.tsx
 msgid "Moving…"

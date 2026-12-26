@@ -3954,6 +3954,10 @@ msgstr "Mail-Einrichtung schließen"
 msgid "Close sender profile"
 msgstr "Absenderprofil schließen"
 
+#: app/(app)/[emailAccountId]/storage/RavenDriveUploadPanel.tsx
+msgid "Close upload"
+msgstr "Upload schließen"
+
 #: app/(app)/[emailAccountId]/mail/ThreadRow.tsx
 msgid "Code copied"
 msgstr "Code kopiert"
@@ -7469,6 +7473,7 @@ msgid "Folder created!"
 msgstr "Ordner erstellt!"
 
 #: app/(app)/[emailAccountId]/drive/AllowedFolders.tsx
+#: app/(app)/[emailAccountId]/storage/raven-drive/RavenDriveScreen.tsx
 #: app/(app)/organization/[organizationId]/rules/OrgActionSteps.tsx
 #: utils/action-item.ts
 msgid "Folder name"
@@ -10493,6 +10498,10 @@ msgstr "{0} nach oben verschieben"
 msgid "Move conversations"
 msgstr "Unterhaltungen verschieben"
 
+#: app/(app)/[emailAccountId]/storage/raven-drive/RavenDriveScreen.tsx
+msgid "Move here"
+msgstr "Hierhin verschieben"
+
 #. placeholder {0}: index + 1
 #: app/(app)/[emailAccountId]/workflows/WorkflowEditor.tsx
 msgid "Move step {0} down"
@@ -10524,11 +10533,6 @@ msgstr "In den Posteingang verschieben"
 msgid "Move to review"
 msgstr "Zur Prüfung verschieben"
 
-#. placeholder {0}: current.name
-#: app/(app)/[emailAccountId]/storage/raven-drive/RavenDriveScreen.tsx
-msgid "Move to the top of {0}, or enter a folder ID."
-msgstr "In die oberste Ebene von {0} verschieben oder eine Ordner-ID eingeben."
-
 #: components/assistant-chat/tools.tsx
 msgid "Move to trash"
 msgstr "In den Papierkorb verschieben"
@@ -10557,7 +10561,7 @@ msgstr "Wird in den Papierkorb verschoben..."
 
 #: app/(app)/[emailAccountId]/storage/raven-drive/RavenDriveScreen.tsx
 msgid "Moving..."
-msgstr ""
+msgstr "Verschieben..."
 
 #: app/(app)/[emailAccountId]/mail/LabelPickerDialog.tsx
 msgid "Moving…"
