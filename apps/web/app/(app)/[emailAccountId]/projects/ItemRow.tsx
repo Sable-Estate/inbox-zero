@@ -152,6 +152,7 @@ const FAIL_REASONS = {
   timeout: msg`It took more than a day.`,
   refused: msg`It can't be shared here.`,
   removed: msg`It was taken out of the project while it was being added.`,
+  withdraw_failed: msg`The earlier copy couldn't be taken back from the project.`,
   removal_failed: msg`Couldn't be taken out. Try Remove again.`,
 };
 

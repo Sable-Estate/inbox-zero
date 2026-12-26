@@ -25,6 +25,7 @@ function refusalText(error: ProjectRefusedError) {
     return "Only colleagues of this organization can be added.";
   if (error.code === "not_supported")
     return "This can't be added to a project.";
-  if (error.code === "mailbox_busy") return error.message;
+  if (error.code === "mailbox_busy" || error.code === "share_standing")
+    return error.message;
   return "The change was not accepted.";
 }

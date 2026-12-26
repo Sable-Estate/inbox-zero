@@ -31,6 +31,7 @@ export type TagText = {
   deleted: string;
   deletedPartly: string;
   failed: string;
+  cantUndo: string;
 };
 
 export type TagContext = { text: TagText; mutate: ScopedMutator };
@@ -259,6 +260,7 @@ function offerUndo(ctx: TagContext, state: "on" | "off", before: Before) {
 }
 
 async function undo(ctx: TagContext, before: Before) {
+  let cantUndo = false;
   for (let i = 0; i < before.length; i += PLACES_PER_CALL) {
     const undone = await attempt(() =>
       restoreTagStatesAction({
@@ -273,6 +275,8 @@ async function undo(ctx: TagContext, before: Before) {
       });
       return await failed(ctx, undone);
     }
+    // Said once and not offered again: it cannot be done any more.
+    if (undone.data.outdated) cantUndo = true;
     // What the engine has again is what a stale read falls back to; an entry
     // whose state was not known leaves it alone.
     if (undone.data.settled)
@@ -280,6 +284,7 @@ async function undo(ctx: TagContext, before: Before) {
         if (entry.state !== "unknown")
           confirmPlaceChange(entry.place, { id: entry.tagId }, entry.state);
   }
+  if (cantUndo) toastError({ description: ctx.text.cantUndo });
   await refreshAllTags(ctx.mutate);
 }
 

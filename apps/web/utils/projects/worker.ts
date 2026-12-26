@@ -407,16 +407,40 @@ export async function dropGoneShare(row: ProjectItem) {
   // sign-ins that became one): a refusal is not proof that it is gone.
   const result = await withdraw(row);
   if (result !== "done" && result !== "gone") {
+    const now = Date.now();
+    // A refusal that lasts a day is not tried for ever: the row lets go of
+    // the share and tells its adder.
+    if (
+      result === "standing" &&
+      row.standingSince &&
+      now - row.standingSince.getTime() > GIVE_UP_MS
+    ) {
+      await prisma.projectCopy.deleteMany({ where: { shareId: row.shareId } });
+      await prisma.projectItem.updateMany({
+        where: { id: row.id, state: "failed" },
+        data: {
+          shareId: null,
+          standingSince: null,
+          failReason: "withdraw_failed",
+        },
+      });
+      return true;
+    }
     await prisma.projectItem.updateMany({
       where: { id: row.id },
-      data: { nextTryAt: new Date(Date.now() + 30_000) },
+      data: {
+        nextTryAt: new Date(now + 30_000),
+        ...(result === "standing" && !row.standingSince
+          ? { standingSince: new Date(now) }
+          : {}),
+      },
     });
     return false;
   }
   await prisma.projectCopy.deleteMany({ where: { shareId: row.shareId } });
   await prisma.projectItem.updateMany({
     where: { id: row.id, state: "failed" },
-    data: { shareId: null },
+    data: { shareId: null, standingSince: null },
   });
   return true;
 }

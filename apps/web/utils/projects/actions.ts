@@ -43,6 +43,8 @@ const logger = createScopedLogger("projects-actions");
 
 const MAX_CONVERSATION_PAGES = 10;
 const MAILBOX_BUSY_RETRIES = 2;
+const SHARE_STANDING =
+  "It can't be added again yet: the earlier copy is still being taken back.";
 const MAILBOX_BUSY = "Your mailbox is busy. Try again in a moment.";
 
 export const UNDO_MS = 60 * 1000;
@@ -333,7 +335,7 @@ export async function retryItem(
     row.failReason !== "timeout" &&
     !(await dropGoneShare(row))
   )
-    return;
+    throw new ProjectRefusedError("share_standing", SHARE_STANDING);
   await prisma.projectItem.updateMany({
     where: { id: row.id, state: "failed" },
     data: {
@@ -341,6 +343,7 @@ export async function retryItem(
       state: row.shareId && row.failReason === "timeout" ? "shared" : "waiting",
       shareId: row.failReason === "timeout" ? row.shareId : null,
       failReason: null,
+      standingSince: null,
       tries: 0,
       createdAt: new Date(),
       nextTryAt: new Date(),

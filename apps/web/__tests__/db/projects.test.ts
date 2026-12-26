@@ -770,6 +770,57 @@ describe.skipIf(!process.env.RUN_DB_TESTS)("Project pages", () => {
       expect(await prisma.projectCopy.count({ where: { shareId } })).toBe(0);
     });
 
+    describe("a share the engine does not take back from a retired person", () => {
+      async function failedAfterMerge() {
+        const made = await mergedWithOneItem();
+        const retired = await prisma.enginePerson.findFirstOrThrow({
+          where: { userId: "pj-dana", retiredAt: { not: null } },
+        });
+        await prisma.projectItem.updateMany({
+          data: { state: "failed", failReason: "unlinked" },
+        });
+        engine.forced.push({
+          status: 403,
+          code: "forbidden",
+          match: (r) =>
+            r.method === "DELETE" &&
+            r.path.startsWith("/v1/shares/") &&
+            r.person === retired.id,
+        });
+        return made;
+      }
+
+      it("is tried for a day, then the row lets go of it and says so", async () => {
+        const { id, shareId } = await failedAfterMerge();
+        await finish();
+        let row = await prisma.projectItem.findFirstOrThrow();
+        expect(row.shareId).toBe(shareId);
+        expect(row.standingSince).not.toBeNull();
+        expect(engine.projects.copiesOf(id)).toHaveLength(1);
+
+        await prisma.projectItem.update({
+          where: { id: row.id },
+          data: { standingSince: new Date(Date.now() - 25 * 3_600_000) },
+        });
+        await finish();
+        row = await prisma.projectItem.findFirstOrThrow();
+        expect(row.shareId).toBeNull();
+        expect(row.failReason).toBe("withdraw_failed");
+        expect(row.state).toBe("failed");
+      });
+
+      it("Try again says why it cannot while the share still stands", async () => {
+        const { id } = await failedAfterMerge();
+        const row = await prisma.projectItem.findFirstOrThrow();
+        await expect(retryItem("pj-dana", id, row.id)).rejects.toThrow(
+          ProjectRefusedError,
+        );
+        expect((await prisma.projectItem.findFirstOrThrow()).state).toBe(
+          "failed",
+        );
+      });
+    });
+
     it("a share the engine no longer has ends the removal", async () => {
       const { id, shareId } = await mergedWithOneItem();
       const share = engine.projects.shares.get(shareId);

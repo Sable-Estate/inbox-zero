@@ -3581,6 +3581,7 @@ model ProjectItem {
   hiddenAt     DateTime? // hidden for everybody; Undo clears it before removeAt
   removeAt     DateTime? // the engine is told then
   removedBy    String? // engine person id who removed it
+  standingSince DateTime? // a failed row's share the engine did not take back, since then
 
   // A hidden row (waiting for its removal) does not stop the same item being added again.
   @@unique([personId, projectId, connectionId, itemId], map: "ProjectItem_active_key", where: raw("\"hiddenAt\" IS NULL"))

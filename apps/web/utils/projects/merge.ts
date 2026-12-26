@@ -66,6 +66,8 @@ export async function prepareProjectsForMerge({
   const now = new Date();
   // Nothing to keep in a project: the old one only leaves.
   if (source.orgId !== after) {
+    if ((await finishAddsOf(source.id)) === "later")
+      throw new ProjectRefusedError("merge_blocked", MERGE_ADDING);
     await settleBeforeLeaving(source.id);
     return [
       ...personRetirementOperations(source.id, now, "person_left"),
@@ -76,7 +78,11 @@ export async function prepareProjectsForMerge({
   // The survivor has no projects of their own to keep: the old person takes
   // their place.
   if (!target || target.orgId !== source.orgId) {
-    if (target) await settleBeforeLeaving(target.id);
+    if (target) {
+      if ((await finishAddsOf(target.id)) === "later")
+        throw new ProjectRefusedError("merge_blocked", MERGE_ADDING);
+      await settleBeforeLeaving(target.id);
+    }
     return [
       ...(target
         ? personRetirementOperations(target.id, now, "person_left")

@@ -22,6 +22,7 @@ CREATE TABLE "ProjectItem" (
     "hiddenAt" TIMESTAMP(3),
     "removeAt" TIMESTAMP(3),
     "removedBy" TEXT,
+    "standingSince" TIMESTAMP(3),
 
     CONSTRAINT "ProjectItem_pkey" PRIMARY KEY ("id")
 );

@@ -129,7 +129,7 @@ export async function applyTagStates({
     userId,
     entries.map((e) => e.place),
   );
-  if (!resolved) return { applied: 0, settled: true };
+  if (!resolved) return { applied: 0, settled: true, outdated: false };
   const wishes: TagWish[] = [];
   for (const entry of entries) {
     if (entry.decisionId && entry.state === "suggested") continue;
@@ -182,7 +182,11 @@ export async function applyTagStates({
         },
       })
     : 0;
-  return { applied: wishes.length, settled: waiting === 0 && decided };
+  return {
+    applied: wishes.length,
+    settled: waiting === 0 && decided,
+    outdated: !decided,
+  };
 }
 
 // A suggestion refused or accepted as a decision, so that undoing the decision
@@ -254,7 +258,7 @@ async function decideSuggestions(
 // Undo of a decision: it is undone. A decision that was decided again since
 // answers undo_outdated and nothing changes (the screen reads the tags as they
 // really are); one the engine does not know is the same. Says whether all of
-// them were undone.
+// them were undone. A 403 is a person changed by a merge: it never succeeds.
 async function undoDecisions(
   subject: EngineClaimSubject,
   entries: TagStateEntry[],
@@ -272,7 +276,7 @@ async function undoDecisions(
     } catch (error) {
       if (
         error instanceof EngineHttpError &&
-        (error.status === 409 || error.status === 404)
+        (error.status === 409 || error.status === 404 || error.status === 403)
       ) {
         allUndone = false;
         continue;
