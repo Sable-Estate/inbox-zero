@@ -8,12 +8,22 @@ import { syncStorageForEmailAccount } from "@/utils/storage-ledger/run";
 export const syncStorageAction = actionClient
   .metadata({ name: "syncStorage" })
   .inputSchema(z.object({}))
-  .action(async ({ ctx: { emailAccountId, logger } }) => {
-    const outcomes = await syncStorageForEmailAccount({
-      emailAccountId,
-      includeRaven: true,
-      logger,
+  .action(async ({ ctx: { userId, logger } }) => {
+    const accounts = await prisma.emailAccount.findMany({
+      where: { userId },
+      select: { id: true },
     });
+    const outcomes = (
+      await Promise.all(
+        accounts.map((account) =>
+          syncStorageForEmailAccount({
+            emailAccountId: account.id,
+            includeRaven: true,
+            logger,
+          }),
+        ),
+      )
+    ).flat();
     return { outcomes };
   });
 

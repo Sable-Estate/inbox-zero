@@ -1,14 +1,7 @@
 import { z } from "zod";
 import prisma from "@/utils/prisma";
 import type { Prisma } from "@/generated/prisma/client";
-
-export const storageSourceLabels = {
-  raven_drive: "Raven Drive",
-  google: "Google Drive",
-  microsoft: "OneDrive",
-  dropbox: "Dropbox",
-  box: "Box",
-} as const;
+import { STORAGE_SOURCE_LABELS } from "@/app/(app)/[emailAccountId]/storage/file-list";
 
 export const storageSearchSchema = z.object({
   query: z.string().trim().max(200).optional(),
@@ -94,8 +87,9 @@ export async function searchStorageFiles({
       name: row.name,
       source: row.source,
       sourceLabel:
-        storageSourceLabels[row.source as keyof typeof storageSourceLabels] ??
-        row.source,
+        STORAGE_SOURCE_LABELS[
+          row.source as keyof typeof STORAGE_SOURCE_LABELS
+        ] ?? row.source,
       mimeType: row.mimeType,
       folder: row.folderPath,
       sizeBytes: row.sizeBytes === null ? null : Number(row.sizeBytes),
@@ -173,7 +167,7 @@ async function listSourcesWithFiles({
       }),
     },
   });
-  const order = Object.keys(storageSourceLabels);
+  const order = Object.keys(STORAGE_SOURCE_LABELS);
   return groups
     .map((group) => group.source)
     .sort((a, b) => order.indexOf(a) - order.indexOf(b));

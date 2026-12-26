@@ -7,7 +7,9 @@ import {
   renewPartUploadUrl,
 } from "@/utils/mcp/pds";
 import {
+  clearUploadLedgerEntry,
   getUploadLedgerEntry,
+  reserveUploadSlot,
   saveUploadLedgerEntry,
   uploadLedgerKey,
   type UploadLedgerEntry,
@@ -68,49 +70,59 @@ export async function createBrowserUpload(input: CreateBrowserUploadInput) {
     entry = null;
   }
   if (!entry) {
-    const quota = await pdsCall<{ used_size?: number; total_size?: number }>(
-      space.driveConfig,
-      "/v2/drive/get",
-      { drive_id: space.driveId },
-      space.fetchFn,
-    );
-    if (
-      typeof quota.used_size === "number" &&
-      typeof quota.total_size === "number" &&
-      quota.used_size + input.size > quota.total_size
-    )
-      throw new Error("There is not enough room in this drive space.");
-    const created = await pdsCall<{
-      file_id?: string;
-      upload_id?: string;
-    }>(
-      space.driveConfig,
-      "/v2/file/create",
-      {
-        drive_id: space.driveId,
-        parent_file_id: input.folderId || "root",
-        name: input.name,
-        type: "file",
+    if (!(await reserveUploadSlot(ledgerKey)))
+      throw new Error(
+        "This file is already being uploaded. Try again shortly.",
+      );
+    let saved = false;
+    try {
+      const quota = await pdsCall<{ used_size?: number; total_size?: number }>(
+        space.driveConfig,
+        "/v2/drive/get",
+        { drive_id: space.driveId },
+        space.fetchFn,
+      );
+      if (
+        typeof quota.used_size === "number" &&
+        typeof quota.total_size === "number" &&
+        quota.used_size + input.size > quota.total_size
+      )
+        throw new Error("There is not enough room in this drive space.");
+      const created = await pdsCall<{
+        file_id?: string;
+        upload_id?: string;
+      }>(
+        space.driveConfig,
+        "/v2/file/create",
+        {
+          drive_id: space.driveId,
+          parent_file_id: input.folderId || "root",
+          name: input.name,
+          type: "file",
+          size: input.size,
+          content_type: input.mimeType,
+          check_name_mode: "auto_rename",
+          part_info_list: input.partHashes.map((_, index) => ({
+            part_number: index + 1,
+          })),
+        },
+        space.fetchFn,
+        { retryable: false, logger: input.logger },
+      );
+      if (!created.file_id || !created.upload_id)
+        throw new Error("Raven Drive did not start the upload.");
+      entry = {
+        fileId: created.file_id,
+        uploadId: created.upload_id,
         size: input.size,
-        content_type: input.mimeType,
-        check_name_mode: "auto_rename",
-        part_info_list: input.partHashes.map((_, index) => ({
-          part_number: index + 1,
-        })),
-      },
-      space.fetchFn,
-      { retryable: false, logger: input.logger },
-    );
-    if (!created.file_id || !created.upload_id)
-      throw new Error("Raven Drive did not start the upload.");
-    entry = {
-      fileId: created.file_id,
-      uploadId: created.upload_id,
-      size: input.size,
-      completedParts: [],
-      status: "uploading",
-    };
-    await saveUploadLedgerEntry(ledgerKey, entry);
+        completedParts: [],
+        status: "uploading",
+      };
+      await saveUploadLedgerEntry(ledgerKey, entry);
+      saved = true;
+    } finally {
+      if (!saved) await clearUploadLedgerEntry(ledgerKey);
+    }
   }
 
   const uploadId = randomUUID();

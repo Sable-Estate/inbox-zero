@@ -2,11 +2,12 @@ import { NextResponse } from "next/server";
 import { z } from "zod";
 import { withAuth } from "@/utils/middleware";
 import { EMAIL_ACCOUNT_HEADER } from "@/utils/config";
+import { DRIVE_SETUP_MESSAGE } from "@/utils/mcp/drive-access";
 import {
-  DRIVE_OFF_MESSAGE,
-  DRIVE_SETUP_MESSAGE,
-} from "@/utils/mcp/drive-access";
-import { DriveFileError, openDriveFile } from "@/utils/mcp/drive-read";
+  DriveFileError,
+  getDriveFileMetadata,
+  openDriveFile,
+} from "@/utils/mcp/drive-read";
 
 export const maxDuration = 300;
 
@@ -26,10 +27,22 @@ export const GET = withAuth(
       request.headers.get(EMAIL_ACCOUNT_HEADER) ??
       request.nextUrl.searchParams.get("emailAccountId");
     if (!emailAccountId)
-      return NextResponse.json({ error: "Mailbox is required." }, { status: 400 });
+      return NextResponse.json(
+        { error: "Mailbox is required." },
+        { status: 400 },
+      );
     const spaceId = request.nextUrl.searchParams.get("spaceId") || undefined;
 
     try {
+      if (request.nextUrl.searchParams.get("metadata") === "1") {
+        const item = await getDriveFileMetadata({
+          userId,
+          emailAccountId,
+          itemId: fileId,
+          spaceId,
+        });
+        return NextResponse.json({ item }, { headers: NO_STORE_HEADERS });
+      }
       const { file, stream } = await openDriveFile({
         userId,
         emailAccountId,

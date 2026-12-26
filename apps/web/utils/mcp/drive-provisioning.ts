@@ -59,7 +59,7 @@ export async function provisionMissingDrives({
       emailAccounts: { some: { members: { some: {} } } },
     },
     select: { id: true },
-    orderBy: { driveProvisioningAttemptedAt: "asc" },
+    orderBy: { driveProvisioningAttemptedAt: { sort: "asc", nulls: "first" } },
     take: 50,
   });
   const results = { attempted: 0, ready: 0, failed: 0 };
@@ -105,8 +105,13 @@ async function provisionDrive({
     if (!person?.ravenDriveEnabled) return { status: "disabled" as const };
     if (person.driveLinkEndedAt || person.emailAccounts.length === 0)
       return { status: "no-organization" as const };
-    if (canUseSharedDriveKey(person.emailAccounts[0].email))
+    if (canUseSharedDriveKey(person.emailAccounts[0].email)) {
+      await prisma.user.updateMany({
+        where: { id: userId },
+        data: { driveProvisioningAttemptedAt: new Date() },
+      });
       return { status: "shared-key" as const };
+    }
 
     const claim = await prisma.user.updateMany({
       where: {
