@@ -91,3 +91,56 @@ describe("toast undo", () => {
 function toastId(call: number) {
   return (sonner.success.mock.calls[call]?.[1] as { id: string }).id;
 }
+
+describe("toast undo, when the notice is gone", () => {
+  beforeEach(async () => {
+    await undoLatestToast();
+    vi.clearAllMocks();
+  });
+
+  function options(call = -1) {
+    return sonner.success.mock.calls.at(call)?.[1];
+  }
+
+  it("calls onGone once when the time runs out, then ignores a later X", () => {
+    const onGone = vi.fn();
+    toastUndo({ message: "Deleted", onUndo: vi.fn(), onGone });
+    options().onAutoClose();
+    options().onDismiss();
+    expect(onGone).toHaveBeenCalledTimes(1);
+  });
+
+  it("calls onGone once for the X", () => {
+    const onGone = vi.fn();
+    toastUndo({ message: "Deleted", onUndo: vi.fn(), onGone });
+    options().onDismiss();
+    expect(onGone).toHaveBeenCalledTimes(1);
+  });
+
+  it("never calls onGone after the Undo button, even though the notice then closes", async () => {
+    const onGone = vi.fn();
+    const onUndo = vi.fn();
+    toastUndo({ message: "Deleted", onUndo, onGone });
+    await options().action.onClick();
+    options().onDismiss();
+    expect(onUndo).toHaveBeenCalledOnce();
+    expect(onGone).not.toHaveBeenCalled();
+  });
+
+  it("never calls onGone for the keyboard undo, which closes the notice first", async () => {
+    const onGone = vi.fn();
+    toastUndo({ message: "Deleted", onUndo: vi.fn(), onGone });
+    sonner.dismiss.mockImplementationOnce(() => options().onDismiss());
+    await undoLatestToast();
+    expect(onGone).not.toHaveBeenCalled();
+  });
+
+  it("calls onGone when another notice replaces it", () => {
+    const onGone = vi.fn();
+    toastUndo({ message: "Deleted", onUndo: vi.fn(), onGone });
+    const first = options();
+    sonner.dismiss.mockImplementationOnce(() => first.onDismiss());
+    toastUndo({ message: "Archived", onUndo: vi.fn() });
+    expect(onGone).toHaveBeenCalledTimes(1);
+  });
+});
