@@ -43,5 +43,11 @@ export function toFileEntry(file: ReturnType<typeof storageFileToSearchFile>) {
 export function truncateSnippet(value: string): string {
   const collapsed = value.replace(/\s+/g, " ").trim();
   if (collapsed.length <= MAX_SNIPPET_LENGTH) return collapsed;
-  return `${collapsed.slice(0, MAX_SNIPPET_LENGTH - 1)}…`;
+  const cut = collapsed.slice(0, MAX_SNIPPET_LENGTH - 1);
+  // Cut at a word boundary; a single word longer than the limit is cut as is.
+  const lastSpace =
+    collapsed[MAX_SNIPPET_LENGTH - 1] === " "
+      ? cut.length
+      : cut.lastIndexOf(" ");
+  return `${(lastSpace > 0 ? cut.slice(0, lastSpace) : cut).trimEnd()}…`;
 }

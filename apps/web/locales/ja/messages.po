@@ -4165,8 +4165,8 @@ msgid "Connect Slack in Settings"
 msgstr "設定で Slack を接続"
 
 #: app/(app)/[emailAccountId]/mail/chats/ChatInbox.tsx
-msgid "Connect Slack or Teams in Settings to see your conversations here."
-msgstr "設定で Slack または Teams を接続すると、ここに会話が表示されます。"
+msgid "Connect Slack or Teams in <0>Settings</0> to see your conversations here."
+msgstr "<0>設定</0>でSlackまたはTeamsを接続すると、会話がここに表示されます。"
 
 #: app/(app)/[emailAccountId]/assistant/ActionSteps.tsx
 msgid "Connect Slack, Telegram, or Teams to deliver outside email."
@@ -10336,6 +10336,10 @@ msgstr "その他"
 msgid "More actions"
 msgstr "その他の操作"
 
+#: app/(app)/[emailAccountId]/mail/MailSidebar.tsx
+msgid "More folders"
+msgstr "その他のフォルダ"
+
 #: app/(app)/[emailAccountId]/mail/MessageActionsMenu.tsx
 msgid "More message actions"
 msgstr "メッセージのその他の操作"
@@ -10891,6 +10895,10 @@ msgstr "この期間に実行されたルールは見つかりません。"
 #: app/(app)/[emailAccountId]/settings/api-key-messages.ts
 msgid "No expiry"
 msgstr "有効期限なし"
+
+#: app/(app)/[emailAccountId]/storage/FilesScreen.tsx
+msgid "No files here yet."
+msgstr "ここにはまだファイルがありません。"
 
 #: app/(app)/[emailAccountId]/storage/FilesScreen.tsx
 msgid "No files match."

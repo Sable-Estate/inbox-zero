@@ -476,6 +476,21 @@ describe("a person's page", () => {
     expect(await screen.findByText("Harbor plan")).toBeTruthy();
   });
 
+  it("keeps the five tabs compact on a phone, and the row scrolls if they still don't fit", async () => {
+    mocks.answers["/api/user/people/c1"] = person();
+    mocks.answers["/api/user/people/c1/timeline"] = ok({
+      rows: [],
+      nextCursor: null,
+    });
+    renderIn(<ContactPage contactId="c1" />);
+    await screen.findByText("Ana Quill");
+    const row = screen.getByRole("tablist");
+    expect(row.className).toContain("overflow-x-auto");
+    const open = screen.getByRole("tab", { name: "Open items" });
+    expect(open.className).toContain("text-xs");
+    expect(open.className).toContain("min-[430px]:text-sm");
+  });
+
   it("has no Projects tab without an organization", async () => {
     mocks.answers["/api/user/people/c1"] = person({ projectsTab: false });
     mocks.answers["/api/user/people/c1/timeline"] = ok({

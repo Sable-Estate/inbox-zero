@@ -4165,8 +4165,8 @@ msgid "Connect Slack in Settings"
 msgstr "Connecte Slack dans les paramètres"
 
 #: app/(app)/[emailAccountId]/mail/chats/ChatInbox.tsx
-msgid "Connect Slack or Teams in Settings to see your conversations here."
-msgstr "Connectez Slack ou Teams dans les paramètres pour voir vos conversations ici."
+msgid "Connect Slack or Teams in <0>Settings</0> to see your conversations here."
+msgstr "Connectez Slack ou Teams dans les <0>Paramètres</0> pour voir vos conversations ici."
 
 #: app/(app)/[emailAccountId]/assistant/ActionSteps.tsx
 msgid "Connect Slack, Telegram, or Teams to deliver outside email."
@@ -10336,6 +10336,10 @@ msgstr "Plus"
 msgid "More actions"
 msgstr "Plus d'actions"
 
+#: app/(app)/[emailAccountId]/mail/MailSidebar.tsx
+msgid "More folders"
+msgstr "Plus de dossiers"
+
 #: app/(app)/[emailAccountId]/mail/MessageActionsMenu.tsx
 msgid "More message actions"
 msgstr "Plus d'actions sur le message"
@@ -10891,6 +10895,10 @@ msgstr "Aucune règle exécutée trouvée pour cette période."
 #: app/(app)/[emailAccountId]/settings/api-key-messages.ts
 msgid "No expiry"
 msgstr "Pas d'expiration"
+
+#: app/(app)/[emailAccountId]/storage/FilesScreen.tsx
+msgid "No files here yet."
+msgstr "Aucun fichier ici pour l'instant."
 
 #: app/(app)/[emailAccountId]/storage/FilesScreen.tsx
 msgid "No files match."

@@ -168,7 +168,7 @@ export function ContactPage({ contactId }: { contactId: string }) {
       </div>
 
       <div
-        className="flex gap-1 overflow-x-auto border-b border-border px-3"
+        className="flex overflow-x-auto border-b border-border px-2 min-[430px]:gap-1 min-[430px]:px-3"
         role="tablist"
       >
         {tabs.map((value) => (
@@ -179,7 +179,7 @@ export function ContactPage({ contactId }: { contactId: string }) {
             aria-selected={tab === value}
             onClick={() => setParams({ tab: value })}
             className={cn(
-              "min-h-[44px] shrink-0 border-b-2 border-transparent px-3 text-sm text-muted-foreground hover:text-foreground",
+              "min-h-[44px] shrink-0 border-b-2 border-transparent px-2 text-xs text-muted-foreground min-[430px]:px-3 min-[430px]:text-sm hover:text-foreground",
               tab === value && "border-primary font-medium text-foreground",
             )}
           >

@@ -4165,8 +4165,8 @@ msgid "Connect Slack in Settings"
 msgstr "在设置中连接 Slack"
 
 #: app/(app)/[emailAccountId]/mail/chats/ChatInbox.tsx
-msgid "Connect Slack or Teams in Settings to see your conversations here."
-msgstr "在设置中连接 Slack 或 Teams，即可在这里查看对话。"
+msgid "Connect Slack or Teams in <0>Settings</0> to see your conversations here."
+msgstr "在<0>设置</0>中连接 Slack 或 Teams，即可在此查看你的对话。"
 
 #: app/(app)/[emailAccountId]/assistant/ActionSteps.tsx
 msgid "Connect Slack, Telegram, or Teams to deliver outside email."
@@ -10336,6 +10336,10 @@ msgstr "更多"
 msgid "More actions"
 msgstr "更多操作"
 
+#: app/(app)/[emailAccountId]/mail/MailSidebar.tsx
+msgid "More folders"
+msgstr "更多文件夹"
+
 #: app/(app)/[emailAccountId]/mail/MessageActionsMenu.tsx
 msgid "More message actions"
 msgstr "更多邮件操作"
@@ -10891,6 +10895,10 @@ msgstr "此时段内未找到已执行的规则。"
 #: app/(app)/[emailAccountId]/settings/api-key-messages.ts
 msgid "No expiry"
 msgstr "永不过期"
+
+#: app/(app)/[emailAccountId]/storage/FilesScreen.tsx
+msgid "No files here yet."
+msgstr "这里还没有文件。"
 
 #: app/(app)/[emailAccountId]/storage/FilesScreen.tsx
 msgid "No files match."
