@@ -148,21 +148,22 @@ export async function acceptOrRefuse({
   tag: TagUse;
   state: "on" | "off";
 }) {
-  if (!tag.id) return;
+  const tagId = tag.id;
+  if (!tagId) return;
   if (current)
     await setPlaceTagsLocally(ctx.mutate, place, {
       ...current,
       tags:
         state === "on"
           ? current.tags.map((t) =>
-              t.id === tag.id ? { ...t, suggested: undefined } : t,
+              t.id === tagId ? { ...t, suggested: undefined } : t,
             )
-          : current.tags.filter((t) => t.id !== tag.id),
+          : current.tags.filter((t) => t.id !== tagId),
     });
   const result = await attempt(() =>
     setTagAction({
       places: [place],
-      tagId: tag.id,
+      tagId,
       state,
     }),
   );
