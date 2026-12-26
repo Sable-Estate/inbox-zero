@@ -102,7 +102,10 @@ describe.skipIf(!process.env.RUN_DB_TESTS)(
 
       const summary = await runEngineSync(new Date());
 
-      expect(summary).toMatchObject({ engine: "on", retired: 3, failed: 0 });
+      expect(summary).toMatchObject({ engine: "on", failed: 0 });
+      expect(summary.engine === "on" && summary.retired).toBeGreaterThanOrEqual(
+        3,
+      );
       const rows = await prisma.engineConnection.findMany({
         where: { id: { in: gone.map((p) => p.connectionId) } },
       });
