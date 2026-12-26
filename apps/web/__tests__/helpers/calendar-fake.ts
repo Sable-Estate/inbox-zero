@@ -3,6 +3,8 @@
 // (description, body, conference data, join links, attachments), so a pass that
 // succeeds proves none of those was asked for.
 
+import { TZDate } from "@date-fns/tz";
+
 export type FakeEvent = {
   id: string;
   calendarId: string;
@@ -31,6 +33,9 @@ export type FakeCalendar = {
   name: string;
   primary?: boolean;
   gone?: boolean; // answers 404
+  hidden?: boolean; // Google: the person hid it
+  accessRole?: string; // Google: freeBusyReader / reader / writer / owner
+  forbidden?: boolean; // answers 403 on its events (a lasting per-calendar error)
 };
 
 type Call = { name: string; params: any };
@@ -84,6 +89,14 @@ export class FakeCalendarAccount {
   // A next link pointing somewhere other than Graph, to prove it is not followed.
   evilNextLink = false;
   graphBase = "https://graph.microsoft.com";
+  // Calendar-list page sizes, to prove the list is read to its last page.
+  calendarListPageSize = 100;
+  microsoftCalendarPageSize = 10;
+  // The mailbox's own zone. With honorPreferUtc, a request carrying the UTC
+  // Prefer header is answered in UTC; any other request is answered in this
+  // zone, naming it in start.timeZone, exactly as Graph does.
+  microsoftTimeZone = "UTC";
+  honorPreferUtc = true;
 
   constructor(provider: "google" | "microsoft") {
     this.provider = provider;
@@ -144,17 +157,28 @@ export class FakeCalendarAccount {
   // ---- Google ----
   google = {
     calendarList: {
-      list: () =>
-        this.call("calendarList.list", {}, () => ({
-          data: {
-            items: this.calendars.map((c) => ({
-              id: c.calendarId,
-              summary: c.name,
-              primary: c.primary ?? false,
-              timeZone: "UTC",
-            })),
-          },
-        })),
+      list: (params: any = {}) =>
+        this.call("calendarList.list", params, () => {
+          const start = params.pageToken
+            ? Number(params.pageToken.slice(1))
+            : 0;
+          const end = start + (params.maxResults ?? this.calendarListPageSize);
+          const page = this.calendars.slice(start, end);
+          return {
+            data: {
+              items: page.map((c) => ({
+                id: c.calendarId,
+                summary: c.name,
+                primary: c.primary ?? false,
+                timeZone: "UTC",
+                hidden: c.hidden ?? false,
+                accessRole: c.accessRole ?? "owner",
+              })),
+              nextPageToken:
+                end < this.calendars.length ? `p${end}` : undefined,
+            },
+          };
+        }),
     },
     events: {
       list: (params: any) =>
@@ -164,6 +188,7 @@ export class FakeCalendarAccount {
             (c) => c.calendarId === params.calendarId,
           );
           if (!calendar || calendar.gone) throw httpError(404);
+          if (calendar.forbidden) throw httpError(403);
           const events = this.kept(
             params.calendarId,
             params.timeMin,
@@ -238,12 +263,23 @@ export class FakeCalendarAccount {
             const url = path.startsWith("http") ? new URL(path) : null;
             const pathname = url ? decodeURIComponent(url.pathname) : path;
             if (pathname.endsWith("/me/calendars")) {
+              const skip = url
+                ? Number(url.searchParams.get("$skiptoken") ?? "0")
+                : 0;
+              const end = skip + this.microsoftCalendarPageSize;
+              const nextLink =
+                end < this.calendars.length
+                  ? this.evilNextLink
+                    ? "https://attacker.example.invalid/me/calendars"
+                    : `${this.graphBase}/v1.0/me/calendars?$skiptoken=${end}`
+                  : undefined;
               return {
-                value: this.calendars.map((c) => ({
+                value: this.calendars.slice(skip, end).map((c) => ({
                   id: c.calendarId,
                   name: c.name,
                   isDefaultCalendar: c.primary ?? false,
                 })),
+                "@odata.nextLink": nextLink,
               };
             }
             const match = pathname.match(/\/calendars\/([^/]+)\/calendarView$/);
@@ -254,6 +290,7 @@ export class FakeCalendarAccount {
               (c) => c.calendarId === calendarId,
             );
             if (!calendar || calendar.gone) throw httpError(404);
+            if (calendar.forbidden) throw httpError(403);
             const skip = url
               ? Number(url.searchParams.get("$skiptoken") ?? "0")
               : 0;
@@ -269,10 +306,15 @@ export class FakeCalendarAccount {
                   ? "https://attacker.example.invalid/me/calendars/x/calendarView"
                   : `${this.graphBase}/v1.0/me/calendars/${encodeURIComponent(calendarId)}/calendarView?$skiptoken=${end}`
                 : undefined;
+            const askedUtc = /outlook\.timezone="UTC"/.test(
+              state.headers.Prefer ?? "",
+            );
+            const zone =
+              this.honorPreferUtc && askedUtc ? "UTC" : this.microsoftTimeZone;
             return {
               value: events
                 .slice(skip, end)
-                .map((e) => this.renderMicrosoft(e)),
+                .map((e) => this.renderMicrosoft(e, zone)),
               "@odata.nextLink": nextLink,
             };
           }),
@@ -281,7 +323,7 @@ export class FakeCalendarAccount {
     },
   } as never;
 
-  private renderMicrosoft(e: FakeEvent) {
+  private renderMicrosoft(e: FakeEvent, zone: string) {
     return {
       id: e.id,
       iCalUId: e.iCalUID,
@@ -290,9 +332,13 @@ export class FakeCalendarAccount {
       subject: e.title,
       isAllDay: e.allDay ?? false,
       isCancelled: e.cancelled ?? false,
-      // Graph returns UTC wall time with no zone mark when Prefer UTC is set.
-      start: { dateTime: stripZone(e.start), timeZone: "UTC" },
-      end: { dateTime: stripZone(e.end), timeZone: "UTC" },
+      // Graph answers in the asked zone: UTC wall time with Prefer UTC, else
+      // the mailbox's own wall time, naming that zone in start.timeZone.
+      start: {
+        dateTime: microsoftWall(e.start, zone, e.allDay),
+        timeZone: zone,
+      },
+      end: { dateTime: microsoftWall(e.end, zone, e.allDay), timeZone: zone },
       location: e.place ? { displayName: e.place } : undefined,
       webLink: e.url ?? `https://outlook.office.com/calendar/item/${e.id}`,
       organizer: e.organizer
@@ -317,6 +363,15 @@ export class FakeCalendarAccount {
 
 function stripZone(iso: string): string {
   return iso.replace(/Z$/, "").replace(/\.\d{3}$/, ".0000000");
+}
+
+// The wall clock Graph writes for an instant in the answer's zone. An all-day
+// event keeps its plain date, as Graph does.
+function microsoftWall(iso: string, zone: string, allDay?: boolean): string {
+  if (allDay || zone === "UTC") return stripZone(iso);
+  const z = new TZDate(new Date(iso), zone);
+  const p = (n: number) => String(n).padStart(2, "0");
+  return `${z.getFullYear()}-${p(z.getMonth() + 1)}-${p(z.getDate())}T${p(z.getHours())}:${p(z.getMinutes())}:${p(z.getSeconds())}.0000000`;
 }
 
 function checkFields(

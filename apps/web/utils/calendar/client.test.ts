@@ -2,7 +2,11 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { auth, calendar } from "@googleapis/calendar";
 import { createTestLogger } from "@/__tests__/helpers";
 import prisma from "@/utils/__mocks__/prisma";
-import { getCalendarClientWithRefresh } from "@/utils/calendar/client";
+import {
+  fetchGoogleCalendars,
+  getCalendarClientWithRefresh,
+  googleCalendarEnabled,
+} from "@/utils/calendar/client";
 import {
   getGoogleApiRootUrl,
   getGoogleOauthClientOptions,
@@ -206,5 +210,46 @@ describe("google calendar client", () => {
       auth: expect.any(Object),
       rootUrl: "http://localhost:4444",
     });
+  });
+});
+
+describe("fetchGoogleCalendars", () => {
+  it("reads the list to its last page", async () => {
+    const list = vi
+      .fn()
+      .mockResolvedValueOnce({
+        data: { items: [{ id: "a" }, { id: "b" }], nextPageToken: "p2" },
+      })
+      .mockResolvedValueOnce({
+        data: { items: [{ id: "c" }], nextPageToken: undefined },
+      });
+    const client = { calendarList: { list } } as never;
+    const out = await fetchGoogleCalendars(client, logger);
+    expect(out.map((c) => c.id)).toEqual(["a", "b", "c"]);
+    expect(list).toHaveBeenCalledTimes(2);
+    expect(list.mock.calls[1][0].pageToken).toBe("p2");
+    expect(list.mock.calls[0][0].showHidden).toBe(true);
+  });
+
+  it("throws when a later page fails, so the list counts as unknown", async () => {
+    const list = vi
+      .fn()
+      .mockResolvedValueOnce({
+        data: { items: [{ id: "a" }], nextPageToken: "p2" },
+      })
+      .mockRejectedValueOnce(new Error("page failed"));
+    const client = { calendarList: { list } } as never;
+    await expect(fetchGoogleCalendars(client, logger)).rejects.toThrow(
+      "Failed to fetch calendars",
+    );
+  });
+});
+
+describe("googleCalendarEnabled", () => {
+  it("reads a visible calendar, not a hidden or free/busy-only one", () => {
+    expect(googleCalendarEnabled({})).toBe(true);
+    expect(googleCalendarEnabled({ accessRole: "reader" })).toBe(true);
+    expect(googleCalendarEnabled({ hidden: true })).toBe(false);
+    expect(googleCalendarEnabled({ accessRole: "freeBusyReader" })).toBe(false);
   });
 });

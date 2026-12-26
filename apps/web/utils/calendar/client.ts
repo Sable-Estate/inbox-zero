@@ -131,15 +131,41 @@ export const getCalendarClientWithRefresh = async ({
   }
 };
 
+// hidden and accessRole decide whether a calendar is read by default; the list
+// is read to its last page so no calendar beyond the first is mistaken for gone.
+const GOOGLE_CALENDAR_LIST_FIELDS =
+  "nextPageToken,items(id,summary,description,timeZone,primary,hidden,accessRole)";
+
 export async function fetchGoogleCalendars(
   calendarClient: calendar_v3.Calendar,
   logger: Logger,
 ) {
   try {
-    const response = await calendarClient.calendarList.list();
-    return response.data.items || [];
+    const items: calendar_v3.Schema$Calendar[] = [];
+    let pageToken: string | undefined;
+    do {
+      const response = await calendarClient.calendarList.list({
+        pageToken,
+        showHidden: true,
+        fields: GOOGLE_CALENDAR_LIST_FIELDS,
+      });
+      items.push(...(response.data.items ?? []));
+      pageToken = response.data.nextPageToken ?? undefined;
+    } while (pageToken);
+    return items;
   } catch (error) {
-    logger.error("Error fetching Google calendars", { error });
+    logger.error("Error fetching Google calendars", {
+      error: error instanceof Error ? error.name : "error",
+    });
     throw new SafeError("Failed to fetch calendars");
   }
+}
+
+// A calendar the person has hidden, or may only see as free/busy, is not read by
+// default. Switching it on by hand in settings is the one way it becomes read.
+export function googleCalendarEnabled(calendar: {
+  hidden?: boolean | null;
+  accessRole?: string | null;
+}): boolean {
+  return !calendar.hidden && calendar.accessRole !== "freeBusyReader";
 }

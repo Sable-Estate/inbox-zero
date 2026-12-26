@@ -5,7 +5,10 @@ import { createTestLogger } from "@/__tests__/helpers";
 import { SafeError } from "@/utils/error";
 import prisma from "@/utils/__mocks__/prisma";
 import { requestMicrosoftToken } from "@/utils/outlook/oauth";
-import { getCalendarClientWithRefresh } from "./calendar-client";
+import {
+  fetchMicrosoftCalendars,
+  getCalendarClientWithRefresh,
+} from "./calendar-client";
 
 vi.mock("@microsoft/microsoft-graph-client", () => ({
   Client: {
@@ -276,3 +279,64 @@ function calendarConnection(
     ...overrides,
   };
 }
+
+function graphClient(
+  pages: Array<{ value: unknown[]; "@odata.nextLink"?: string }>,
+) {
+  const calls: string[] = [];
+  let i = 0;
+  const api = (path: string) => {
+    calls.push(path);
+    const builder: any = {
+      select: () => builder,
+      top: () => builder,
+      get: async () => {
+        const page = pages[i++];
+        if (!page) throw new Error("unexpected extra page");
+        return page;
+      },
+    };
+    return builder;
+  };
+  return { client: { api } as never, calls };
+}
+
+describe("fetchMicrosoftCalendars", () => {
+  it("reads the list to its last page, following a Graph next link", async () => {
+    const next = "https://graph.microsoft.com/v1.0/me/calendars?$skiptoken=1";
+    const { client, calls } = graphClient([
+      { value: [{ id: "a" }], "@odata.nextLink": next },
+      { value: [{ id: "b" }] },
+    ]);
+    const out = await fetchMicrosoftCalendars(client, logger);
+    expect(out.map((c) => c.id)).toEqual(["a", "b"]);
+    expect(calls).toEqual(["/me/calendars", next]);
+  });
+
+  it("does not follow a next link to another host or another path", async () => {
+    for (const next of [
+      "https://attacker.example.invalid/me/calendars",
+      "https://graph.microsoft.com/v1.0/me/messages",
+    ]) {
+      const { client, calls } = graphClient([
+        { value: [{ id: "a" }], "@odata.nextLink": next },
+      ]);
+      const out = await fetchMicrosoftCalendars(client, logger);
+      expect(out.map((c) => c.id)).toEqual(["a"]);
+      expect(calls).toEqual(["/me/calendars"]);
+    }
+  });
+
+  it("throws when a later page fails, so the list counts as unknown", async () => {
+    const { client } = graphClient([
+      {
+        value: [{ id: "a" }],
+        "@odata.nextLink":
+          "https://graph.microsoft.com/v1.0/me/calendars?$skiptoken=1",
+      },
+    ]);
+    await expect(fetchMicrosoftCalendars(client, logger)).rejects.toThrow(
+      "Failed to fetch calendars",
+    );
+  });
+});

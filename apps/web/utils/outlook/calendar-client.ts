@@ -12,6 +12,7 @@ import {
   markCalendarConnectionDisconnected,
   saveCalendarTokens,
 } from "@/utils/calendar/save-calendar-tokens";
+import { safeGraphNextLink } from "@/utils/outlook/graph-next-link";
 import {
   Client,
   type AuthenticationProvider,
@@ -155,6 +156,8 @@ export const getCalendarClientWithRefresh = async ({
   }
 };
 
+const MICROSOFT_CALENDAR_PAGE_SIZE = 100;
+
 export async function fetchMicrosoftCalendars(
   calendarClient: Client,
   logger: Logger,
@@ -167,14 +170,31 @@ export async function fetchMicrosoftCalendars(
   }>
 > {
   try {
-    const response = await calendarClient
+    const calendars: Array<{
+      id?: string;
+      name?: string;
+      description?: string;
+      isDefaultCalendar?: boolean;
+    }> = [];
+    let request = calendarClient
       .api("/me/calendars")
       .select("id,name,color,isDefaultCalendar,canEdit,owner")
-      .get();
-
-    return response.value || [];
+      .top(MICROSOFT_CALENDAR_PAGE_SIZE);
+    for (;;) {
+      const response = await request.get();
+      calendars.push(...(response.value ?? []));
+      const nextLink = response["@odata.nextLink"] as string | undefined;
+      if (!nextLink) break;
+      // Follow the next link only to a Graph address and this same list.
+      const resolved = safeGraphNextLink(nextLink, "/me/calendars");
+      if (!resolved) break;
+      request = calendarClient.api(resolved);
+    }
+    return calendars;
   } catch (error) {
-    logger.error("Error fetching Microsoft calendars", { error });
+    logger.error("Error fetching Microsoft calendars", {
+      error: error instanceof Error ? error.name : "error",
+    });
     throw new SafeError("Failed to fetch calendars");
   }
 }
