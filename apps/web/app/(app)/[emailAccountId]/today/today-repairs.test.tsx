@@ -9,7 +9,6 @@ import {
   render,
   renderHook,
   screen,
-  waitFor,
 } from "@testing-library/react";
 import { SWRConfig } from "swr";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -236,32 +235,39 @@ describe("Today row", () => {
   });
 });
 
+// SWR hands the focus event to the timer that existed when it loaded.
+const realTimeout = setTimeout;
+const settle = () => new Promise((resolve) => realTimeout(resolve, 20));
+
 describe("Today data", () => {
   const fetcher = vi.fn(async () => ({}));
+  // The default cache is the one that listens for the window coming back.
   const wrapper = ({ children }: { children: ReactNode }) => (
-    <SWRConfig value={{ provider: () => new Map(), fetcher }}>
-      {children}
-    </SWRConfig>
+    <SWRConfig value={{ fetcher }}>{children}</SWRConfig>
   );
 
   it("coming back within 5 minutes asks for nothing; after 5 it does", async () => {
-    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.useFakeTimers();
     fetcher.mockClear();
     const { useWaiting } =
       await vi.importActual<typeof realData>("./use-today-data");
     renderHook(() => useWaiting(), { wrapper });
-    await waitFor(() => expect(fetcher).toHaveBeenCalledTimes(1));
-    vi.setSystemTime(Date.now() + 4 * 60_000);
-    act(() => {
-      window.dispatchEvent(new Event("focus"));
+    await act(async () => {
+      await settle();
     });
-    await new Promise((resolve) => setTimeout(resolve, 30));
     expect(fetcher).toHaveBeenCalledTimes(1);
-    vi.setSystemTime(Date.now() + 6 * 60_000);
-    act(() => {
-      window.dispatchEvent(new Event("focus"));
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(4 * 60_000);
+      document.dispatchEvent(new Event("visibilitychange"));
+      await settle();
     });
-    await waitFor(() => expect(fetcher).toHaveBeenCalledTimes(2));
+    expect(fetcher).toHaveBeenCalledTimes(1);
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(2 * 60_000);
+      document.dispatchEvent(new Event("visibilitychange"));
+      await settle();
+    });
+    expect(fetcher).toHaveBeenCalledTimes(2);
   });
 
   it("the clock follows the time while the page stays open", async () => {
