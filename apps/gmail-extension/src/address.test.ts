@@ -81,14 +81,48 @@ function ask(fetchFn: unknown) {
 describe("createMailboxMemory", () => {
   it("gives a pop-out window the mailbox its account number is known by", () => {
     const mailboxFor = createMailboxMemory();
-    mailboxFor("person@example.com", "1");
-    expect(mailboxFor(null, "1")).toBe("person@example.com");
+    mailboxFor({ mailbox: "person@example.com", account: "1", popOut: false });
+    expect(mailboxFor({ mailbox: null, account: "1", popOut: true })).toBe(
+      "person@example.com",
+    );
   });
 
   it("gives nothing for an account number it does not know", () => {
     const mailboxFor = createMailboxMemory();
-    mailboxFor("person@example.com", "1");
-    expect(mailboxFor(null, "2")).toBeNull();
-    expect(mailboxFor(null, null)).toBeNull();
+    mailboxFor({ mailbox: "person@example.com", account: "1", popOut: false });
+    expect(
+      mailboxFor({ mailbox: null, account: "2", popOut: true }),
+    ).toBeNull();
+    expect(
+      mailboxFor({ mailbox: null, account: null, popOut: true }),
+    ).toBeNull();
+  });
+
+  it("never lets a pop-out window set or change the mailbox", () => {
+    const mailboxFor = createMailboxMemory();
+    mailboxFor({ mailbox: "person@example.com", account: "1", popOut: false });
+    expect(
+      mailboxFor({
+        mailbox: "someone@example.net",
+        account: "1",
+        popOut: true,
+      }),
+    ).toBe("person@example.com");
+    expect(
+      mailboxFor({
+        mailbox: "someone@example.net",
+        account: "2",
+        popOut: true,
+      }),
+    ).toBeNull();
+  });
+
+  it("lets a main page replace the entry of its account number", () => {
+    const mailboxFor = createMailboxMemory();
+    mailboxFor({ mailbox: "person@example.com", account: "1", popOut: false });
+    mailboxFor({ mailbox: "other@example.com", account: "1", popOut: false });
+    expect(mailboxFor({ mailbox: null, account: "1", popOut: true })).toBe(
+      "other@example.com",
+    );
   });
 });

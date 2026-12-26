@@ -67,14 +67,14 @@ describe("compose watcher", () => {
 
   it("adds it when a send time is chosen in a menu outside the window", async () => {
     const page = await open();
-    page.body.dispatchEvent(new FocusEvent("focusin", { bubbles: true }));
+    page.moreOptions.click();
     document.querySelector<HTMLElement>("#schedule-choice")?.click();
     expect(page.body.querySelectorAll("img")).toHaveLength(1);
   });
 
   it("adds it with the button that confirms a chosen time", async () => {
     const page = await open();
-    page.body.dispatchEvent(new FocusEvent("focusin", { bubbles: true }));
+    page.moreOptions.click();
     document.querySelector<HTMLElement>("#schedule-confirm")?.click();
     expect(page.body.querySelectorAll("img")).toHaveLength(1);
   });
@@ -84,7 +84,7 @@ describe("compose watcher", () => {
     "#schedule-pick",
   ])("does not add it when the schedule menu is opened or a date is still to be picked (%s)", async (id) => {
     const page = await open();
-    page.body.dispatchEvent(new FocusEvent("focusin", { bubbles: true }));
+    page.moreOptions.click();
     document.querySelector<HTMLElement>(id)?.click();
     expect(page.body.querySelectorAll("img")).toHaveLength(0);
   });
@@ -336,13 +336,14 @@ describe("compose watcher", () => {
     expect(rich.body.querySelectorAll("img")).toHaveLength(1);
   });
 
-  it("puts a scheduled send into the window last used, also after typing elsewhere in it", async () => {
+  it("puts a scheduled send into the window whose send options were opened, also after typing elsewhere", async () => {
     const first = await open();
     const second = addCompose();
     await flush();
     const subject = document.createElement("input");
     second.root.appendChild(subject);
 
+    second.moreOptions.click();
     first.body.dispatchEvent(new FocusEvent("focusin", { bubbles: true }));
     subject.dispatchEvent(new FocusEvent("focusin", { bubbles: true }));
     document.querySelector<HTMLElement>("#schedule-choice")?.click();
@@ -358,6 +359,43 @@ describe("compose watcher", () => {
     document.querySelector<HTMLElement>("#schedule-choice")?.click();
     expect(first.body.querySelectorAll("img")).toHaveLength(0);
     expect(second.body.querySelectorAll("img")).toHaveLength(0);
+  });
+
+  it("adds nothing for a menu entry elsewhere in Gmail when no send options were opened", async () => {
+    const page = await open();
+    page.body.dispatchEvent(new FocusEvent("focusin", { bubbles: true }));
+    document.querySelector<HTMLElement>("#schedule-choice")?.click();
+    document.querySelector<HTMLElement>("#schedule-confirm")?.click();
+    expect(page.body.querySelectorAll("img")).toHaveLength(0);
+  });
+
+  it("counts a schedule click once for the window whose send options were opened", async () => {
+    const page = await open();
+    page.moreOptions.click();
+    document.querySelector<HTMLElement>("#schedule-choice")?.click();
+    expect(page.body.querySelectorAll("img")).toHaveLength(1);
+
+    page.body.querySelector("img")?.remove();
+    document.querySelector<HTMLElement>("#schedule-choice")?.click();
+    expect(page.body.querySelectorAll("img")).toHaveLength(0);
+  });
+
+  it("leaves at most one picture after a press that is cancelled, and the next send has one", async () => {
+    const page = await open();
+    page.send.dispatchEvent(
+      new MouseEvent("pointerdown", { bubbles: true, button: 0 }),
+    );
+    // The pointer leaves Send before release: no click follows.
+    document.body.dispatchEvent(
+      new MouseEvent("pointerup", { bubbles: true, button: 0 }),
+    );
+    expect(page.body.querySelectorAll("img").length).toBeLessThanOrEqual(1);
+
+    page.send.dispatchEvent(
+      new MouseEvent("pointerdown", { bubbles: true, button: 0 }),
+    );
+    page.send.click();
+    expect(page.body.querySelectorAll("img")).toHaveLength(1);
   });
 
   it("adds it at Ctrl+Enter pressed in another field of the window", async () => {
@@ -449,8 +487,13 @@ describe("pop-out window", () => {
   });
 });
 
-describe("pop-out window, mailbox found late", () => {
-  it("asks again a few times while no answer comes, with the mailbox once the page says it", async () => {
+describe("pop-out window, no answer yet", () => {
+  beforeEach(() =>
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] }),
+  );
+  afterEach(() => vi.useRealTimers());
+
+  it("asks again every half second, five times at most, and then stops", async () => {
     requestAddress.mockResolvedValue(null);
     buildGmailPage({ mailbox: null });
     stop = startComposeWatcher({
@@ -460,12 +503,28 @@ describe("pop-out window, mailbox found late", () => {
       popOut: true,
       isTrusted: () => true,
     });
-    await flush();
+    await vi.advanceTimersByTimeAsync(0);
     expect(requestAddress).toHaveBeenCalledTimes(1);
+    await vi.advanceTimersByTimeAsync(499);
+    expect(requestAddress).toHaveBeenCalledTimes(1);
+    await vi.advanceTimersByTimeAsync(1);
+    expect(requestAddress).toHaveBeenCalledTimes(2);
+    await vi.advanceTimersByTimeAsync(10_000);
+    expect(requestAddress).toHaveBeenCalledTimes(5);
+    expect(requestAddress).toHaveBeenLastCalledWith(null);
+  });
 
-    document.title = "Inbox - person@example.com - Gmail";
-    document.body.appendChild(document.createElement("span"));
-    await flush();
-    expect(requestAddress).toHaveBeenLastCalledWith("person@example.com");
+  it("never reads the page title for its mailbox", async () => {
+    buildGmailPage({ mailbox: "someone@example.net" });
+    stop = startComposeWatcher({
+      document,
+      origin: ORIGIN,
+      requestAddress,
+      popOut: true,
+      isTrusted: () => true,
+    });
+    await vi.advanceTimersByTimeAsync(0);
+    expect(requestAddress).toHaveBeenCalledWith(null);
+    expect(requestAddress).not.toHaveBeenCalledWith("someone@example.net");
   });
 });

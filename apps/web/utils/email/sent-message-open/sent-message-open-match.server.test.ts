@@ -180,8 +180,12 @@ function run(emailAccountId: string, pixels: string, body = "hi") {
       id: "message-1",
       threadId: "thread-1",
       internalDate: SENT_AT,
-      subject: "Private subject",
-      headers: { from: "person@example.com", date: SENT_AT },
+      headers: {
+        from: "person@example.com",
+        to: "other@example.com",
+        subject: "Private subject",
+        date: SENT_AT,
+      },
       textHtml: `<html><body><p>${body}</p>${pixels}</body></html>`,
     },
   });

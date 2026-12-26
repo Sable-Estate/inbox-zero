@@ -6,6 +6,7 @@ import { readMailboxAddress, SELECTORS } from "./selectors";
  * or repeats a send, and leaves the page alone when anything is missing.
  */
 const MAX_POP_OUT_ASKS = 5;
+const POP_OUT_RETRY_MS = 500;
 
 export function startComposeWatcher({
   document: doc,
@@ -24,10 +25,12 @@ export function startComposeWatcher({
   const seen = new WeakSet<Element>();
   const addresses = new WeakMap<Element, string>();
   // Windows that opened before the mailbox address could be read.
-  const waiting = new Map<Element, number>();
+  const waiting = new Set<Element>();
+  const retryTimers = new Set<ReturnType<typeof setTimeout>>();
   let added: Node[] = [];
   let frame: number | null = null;
-  let lastBody: Element | null = null;
+  // The window whose send options were opened last; one schedule click uses it.
+  let optionsBody: Element | null = null;
   const anyBody = `${SELECTORS.composeBody}, ${SELECTORS.plainTextBody}`;
   const sendOrSchedule = `${SELECTORS.sendButton}, ${SELECTORS.sendOptions}, ${SELECTORS.scheduleChoice}, ${SELECTORS.scheduleConfirm}`;
 
@@ -47,6 +50,8 @@ export function startComposeWatcher({
 
   return () => {
     observer.disconnect();
+    for (const timer of retryTimers) clearTimeout(timer);
+    retryTimers.clear();
     if (frame !== null) cancelFrame(frame);
     doc.removeEventListener("pointerdown", onPointerDown, true);
     doc.removeEventListener("click", onClick, true);
@@ -83,7 +88,7 @@ export function startComposeWatcher({
         }
       }
     }
-    for (const body of [...waiting.keys()]) {
+    for (const body of [...waiting]) {
       if (body.isConnected) register(body);
       else waiting.delete(body);
     }
@@ -91,22 +96,29 @@ export function startComposeWatcher({
 
   function register(body: Element) {
     if (seen.has(body)) return;
-    const mailbox = readMailboxAddress(doc);
+    // A pop-out window never reads its page: the title may be a mail subject.
+    const mailbox = popOut ? null : readMailboxAddress(doc);
     if (!mailbox && !popOut) {
-      waiting.set(body, 0);
+      waiting.add(body);
       return;
     }
-    const asked = (waiting.get(body) ?? 0) + 1;
     waiting.delete(body);
     seen.add(body);
+    ask(body, mailbox, 1);
+  }
+
+  function ask(body: Element, mailbox: string | null, attempt: number) {
     requestAddress(mailbox).then(
       (address) => {
         if (address && isOurAddress(address, origin)) {
           addresses.set(body, address);
-        } else if (!mailbox && asked < MAX_POP_OUT_ASKS) {
-          // A pop-out window may learn its mailbox a moment later.
-          seen.delete(body);
-          waiting.set(body, asked);
+        } else if (popOut && attempt < MAX_POP_OUT_ASKS) {
+          // The worker may learn the mailbox from the main page a moment later.
+          const timer = setTimeout(() => {
+            retryTimers.delete(timer);
+            if (body.isConnected) ask(body, mailbox, attempt + 1);
+          }, POP_OUT_RETRY_MS);
+          retryTimers.add(timer);
         }
       },
       () => {},
@@ -132,9 +144,14 @@ export function startComposeWatcher({
     if (!target.closest(sendOrSchedule)) return;
     const body = findBody(target);
     if (target.closest(SELECTORS.sendOptions)) {
-      if (body) lastBody = body;
+      optionsBody = body;
     } else if (target.closest(SELECTORS.sendButton)) addPicture(body);
-    else addPicture(body ?? lastBody);
+    else {
+      // A menu entry counts once, and only after send options were opened.
+      const scheduled = optionsBody;
+      optionsBody = null;
+      addPicture(scheduled);
+    }
   }
 
   function onKeydown(event: KeyboardEvent) {
@@ -150,7 +167,6 @@ export function startComposeWatcher({
   function onFocusIn(event: FocusEvent) {
     const body = event.target instanceof Element && findBody(event.target);
     if (!body) return;
-    lastBody = body;
     if (body.matches(SELECTORS.composeBody)) register(body);
   }
 

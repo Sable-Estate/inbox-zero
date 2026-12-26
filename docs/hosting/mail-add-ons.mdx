@@ -10,7 +10,7 @@ is slow, down or does not know the person, the mail goes out at once without
 the picture.
 
 Read status follows the switch in Settings. When it is off, no picture is added.
-It needs a paid plan with AI access.
+It needs a paid plan with AI access or an own AI key.
 
 ## Try this first
 
@@ -91,10 +91,16 @@ address with the person's own Raven Elite sign-in in the same browser. If the
 person is not signed in, nothing happens and nothing is shown. At the moment of
 sending (pressing the Send button, click, Ctrl or Cmd+Enter, or the last click
 of a scheduled send) it adds the picture, but only if the address is already
-there. In a pop-out window it uses the mailbox that a Gmail page of the same
-account number in the address has already told it, and otherwise adds nothing.
-Chrome stops an idle extension worker after about 30 seconds, and it then forgets
-the mailbox, so a pop-out opened long after the compose window may get no picture. It never waits, cancels or repeats a send, and
+there. A scheduled send counts only when the send options of that same window
+were opened last, and only once. In a pop-out window the extension never reads
+the page title, because it may be the subject of a mail. It uses the mailbox that
+a main Gmail page of the same account number in the address has already told it,
+and otherwise adds nothing. It asks again about every half second, five times at
+most.
+Chrome stops an idle extension worker after about 30 seconds. The worker then
+forgets the mailbox.
+A pop-out opened long after the compose window may therefore get no picture.
+It never waits, cancels or repeats a send, and
 after "Undo" it does not add a second picture.
 
 The extension has a content script on `mail.google.com` and host permission for

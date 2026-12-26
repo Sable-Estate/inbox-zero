@@ -10,7 +10,7 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
     sender.url?.startsWith("https://mail.google.com/");
   if (!request || !fromGmail) return;
 
-  const mailbox = mailboxFor(request.mailbox, request.account);
+  const mailbox = mailboxFor(request);
   if (!mailbox) {
     sendResponse({ address: null });
     return;
@@ -24,13 +24,20 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
 
 function readRequest(message: unknown) {
   if (typeof message !== "object" || message === null) return null;
-  const { type, mailbox, account } = message as Record<string, unknown>;
+  const { type, mailbox, account, popOut } = message as Record<string, unknown>;
   const validMailbox =
     mailbox === null || (typeof mailbox === "string" && mailbox.length <= 320);
   const validAccount =
     account === null ||
     (typeof account === "string" && /^\d{1,3}$/.test(account));
-  return type === "address" && validMailbox && validAccount
-    ? { mailbox: mailbox as string | null, account: account as string | null }
+  return type === "address" &&
+    validMailbox &&
+    validAccount &&
+    typeof popOut === "boolean"
+    ? {
+        mailbox: mailbox as string | null,
+        account: account as string | null,
+        popOut,
+      }
     : null;
 }

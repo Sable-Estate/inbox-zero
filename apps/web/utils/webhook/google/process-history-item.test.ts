@@ -13,6 +13,7 @@ import { getEmailAccount, createTestLogger } from "@/__tests__/helpers";
 import { createEmailProvider } from "@/utils/email/provider";
 import { handleOutboundMessage } from "@/utils/reply-tracker/handle-outbound";
 import { handleLabelRemovedEvent } from "@/utils/webhook/google/process-label-removed-event";
+import { matchSentMessageOpen } from "@/utils/email/sent-message-open/sent-message-open-match.server";
 
 const logger = createTestLogger();
 
@@ -99,6 +100,13 @@ vi.mock("@/utils/gmail/label", async () => {
 vi.mock("@/utils/rule/learned-patterns", () => ({
   saveLearnedPatterns: vi.fn().mockResolvedValue(undefined),
 }));
+
+vi.mock(
+  "@/utils/email/sent-message-open/sent-message-open-match.server",
+  () => ({
+    matchSentMessageOpen: vi.fn().mockResolvedValue(undefined),
+  }),
+);
 
 vi.mock("@/utils/webhook/google/process-label-removed-event", () => ({
   handleLabelRemovedEvent: vi.fn().mockResolvedValue(undefined),
@@ -331,6 +339,54 @@ describe("processHistoryItem", () => {
 
       expect(received).toHaveBeenCalledTimes(1);
       expect(redis.set).not.toHaveBeenCalled();
+    });
+
+    it("reads a label-less item whose mail is a sent one once and passes it on", async () => {
+      const sent = {
+        id: "123",
+        threadId: "thread-123",
+        internalDate: String(Date.now()),
+        headers: { from: "user@example.com", to: "someone@example.com" },
+      };
+      const getMessage = vi.fn().mockResolvedValue(sent);
+      vi.mocked(createEmailProvider).mockResolvedValue({
+        getMessage,
+        isSentMessage: () => true,
+      } as any);
+
+      const outcome = await processHistoryItem(
+        createHistoryItem(),
+        matchingOnlyOptions(),
+        logger,
+      );
+
+      expect(outcome).toBe("handled");
+      expect(getMessage).toHaveBeenCalledTimes(1);
+      expect(redis.set).toHaveBeenCalled();
+      expect(matchSentMessageOpen).toHaveBeenCalledWith(
+        expect.objectContaining({ message: sent }),
+      );
+    });
+
+    it("handles a label-less item whose mail is not found", async () => {
+      const getMessage = vi
+        .fn()
+        .mockRejectedValue(new Error("Requested entity was not found."));
+      vi.mocked(createEmailProvider).mockResolvedValue({
+        getMessage,
+        isSentMessage: () => true,
+      } as any);
+
+      const outcome = await processHistoryItem(
+        createHistoryItem(),
+        matchingOnlyOptions(),
+        logger,
+      );
+
+      expect(outcome).toBe("handled");
+      expect(getMessage).toHaveBeenCalledTimes(1);
+      expect(redis.set).not.toHaveBeenCalled();
+      expect(matchSentMessageOpen).not.toHaveBeenCalled();
     });
 
     it("goes on for a message added with SENT, and for a SENT label added", async () => {

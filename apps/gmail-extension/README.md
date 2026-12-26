@@ -8,6 +8,15 @@ the last click of a scheduled send. Only events the browser marks as trusted
 count. It never waits, cancels or repeats a send. Without a sign-in,
 or when the server is slow or down, nothing happens and nothing is shown.
 
+It needs a paid plan with AI access or an own AI key.
+
+In a pop-out window it never reads the page title: the mailbox comes from a main
+Gmail page of the same account number, which the background worker remembers. A
+pop-out asks again about every half second, five times at most.
+
+The worker forgets the mailbox when Chrome stops it after it has been idle for
+about 30 seconds. A pop-out opened after that may get no picture.
+
 It reads only the address of the open mailbox and the compose window, and sends
 nothing else. See `docs/hosting/mail-add-ons.mdx` for installing it.
 

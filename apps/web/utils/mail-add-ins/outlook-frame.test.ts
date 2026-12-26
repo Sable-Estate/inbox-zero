@@ -26,7 +26,7 @@ const SAMPLE_PATHS = [
 
 describe("frame headers", () => {
   it("forbids frames on every page except the add-in page", async () => {
-    const rules = (await nextConfig.headers?.()) as Rule[];
+    const rules = await readHeaderRules();
 
     for (const path of SAMPLE_PATHS) {
       const frameHeaders = rulesFor(rules, path).flatMap((rule) =>
@@ -50,7 +50,7 @@ describe("frame headers", () => {
   });
 
   it("lets only Outlook's origins frame the add-in page", async () => {
-    const rules = (await nextConfig.headers?.()) as Rule[];
+    const rules = await readHeaderRules();
     const matching = rulesFor(rules, OUTLOOK_ADDIN_PAGE_PATH);
     const headers = matching.flatMap((rule) => rule.headers);
 
@@ -66,6 +66,24 @@ describe("frame headers", () => {
     ]);
   });
 });
+
+// withAxiom types the config as a function, but the mock above returns the
+// plain config object, which is what next.config.ts builds.
+async function readHeaderRules(): Promise<Rule[]> {
+  const config: unknown = nextConfig;
+  if (!hasHeadersRules(config)) throw new Error("next.config has no headers");
+  return config.headers();
+}
+
+function hasHeadersRules(
+  config: unknown,
+): config is { headers: () => Promise<Rule[]> } {
+  return (
+    typeof config === "object" &&
+    config !== null &&
+    typeof (config as { headers?: unknown }).headers === "function"
+  );
+}
 
 // Next turns "/((?!x).*)" into an unnamed regular-expression group.
 function rulesFor(rules: Rule[], path: string) {
