@@ -11,7 +11,10 @@ import { useTagContext } from "@/components/tags/use-tag-text";
 import { usePlaceTags, useTagMenu } from "@/components/tags/use-tags";
 import { useAccount } from "@/providers/EmailAccountProvider";
 import { MailLabelChip } from "@/app/(app)/[emailAccountId]/mail/MailLabelChip";
-import { isThreadUnread } from "@/app/(app)/[emailAccountId]/mail/read-state";
+import {
+  getThreadFolder,
+  isThreadUnread,
+} from "@/app/(app)/[emailAccountId]/mail/read-state";
 import { getListParticipantMessages } from "@/utils/mail-engine/list-thread";
 import { getThreadParticipantNames } from "@/app/(app)/[emailAccountId]/mail/thread-participants";
 import type {
@@ -195,6 +198,7 @@ export const ThreadRow = memo(function ThreadRow({
           <ThreadRowActions
             onAction={(action) => onRowAction(action, thread)}
             snoozed={Boolean(snoozedUntil)}
+            putBack={Boolean(getThreadFolder(thread.messages))}
           />
         ) : undefined
       }

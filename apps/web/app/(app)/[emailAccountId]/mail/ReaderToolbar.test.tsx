@@ -88,3 +88,14 @@ describe("ReaderToolbar", () => {
     ).toBe(true);
   });
 });
+
+describe("ReaderToolbar put back", () => {
+  it("has one Put back button in place of Archive and Snooze", () => {
+    const onPutBack = vi.fn();
+    render(bar({ onPutBack }));
+    expect(screen.queryByRole("button", { name: "Archive" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Snooze" })).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Put back" }));
+    expect(onPutBack).toHaveBeenCalledTimes(1);
+  });
+});

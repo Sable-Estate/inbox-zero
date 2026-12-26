@@ -75,6 +75,8 @@ export type ListToolbarProps = {
   onArchiveSelected: () => void;
   /** Set when every selected conversation is already archived; replaces Archive. */
   onMoveToInboxSelected?: () => void;
+  /** Set when every selected conversation is in Trash or Spam; replaces Archive and Snooze. */
+  onPutBackSelected?: () => void;
   onDeleteSelected: () => void;
   isUnreadSelected: boolean;
   onMarkReadSelected: () => void;
@@ -120,6 +122,7 @@ export const ListToolbar = memo(function ListToolbar({
   onSnoozeSelected,
   onArchiveSelected,
   onMoveToInboxSelected,
+  onPutBackSelected,
   onDeleteSelected,
   isUnreadSelected,
   onMarkReadSelected,
@@ -164,12 +167,14 @@ export const ListToolbar = memo(function ListToolbar({
             <Plural value={selectedCount} one="# selected" other="# selected" />
           </span>
 
-          {onMoveToInboxSelected ? (
-            <Tooltip content={t`Move to inbox`}>
+          {onMoveToInboxSelected || onPutBackSelected ? (
+            <Tooltip
+              content={onPutBackSelected ? t`Put back` : t`Move to inbox`}
+            >
               <button
                 type="button"
-                onClick={onMoveToInboxSelected}
-                aria-label={t`Move to inbox`}
+                onClick={onPutBackSelected ?? onMoveToInboxSelected}
+                aria-label={onPutBackSelected ? t`Put back` : t`Move to inbox`}
                 className={cn(toolbarButton, "w-8 justify-center px-0")}
               >
                 <ArchiveRestoreIcon className="size-3.5" />
@@ -210,10 +215,12 @@ export const ListToolbar = memo(function ListToolbar({
             </button>
           </Tooltip>
 
-          <SnoozeButton
-            onClick={onSnoozeSelected}
-            compactClassName={cn(toolbarButton, "w-8 justify-center px-0")}
-          />
+          {onPutBackSelected ? null : (
+            <SnoozeButton
+              onClick={onSnoozeSelected}
+              compactClassName={cn(toolbarButton, "w-8 justify-center px-0")}
+            />
+          )}
 
           <Tooltip shortcuts={["star"]}>
             <button

@@ -58,6 +58,8 @@ type ReaderToolbarProps = {
   };
   /** Set when the thread is already archived; swaps out the Archive button. */
   onMoveToInbox?: () => void;
+  /** Set in Trash and Spam: the one way out, in place of Archive and Snooze. */
+  onPutBack?: () => void;
   onMarkRead: () => void;
   onMarkUnread: () => void;
   showActionShortcuts?: boolean;
@@ -89,6 +91,7 @@ export function ReaderToolbar({
   onMove,
   position,
   onMoveToInbox,
+  onPutBack,
   onMarkRead,
   onMarkUnread,
   menu,
@@ -134,7 +137,7 @@ export function ReaderToolbar({
               <ClockIcon aria-hidden className="size-3.5" />
               {t`Back to inbox now`}
             </Button>
-          ) : (
+          ) : onPutBack ? null : (
             <SnoozeButton onClick={onSnooze} />
           )}
           {onDelete ? (
@@ -198,14 +201,20 @@ export function ReaderToolbar({
       }
       messageExpansion={messageExpansion}
       onArchive={onArchive}
-      onMoveToInbox={onMoveToInbox}
+      onMoveToInbox={onPutBack ?? onMoveToInbox}
       onBackToInbox={onBackToInbox}
       onMarkRead={onMarkRead}
       onMarkUnread={onMarkUnread}
       renderActionTooltip={(button, children) =>
-        renderActionTooltip(button, children, i18n, showActionShortcuts)
+        renderActionTooltip(
+          button,
+          children,
+          i18n,
+          showActionShortcuts,
+          Boolean(onPutBack),
+        )
       }
-      renderButton={(button) => renderButton(button, i18n)}
+      renderButton={(button) => renderButton(button, i18n, Boolean(onPutBack))}
       strings={{
         starredConversation: t`Starred conversation`,
         threadActions: t`Thread actions`,
@@ -215,9 +224,22 @@ export function ReaderToolbar({
   );
 }
 
-function renderButton(button: MailReaderToolbarButton, i18n: I18n) {
+function buttonLabel(
+  action: MailReaderToolbarButton["action"],
+  i18n: I18n,
+  putBack: boolean,
+) {
+  if (putBack && action === "move_to_inbox") return i18n._(msg`Put back`);
+  return i18n._(TOOLBAR_BUTTON_LABELS[action]);
+}
+
+function renderButton(
+  button: MailReaderToolbarButton,
+  i18n: I18n,
+  putBack: boolean,
+) {
   // The shared toolbar names its buttons in English.
-  const label = i18n._(TOOLBAR_BUTTON_LABELS[button.action]);
+  const label = buttonLabel(button.action, i18n, putBack);
   const showsWord =
     button.action === "archive" || button.action === "move_to_inbox";
   return (
@@ -240,10 +262,11 @@ function renderActionTooltip(
   children: ReactElement,
   i18n: I18n,
   showActionShortcuts: boolean,
+  putBack: boolean,
 ) {
-  if (!showActionShortcuts) {
+  if (!showActionShortcuts || putBack) {
     return (
-      <Tooltip content={i18n._(TOOLBAR_BUTTON_LABELS[button.action])}>
+      <Tooltip content={buttonLabel(button.action, i18n, putBack)}>
         {children}
       </Tooltip>
     );

@@ -117,6 +117,7 @@ import {
 import { useWarmNeighbourThreads } from "@/app/(app)/[emailAccountId]/mail/use-warm-neighbour-threads";
 import { useMailPerformanceTelemetry } from "@/app/(app)/[emailAccountId]/mail/use-mail-performance-telemetry";
 import {
+  getThreadFolder,
   isThreadArchived,
   isThreadUnread,
 } from "@/app/(app)/[emailAccountId]/mail/read-state";
@@ -1137,6 +1138,7 @@ export function MailShell() {
     archive,
     moveToFolder,
     moveToInbox,
+    putBack,
     trash,
     markSpam,
     setReadState,
@@ -1485,6 +1487,17 @@ export function MailShell() {
   const targetsArchived =
     actionTargets.length > 0 &&
     actionTargets.every((target) => isThreadArchived(target.messages));
+  // Mail in Trash or Spam has one way out: back into the inbox.
+  const targetsFolder = actionTargets.length
+    ? getSharedFolder(actionTargets.map((target) => target.messages))
+    : undefined;
+  const putBackTargets = useCallback(
+    () =>
+      targetsFolder
+        ? runOn((ids) => putBack(ids, targetsFolder), true, true)
+        : undefined,
+    [putBack, runOn, targetsFolder],
+  );
   const trashTargets = useCallback(
     () => runOn(trash, true, true),
     [runOn, trash],
@@ -1525,6 +1538,7 @@ export function MailShell() {
     : openMessages;
   const readerStarred = isThreadStarred(readerMessages);
   const readerArchived = isThreadArchived(readerMessages);
+  const readerFolder = getThreadFolder(readerMessages);
   const readerActions = useMemo(() => {
     const run = (
       action: (ids: string[]) => Promise<string[]>,
@@ -1551,6 +1565,9 @@ export function MailShell() {
     return {
       archive: () => run((ids) => optimisticArchive(ids, archive)),
       moveToInbox: readerArchived ? () => run(moveToInbox) : undefined,
+      putBack: readerFolder
+        ? () => run((ids) => putBack(ids, readerFolder))
+        : undefined,
       trash: () => run(trash),
       markSpam: () => run(markSpam),
       toggleStar: () => {
@@ -1579,11 +1596,13 @@ export function MailShell() {
     openThreadSelection,
     readerEmailAccount?.account.provider,
     readerArchived,
+    readerFolder,
     readerStarred,
     runOn,
     optimisticArchive,
     archive,
     moveToInbox,
+    putBack,
     trash,
     markSpam,
     setStarredState,
@@ -1610,7 +1629,10 @@ export function MailShell() {
           thread.id,
           key,
         );
-      else if (action === "archive") archive([key]);
+      else if (action === "putBack") {
+        const folder = getThreadFolder(thread.messages);
+        if (folder) putBack([key], folder);
+      } else if (action === "archive") archive([key]);
       else if (action === "trash") trash([key]);
       else
         setPalettePage({
@@ -1761,8 +1783,12 @@ export function MailShell() {
   const mailCommandContext = useMemo(
     () => ({
       actions: {
-        archive: archiveTargets,
-        moveToInbox: targetsArchived ? moveToInboxTargets : undefined,
+        archive: targetsFolder ? undefined : archiveTargets,
+        moveToInbox: targetsFolder
+          ? putBackTargets
+          : targetsArchived
+            ? moveToInboxTargets
+            : undefined,
         forward: singleActionTarget ? requestForwardTarget : undefined,
         label: canLabel ? openLabelPicker : undefined,
         tags: canTag ? openTagPicker : undefined,
@@ -1807,6 +1833,8 @@ export function MailShell() {
     [
       archiveTargets,
       moveToInboxTargets,
+      putBackTargets,
+      targetsFolder,
       targetsArchived,
       actionTargets,
       canLabel,
@@ -2025,7 +2053,9 @@ export function MailShell() {
     )
       return {};
     let archiveShortcut: ShortcutHandlers["archive"];
-    if (!targetsArchived) {
+    if (targetsFolder) {
+      archiveShortcut = undefined;
+    } else if (!targetsArchived) {
       archiveShortcut = archiveTargets;
     } else if (
       !isMailOverlayOpen &&
@@ -2725,6 +2755,7 @@ export function MailShell() {
                 onMoveToInboxSelected={
                   targetsArchived ? moveToInboxTargets : undefined
                 }
+                onPutBackSelected={targetsFolder ? putBackTargets : undefined}
                 onDeleteSelected={trashTargets}
                 isUnreadSelected={actionTargets.some((target) =>
                   isThreadUnread(target.messages),
@@ -3014,6 +3045,7 @@ export function MailShell() {
                 position={readerPosition}
                 onArchive={readerActions.archive}
                 onMoveToInbox={readerActions.moveToInbox}
+                onPutBack={readerActions.putBack}
                 isUnread={isOpenThreadUnread}
                 onMarkRead={markOpenThreadRead}
                 onMarkUnread={readerActions.markUnread}
@@ -3142,4 +3174,11 @@ function onlyKeys(keys: ReadonlySet<string>, allowed: ReadonlySet<string>) {
 
 function hasSameKeys(a: ReadonlySet<string>, b: ReadonlySet<string>) {
   return a.size === b.size && [...a].every((key) => b.has(key));
+}
+
+function getSharedFolder(
+  threads: ReadonlyArray<Parameters<typeof getThreadFolder>[0]>,
+) {
+  const folders = new Set(threads.map(getThreadFolder));
+  return folders.size === 1 ? [...folders][0] : undefined;
 }

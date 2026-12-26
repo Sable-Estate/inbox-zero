@@ -34,12 +34,14 @@ function row(id: string, internalDate: string) {
 function Probe({
   enabled = true,
   folder = "trash",
+  accountIds = ["acc1"],
 }: {
   enabled?: boolean;
   folder?: "trash" | "spam";
+  accountIds?: string[];
 }) {
   const state = useServerFolderThreads({
-    accountIds: ["acc1"],
+    accountIds,
     folder,
     enabled,
   });
@@ -48,6 +50,8 @@ function Probe({
       <span>loading:{String(state.isLoading)}</span>
       <span>rows:{state.threads.map((thread) => thread.id).join(",")}</span>
       <span>more:{String(state.hasMore)}</span>
+      <span>failed:{state.failedAccountIds.join(",")}</span>
+      <span>error:{String(Boolean(state.error))}</span>
     </div>
   );
 }
@@ -85,5 +89,26 @@ describe("useServerFolderThreads", () => {
     cleanup();
     renderProbe(fetcher, { folder: "spam" });
     expect(String(fetcher.mock.calls[0][0][0])).toContain("type=spam");
+  });
+
+  it("shows the mailboxes that answered and names the one that didn't", async () => {
+    const fetcher = vi.fn(async ([, accountId]: [string, string]) => {
+      if (accountId === "bad") throw new Error("down");
+      return { threads: [row("t1", "1000")] };
+    });
+    renderProbe(fetcher, { accountIds: ["acc1", "bad"] });
+    await waitFor(() => screen.getByText("loading:false"));
+    expect(screen.getByText("rows:t1")).toBeTruthy();
+    expect(screen.getByText("failed:bad")).toBeTruthy();
+    expect(screen.getByText("error:false")).toBeTruthy();
+  });
+
+  it("is an error when no mailbox answered", async () => {
+    const fetcher = vi.fn(async () => {
+      throw new Error("down");
+    });
+    renderProbe(fetcher, { accountIds: ["acc1", "bad"] });
+    await waitFor(() => screen.getByText("error:true"));
+    expect(screen.getByText("rows:")).toBeTruthy();
   });
 });

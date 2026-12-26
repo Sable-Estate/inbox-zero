@@ -503,6 +503,14 @@ export function useThreadActions({
       (threadKeys: string[]) => runUndoable(MOVE_TO_INBOX, threadKeys),
       [runUndoable],
     ),
+    putBack: useCallback(
+      (threadKeys: string[], folder: "trash" | "spam") =>
+        runUndoable(
+          folder === "trash" ? PUT_BACK_FROM_TRASH : PUT_BACK_FROM_SPAM,
+          threadKeys,
+        ),
+      [runUndoable],
+    ),
     trash: useCallback(
       (threadKeys: string[]) => runUndoable(TRASH, threadKeys),
       [runUndoable],
@@ -575,6 +583,26 @@ const MOVE_TO_INBOX: UndoableAction = {
           other: `Couldn't queue # of ${total} for moving to inbox`,
         })}`,
   removesFromView: true,
+};
+
+const PUT_BACK_FROM_TRASH: UndoableAction = {
+  ...MOVE_TO_INBOX,
+  steps: [
+    {
+      change: { kind: "restore_from_trash" },
+      compensation: { kind: "trash" },
+    },
+  ],
+};
+
+const PUT_BACK_FROM_SPAM: UndoableAction = {
+  ...MOVE_TO_INBOX,
+  steps: [
+    {
+      change: { kind: "set_spam", spam: false },
+      compensation: { kind: "set_spam", spam: true },
+    },
+  ],
 };
 
 const TRASH: UndoableAction = {
