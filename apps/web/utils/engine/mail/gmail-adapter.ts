@@ -140,7 +140,7 @@ export function gmailAdapter(
             {
               userId: "me",
               labelIds: ["SENT"],
-              q: `after:${Math.floor(state.after.getTime() / 1000)}`,
+              q: `after:${Math.floor(state.after.getTime() / 1000) - 1}`,
               maxResults: PAGE,
               pageToken: state.bccCursor ?? undefined,
               fields: "nextPageToken,messages/id",
