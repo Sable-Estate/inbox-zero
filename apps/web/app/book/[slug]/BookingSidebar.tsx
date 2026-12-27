@@ -219,7 +219,7 @@ function SidebarRow({
 }) {
   return (
     <div className="flex min-w-0 items-start gap-2">
-      <span className="mt-0.5 shrink-0 text-muted-foreground/70">{icon}</span>
+      <span className="mt-0.5 shrink-0 text-muted-foreground">{icon}</span>
       <span className="min-w-0 break-words">{children}</span>
     </div>
   );

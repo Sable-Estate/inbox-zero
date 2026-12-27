@@ -413,6 +413,24 @@ describe("GmailProvider snapshot mutations", () => {
     expect(untrash).toHaveBeenCalledTimes(2);
   });
 
+  it("puts a mail back from Trash in the inbox and skips one that is gone", async () => {
+    const batchModify = vi.fn().mockResolvedValue({ data: {} });
+    const untrash = vi.fn().mockImplementation(async ({ id }) => {
+      if (id === "gone") throw Object.assign(new Error("nf"), { status: 404 });
+      return { data: {} };
+    });
+    const provider = new GmailProvider(
+      createGmailClient({ batchModify, untrash }),
+    );
+
+    await provider.untrashMessages(["one", "gone", "one", "two"]);
+
+    expect(batchModify).toHaveBeenCalledExactlyOnceWith({
+      userId: "me",
+      requestBody: { ids: ["one", "two"], addLabelIds: [GmailLabel.INBOX] },
+    });
+  });
+
   it.each([
     true,
     false,

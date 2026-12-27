@@ -45,6 +45,17 @@ describe("ReaderToolbar snoozed", () => {
   });
 });
 
+describe("ReaderToolbar phone width", () => {
+  it("hides Delete, Move and Chat at the same width as the rest of the app (md)", () => {
+    render(bar({ onDelete: () => {}, onMove: () => {}, showChat: true }));
+    for (const name of ["Delete", "Move", "Chat about this email"]) {
+      const className = screen.getByRole("button", { name }).className;
+      expect(className).toContain("max-md:hidden");
+      expect(className).not.toContain("max-sm:");
+    }
+  });
+});
+
 describe("ReaderToolbar", () => {
   it("has Archive, Snooze, Delete and Move, each with its own action", () => {
     const onArchive = vi.fn();
@@ -110,7 +121,7 @@ describe("ReaderToolbar touch areas", () => {
         position: { index: 0, total: 3, onNext: () => {} },
       }),
     );
-    const names = expectPhoneReadyButtons(container);
+    const names = expectPhoneReadyButtons(container, "md");
     expect(names).not.toContain("Delete");
     expect(names).not.toContain("Move");
     expect(names).not.toContain("Chat about this email");

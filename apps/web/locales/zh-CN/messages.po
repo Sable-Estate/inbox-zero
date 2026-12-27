@@ -4759,6 +4759,10 @@ msgstr "无法按标签筛选。请重试。"
 msgid "Couldn't fully reverse {0, plural, one {# conversation} other {# conversations}} that only partly changed. Check them and try again."
 msgstr "无法完全还原 {0, plural, other {# 个仅部分更改的对话}}。请检查后重试。"
 
+#: app/(app)/[emailAccountId]/mail/FolderListProblemNote.tsx
+msgid "Couldn't load more of this folder"
+msgstr "无法加载此文件夹的更多内容"
+
 #: app/(app)/[emailAccountId]/mail/SenderContextPanel.tsx
 msgid "Couldn't load public context"
 msgstr "无法加载公开背景信息"
@@ -4898,6 +4902,10 @@ msgstr "无法读取以下邮箱的稍后提醒时间：{0}"
 #: app/(app)/[emailAccountId]/mail/MailShell.tsx
 msgid "Couldn't refresh search results. Showing previously loaded emails."
 msgstr "无法刷新搜索结果。显示的是之前已加载的邮件。"
+
+#: app/(app)/[emailAccountId]/mail/FolderListProblemNote.tsx
+msgid "Couldn't refresh this list, so it may be out of date"
+msgstr "无法刷新此列表，因此内容可能已过时"
 
 #: app/(app)/[emailAccountId]/mail/MailShell.tsx
 msgid "Couldn't remove label"
@@ -11841,6 +11849,11 @@ msgstr "打开外部链接？"
 msgid "Open file"
 msgstr "打开文件"
 
+#. placeholder {0}: location.account
+#: app/(app)/[emailAccountId]/search/SearchScreen.tsx
+msgid "Open in {0}"
+msgstr "在 {0} 中打开"
+
 #: components/assistant-chat/tools.tsx
 msgid "Open in {providerName}"
 msgstr "在 {providerName} 中打开"
@@ -16541,6 +16554,7 @@ msgstr "试试其他筛选条件或日期范围。"
 #: app/(app)/[emailAccountId]/contacts/ProjectsTab.tsx
 #: app/(app)/[emailAccountId]/mail/chats/ChatInbox.tsx
 #: app/(app)/[emailAccountId]/mail/FailedMailboxesNote.tsx
+#: app/(app)/[emailAccountId]/mail/FolderListProblemNote.tsx
 #: app/(app)/[emailAccountId]/mail/MailShell.tsx
 #: app/(app)/[emailAccountId]/mail/SenderContextPanel.tsx
 #: app/(app)/[emailAccountId]/mail/ThreadReader.tsx

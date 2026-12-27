@@ -346,6 +346,97 @@ describe("createEmailProviderOperationExecutor", () => {
     expect(markNotSpam).toHaveBeenCalledWith("thread-spam");
   });
 
+  it.each([
+    true,
+    false,
+  ])("sets spam=%s once for a conversation with several selected messages", async (spam) => {
+    const markSpam = vi.fn();
+    const markNotSpam = vi.fn();
+    const executor = createEmailProviderOperationExecutor({
+      accountId: "acc-1",
+      provider: {
+        name: "google",
+        markSpam,
+        markNotSpam,
+        getMessagesBatch: vi.fn().mockResolvedValue([]),
+        async getMessage(id: string) {
+          return {
+            id,
+            threadId: "thread-spam",
+            headers: { from: "ada@example.com", to: "me@example.com" },
+            labelIds: [],
+            snippet: id,
+          };
+        },
+      } as unknown as EmailProvider,
+    });
+    const targets = [
+      { accountId: "acc-1", messageId: "s1" },
+      { accountId: "acc-1", messageId: "s2" },
+    ];
+    await executor.execute({
+      operation: {
+        ...metadataOperation(targets),
+        intent: {
+          kind: "metadata",
+          targets,
+          change: { kind: "set_spam", spam },
+        },
+      },
+      attemptId: "a-spam-once",
+      signal: new AbortController().signal,
+    });
+    expect(spam ? markSpam : markNotSpam).toHaveBeenCalledExactlyOnceWith(
+      "thread-spam",
+    );
+  });
+
+  it.each([
+    [["INBOX"], "applied"],
+    [[], "uncertain"],
+  ])("a mail put back from Trash is confirmed only when it is in the inbox: labels %j is %s", async (labelIds, outcome) => {
+    const untrashMessages = vi.fn();
+    const putBack = {
+      id: "pb1",
+      threadId: "thread-put-back",
+      headers: { from: "ada@example.com", to: "me@example.com" },
+      labelIds,
+      snippet: "pb1",
+    };
+    const executor = createEmailProviderOperationExecutor({
+      accountId: "acc-1",
+      provider: {
+        name: "google",
+        untrashMessages,
+        getMessagesBatch: vi.fn().mockResolvedValue([putBack]),
+        async getMessage(id: string) {
+          return {
+            id,
+            threadId: "thread-put-back",
+            headers: { from: "ada@example.com", to: "me@example.com" },
+            labelIds,
+            snippet: id,
+          };
+        },
+      } as unknown as EmailProvider,
+    });
+    const targets = [{ accountId: "acc-1", messageId: "pb1" }];
+    const result = await executor.execute({
+      operation: {
+        ...metadataOperation(targets),
+        intent: {
+          kind: "metadata",
+          targets,
+          change: { kind: "restore_from_trash" },
+        },
+      },
+      attemptId: "a-put-back",
+      signal: new AbortController().signal,
+    });
+    expect(untrashMessages).toHaveBeenCalledWith(["pb1"]);
+    expect(result.status === "confirmed").toBe(outcome === "applied");
+  });
+
   it("discards a draft by its provider id and drops every copy it was saved as", async () => {
     const deleteDraft = vi.fn(async () => true);
     const executor = createEmailProviderOperationExecutor({

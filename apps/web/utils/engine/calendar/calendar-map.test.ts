@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import {
   deleteEventItem,
   googleEventItemId,
@@ -185,6 +185,28 @@ describe("mapMicrosoftEvent", () => {
       { address: "me@example.invalid", name: "Me", role: "attendee" },
     ]);
     expect(mapped.item.labels).toEqual(["Room 4"]);
+  });
+
+  it("logs a time zone name it does not know, without its name or the event's words", () => {
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+    const mapped = mapMicrosoftEvent(
+      {
+        ...base,
+        start: {
+          dateTime: "2026-12-25T10:00:00.0000000",
+          timeZone: "Made Up Zone Standard Time",
+        },
+      },
+      5,
+      scope,
+    )!;
+    // The time is kept as it came, read as UTC.
+    expect(mapped.item.dates?.start_at).toBe("2026-12-25T10:00:00.000Z");
+    expect(warn).toHaveBeenCalledOnce();
+    const line = String(warn.mock.calls[0][0]);
+    expect(line).not.toContain("Made Up Zone");
+    expect(line).not.toContain("Weekly sync");
+    warn.mockRestore();
   });
 
   it("converts a named zone to the instant it names, across a clock change", () => {

@@ -151,7 +151,7 @@ export function Toaster() {
           cancelButton:
             "inline-flex shrink-0 items-center rounded px-1.5 py-1 text-sm font-medium text-muted-foreground hover:bg-muted",
           closeButton:
-            "order-last inline-flex shrink-0 items-center rounded p-1.5 text-muted-foreground/70 hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+            "order-last inline-flex shrink-0 items-center rounded p-1.5 text-muted-foreground hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
         },
       }}
     />

@@ -1,7 +1,10 @@
 import { createHash } from "node:crypto";
 import { TZDate } from "@date-fns/tz";
 import type { EngineItem } from "@/utils/engine/types";
+import { createScopedLogger } from "@/utils/logger";
 import { toIanaZone } from "@/utils/today/windows-zones";
+
+const logger = createScopedLogger("engine-calendar-map");
 
 // Only the fields outcome 3 asks for. Nothing here carries a description, a
 // body, conference data, a join link or an attachment.
@@ -247,6 +250,7 @@ function microsoftTime(
   if (isAllDay) return `${dateTime.slice(0, 10)}T00:00:00.000Z`;
   if (/(?:Z|[+-]\d{2}:?\d{2})$/.test(dateTime)) return iso(dateTime);
   const zone = toIanaZone(timeZone);
+  if (timeZone && !zone) logger.warn("Unknown Microsoft time zone name");
   if (zone && zone !== "UTC") {
     const converted = zonedWallToUtc(dateTime, zone);
     if (converted) return converted;

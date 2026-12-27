@@ -172,7 +172,8 @@ export function useServerFolderThreads({
       (accountIds.length === 0 ||
         isLoading ||
         (isValidating && threads.length === 0)),
-    // Rows already loaded stay; a failed later page is tried again by scrolling.
+    // Rows already loaded stay; the list says when a later page failed or
+    // when the rows shown could not be renewed.
     error:
       error && !data
         ? {
@@ -180,8 +181,9 @@ export function useServerFolderThreads({
             info: { error: error.message },
           }
         : undefined,
+    listProblem: getListProblem(error, data, size),
     hasMore,
-    isLoadingMore: data !== undefined && size > data.length,
+    isLoadingMore: data !== undefined && size > data.length && !error,
     loadMore: () => {
       if (hasMore) setSize(size + 1);
     },
@@ -191,4 +193,13 @@ export function useServerFolderThreads({
       await mutate();
     },
   };
+}
+
+function getListProblem(
+  error: unknown,
+  data: FolderPage[] | undefined,
+  size: number,
+): "more" | "stale" | undefined {
+  if (!error || !data) return;
+  return data.length < size ? "more" : "stale";
 }

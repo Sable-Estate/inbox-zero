@@ -193,8 +193,6 @@ describe("searchItemOpenTarget", () => {
   }
 
   it.each([
-    "https://calendar.google.com/calendar/event?eid=made-up",
-    "https://www.google.com/calendar/event?eid=made-up",
     "https://outlook.office.com/calendar/item/made-up",
     "https://outlook.office365.com/calendar/item/made-up",
     "https://outlook.live.com/calendar/0/deeplink/made-up",
@@ -202,6 +200,22 @@ describe("searchItemOpenTarget", () => {
     expect(searchItemOpenTarget(eventItem(url), "account-work")).toEqual({
       type: "external",
       href: url,
+    });
+  });
+
+  it.each([
+    [
+      "https://calendar.google.com/calendar/event?eid=made-up",
+      "https://calendar.google.com/calendar/event?eid=made-up&action=VIEW",
+    ],
+    [
+      "https://www.google.com/calendar/event?eid=made-up&action=EDIT",
+      "https://www.google.com/calendar/event?eid=made-up&action=VIEW",
+    ],
+  ])("a Google event opens to look at, not to edit: %s", (url, href) => {
+    expect(searchItemOpenTarget(eventItem(url), "account-work")).toEqual({
+      type: "external",
+      href,
     });
   });
 

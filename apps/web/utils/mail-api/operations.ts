@@ -491,8 +491,11 @@ async function applyChange(
       await provider.untrashMessages(messageIds);
       return;
     case "set_spam": {
+      const threadIds = new Set<string>();
       for (const messageId of messageIds) {
         const message = await provider.getMessage(messageId);
+        if (threadIds.has(message.threadId)) continue;
+        threadIds.add(message.threadId);
         if (change.spam) {
           await provider.markSpam(message.threadId);
         } else {
@@ -1183,7 +1186,9 @@ function metadataChangeSatisfied(
     case "trash":
       return metadata.roles.includes("trash");
     case "restore_from_trash":
-      return !metadata.roles.includes("trash");
+      return (
+        !metadata.roles.includes("trash") && metadata.roles.includes("inbox")
+      );
     case "set_spam":
       return change.spam
         ? metadata.roles.includes("spam")

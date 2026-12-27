@@ -58,6 +58,8 @@ function Probe({
       <span>more:{String(state.hasMore)}</span>
       <span>failed:{state.failedAccountIds.join(",")}</span>
       <span>error:{String(Boolean(state.error))}</span>
+      <span>problem:{state.listProblem ?? "none"}</span>
+      <span>loadingMore:{String(state.isLoadingMore)}</span>
     </div>
   );
 }
@@ -181,5 +183,42 @@ describe("useServerFolderThreads", () => {
     await waitFor(() => screen.getByText("loading:false"));
     expect(screen.getByText("rows:t1")).toBeTruthy();
     expect(screen.getByText("error:false")).toBeTruthy();
+    expect(screen.getByText("problem:more")).toBeTruthy();
+    expect(screen.getByText("loadingMore:false")).toBeTruthy();
+  });
+
+  it("says the list could not be renewed when a refresh fails after rows were shown", async () => {
+    let fail = false;
+    const fetcher = vi.fn<Fetcher>(async () => {
+      if (fail) throw new Error("offline");
+      return { threads: [row("t1", "1000")] };
+    });
+    renderProbe(fetcher);
+    await waitFor(() => screen.getByText("rows:t1"));
+    expect(screen.getByText("problem:none")).toBeTruthy();
+    fail = true;
+    await act(async () => {
+      await latest?.refetch();
+    });
+    await waitFor(() => screen.getByText("problem:stale"));
+    expect(screen.getByText("rows:t1")).toBeTruthy();
+  });
+
+  it("clears the problem once a retry works", async () => {
+    let fail = true;
+    const fetcher = vi.fn<Fetcher>(async ([url]) => {
+      if (fail && url.includes("nextPageToken=next"))
+        throw new Error("rate limited");
+      return { threads: [row("t1", "1000")], nextPageToken: "next" };
+    });
+    renderProbe(fetcher);
+    await waitFor(() => screen.getByText("rows:t1"));
+    act(() => latest?.loadMore());
+    await waitFor(() => screen.getByText("problem:more"));
+    fail = false;
+    await act(async () => {
+      await latest?.refetch();
+    });
+    await waitFor(() => screen.getByText("problem:none"));
   });
 });

@@ -4759,6 +4759,10 @@ msgstr "タグで絞り込めませんでした。もう一度お試しくださ
 msgid "Couldn't fully reverse {0, plural, one {# conversation} other {# conversations}} that only partly changed. Check them and try again."
 msgstr "一部のみ変更された {0, plural, other {# 件のスレッド}}を完全には元に戻せませんでした。内容を確認して、もう一度お試しください。"
 
+#: app/(app)/[emailAccountId]/mail/FolderListProblemNote.tsx
+msgid "Couldn't load more of this folder"
+msgstr "このフォルダーの続きを読み込めませんでした"
+
 #: app/(app)/[emailAccountId]/mail/SenderContextPanel.tsx
 msgid "Couldn't load public context"
 msgstr "公開コンテキストを読み込めませんでした"
@@ -4898,6 +4902,10 @@ msgstr "次のスヌーズ時刻を読み取れませんでした: {0}"
 #: app/(app)/[emailAccountId]/mail/MailShell.tsx
 msgid "Couldn't refresh search results. Showing previously loaded emails."
 msgstr "検索結果を更新できませんでした。以前に読み込んだメールを表示しています。"
+
+#: app/(app)/[emailAccountId]/mail/FolderListProblemNote.tsx
+msgid "Couldn't refresh this list, so it may be out of date"
+msgstr "このリストを更新できなかったため、古い可能性があります"
 
 #: app/(app)/[emailAccountId]/mail/MailShell.tsx
 msgid "Couldn't remove label"
@@ -11841,6 +11849,11 @@ msgstr "外部リンクを開きますか？"
 msgid "Open file"
 msgstr "ファイルを開く"
 
+#. placeholder {0}: location.account
+#: app/(app)/[emailAccountId]/search/SearchScreen.tsx
+msgid "Open in {0}"
+msgstr "{0} で開く"
+
 #: components/assistant-chat/tools.tsx
 msgid "Open in {providerName}"
 msgstr "{providerName}で開く"
@@ -16541,6 +16554,7 @@ msgstr "別のフィルターまたは期間をお試しください。"
 #: app/(app)/[emailAccountId]/contacts/ProjectsTab.tsx
 #: app/(app)/[emailAccountId]/mail/chats/ChatInbox.tsx
 #: app/(app)/[emailAccountId]/mail/FailedMailboxesNote.tsx
+#: app/(app)/[emailAccountId]/mail/FolderListProblemNote.tsx
 #: app/(app)/[emailAccountId]/mail/MailShell.tsx
 #: app/(app)/[emailAccountId]/mail/SenderContextPanel.tsx
 #: app/(app)/[emailAccountId]/mail/ThreadReader.tsx

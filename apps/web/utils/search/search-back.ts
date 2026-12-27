@@ -4,8 +4,16 @@
  */
 export function searchBackAddress(value: string | null): string | null {
   if (!value?.startsWith("/") || value.startsWith("//")) return null;
-  if (value.includes("\\")) return null;
+  if (value.includes("\\") || hasControlCharacter(value)) return null;
   const path = value.split(/[?#]/)[0];
-  if (!/^\/[^/]+\/search$/.test(path)) return null;
+  if (!/^\/[\w-]+\/search$/.test(path)) return null;
   return value;
+}
+
+function hasControlCharacter(value: string) {
+  for (const char of value) {
+    const code = char.codePointAt(0) ?? 0;
+    if (code < 0x20 || code === 0x7f) return true;
+  }
+  return false;
 }

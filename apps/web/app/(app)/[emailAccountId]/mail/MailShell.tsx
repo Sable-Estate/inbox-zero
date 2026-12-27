@@ -59,6 +59,7 @@ import {
   type SenderThread,
 } from "@/utils/split-inbox/split-senders";
 import { InboxZeroCelebration } from "@/app/(app)/[emailAccountId]/mail/InboxZeroCelebration";
+import { FolderListProblemNote } from "@/app/(app)/[emailAccountId]/mail/FolderListProblemNote";
 import { FailedMailboxesNote } from "@/app/(app)/[emailAccountId]/mail/FailedMailboxesNote";
 import { SnoozedListNote } from "@/app/(app)/[emailAccountId]/mail/SnoozedListNote";
 import { useEndSnooze } from "@/app/(app)/[emailAccountId]/mail/use-end-snooze";
@@ -647,6 +648,7 @@ export function MailShell() {
     hasMore,
     isLoadingMore,
     loadMore,
+    listProblem,
     refetch: refetchThreadList,
   } = isAllAccounts ? combinedThreadState : accountThreadState;
   const { removeRows, restoreRows } = isAllAccounts
@@ -2945,6 +2947,12 @@ export function MailShell() {
                             />
                           </MailboxDisplayProvider>
                         ) : null}
+                        <FolderListProblemNote
+                          problem={listProblem}
+                          onRetry={() =>
+                            refetchThreadList().catch(() => undefined)
+                          }
+                        />
                         <MailboxDisplayProvider value={mailboxDisplays}>
                           <ThreadList
                             onRowAction={onRowAction}

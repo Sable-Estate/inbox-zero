@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { type SubmitHandler, useForm } from "react-hook-form";
 import { useRouter, useSearchParams } from "next/navigation";
+import { XIcon } from "lucide-react";
 import { usePostHog } from "posthog-js/react";
 import type { Properties } from "posthog-js";
 import { survey } from "@/app/(landing)/welcome/survey";
@@ -158,8 +159,21 @@ export const OnboardingForm = (props: { questionIndex: number }) => {
 
   const question = currentQuestion;
 
+  const closeQuestions = useCallback(async () => {
+    await completedOnboardingAction();
+    router.push(isPremium ? "/setup" : "/welcome-upgrade");
+  }, [isPremium, router]);
+
   return (
     <form onSubmit={handleSubmit(onSubmit)} className="flex justify-center">
+      <button
+        type="button"
+        aria-label="Close"
+        onClick={closeQuestions}
+        className="fixed top-4 right-4 z-50 rounded-md p-2 text-muted-foreground hover:bg-accent hover:text-foreground"
+      >
+        <XIcon className="size-5" />
+      </button>
       <div>
         <div className="my-4 text-lg">{question.question}</div>
         {question.choices && (

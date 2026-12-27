@@ -109,4 +109,42 @@ describe("collapseEmailConversations", () => {
       ["a2", 2],
     ]);
   });
+
+  it("keeps both mailboxes of a conversation found in two own mailboxes", () => {
+    const rows = collapseEmailConversations([
+      {
+        ...mail("a1", "2026-12-01T10:00:00.000Z", "<key@example>", "t1"),
+        account: "work@example.com",
+        accounts: ["work@example.com"],
+      },
+      {
+        ...mail(
+          "h1",
+          "2026-12-02T10:00:00.000Z",
+          "<key@example>",
+          "t7",
+          "account-home",
+        ),
+        account: "home@example.com",
+        accounts: ["home@example.com"],
+      },
+    ]);
+    expect(rows).toHaveLength(1);
+    const { item } = rows[0];
+    expect(item.id).toBe("h1");
+    expect(item.accounts).toEqual(["home@example.com", "work@example.com"]);
+    expect(
+      item.open.kind === "email" &&
+        item.open.locations.map((loc) => loc.emailAccountId).sort(),
+    ).toEqual(["account-home", "account-work"]);
+  });
+
+  it("does not repeat a mailbox location when two mails of one thread match", () => {
+    const rows = collapseEmailConversations([
+      mail("a1", "2026-12-01T10:00:00.000Z", "<key@example>", "t1"),
+      mail("a2", "2026-12-02T10:00:00.000Z", "<key@example>", "t1"),
+    ]);
+    const open = rows[0].item.open;
+    expect(open.kind === "email" && open.locations).toHaveLength(2);
+  });
 });

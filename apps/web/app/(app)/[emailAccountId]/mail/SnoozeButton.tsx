@@ -9,9 +9,11 @@ import { touchTarget } from "@/components/email-list/touch-target";
 export function SnoozeButton({
   onClick,
   compactClassName,
+  touchClassName = touchTarget,
 }: {
   onClick: () => void;
   compactClassName?: string;
+  touchClassName?: string;
 }) {
   const { t } = useLingui();
   const label = t`Snooze`;
@@ -27,7 +29,7 @@ export function SnoozeButton({
           buttonVariants({
             size: "xs-2",
             variant: "ghost",
-            className: `gap-1.5 ${touchTarget}`,
+            className: `gap-1.5 ${touchClassName}`,
           })
         }
         onClick={onClick}

@@ -79,6 +79,8 @@ describe("shortcut registry", () => {
     vi.spyOn(window.navigator, "userAgent", "get").mockReturnValue("Macintosh");
     expect(formatShortcutKeys(getShortcut("next"))).toBe("J / ↓");
     expect(formatShortcutKeys(getShortcut("commandPalette"))).toBe("⌘K");
+    expect(formatShortcutKeys(getShortcut("nextSplit"))).toBe("] / ⇧→");
+    expect(formatShortcutKeys(getShortcut("previousSplit"))).toBe("[ / ⇧←");
     expect(formatShortcutKeys(getShortcut("search"))).toBe("/");
     expect(formatShortcutKeys(getShortcut("selectAll"))).toBe("⌘A");
     expect(formatShortcutKeys(getShortcut("send"))).toBe("⌘↵");
