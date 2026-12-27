@@ -90,7 +90,7 @@ function mountWith(workflow = view()) {
 
 const ok = { data: { ok: true, value: { version: 4 } } };
 
-const pendingTimers = new Set<ReturnType<typeof setTimeout>>();
+const pendingTimers = new Set<number>();
 
 beforeEach(() => {
   pendingTimers.clear();
@@ -101,20 +101,18 @@ beforeEach(() => {
     ms?: number,
     ...args: unknown[]
   ) => {
-    const id: ReturnType<typeof setTimeout> = realSet(
+    const id: number = realSet(
       () => {
         pendingTimers.delete(id);
         callback();
       },
       ms,
       ...args,
-    );
+    ) as unknown as number;
     pendingTimers.add(id);
-    return id;
+    return id as unknown as ReturnType<typeof setTimeout>;
   }) as typeof setTimeout);
-  vi.spyOn(globalThis, "clearTimeout").mockImplementation(((
-    id?: ReturnType<typeof setTimeout>,
-  ) => {
+  vi.spyOn(globalThis, "clearTimeout").mockImplementation(((id?: number) => {
     if (id !== undefined) pendingTimers.delete(id);
     realClear(id);
   }) as typeof clearTimeout);
