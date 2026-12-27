@@ -424,6 +424,17 @@ describe("draft without a found item, with a later save, or with several convers
     expect(result.report).toEqual({ status: "skipped", code: "draft_exists" });
   });
 
+  it("asks again right before making the draft, and makes none when one appeared meanwhile", async () => {
+    h.answer = () => ({ subject: "Re: Invoice", text: "Thanks." });
+    h.provider.getThread
+      .mockResolvedValueOnce({ messages: [] })
+      .mockResolvedValueOnce({ messages: [{ id: "d0", labelIds: ["DRAFT"] }] });
+    const result = await run(step({ do: "draft" }));
+    expect(h.provider.createDraft).not.toHaveBeenCalled();
+    expect(markStarted).not.toHaveBeenCalled();
+    expect(result.report).toEqual({ status: "skipped", code: "draft_exists" });
+  });
+
   it("writes nothing when an earlier Find step found nothing", async () => {
     const ctx = ctxOf({
       trigger: null,

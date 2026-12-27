@@ -248,6 +248,8 @@ async function draft(step: WorkflowStep, ctx: RunContext, env: StepEnv) {
       report: { status: "done", output_ids: [saved.id] },
     });
   }
+  // Writing took a while: a draft may have been made in the meantime.
+  if (await hasDraftIn(provider, answered)) return skipped("draft_exists");
   await env.markStarted(step.id);
   const created = await provider.createDraft({
     to: "",
