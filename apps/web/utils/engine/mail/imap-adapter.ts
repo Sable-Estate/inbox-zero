@@ -75,20 +75,33 @@ export function imapAdapter(
       await pass.keepLease();
       const since = new Date(Number(state.changeCursor) - DAY_MS);
       const startedAt = pass.clock.now().getTime();
-      const ids: string[] = [];
-      for (const folder of await keptFolders()) {
-        const page = await mailbox.listFolder(folder, {
-          criteria: toImapSearch({ after: since }),
-          limit: PAGE,
-          format: "metadata",
-        });
-        ids.push(...page.messages.map((m) => m.id));
-      }
       const changeCursor = String(startedAt);
-      await pass.commit({
-        reader: { changeCursor },
-        due: [{ ids, due: DUE.changed, force: true }],
-      });
+      for (const folder of await keptFolders()) {
+        let cursor: string | undefined;
+        do {
+          const page = await mailbox.listFolder(folder, {
+            criteria: toImapSearch({ after: since }),
+            limit: PAGE,
+            cursor,
+            format: "metadata",
+          });
+          if (page.messages.length > 0) {
+            await pass.commit({
+              due: [
+                {
+                  ids: page.messages.map((m) => m.id),
+                  due: DUE.changed,
+                  force: true,
+                },
+              ],
+            });
+          }
+          cursor = page.nextPageToken;
+        } while (cursor);
+        await pass.keepLease();
+      }
+      // The cursor moves only once every page of every folder was handed over.
+      await pass.commit({ reader: { changeCursor } });
       state.changeCursor = changeCursor;
     },
 
