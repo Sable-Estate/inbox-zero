@@ -2737,6 +2737,7 @@ msgstr "平均响应时间"
 #: app/(app)/[emailAccountId]/outputs/[outputId]/OutputDetail.tsx
 #: app/(app)/[emailAccountId]/projects/ProjectPage.tsx
 #: app/(app)/[emailAccountId]/storage/FileDetail.tsx
+#: app/(app)/[emailAccountId]/storage/raven-drive/edit/[fileId]/EditorFrame.tsx
 #: app/(app)/[emailAccountId]/storage/raven-drive/RavenDriveScreen.tsx
 #: app/(app)/[emailAccountId]/workflows/EditWorkflow.tsx
 #: app/(app)/[emailAccountId]/workflows/WorkflowPage.tsx
@@ -5753,6 +5754,7 @@ msgid "Docs and OneDrive"
 msgstr "文档和 OneDrive"
 
 #: app/(app)/[emailAccountId]/storage/FilesScreen.tsx
+#: app/(app)/[emailAccountId]/storage/raven-drive/RavenDriveEditorButtons.tsx
 msgid "Document"
 msgstr "文档"
 
@@ -6036,6 +6038,7 @@ msgstr "编辑"
 #: app/(app)/[emailAccountId]/mail/MailboxItemContextMenu.tsx
 #: app/(app)/[emailAccountId]/smart-categories/page.tsx
 #: app/(app)/[emailAccountId]/smart-categories/setup/SetUpCategories.tsx
+#: app/(app)/[emailAccountId]/storage/raven-drive/RavenDriveEditorButtons.tsx
 #: app/(app)/[emailAccountId]/workflows/EditWorkflow.tsx
 #: app/(app)/[emailAccountId]/workflows/WorkflowPage.tsx
 #: app/(app)/organization/[organizationId]/rules/OrgRules.tsx
@@ -10703,6 +10706,7 @@ msgid "Never write meeting notes again"
 msgstr "再也不用手写会议纪要"
 
 #: app/(app)/[emailAccountId]/calendars/BookingLinksSection.tsx
+#: app/(app)/[emailAccountId]/storage/raven-drive/RavenDriveEditorButtons.tsx
 msgid "New"
 msgstr "新建"
 
@@ -11909,6 +11913,10 @@ msgstr "打开 Microsoft 管理员审批"
 msgid "Open navigation"
 msgstr "打开导航"
 
+#: app/(app)/[emailAccountId]/storage/raven-drive/edit/[fileId]/EditorFrame.tsx
+msgid "Open only"
+msgstr "仅打开"
+
 #: app/(app)/[emailAccountId]/bulk-unsubscribe/hooks.ts
 #: app/(app)/[emailAccountId]/mail/use-unsubscribe-sender.ts
 msgid "Open page"
@@ -12407,6 +12415,7 @@ msgid "Preparing to move emails to trash..."
 msgstr "正在准备将邮件移到废纸篓..."
 
 #: app/(app)/[emailAccountId]/storage/FilesScreen.tsx
+#: app/(app)/[emailAccountId]/storage/raven-drive/RavenDriveEditorButtons.tsx
 msgid "Presentation"
 msgstr "演示文稿"
 
@@ -13694,6 +13703,7 @@ msgstr "保存片段"
 msgid "Save up to 20%"
 msgstr "最高可省 20%"
 
+#: app/(app)/[emailAccountId]/storage/raven-drive/edit/[fileId]/EditorFrame.tsx
 #: components/assistant-chat/save-reply-button.tsx
 #: components/assistant-chat/tools.tsx
 msgid "Saved"
@@ -13729,6 +13739,10 @@ msgstr "正在保存记忆..."
 #: components/BulkArchiveCards.tsx
 msgid "Saving..."
 msgstr "正在保存..."
+
+#: app/(app)/[emailAccountId]/storage/raven-drive/edit/[fileId]/EditorFrame.tsx
+msgid "Saving…"
+msgstr "正在保存…"
 
 #: app/(app)/[emailAccountId]/workflows/WorkflowEditor.tsx
 msgid "Say what this step should do"
@@ -14549,6 +14563,7 @@ msgstr "设置"
 msgid "Setup incomplete"
 msgstr "设置未完成"
 
+#: app/(app)/[emailAccountId]/storage/raven-drive/edit/[fileId]/EditorFrame.tsx
 #: app/(app)/[emailAccountId]/storage/raven-drive/RavenDriveScreen.tsx
 #: components/ReferralDialog.tsx
 #: components/team-comments/ShareConversationDialog.tsx
@@ -15055,6 +15070,7 @@ msgid "Splits you build yourself land here."
 msgstr "你自己创建的分栏会显示在这里。"
 
 #: app/(app)/[emailAccountId]/storage/FilesScreen.tsx
+#: app/(app)/[emailAccountId]/storage/raven-drive/RavenDriveEditorButtons.tsx
 msgid "Spreadsheet"
 msgstr "电子表格"
 
