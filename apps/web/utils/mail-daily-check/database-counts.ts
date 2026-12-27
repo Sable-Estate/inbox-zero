@@ -240,6 +240,10 @@ async function countUnsentLetters(
                   ScheduledEmailStatus.PROCESSING,
                 ],
               },
+              OR: [
+                { executionQueuedAt: { lt: overdueBefore } },
+                { executionQueuedAt: null, sendAt: { lt: overdueBefore } },
+              ],
             },
             {
               status: {

@@ -12,7 +12,7 @@ const HOUR_MS = 60 * MINUTE_MS;
 const FIRST_RETRY_WAIT_MS = 5 * MINUTE_MS;
 const GIVE_UP_AFTER_MS = 24 * HOUR_MS;
 
-const MAX_MESSAGES = 2000;
+export const MAX_MESSAGES = 2000;
 const PAGE_SIZE = 500;
 const DONE_LOOKUPS_AT_ONCE = 20;
 
