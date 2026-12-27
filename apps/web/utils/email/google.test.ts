@@ -455,7 +455,7 @@ describe("GmailProvider snapshot mutations", () => {
       sent: [GmailLabel.SENT],
       draft: [GmailLabel.DRAFT],
     };
-    const get = vi.fn(async ({ id }: { id: string }) => ({
+    const get = vi.fn().mockImplementation(async ({ id }: { id: string }) => ({
       data: { labelIds: labels[id] },
     }));
     const provider = new GmailProvider(
