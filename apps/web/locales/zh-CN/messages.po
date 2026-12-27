@@ -2167,6 +2167,11 @@ msgstr "按年"
 msgid "Another device"
 msgstr "其他设备"
 
+#: app/(app)/accounts/AddAccount.tsx
+#: app/(app)/accounts/ImapLinkDialog.tsx
+msgid "Another email provider"
+msgstr "其他邮箱服务商"
+
 #: components/app-navigation.ts
 msgid "Answers from the assistant that you saved"
 msgstr "你保存的助手回答"
@@ -3701,6 +3706,10 @@ msgstr "查看 {address} 的已发送邮件"
 msgid "Check Sent in {address} before retrying."
 msgstr "重试之前，请查看 {address} 的已发送邮件。"
 
+#: app/(app)/accounts/ImapLinkDialog.tsx
+msgid "Check the address and password."
+msgstr "请检查地址和密码。"
+
 #: app/(app)/shared/[conversationId]/SharedConversationReader.tsx
 msgid "Checking access…"
 msgstr "正在检查访问权限…"
@@ -4150,6 +4159,7 @@ msgstr "确认保存"
 #: app/(app)/[emailAccountId]/integrations/SalesforceRow.tsx
 #: app/(app)/[emailAccountId]/settings/McpSection.tsx
 #: app/(app)/[emailAccountId]/setup/SetupContent.tsx
+#: app/(app)/accounts/ImapLinkDialog.tsx
 #: components/assistant-chat/messaging-channel-hint.tsx
 msgid "Connect"
 msgstr "连接"
@@ -4569,6 +4579,10 @@ msgstr "无法确认此邮件操作。"
 #: app/(app)/[emailAccountId]/compose/useComposeSend.ts
 msgid "Could not confirm this reply was queued. Check the thread delivery status before retrying."
 msgstr "无法确认此回复已加入队列。重试前请先检查会话的送达状态。"
+
+#: app/(app)/accounts/ImapLinkDialog.tsx
+msgid "Could not connect this mailbox"
+msgstr "无法连接此邮箱"
 
 #. placeholder {0}: integration.displayName
 #: app/(app)/[emailAccountId]/integrations/IntegrationRow.tsx
@@ -6218,6 +6232,7 @@ msgid "Email Actions"
 msgstr "邮件操作"
 
 #: app/(app)/[emailAccountId]/stats/EmailAnalytics.tsx
+#: app/(app)/accounts/ImapLinkDialog.tsx
 msgid "Email address"
 msgstr "邮箱地址"
 
@@ -6488,6 +6503,15 @@ msgstr "输入邮箱地址，用逗号分隔"
 #: components/InviteMemberModal.tsx
 msgid "Enter email addresses to invite team members."
 msgstr "输入邮箱地址以邀请团队成员。"
+
+#. placeholder {0}: reconnect.email
+#: app/(app)/accounts/ImapLinkDialog.tsx
+msgid "Enter the password for {0} again."
+msgstr "请重新输入 {0} 的密码。"
+
+#: app/(app)/accounts/ImapLinkDialog.tsx
+msgid "Enter your email address and password."
+msgstr "请输入邮箱地址和密码。"
 
 #: app/(app)/[emailAccountId]/assistant/settings/PersonalSignatureSetting.tsx
 msgid "Enter your email signature..."
@@ -8577,6 +8601,10 @@ msgstr "如果你的组织限制了用户授权，请让你的 Microsoft 365 管
 msgid "Image"
 msgstr "图片"
 
+#: app/(app)/accounts/ImapLinkDialog.tsx
+msgid "IMAP server"
+msgstr "IMAP 服务器"
+
 #: app/(app)/[emailAccountId]/assistant/settings/RuleImportExportSetting.tsx
 msgid "Import"
 msgstr "导入"
@@ -10648,7 +10676,7 @@ msgstr "正在移到废纸篓..."
 
 #: app/(app)/[emailAccountId]/storage/raven-drive/RavenDriveScreen.tsx
 msgid "Moving..."
-msgstr ""
+msgstr "正在移动..."
 
 #: app/(app)/[emailAccountId]/mail/LabelPickerDialog.tsx
 msgid "Moving…"
@@ -12163,6 +12191,10 @@ msgstr "已部分恢复。部分邮件尚未回到原位。"
 msgid "Partly restored. Trying once more."
 msgstr "已部分恢复。正在再试一次。"
 
+#: app/(app)/accounts/ImapLinkDialog.tsx
+msgid "Password"
+msgstr "密码"
+
 #: app/(app)/[emailAccountId]/assistant/TestCustomEmailForm.tsx
 msgid "Paste in email content or write your own. e.g. Receipt from Stripe for $49"
 msgstr "粘贴邮件内容或自行编写。例如：Stripe 开具的 $49 收据"
@@ -12999,6 +13031,7 @@ msgstr "收件人"
 #: app/(app)/[emailAccountId]/integrations/IntegrationRow.tsx
 #: app/(app)/[emailAccountId]/integrations/SalesforceRow.tsx
 #: app/(app)/[emailAccountId]/search/SalesforceSearchGroup.tsx
+#: app/(app)/accounts/ImapLinkDialog.tsx
 #: components/SalesforcePart.tsx
 msgid "Reconnect"
 msgstr "重新连接"
@@ -13030,6 +13063,10 @@ msgstr "重新连接你的日历"
 #: app/(app)/[emailAccountId]/compose/compose-error-messages.ts
 msgid "Reconnect your email account to send this reply."
 msgstr "请重新连接你的邮箱账户以发送此回复。"
+
+#: app/(app)/accounts/ImapLinkDialog.tsx
+msgid "Reconnect your mailbox"
+msgstr "重新连接邮箱"
 
 #: app/(app)/[emailAccountId]/integrations/IntegrationRow.tsx
 msgid "Reconnecting..."
@@ -14526,6 +14563,10 @@ msgstr "服务器已添加"
 msgid "Server removed"
 msgstr "服务器已移除"
 
+#: app/(app)/accounts/ImapLinkDialog.tsx
+msgid "Server settings"
+msgstr "服务器设置"
+
 #: app/(app)/[emailAccountId]/integrations/AddCustomMcpServerDialog.tsx
 msgid "Server URL"
 msgstr "服务器 URL"
@@ -15066,6 +15107,10 @@ msgstr "Slack 工作区"
 #: app/(app)/[emailAccountId]/onboarding/StepWho.tsx
 msgid "Small Business Owner"
 msgstr "小企业主"
+
+#: app/(app)/accounts/ImapLinkDialog.tsx
+msgid "SMTP server"
+msgstr "SMTP 服务器"
 
 #: components/snippets/SnippetForm.tsx
 msgid "Snippet created"

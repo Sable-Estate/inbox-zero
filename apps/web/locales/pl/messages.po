@@ -2167,6 +2167,11 @@ msgstr "Rocznie"
 msgid "Another device"
 msgstr "Inne urządzenie"
 
+#: app/(app)/accounts/AddAccount.tsx
+#: app/(app)/accounts/ImapLinkDialog.tsx
+msgid "Another email provider"
+msgstr "Inny dostawca poczty"
+
 #: components/app-navigation.ts
 msgid "Answers from the assistant that you saved"
 msgstr "Odpowiedzi asystenta, które zapisałeś"
@@ -3701,6 +3706,10 @@ msgstr "Sprawdź wysłane z {address}"
 msgid "Check Sent in {address} before retrying."
 msgstr "Sprawdź wysłane z {address}, zanim spróbujesz ponownie."
 
+#: app/(app)/accounts/ImapLinkDialog.tsx
+msgid "Check the address and password."
+msgstr "Sprawdź adres i hasło."
+
 #: app/(app)/shared/[conversationId]/SharedConversationReader.tsx
 msgid "Checking access…"
 msgstr "Sprawdzanie dostępu…"
@@ -4150,6 +4159,7 @@ msgstr "Potwierdź zapisanie"
 #: app/(app)/[emailAccountId]/integrations/SalesforceRow.tsx
 #: app/(app)/[emailAccountId]/settings/McpSection.tsx
 #: app/(app)/[emailAccountId]/setup/SetupContent.tsx
+#: app/(app)/accounts/ImapLinkDialog.tsx
 #: components/assistant-chat/messaging-channel-hint.tsx
 msgid "Connect"
 msgstr "Połącz"
@@ -4569,6 +4579,10 @@ msgstr "Nie udało się potwierdzić tej akcji e-mail."
 #: app/(app)/[emailAccountId]/compose/useComposeSend.ts
 msgid "Could not confirm this reply was queued. Check the thread delivery status before retrying."
 msgstr "Nie udało się potwierdzić, że ta odpowiedź trafiła do kolejki. Sprawdź status dostarczenia wątku przed ponowną próbą."
+
+#: app/(app)/accounts/ImapLinkDialog.tsx
+msgid "Could not connect this mailbox"
+msgstr "Nie udało się połączyć tej skrzynki"
 
 #. placeholder {0}: integration.displayName
 #: app/(app)/[emailAccountId]/integrations/IntegrationRow.tsx
@@ -6218,6 +6232,7 @@ msgid "Email Actions"
 msgstr "Akcje e-mail"
 
 #: app/(app)/[emailAccountId]/stats/EmailAnalytics.tsx
+#: app/(app)/accounts/ImapLinkDialog.tsx
 msgid "Email address"
 msgstr "Adres e-mail"
 
@@ -6488,6 +6503,15 @@ msgstr "Wpisz adresy e-mail oddzielone przecinkami"
 #: components/InviteMemberModal.tsx
 msgid "Enter email addresses to invite team members."
 msgstr "Wpisz adresy e-mail, aby zaprosić członków zespołu."
+
+#. placeholder {0}: reconnect.email
+#: app/(app)/accounts/ImapLinkDialog.tsx
+msgid "Enter the password for {0} again."
+msgstr "Wprowadź ponownie hasło dla {0}."
+
+#: app/(app)/accounts/ImapLinkDialog.tsx
+msgid "Enter your email address and password."
+msgstr "Wprowadź adres e-mail i hasło."
 
 #: app/(app)/[emailAccountId]/assistant/settings/PersonalSignatureSetting.tsx
 msgid "Enter your email signature..."
@@ -8577,6 +8601,10 @@ msgstr "Jeśli twoja organizacja ogranicza zgodę użytkowników, poproś admini
 msgid "Image"
 msgstr "Obraz"
 
+#: app/(app)/accounts/ImapLinkDialog.tsx
+msgid "IMAP server"
+msgstr "Serwer IMAP"
+
 #: app/(app)/[emailAccountId]/assistant/settings/RuleImportExportSetting.tsx
 msgid "Import"
 msgstr "Importuj"
@@ -10648,7 +10676,7 @@ msgstr "Przenoszenie do kosza..."
 
 #: app/(app)/[emailAccountId]/storage/raven-drive/RavenDriveScreen.tsx
 msgid "Moving..."
-msgstr ""
+msgstr "Przenoszenie..."
 
 #: app/(app)/[emailAccountId]/mail/LabelPickerDialog.tsx
 msgid "Moving…"
@@ -12163,6 +12191,10 @@ msgstr "Przywrócono częściowo. Niektóre wiadomości nie wróciły na swoje m
 msgid "Partly restored. Trying once more."
 msgstr "Przywrócono częściowo. Próbuję jeszcze raz."
 
+#: app/(app)/accounts/ImapLinkDialog.tsx
+msgid "Password"
+msgstr "Hasło"
+
 #: app/(app)/[emailAccountId]/assistant/TestCustomEmailForm.tsx
 msgid "Paste in email content or write your own. e.g. Receipt from Stripe for $49"
 msgstr "Wklej treść e-maila lub napisz własną. np. Paragon od Stripe na kwotę $49"
@@ -12999,6 +13031,7 @@ msgstr "odbiorcy"
 #: app/(app)/[emailAccountId]/integrations/IntegrationRow.tsx
 #: app/(app)/[emailAccountId]/integrations/SalesforceRow.tsx
 #: app/(app)/[emailAccountId]/search/SalesforceSearchGroup.tsx
+#: app/(app)/accounts/ImapLinkDialog.tsx
 #: components/SalesforcePart.tsx
 msgid "Reconnect"
 msgstr "Połącz ponownie"
@@ -13030,6 +13063,10 @@ msgstr "Połącz ponownie swój kalendarz"
 #: app/(app)/[emailAccountId]/compose/compose-error-messages.ts
 msgid "Reconnect your email account to send this reply."
 msgstr "Połącz ponownie konto e-mail, aby wysłać tę odpowiedź."
+
+#: app/(app)/accounts/ImapLinkDialog.tsx
+msgid "Reconnect your mailbox"
+msgstr "Połącz ponownie skrzynkę"
 
 #: app/(app)/[emailAccountId]/integrations/IntegrationRow.tsx
 msgid "Reconnecting..."
@@ -14526,6 +14563,10 @@ msgstr "Serwer dodany"
 msgid "Server removed"
 msgstr "Serwer usunięty"
 
+#: app/(app)/accounts/ImapLinkDialog.tsx
+msgid "Server settings"
+msgstr "Ustawienia serwera"
+
 #: app/(app)/[emailAccountId]/integrations/AddCustomMcpServerDialog.tsx
 msgid "Server URL"
 msgstr "URL serwera"
@@ -15066,6 +15107,10 @@ msgstr "Przestrzeń robocza Slacka"
 #: app/(app)/[emailAccountId]/onboarding/StepWho.tsx
 msgid "Small Business Owner"
 msgstr "Właściciel małej firmy"
+
+#: app/(app)/accounts/ImapLinkDialog.tsx
+msgid "SMTP server"
+msgstr "Serwer SMTP"
 
 #: components/snippets/SnippetForm.tsx
 msgid "Snippet created"
