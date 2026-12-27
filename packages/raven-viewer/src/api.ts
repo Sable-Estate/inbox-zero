@@ -2,10 +2,13 @@ import { type Host, HostError, type ToolResult } from "./host";
 
 export class ToolError extends Error {}
 
+/** The server answered and said no; nothing else counts as a clear refusal. */
+export class ToolRefused extends ToolError {}
+
 /** Reads the data a tool answered with; the text part is the fallback. */
 export function readToolData<T>(result: ToolResult): T {
   const text = result.content?.find((part) => part.type === "text")?.text;
-  if (result.isError) throw new ToolError(text || "The request was refused");
+  if (result.isError) throw new ToolRefused(text || "The request was refused");
   if (result.structuredContent) return result.structuredContent as T;
   if (text) {
     try {

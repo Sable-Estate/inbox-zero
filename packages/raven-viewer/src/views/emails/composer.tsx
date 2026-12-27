@@ -1,15 +1,19 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type KeyboardEvent } from "react";
 import { callData, newMutationId } from "../../api";
 import { sendTwoCall, type SendOutcome } from "../../send";
 import { useViewer } from "../../state";
 import { Button, Notice } from "../../ui";
 import type { ComposeSeed } from "./compose-seed";
 import {
-  forgetAttempt,
-  forgetDraft,
-  keepAttempt,
+  claimAttempt,
+  finishDraft,
+  followDrafts,
   keepDraft,
   loadAttempt,
+  loadFinished,
+  loadKeptDraft,
+  settleAttempt,
+  updateAttempt,
   type SendAttempt,
 } from "./draft-store";
 
@@ -51,7 +55,10 @@ export function Composer({
   const queue = useRef<Promise<unknown>>(Promise.resolve());
   const finished = useRef(false);
   const canSend = permissions.send;
-  const locked = phase.name === "sending" || phase.name === "unclear";
+  const locked =
+    phase.name === "sending" ||
+    phase.name === "unclear" ||
+    phase.name === "sent";
 
   const valid = Boolean(
     fields.to.trim() && fields.subject.trim() && fields.body.trim(),
@@ -84,15 +91,64 @@ export function Composer({
           draftId: current.draftId,
         },
       );
+      // A draft made while Discard ran is still known, so Discard removes it.
+      latest.current = { ...latest.current, draftId: result.draftId };
       if (finished.current) return;
       saved.current = signatureOf(current);
-      latest.current = { ...latest.current, draftId: result.draftId };
       setFields(latest.current);
       keepDraft(latest.current);
     });
     queue.current = run.catch(() => undefined);
     return run;
   };
+
+  // Another view of the same draft can send, discard, save or change it.
+  // biome-ignore lint/correctness/useExhaustiveDependencies: follows storage for the life of this view
+  useEffect(
+    () =>
+      followDrafts(() => {
+        if (finished.current) return;
+        const how = loadFinished(seed.key);
+        if (how === "discarded") {
+          finished.current = true;
+          onClose();
+          return;
+        }
+        if (how === "sent") {
+          finished.current = true;
+          attempt.current = null;
+          setPhase({ name: "sent" });
+          onSent();
+          return;
+        }
+        const stored = loadAttempt(seed.key);
+        attempt.current = stored;
+        setPhase((current) => {
+          if (current.name === "sending" || current.name === "saving")
+            return current;
+          if (stored?.unclear)
+            return {
+              name: "unclear",
+              confirmationId: stored.confirmationId,
+              message: stored.message,
+            };
+          return current.name === "unclear" ? { name: "editing" } : current;
+        });
+        const kept = loadKeptDraft(seed.key);
+        if (!kept) return;
+        const untouched = saved.current === signatureOf(latest.current);
+        const next = {
+          ...(untouched && signatureOf(kept) !== saved.current ? kept : {}),
+          draftId: latest.current.draftId ?? kept.draftId,
+        };
+        if (untouched && signatureOf(kept) !== saved.current)
+          saved.current = signatureOf(kept);
+        if (JSON.stringify(next) === "{}") return;
+        latest.current = { ...latest.current, ...next };
+        setFields(latest.current);
+      }),
+    [],
+  );
 
   // The draft is saved in the mailbox shortly after the person stops typing.
   // biome-ignore lint/correctness/useExhaustiveDependencies: runs on content changes only
@@ -115,29 +171,26 @@ export function Composer({
     }
   };
 
-  const remember = (next: Partial<SendAttempt>) => {
-    if (!attempt.current) return;
-    attempt.current = { ...attempt.current, ...next };
-    keepAttempt(seed.key, attempt.current);
-  };
-
-  const finish = (outcome: SendOutcome) => {
+  const finish = (outcome: SendOutcome, made: SendAttempt) => {
     if (outcome.phase === "sent") {
       finished.current = true;
-      forgetDraft(seed.key);
+      attempt.current = null;
+      finishDraft(seed.key, "sent");
       setPhase({ name: "sent", again: outcome.alreadySent });
       onSent();
     } else if (outcome.phase === "failed") {
       // The server says nothing was sent, so the next press is a new send.
       attempt.current = null;
-      forgetAttempt(seed.key);
+      settleAttempt(seed.key, made.mutationId);
       setPhase({ name: "failed", message: outcome.message });
     } else {
-      remember({
+      const next = {
         unclear: true,
         confirmationId: outcome.confirmationId,
         message: outcome.message,
-      });
+      };
+      attempt.current = { ...made, ...next };
+      updateAttempt(seed.key, made.mutationId, next);
       setPhase({
         name: "unclear",
         confirmationId: outcome.confirmationId,
@@ -175,46 +228,58 @@ export function Composer({
     }
     const current = latest.current;
     const signature = signatureOf(current);
-    if (!attempt.current || attempt.current.signature !== signature)
-      attempt.current = {
-        mutationId: newMutationId(),
-        signature,
-        confirmationId: null,
-        unclear: false,
-      };
-    keepAttempt(seed.key, attempt.current);
-    finish(
-      await sendTwoCall(host, payloadOf(current, attempt.current.mutationId)),
-    );
+    const made = claimAttempt(seed.key, () => ({
+      mutationId: newMutationId(),
+      signature,
+      confirmationId: null,
+      unclear: false,
+    }));
+    attempt.current = made;
+    if (made.unclear || made.signature !== signature) {
+      // Another view's send of this mail is not settled: it is checked, not repeated.
+      setPhase({
+        name: "unclear",
+        confirmationId: made.confirmationId,
+        message: made.message,
+      });
+      return;
+    }
+    finish(await sendTwoCall(host, payloadOf(current, made.mutationId)), made);
   };
 
   const checkAgain = async () => {
     if (phase.name !== "unclear" || !attempt.current) return;
     const confirmationId = phase.confirmationId;
+    const made = attempt.current;
     setPhase({ name: "sending" });
     finish(
-      await sendTwoCall(
-        host,
-        payloadOf(latest.current, attempt.current.mutationId),
-        { confirmationId },
-      ),
+      await sendTwoCall(host, payloadOf(latest.current, made.mutationId), {
+        confirmationId,
+      }),
+      made,
     );
   };
 
-  const discard = () => {
+  const discard = async () => {
     finished.current = true;
-    forgetDraft(seed.key);
+    finishDraft(seed.key, "discarded");
     onClose();
+    // The mailbox copy the viewer saved goes too, after any save still running.
+    await queue.current;
+    const { emailAccountId, draftId } = latest.current;
+    if (!draftId) return;
+    try {
+      await callData(host, "delete_draft", { emailAccountId, draftId });
+    } catch {
+      // The draft stays in the mailbox's Drafts, where it can be removed.
+    }
   };
 
   return (
     <form
       className="composer"
       aria-label={t("newMail")}
-      onSubmit={(event) => {
-        event.preventDefault();
-        press();
-      }}
+      onSubmit={(event) => event.preventDefault()}
     >
       <div className="composer-bar">
         <Button kind="quiet" onClick={onClose}>
@@ -233,6 +298,8 @@ export function Composer({
           autoComplete="off"
           value={fields.to}
           disabled={locked}
+          enterKeyHint="next"
+          onKeyDown={nextOnEnter}
           onChange={(event) => update({ to: event.target.value })}
         />
       </label>
@@ -244,6 +311,8 @@ export function Composer({
           autoComplete="off"
           value={fields.cc}
           disabled={locked}
+          enterKeyHint="next"
+          onKeyDown={nextOnEnter}
           onChange={(event) => update({ cc: event.target.value })}
         />
       </label>
@@ -253,6 +322,8 @@ export function Composer({
           type="text"
           value={fields.subject}
           disabled={locked}
+          enterKeyHint="next"
+          onKeyDown={nextOnEnter}
           onChange={(event) => update({ subject: event.target.value })}
         />
       </label>
@@ -293,7 +364,7 @@ export function Composer({
         ) : (
           <Button
             kind="primary"
-            type="submit"
+            onClick={press}
             disabled={
               locked ||
               phase.name === "saving" ||
@@ -311,6 +382,18 @@ export function Composer({
       </div>
     </form>
   );
+}
+
+/** Enter in a one-line field moves on; only the Send button sends. */
+function nextOnEnter(event: KeyboardEvent<HTMLInputElement>) {
+  if (event.key !== "Enter" || event.nativeEvent.isComposing) return;
+  event.preventDefault();
+  const fields = Array.from(
+    event.currentTarget.form?.querySelectorAll<HTMLElement>(
+      "input, textarea",
+    ) ?? [],
+  ).filter((field) => !(field as HTMLInputElement).disabled);
+  fields[fields.indexOf(event.currentTarget) + 1]?.focus();
 }
 
 function signatureOf(seed: ComposeSeed) {

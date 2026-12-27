@@ -12,7 +12,7 @@ import { Button, Icon, Notice, Skeleton } from "../../ui";
 import type { ViewDef } from "../registry";
 import { newSeed, type ComposeSeed } from "./compose-seed";
 import { Composer } from "./composer";
-import { forgetDraft, hasContent, loadDraft } from "./draft-store";
+import { finishDraft, hasContent, loadDraft } from "./draft-store";
 import { Reader, type ThreadAction } from "./reader";
 
 export const emails: ViewDef = {
@@ -276,7 +276,7 @@ function EmailsFull() {
                 <Button
                   kind="quiet"
                   onClick={() => {
-                    forgetDraft(stored.current?.key ?? "");
+                    finishDraft(stored.current?.key ?? "", "discarded");
                     stored.current = loadDraft();
                     load.reload();
                   }}

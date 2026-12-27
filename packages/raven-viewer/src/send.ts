@@ -1,5 +1,5 @@
-import { callData } from "./api";
-import { HostError, type Host } from "./host";
+import { callData, ToolRefused } from "./api";
+import type { Host } from "./host";
 
 export type SendPayload = {
   emailAccountId: string;
@@ -78,10 +78,11 @@ async function confirm(
         SEND_CALL,
       );
     } catch (error) {
-      // Only a call that got no answer can hide a send; any other failure is
-      // the server saying nothing was sent.
-      if (error instanceof HostError && error.kind === "timeout") continue;
-      return { phase: "failed", message: messageOf(error) };
+      // Only a clear refusal from the server says nothing was sent. Anything
+      // else (no answer, a closed channel, an unreadable answer) can hide a send.
+      if (error instanceof ToolRefused)
+        return { phase: "failed", message: messageOf(error) };
+      continue;
     }
     if (answer.sent) return outcomeOf(answer);
     const early = earlierSend(answer);

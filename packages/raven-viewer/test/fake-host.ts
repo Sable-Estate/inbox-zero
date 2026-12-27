@@ -66,7 +66,13 @@ export function fakeHost(
       const handler = tools[name];
       if (!handler) throw new HostError("rpc", `No tool ${name}`);
       const answer = handler(args, call);
-      if (answer instanceof Error) throw answer;
+      // As a real server: a refusal is an isError result, a lost channel is a HostError.
+      if (answer instanceof HostError) throw answer;
+      if (answer instanceof Error)
+        return {
+          isError: true,
+          content: [{ type: "text", text: answer.message }],
+        };
       return answer as ToolResult;
     },
     async openLink(url) {
