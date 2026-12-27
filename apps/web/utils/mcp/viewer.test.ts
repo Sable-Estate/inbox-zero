@@ -216,7 +216,13 @@ describe("registerViewer", () => {
 describe("the resource on each host", () => {
   function serverWithResource() {
     const fake = fakeServer();
-    const resource = {
+    type Read = () => Promise<{
+      contents: { uri: string; _meta: { ui: Record<string, unknown> } }[];
+    }>;
+    const resource: {
+      readCallback: Read;
+      update: (patch: { callback: Read }) => void;
+    } = {
       readCallback: async () => ({
         contents: [
           {
@@ -230,7 +236,7 @@ describe("the resource on each host", () => {
           },
         ],
       }),
-      update(patch: { callback: typeof resource.readCallback }) {
+      update(patch) {
         resource.readCallback = patch.callback;
       },
     };
