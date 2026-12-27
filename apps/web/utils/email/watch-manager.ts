@@ -143,7 +143,7 @@ async function startRulesForNewMailboxes({
             logger: log,
           });
       } catch (error) {
-        if (error instanceof StartTimeoutError)
+        if (error instanceof TimeoutError)
           log.warn("Setting up the starting rules took too long");
         else log.warn("Could not set up the starting rules yet", { error });
       }
@@ -174,8 +174,6 @@ async function runFirstLooks(
   logger: Logger,
   deadline = Number.POSITIVE_INFINITY,
 ) {
-  const { lookAtFirstMails } = await loadStartRules();
-
   for (const look of looks) {
     if (Date.now() > deadline) {
       logger.warn("Out of time for the first look at new mailboxes");
@@ -183,9 +181,12 @@ async function runFirstLooks(
     }
 
     try {
-      await lookAtFirstMails(look);
+      const { lookAtFirstMails } = await loadStartRules();
+      await withTimeout(() => lookAtFirstMails(look), START_RULES_BUDGET_MS);
     } catch (error) {
-      look.logger.warn("Could not look at the first mails", { error });
+      if (error instanceof TimeoutError)
+        look.logger.warn("Looking at the first mails took too long");
+      else look.logger.warn("Could not look at the first mails", { error });
     }
   }
 }
@@ -197,19 +198,26 @@ function loadStartRules() {
   return import("@/utils/rule/start-rules");
 }
 
-class StartTimeoutError extends Error {}
+class TimeoutError extends Error {}
 
 // On timeout the signal is aborted, so a start that is still running stops
 // before its next write and cannot clash with the retry on a later run.
-async function withStartTimeout<T>(run: (signal: AbortSignal) => Promise<T>) {
+function withStartTimeout<T>(run: (signal: AbortSignal) => Promise<T>) {
+  return withTimeout(run, START_RULES_TIMEOUT_MS);
+}
+
+async function withTimeout<T>(
+  run: (signal: AbortSignal) => Promise<T>,
+  limitMs: number,
+) {
   const controller = new AbortController();
   let timer: ReturnType<typeof setTimeout> | undefined;
 
   const timeout = new Promise<never>((_, reject) => {
     timer = setTimeout(() => {
       controller.abort();
-      reject(new StartTimeoutError());
-    }, START_RULES_TIMEOUT_MS);
+      reject(new TimeoutError());
+    }, limitMs);
   });
 
   try {

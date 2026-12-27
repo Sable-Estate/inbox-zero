@@ -727,18 +727,22 @@ export async function syncAppleSubscriptionToDb({
       previousPremium?.tier !== resolvedTier ||
       previousPremium?.emailAccountsAccess !== resolvedEmailAccountsAccess;
 
-    if (userIds.length && (!previousPremium || statusChanged)) {
-      await ensureEmailAccountsWatched({ userIds, logger }).catch((error) => {
-        logger.error("Failed to ensure email watches after Apple sync", {
-          error,
-          originalTransactionId: state.originalTransactionId,
-          userIds,
-        });
-      });
-    }
+    // Started first and awaited with the tracking, so a slow watch cannot
+    // hold back the conversion event.
+    const watching =
+      userIds.length && (!previousPremium || statusChanged)
+        ? ensureEmailAccountsWatched({ userIds, logger }).catch((error) => {
+            logger.error("Failed to ensure email watches after Apple sync", {
+              error,
+              originalTransactionId: state.originalTransactionId,
+              userIds,
+            });
+          })
+        : undefined;
 
-    await Promise.all(
-      updatedPremium.users.map((user) =>
+    await Promise.all([
+      watching,
+      ...updatedPremium.users.map((user) =>
         trackServerConversionEvent({
           name: "apple_subscription_synced",
           id: `${state.latestTransactionId || state.originalTransactionId}:${user.id}`,
@@ -761,7 +765,7 @@ export async function syncAppleSubscriptionToDb({
           logger,
         }),
       ),
-    );
+    ]);
   });
 
   return updatedPremium;

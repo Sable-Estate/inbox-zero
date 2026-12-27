@@ -4,10 +4,6 @@ import { act, cleanup, render, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { MailEngineRuntime } from "./MailEngineHost";
 
-vi.mock("@/utils/rule/start-rules", () => ({
-  startRulesForMailbox: vi.fn(),
-}));
-
 const mocks = vi.hoisted(() => ({
   account: { emailAccountId: "account-1", provider: "" },
   desktopIpc: false,

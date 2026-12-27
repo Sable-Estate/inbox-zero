@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 import { createTestLogger } from "@/__tests__/helpers";
 import prisma from "@/utils/__mocks__/prisma";
+import { trackServerConversionEvent } from "@/utils/analytics/server-conversion-events";
 import { ensureEmailAccountsWatched } from "@/utils/email/watch-manager";
 import { syncAppleSubscriptionToDb } from "./index";
 
@@ -16,7 +17,7 @@ vi.mock("@/utils/prisma");
 vi.mock("@/utils/email/watch-manager", () => ({
   ensureEmailAccountsWatched: vi.fn(),
 }));
-vi.mock("@/utils/posthog", () => ({
+vi.mock("@/utils/analytics/server-conversion-events", () => ({
   trackServerConversionEvent: vi.fn(),
 }));
 
@@ -61,6 +62,7 @@ describe("syncAppleSubscriptionToDb", () => {
 
     await new Promise((resolve) => setTimeout(resolve, 20));
     expect(ensureEmailAccountsWatched).toHaveBeenCalled();
+    expect(trackServerConversionEvent).toHaveBeenCalled();
     expect(done).toBe(false);
 
     finishWatch();

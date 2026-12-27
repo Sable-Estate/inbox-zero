@@ -92,6 +92,7 @@ export async function startRulesForMailbox({
     // Onboarding or another run may have settled the mailbox meanwhile; what
     // they left must stay, so look again right before each write.
     if (await isSettledOrHasRule(emailAccountId, config)) continue;
+    signal?.throwIfAborted();
 
     await upsertSystemRule({
       name: config.name,

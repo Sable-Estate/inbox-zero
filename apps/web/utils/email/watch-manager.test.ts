@@ -690,6 +690,31 @@ describe("first look at new mailboxes", () => {
     await done;
   });
 
+  it("gives up on a look that hangs and goes on with the next one", async () => {
+    vi.useFakeTimers();
+    try {
+      mockMailboxes({ watched: [], unstarted: ["m1", "m2"] });
+      vi.mocked(startRulesForMailbox).mockResolvedValue("started");
+      vi.mocked(lookAtFirstMails).mockImplementation(
+        async ({ emailAccountId }) => {
+          if (emailAccountId === "m1" || emailAccountId === "m2") {
+            if (vi.mocked(lookAtFirstMails).mock.calls.length === 1)
+              return new Promise<void>(() => {});
+          }
+        },
+      );
+
+      await ensureEmailAccountsWatched({ userIds: ["user-id"], logger });
+      const running = Promise.all(afterCallbacks.map((callback) => callback()));
+      await vi.advanceTimersByTimeAsync(4 * 60 * 1000);
+      await running;
+
+      expect(lookAtFirstMails).toHaveBeenCalledTimes(2);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it("keeps the watch result when the look fails", async () => {
     mockMailboxes({ watched: ["w1"], unstarted: ["m1"] });
     vi.mocked(createEmailProvider).mockResolvedValue({
