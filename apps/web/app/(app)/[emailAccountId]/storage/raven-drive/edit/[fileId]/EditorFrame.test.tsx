@@ -22,15 +22,16 @@ describe("EditorFrame", () => {
       </I18nProvider>,
     );
     const sandbox = /<iframe[^>]*sandbox="([^"]*)"/.exec(html)?.[1];
-    expect(sandbox?.split(" ")).toEqual(
-      expect.arrayContaining([
+    expect(sandbox?.split(" ").sort()).toEqual(
+      [
         "allow-scripts",
         "allow-same-origin",
         "allow-forms",
         "allow-modals",
         "allow-downloads",
         "allow-popups",
-      ]),
+        "allow-popups-to-escape-sandbox",
+      ].sort(),
     );
     expect(sandbox).not.toContain("allow-top-navigation");
     expect(html).toContain('allow="clipboard-read; clipboard-write"');

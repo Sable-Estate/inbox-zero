@@ -14,6 +14,8 @@ Without `COLLABORA_URL` nothing changes: there is no Edit button, no New menu an
 
 `COLLABORA_URL` is also read when the app is built, because the page's security headers (the address the page may embed) are made then. Set it for the build as well as for the running app.
 
+The editor runs on an address of its own, never the app's: `COLLABORA_URL` must be a different origin from the app (its own host name, for example `editor.example.com`). Its frame keeps the editor's scripts and storage apart from the app only when the origins differ.
+
 The editor must be able to reach the app at `NEXT_PUBLIC_BASE_URL` to read and save files.
 
 ## Run the editor
