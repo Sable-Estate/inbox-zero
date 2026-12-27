@@ -16,6 +16,7 @@ const notifications = vi.hoisted(() => ({
 const mail = vi.hoisted(() => ({
   client: {
     cancelOperation: vi.fn(),
+    observeConversation: vi.fn(),
     getDiagnostics: vi.fn(),
     submitConversations: vi.fn(),
     submitMetadata: vi.fn(),
@@ -39,6 +40,9 @@ describe("useThreadActions", () => {
     mail.client.getDiagnostics.mockResolvedValue({ revision: 1 });
     mail.client.submitConversations.mockResolvedValue({ status: "queued" });
     mail.client.submitMetadata.mockResolvedValue({ status: "queued" });
+    mail.client.observeConversation.mockImplementation(() =>
+      conversationHandle(null),
+    );
     mail.client.cancelOperation.mockResolvedValue({ status: "cancelled" });
   });
 
@@ -165,16 +169,21 @@ describe("useThreadActions", () => {
   });
 
   describe("undo of a delete", () => {
-    async function deleteAndUndo(thread: ListThread) {
+    async function deleteAndUndo(
+      messages: Array<{ id: string; roles: string[] }> | null,
+    ) {
       mail.client.cancelOperation.mockResolvedValue({ status: "too_late" });
-      const { result } = renderActions({ threads: [thread] });
-      await act(() => result.current.trash([thread.id]));
+      mail.client.observeConversation.mockImplementation(() =>
+        conversationHandle(messages),
+      );
+      const { result } = renderActions();
+      await act(() => result.current.trash(["thread"]));
       mail.client.submitConversations.mockClear();
       await act(() => result.current.undo());
     }
 
     it("gives a mail that was in the inbox its place back", async () => {
-      await deleteAndUndo(createThread(["INBOX", "UNREAD"]));
+      await deleteAndUndo([{ id: "m1", roles: ["inbox"] }]);
       expect(mail.client.submitConversations).toHaveBeenCalledWith(
         expect.objectContaining({
           change: { kind: "restore_from_trash", toInbox: false },
@@ -184,13 +193,13 @@ describe("useThreadActions", () => {
         expect.objectContaining({
           accountId: "account",
           change: { kind: "unarchive" },
-          targets: [{ accountId: "account", messageId: "thread-message" }],
+          targets: [{ accountId: "account", messageId: "m1" }],
         }),
       );
     });
 
     it("leaves an archived mail out of the inbox", async () => {
-      await deleteAndUndo(createThread(["UNREAD"]));
+      await deleteAndUndo([{ id: "m1", roles: [] }]);
       expect(mail.client.submitConversations).toHaveBeenCalledWith(
         expect.objectContaining({
           change: { kind: "restore_from_trash", toInbox: false },
@@ -199,23 +208,14 @@ describe("useThreadActions", () => {
       expect(mail.client.submitMetadata).not.toHaveBeenCalled();
     });
 
-    it("leaves a mail that only had a label out of the inbox", async () => {
-      await deleteAndUndo(createThread(["Label_1"]));
-      expect(mail.client.submitMetadata).not.toHaveBeenCalled();
-    });
-
     it("returns only the inbox mails of a conversation, and never own mails", async () => {
-      const thread = createThread(["INBOX"]);
-      const base = thread.messages[0];
-      thread.messageIds = ["m1", "m2", "m3", "m4", "m5"];
-      thread.messages = [
-        { ...base, id: "m1", labelIds: ["INBOX"] },
-        { ...base, id: "m2", labelIds: ["Label_1"] },
-        { ...base, id: "m3", labelIds: ["INBOX", "SENT"] },
-        { ...base, id: "m4", labelIds: ["DRAFT"] },
-        { ...base, id: "m5", labelIds: ["INBOX", "UNREAD"] },
-      ];
-      await deleteAndUndo(thread);
+      await deleteAndUndo([
+        { id: "m1", roles: ["inbox"] },
+        { id: "m2", roles: [] },
+        { id: "m3", roles: ["inbox", "sent"] },
+        { id: "m4", roles: ["draft"] },
+        { id: "m5", roles: ["inbox"] },
+      ]);
       expect(mail.client.submitMetadata).toHaveBeenCalledWith(
         expect.objectContaining({
           targets: [
@@ -224,6 +224,14 @@ describe("useThreadActions", () => {
           ],
         }),
       );
+    });
+
+    it("puts the conversation back in the inbox when its messages can't be read", async () => {
+      await deleteAndUndo(null);
+      expect(mail.client.submitConversations).toHaveBeenCalledWith(
+        expect.objectContaining({ change: { kind: "restore_from_trash" } }),
+      );
+      expect(mail.client.submitMetadata).not.toHaveBeenCalled();
     });
   });
 
@@ -519,6 +527,27 @@ describe("useThreadActions", () => {
     expect(mail.client.cancelOperation).not.toHaveBeenCalled();
   });
 });
+
+function conversationHandle(
+  messages: Array<{ id: string; roles: string[] }> | null,
+) {
+  const snapshot = messages
+    ? {
+        status: "ready",
+        data: {
+          messages: messages.map(({ id, roles }) => ({
+            key: { accountId: "account", messageId: id },
+            metadata: { roles },
+          })),
+        },
+      }
+    : { status: "unavailable", data: null };
+  return {
+    getSnapshot: () => snapshot,
+    subscribe: () => () => {},
+    close: vi.fn(),
+  };
+}
 
 function renderActions({
   onRemoved,

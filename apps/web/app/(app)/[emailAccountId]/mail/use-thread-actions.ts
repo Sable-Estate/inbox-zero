@@ -17,10 +17,10 @@ import {
 } from "./types";
 import { useOptionalMailClient } from "@inboxzero/mail-react/MailEngineProvider";
 import type { MetadataChange } from "@inboxzero/mail-core/commands";
+import type { MailClient } from "@inboxzero/mail-core/engine";
 import { submitConversationChanges } from "@/utils/mail-engine/submit-conversations";
 import { admissionRejectionCopy } from "@/utils/mail-engine/admission-notice";
 import { formatDayAtTime } from "@/utils/date";
-import { GmailLabel } from "@/utils/gmail/label";
 
 /** Engine changes queued in order; an action is undoable when every step has a compensation. */
 type UndoableAction = {
@@ -42,8 +42,12 @@ type UndoableAction = {
 type ThreadSnapshot = {
   emailAccountId: string;
   key: string;
-  /** Loaded messages of the thread that sit in the inbox and are not the user's own. */
-  inboxMessageIds: string[];
+  /**
+   * Read from the engine when Delete is pressed: the received messages that sit
+   * in the inbox. Null when it could not be read, so Undo then puts the whole
+   * conversation back in the inbox.
+   */
+  inboxMessageIds?: string[] | null;
   /** Labels any of the thread's loaded messages carries. */
   labelIds: string[];
   messageIds: string[];
@@ -103,7 +107,6 @@ export function useThreadActions({
       listTargetsByKey.current.set(key, {
         emailAccountId: getListThreadEmailAccountId(thread, emailAccountId),
         key,
-        inboxMessageIds: getInboxMessageIds(thread.messages),
         labelIds: [
           ...new Set(
             thread.messages.flatMap((message) => message.labelIds ?? []),
@@ -178,11 +181,18 @@ export function useThreadActions({
       // are reversed first.
       for (const step of [...steps].reverse()) {
         const groups = Object.values(
-          groupBy(step.snapshots, (snapshot) => snapshot.mutationId),
+          groupBy(
+            step.snapshots,
+            (snapshot) =>
+              `${snapshot.mutationId}:${step.restoresInbox && snapshot.inboxMessageIds ? "known" : "unknown"}`,
+          ),
         );
         const results = await Promise.allSettled(
           groups.map(async (snapshots) => {
             const { emailAccountId, mutationId } = snapshots[0];
+            const inboxKnown = Boolean(
+              step.restoresInbox && snapshots[0].inboxMessageIds,
+            );
             if (cancelPending) {
               const cancelled = await client.cancelOperation({
                 accountId: emailAccountId,
@@ -198,14 +208,16 @@ export function useThreadActions({
                 accountId: emailAccountId,
                 conversationId: snapshot.threadId,
               })),
-              change: step.compensation,
+              change: inboxKnown
+                ? { ...step.compensation, toInbox: false }
+                : step.compensation,
               observedRevision: diagnostics.revision,
             });
             if (admission.status === "rejected") {
               throw new Error(admission.code);
             }
-            const inboxMessageIds = step.restoresInbox
-              ? snapshots.flatMap((snapshot) => snapshot.inboxMessageIds)
+            const inboxMessageIds = inboxKnown
+              ? snapshots.flatMap((snapshot) => snapshot.inboxMessageIds ?? [])
               : [];
             if (!inboxMessageIds.length) return;
             const inboxAdmission = await client.submitMetadata({
@@ -283,6 +295,14 @@ export function useThreadActions({
   const admitUndoable = useCallback(
     async (action: UndoableAction, threadKeys: string[]) => {
       let queued = resolveTargets(threadKeys);
+      if (client && action.steps.some((step) => step.restoresInbox)) {
+        queued = await Promise.all(
+          queued.map(async (target) => ({
+            ...target,
+            inboxMessageIds: await readInboxMessageIds(client, target),
+          })),
+        );
+      }
       const steps: UndoStep[] = [];
       const rejectionCodes: string[] = [];
       for (const step of action.steps) {
@@ -584,6 +604,8 @@ export function useThreadActions({
   };
 }
 
+const INBOX_READ_TIMEOUT_MS = 1000;
+
 const ARCHIVE: UndoableAction = {
   steps: [{ change: { kind: "archive" }, compensation: { kind: "unarchive" } }],
   done: (i18n, count) =>
@@ -642,9 +664,10 @@ const TRASH: UndoableAction = {
   steps: [
     {
       change: { kind: "trash" },
-      // Gmail only lifts the Trash label, so the inbox goes back to the
-      // messages that held it, not to the whole conversation.
-      compensation: { kind: "restore_from_trash", toInbox: false },
+      // Gmail only lifts the Trash label, so when the messages that held the
+      // inbox are known, Undo gives it back to those and not to the whole
+      // conversation.
+      compensation: { kind: "restore_from_trash" },
       restoresInbox: true,
     },
   ],
@@ -750,17 +773,41 @@ function enqueueFailureCopy(generic: string, rejectionCodes: string[]) {
   return admissionRejectionCopy(rejectionCodes[0]) ?? generic;
 }
 
-export function getInboxMessageIds(
-  messages: Array<{ id: string; labelIds?: string[] | null }>,
-) {
-  return messages
-    .filter((message) => {
-      const labels = message.labelIds ?? [];
-      return (
-        labels.includes(GmailLabel.INBOX) &&
-        !labels.includes(GmailLabel.SENT) &&
-        !labels.includes(GmailLabel.DRAFT)
-      );
-    })
-    .map((message) => message.id);
+async function readInboxMessageIds(
+  client: MailClient,
+  target: ThreadActionTarget,
+): Promise<string[] | null> {
+  const handle = client.observeConversation(
+    { accountId: target.emailAccountId, conversationId: target.threadId },
+    { after: null, pageSize: 200 },
+  );
+  try {
+    await new Promise<void>((resolve) => {
+      let unsubscribe = () => {};
+      const finish = () => {
+        clearTimeout(timer);
+        unsubscribe();
+        resolve();
+      };
+      const timer = setTimeout(finish, INBOX_READ_TIMEOUT_MS);
+      unsubscribe = handle.subscribe(() => {
+        if (handle.getSnapshot().status !== "loading") finish();
+      });
+      if (handle.getSnapshot().status !== "loading") finish();
+    });
+    const snapshot = handle.getSnapshot();
+    if (snapshot.status !== "ready" || !snapshot.data) return null;
+    return snapshot.data.messages
+      .filter(
+        ({ metadata: { roles } }) =>
+          roles.includes("inbox") &&
+          !roles.includes("sent") &&
+          !roles.includes("draft"),
+      )
+      .map(({ key }) => key.messageId);
+  } catch {
+    return null;
+  } finally {
+    handle.close();
+  }
 }
