@@ -208,6 +208,27 @@ describe("EmailThread open at a message", () => {
       screen.getByRole("button", { name: "Collapse all messages" }),
     ).toBeTruthy();
   });
+
+  it("brings the message a search result opened into view, once", () => {
+    const scrolled: (string | undefined)[] = [];
+    const original = Element.prototype.scrollIntoView;
+    Element.prototype.scrollIntoView = function (this: HTMLElement) {
+      scrolled.push(this.dataset.threadMessageId);
+    };
+    try {
+      const props = {
+        messages: [older, newest],
+        openMessageId: "older",
+        refetch: vi.fn(),
+        showReplyButton: true,
+      };
+      const view = render(<EmailThread {...props} />);
+      view.rerender(<EmailThread {...props} />);
+      expect(scrolled).toEqual(["older"]);
+    } finally {
+      Element.prototype.scrollIntoView = original;
+    }
+  });
 });
 
 describe("EmailThread reply composer", () => {

@@ -706,6 +706,38 @@ describe("SearchScreen", () => {
     );
   });
 
+  it("a whole conversation lists every one of its mails", async () => {
+    const mails = ["a1", "a2", "a3"].map((id, index) => ({
+      ...emailItem(id, `Mail ${id}`, `2026-12-0${index + 1}T10:00:00.000Z`),
+      conversation: "<harbor@example>",
+    }));
+    const sources = [status()];
+    mocks.fetch.mockResolvedValue(
+      streamResponse([sourceLine(sources[0], mails), doneLine(mails, sources)]),
+    );
+    renderScreen("?thread=%3Charbor%40example%3E");
+    await waitFor(() => {
+      expect(screen.getByText("Mail a1")).toBeTruthy();
+    });
+    expect(screen.getAllByRole("link")).toHaveLength(3);
+  });
+
+  it("a filter with nothing in it says so, and counts only what it shows", async () => {
+    const mails = [emailItem("a1", "Harbor lease"), emailItem("a2", "Dock")];
+    const sources = [status()];
+    mocks.fetch.mockResolvedValue(
+      streamResponse([sourceLine(sources[0], mails), doneLine(mails, sources)]),
+    );
+    renderScreen("?q=lease&kind=file");
+    await waitFor(() => {
+      expect(screen.getByText("No results for “lease”.")).toBeTruthy();
+    });
+    expect(screen.getByRole("heading", { level: 1 }).textContent).toContain(
+      "0 results",
+    );
+    expect(screen.queryByText("Newest first")).toBeNull();
+  });
+
   it("shows the empty prompt without a request when q is empty", () => {
     renderScreen("");
     expect(screen.getByText("Search everything")).toBeTruthy();

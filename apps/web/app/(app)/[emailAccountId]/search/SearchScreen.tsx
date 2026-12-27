@@ -165,9 +165,11 @@ export function SearchScreen({ emailAccountId }: { emailAccountId: string }) {
     return () => runner.stop();
   }, [apiUrl]);
 
-  // Coming back from a mail, the list returns to where it was left.
+  // Coming back from a mail, the list returns to where it was left, once.
+  const placeRestored = useRef(false);
   useEffect(() => {
-    if (state.phase !== "done") return;
+    if (state.phase !== "done" || placeRestored.current) return;
+    placeRestored.current = true;
     restorePlace(searchAddress, rootRef.current);
   }, [state.phase, searchAddress]);
 
@@ -220,7 +222,10 @@ export function SearchScreen({ emailAccountId }: { emailAccountId: string }) {
       (pageState.kind === "all" || group.kind === pageState.kind) &&
       (group.kind !== "event" || indexOn),
   );
-  const visibleCount = items.length;
+  const visibleCount = groups.reduce(
+    (sum, group) => sum + group.items.length,
+    0,
+  );
   const running = state.phase === "running" && Boolean(apiUrl);
   const broken = state.phase === "broken";
   const signedOut = broken && state.httpStatus === 401;
@@ -586,28 +591,29 @@ export function SearchScreen({ emailAccountId }: { emailAccountId: string }) {
                             ) : null}
                           </h2>
                           <ul className="mt-2 overflow-hidden rounded-lg border">
-                            {collapseEmailConversations(group.items).map(
-                              ({ item, mailCount }) => (
-                                <li key={`${item.kind}:${item.id}`}>
-                                  <ResultRow
-                                    item={item}
-                                    mailCount={mailCount}
-                                    searchAddress={searchAddress}
-                                    onOpenMail={() =>
-                                      rememberPlace(
-                                        searchAddress,
-                                        rootRef.current,
-                                      )
-                                    }
-                                    activeEmailAccountId={emailAccountId}
-                                    mailboxes={mailboxes}
-                                    onOpenConversation={(thread) =>
-                                      updatePageState({ ...pageState, thread })
-                                    }
-                                  />
-                                </li>
-                              ),
-                            )}
+                            {conversationRows(
+                              group.items,
+                              pageState.thread,
+                            ).map(({ item, mailCount }) => (
+                              <li key={`${item.kind}:${item.id}`}>
+                                <ResultRow
+                                  item={item}
+                                  mailCount={mailCount}
+                                  searchAddress={searchAddress}
+                                  onOpenMail={() =>
+                                    rememberPlace(
+                                      searchAddress,
+                                      rootRef.current,
+                                    )
+                                  }
+                                  activeEmailAccountId={emailAccountId}
+                                  mailboxes={mailboxes}
+                                  onOpenConversation={(thread) =>
+                                    updatePageState({ ...pageState, thread })
+                                  }
+                                />
+                              </li>
+                            ))}
                           </ul>
                         </section>
                       ),
@@ -820,6 +826,14 @@ function peopleNames(people: string[]) {
     if (!byPerson.has(key)) byPerson.set(key, extractNameFromEmail(person));
   }
   return [...byPerson.values()].join(", ");
+}
+
+// The whole-conversation view lists every mail; a search shows each
+// conversation once.
+function conversationRows(items: SearchItem[], thread: string | undefined) {
+  return thread
+    ? items.map((item) => ({ item, mailCount: 1 }))
+    : collapseEmailConversations(items);
 }
 
 function placeKey(address: string) {

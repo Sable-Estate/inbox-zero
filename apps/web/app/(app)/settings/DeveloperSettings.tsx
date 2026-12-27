@@ -22,7 +22,9 @@ import {
   ItemTitle,
 } from "@/components/ui/item";
 import { useIntegrationsEnabled } from "@/hooks/useFeatureFlags";
+import { usePremium } from "@/hooks/usePremium";
 import { useUser } from "@/hooks/useUser";
+import { hasTierAccess } from "@/utils/premium";
 import { env } from "@/env";
 
 /** What most people never need, folded away and closed until opened. */
@@ -30,6 +32,10 @@ export function DeveloperSettings() {
   const [open, setOpen] = useState(false);
   const { data: user } = useUser();
   const integrationsEnabled = useIntegrationsEnabled();
+  const { tier } = usePremium();
+  const canAddServer =
+    integrationsEnabled &&
+    hasTierAccess({ tier: tier || null, minimumTier: "PLUS_MONTHLY" });
 
   const showWebhook = env.NEXT_PUBLIC_WEBHOOK_ACTION_ENABLED !== false;
   const showApi = Boolean(env.NEXT_PUBLIC_EXTERNAL_API_ENABLED);
@@ -52,7 +58,7 @@ export function DeveloperSettings() {
         {showApi && <ApiKeysSection />}
       </ItemCard>
     ),
-    integrationsEnabled && (
+    canAddServer && (
       <ItemCard key="custom-server">
         <Item size="sm">
           <ItemContent>

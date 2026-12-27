@@ -2161,7 +2161,7 @@ export function MailShell() {
         ? undefined
         : () => {
             if (selection.hasSelection) selection.clear();
-            if (layout === "list" && openThreadId) closeReader();
+            if (layout === "list" && openThreadId) setOpenThread(null);
             pendingSearchFocusRef.current = true;
             focusPendingSearch();
           },

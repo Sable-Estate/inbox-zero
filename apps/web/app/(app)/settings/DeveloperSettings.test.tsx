@@ -10,12 +10,16 @@ const state = vi.hoisted(() => ({
     NEXT_PUBLIC_AI_MODEL_SETTINGS_DISABLED: false as boolean | undefined,
   },
   integrations: true as boolean | undefined,
+  tier: "PLUS_MONTHLY" as string | null,
   user: { isDecisionModelAvailable: false },
 }));
 
 vi.mock("@/env", () => ({ env: state.env }));
 vi.mock("@/hooks/useFeatureFlags", () => ({
   useIntegrationsEnabled: () => state.integrations,
+}));
+vi.mock("@/hooks/usePremium", () => ({
+  usePremium: () => ({ tier: state.tier }),
 }));
 vi.mock("@/hooks/useUser", () => ({ useUser: () => ({ data: state.user }) }));
 vi.mock("@lingui/react/macro", () => ({
@@ -50,6 +54,7 @@ describe("settings: For developers", () => {
     state.env.NEXT_PUBLIC_EXTERNAL_API_ENABLED = true;
     state.env.NEXT_PUBLIC_AI_MODEL_SETTINGS_DISABLED = false;
     state.integrations = true;
+    state.tier = "PLUS_MONTHLY";
     state.user = { isDecisionModelAvailable: false };
   });
   afterEach(cleanup);
@@ -73,6 +78,16 @@ describe("settings: For developers", () => {
       screen.getByRole("button", { name: "Add custom server" }),
     ).toBeTruthy();
     expect(screen.queryByText("Decision model section")).toBeNull();
+  });
+
+  it("offers Add custom server only to a plan that can use it", () => {
+    state.tier = null;
+    render(<DeveloperSettings />);
+    fireEvent.click(screen.getByRole("button", { name: "For developers" }));
+    expect(
+      screen.queryByRole("button", { name: "Add custom server" }),
+    ).toBeNull();
+    expect(screen.getByText("Webhook section")).toBeTruthy();
   });
 
   it("keeps each switch: what the server turns off stays off, and the decision model stays where it was offered", () => {
