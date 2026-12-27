@@ -17,6 +17,14 @@ describe("searchBackAddress", () => {
     "/account-work/mail?thread-id=t1",
     "javascript:alert(1)",
     "/account-work/searchable",
+    "/account\twork/search",
+    "/account-work/search?q=a\nb",
+    "/account-work/search?q=a\rb",
+    "/account-work/search\t",
+    "/a/b//search",
+    "//search",
+    "/account.work/search",
+    "https://other.example/account-work/search",
   ])("refuses %s", (value) => {
     expect(searchBackAddress(value)).toBeNull();
   });
