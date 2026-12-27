@@ -124,7 +124,7 @@ export function weekdayName(i18n: I18n, day: number, width: "long" | "short") {
   }).format(new Date(Date.UTC(2023, 0, 1 + day)));
 }
 
-export function formatTime(i18n: I18n, iso: string) {
+export function formatTime(i18n: I18n, iso: string | Date) {
   return new Intl.DateTimeFormat(i18n.locale, {
     dateStyle: "medium",
     timeStyle: "short",

@@ -7616,6 +7616,11 @@ msgstr "Forwards the message"
 msgid "Found {0, plural, one {# signature} other {# signatures}}"
 msgstr "Found {0, plural, one {# signature} other {# signatures}}"
 
+#. placeholder {0}: step.found
+#: app/(app)/[emailAccountId]/workflows/workflow-words.ts
+msgid "Found {0}"
+msgstr "Found {0}"
+
 #: components/assistant-chat/message-part.tsx
 msgid "Found {categoryCount, plural, one {# category} other {# categories}}"
 msgstr "Found {categoryCount, plural, one {# category} other {# categories}}"
@@ -7647,6 +7652,10 @@ msgstr "Found inside"
 #: components/assistant-chat/message-part.tsx
 msgid "Found matching memories"
 msgstr "Found matching memories"
+
+#: app/(app)/[emailAccountId]/workflows/workflow-words.ts
+msgid "Found nothing"
+msgstr "Found nothing"
 
 #: app/(app)/[emailAccountId]/assistant/examples.ts
 #: app/(app)/[emailAccountId]/onboarding/StepWho.tsx
@@ -10652,6 +10661,10 @@ msgstr "Needs attention"
 msgid "Needs to be linked again"
 msgstr "Needs to be linked again"
 
+#: app/(app)/[emailAccountId]/workflows/workflow-words.ts
+msgid "Needs your OK"
+msgstr "Needs your OK"
+
 #: app/(app)/[emailAccountId]/workflows/WorkflowPage.tsx
 #: app/(app)/[emailAccountId]/workflows/WorkflowsList.tsx
 msgid "Needs your OK again"
@@ -11540,6 +11553,10 @@ msgstr "Nothing scheduled. Emails you send later show up here until they're on t
 msgid "Nothing selected"
 msgstr "Nothing selected"
 
+#: app/(app)/[emailAccountId]/workflows/workflow-words.ts
+msgid "Nothing to do"
+msgstr "Nothing to do"
+
 #: app/(app)/[emailAccountId]/contacts/ActivityTab.tsx
 msgid "Nothing with this person yet."
 msgstr "Nothing with this person yet."
@@ -11623,6 +11640,7 @@ msgstr "Number of users by rules executed in selected period"
 
 #: app/(app)/[emailAccountId]/assistant/RuleForm.tsx
 #: app/(app)/[emailAccountId]/assistant/settings/SensitiveDataPolicySetting.tsx
+#: app/(app)/[emailAccountId]/workflows/WorkflowPage.tsx
 msgid "Off"
 msgstr "Off"
 
@@ -15762,6 +15780,10 @@ msgid "Then"
 msgstr "Then"
 
 #: app/(app)/[emailAccountId]/workflows/workflow-words.ts
+msgid "There is a draft for it already"
+msgstr "There is a draft for it already"
+
+#: app/(app)/[emailAccountId]/workflows/workflow-words.ts
 msgid "There is no AI access"
 msgstr "There is no AI access"
 
@@ -16675,6 +16697,7 @@ msgid "Undoing..."
 msgstr "Undoing..."
 
 #: app/(app)/[emailAccountId]/clean/EmailFirehoseItem.tsx
+#: app/(app)/[emailAccountId]/workflows/workflow-words.ts
 msgid "Undone"
 msgstr "Undone"
 
