@@ -1,4 +1,5 @@
 import { createHash, randomBytes } from "node:crypto";
+import { after } from "next/server";
 import { env } from "@/env";
 import { clearCrmCache } from "@/utils/crm/cache";
 import { isSalesforceConfigured, timedFetch } from "@/utils/crm/salesforce/api";
@@ -13,6 +14,10 @@ export const SALESFORCE_STATE_COOKIE = "salesforce_oauth_state";
 export const SALESFORCE_PKCE_COOKIE = "salesforce_pkce_verifier";
 
 const ASSUMED_TOKEN_LIFE_MS = 30 * 60_000;
+// Waits between the tries of a revoke that failed, after the first one.
+const REVOKE_RETRY_DELAYS_MS = [2000, 10_000, 30_000];
+
+type StoredLink = { isSandbox: boolean; token: string };
 
 export type SalesforceLinkStatus =
   | "not_set_up"
@@ -122,16 +127,37 @@ export async function exchangeCodeAndLink({
 }
 
 export async function unlinkSalesforce(userId: string) {
-  const row = await prisma.salesforceConnection.findUnique({
-    where: { userId },
-    select: { isSandbox: true, refreshToken: true },
-  });
-  if (row) {
-    const token = decryptToken(row.refreshToken);
-    if (token) await revoke(row.isSandbox, token);
-  }
+  const stored = await readStoredLink(userId);
   await prisma.salesforceConnection.deleteMany({ where: { userId } });
   clearCrmCache(userId);
+  // The person is already unlinked here; a revoke that fails goes on in the
+  // background.
+  if (stored && !(await revoke(stored.isSandbox, stored.token))) {
+    after(() => retryRevoke(stored, REVOKE_RETRY_DELAYS_MS));
+  }
+}
+
+// Read before the person's rows are deleted; never stops the deletion.
+export async function readStoredLink(
+  userId: string,
+): Promise<StoredLink | null> {
+  try {
+    const row = await prisma.salesforceConnection.findUnique({
+      where: { userId },
+      select: { isSandbox: true, refreshToken: true },
+    });
+    const token = row ? decryptToken(row.refreshToken) : null;
+    return row && token ? { isSandbox: row.isSandbox, token } : null;
+  } catch {
+    logger.warn("Could not read the Salesforce link to revoke it");
+    return null;
+  }
+}
+
+// For a person whose rows are gone: revoked after the response, tried a few
+// times. Waiting is not an option, so deletion never depends on it.
+export function revokeInBackground(stored: StoredLink) {
+  after(() => retryRevoke(stored, [0, ...REVOKE_RETRY_DELAYS_MS]));
 }
 
 export async function getLinkStatus(userId: string): Promise<{
@@ -149,10 +175,11 @@ export async function getLinkStatus(userId: string): Promise<{
   };
 }
 
-// A failed revoke must not keep the person linked.
+// True when Salesforce has no live token left: revoked now, or already
+// invalid (it answers 400 for a token it does not know).
 async function revoke(isSandbox: boolean, token: string) {
   try {
-    await timedFetch(
+    const response = await timedFetch(
       `${isSandbox ? LOGIN_HOSTS.sandbox : LOGIN_HOSTS.production}/services/oauth2/revoke`,
       {
         method: "POST",
@@ -160,7 +187,16 @@ async function revoke(isSandbox: boolean, token: string) {
         body: new URLSearchParams({ token }),
       },
     );
+    return response.ok || response.status === 400;
   } catch {
-    logger.warn("Salesforce revoke did not go through");
+    return false;
   }
+}
+
+async function retryRevoke(stored: StoredLink, delaysMs: number[]) {
+  for (const delay of delaysMs) {
+    if (delay) await new Promise((resolve) => setTimeout(resolve, delay));
+    if (await revoke(stored.isSandbox, stored.token)) return;
+  }
+  logger.warn("Salesforce revoke did not go through");
 }

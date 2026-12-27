@@ -7,10 +7,17 @@ import {
   createPkcePair,
   exchangeCodeAndLink,
   getLinkStatus,
+  readStoredLink,
+  revokeInBackground,
   unlinkSalesforce,
 } from "@/utils/crm/salesforce/link";
 import { createFakeSalesforce } from "@/__tests__/helpers/fake-salesforce";
 
+const afterTasks: Array<() => Promise<void>> = [];
+vi.mock("next/server", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("next/server")>()),
+  after: (task: () => Promise<void>) => afterTasks.push(task),
+}));
 vi.mock("server-only", () => ({}));
 vi.mock("@/utils/prisma");
 vi.mock("@/env", async (importOriginal) => {
@@ -33,7 +40,11 @@ describe("Salesforce link", () => {
     fake = createFakeSalesforce({});
     vi.stubGlobal("fetch", fake.fetch);
   });
-  afterEach(() => vi.unstubAllGlobals());
+  afterEach(() => {
+    vi.unstubAllGlobals();
+    vi.useRealTimers();
+    afterTasks.length = 0;
+  });
 
   it("asks Salesforce for the code flow with PKCE and the two scopes", () => {
     const { challenge } = createPkcePair();
@@ -137,6 +148,39 @@ describe("Salesforce link", () => {
     const reloaded = await cachedForPerson("user-ada", "k", async () => "new");
     expect(reloaded).toBe("new");
     clearCrmCache();
+  });
+
+  it("keeps trying a revoke that failed, in the background", async () => {
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+    prisma.salesforceConnection.findUnique.mockResolvedValue({
+      isSandbox: false,
+      refreshToken: "plain-refresh",
+    } as never);
+    prisma.salesforceConnection.deleteMany.mockResolvedValue({ count: 1 });
+    fake.state.revokeFailures = 2;
+    await unlinkSalesforce("user-ada");
+    // Unlinked at once; the first revoke failed and the rest is queued.
+    expect(prisma.salesforceConnection.deleteMany).toHaveBeenCalled();
+    expect(afterTasks).toHaveLength(1);
+    const done = afterTasks[0]();
+    await vi.advanceTimersByTimeAsync(60_000);
+    await done;
+    expect(fake.state.revokeCalls).toEqual([
+      "plain-refresh",
+      "plain-refresh",
+      "plain-refresh",
+    ]);
+  });
+
+  it("revokes a link in the background for a deleted person", async () => {
+    revokeInBackground({ isSandbox: false, token: "plain-refresh" });
+    await afterTasks[0]();
+    expect(fake.state.revokeCalls).toEqual(["plain-refresh"]);
+  });
+
+  it("does not stop on a link that cannot be read", async () => {
+    prisma.salesforceConnection.findUnique.mockRejectedValue(new Error("down"));
+    await expect(readStoredLink("user-ada")).resolves.toBeNull();
   });
 
   it("reports the state of a link", async () => {

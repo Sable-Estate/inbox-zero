@@ -119,6 +119,9 @@ export function createFakeSalesforce(people: Record<string, FakePerson>) {
     fail: null as null | { status: number; errorCode: string },
     // Records per page; more than this makes done false with nextRecordsUrl.
     pageSize: null as number | null,
+    // How many revoke calls answer 503 before one succeeds.
+    revokeFailures: 0,
+    revokeCalls: [] as string[],
     redirectTo: null as string | null,
     calls: [] as { url: string; path: string; token: string; query?: string }[],
     expire(accessToken: string) {
@@ -189,6 +192,13 @@ export function createFakeSalesforce(people: Record<string, FakePerson>) {
       }
     }
     if (url.pathname === "/services/oauth2/revoke") {
+      state.revokeCalls.push(
+        new URLSearchParams(String(init?.body)).get("token") ?? "",
+      );
+      if (state.revokeFailures > 0) {
+        state.revokeFailures--;
+        return new Response("busy", { status: 503 });
+      }
       return new Response(null, { status: 200 });
     }
 

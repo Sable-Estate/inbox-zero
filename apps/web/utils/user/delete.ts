@@ -11,6 +11,10 @@ import {
   trackUserDeletionRequested,
 } from "@/utils/posthog";
 import { captureException, SafeError } from "@/utils/error";
+import {
+  readStoredLink,
+  revokeInBackground,
+} from "@/utils/crm/salesforce/link";
 import { releaseMailbox } from "@/utils/user/release-mailbox";
 import { clearMailboxCache } from "@/utils/redis/mailbox-keys";
 import type { Logger } from "@/utils/logger";
@@ -117,7 +121,13 @@ export async function deleteUser({
       );
       if (failedRelease) throw failedRelease.reason;
 
+      // The link row goes with the user; its refresh token is revoked at
+      // Salesforce afterwards, in the background.
+      const salesforceLink = await readStoredLink(userId);
+
       await deleteUserRows({ userId, emailAccountIds, logger });
+
+      if (salesforceLink) revokeInBackground(salesforceLink);
 
       await Promise.all(
         emailAccounts.map(({ id, email }) =>
