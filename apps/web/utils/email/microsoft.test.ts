@@ -917,13 +917,16 @@ describe("OutlookProvider snapshot mutations", () => {
         string,
         { isDraft?: boolean; from?: string } | "missing"
       >,
+      aliases: string[] = [],
     ) {
       const moves: Array<[string, string]> = [];
       const reads: string[] = [];
       const api = vi.fn((path: string) => ({
         select: () => ({
           get: async () => {
-            if (path === "/me") return { mail: OWN_ADDRESS };
+            if (path === "/me") {
+              return { mail: OWN_ADDRESS, proxyAddresses: aliases };
+            }
             const id = path.split("/").pop() as string;
             reads.push(id);
             const message = messages[id];
@@ -1011,6 +1014,18 @@ describe("OutlookProvider snapshot mutations", () => {
         folderId: "folder-gone",
       });
       expect(moves).toEqual([["kept", "inbox"]]);
+    });
+
+    it("sends a mail written from an alias back to Sent Items", async () => {
+      const { provider, moves } = providerWith(
+        { aliased: { from: "Alias@Example.com" }, received: mails.received },
+        [`SMTP:${OWN_ADDRESS}`, "smtp:alias@example.com"],
+      );
+      await provider.untrashMessages(["aliased", "received"]);
+      expect(moves.sort()).toEqual([
+        ["aliased", "sentitems"],
+        ["received", "inbox"],
+      ]);
     });
 
     it("skips a mail that is gone", async () => {

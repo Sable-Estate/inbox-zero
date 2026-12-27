@@ -4,6 +4,8 @@ import prisma from "@/utils/prisma";
 import {
   addressBookSupport,
   contactFieldsRefusedRecently,
+  ownAddressesRefusedBefore,
+  rememberOwnAddressesRefused,
   rememberContactFieldsRefused,
   refusesContactFields,
 } from "@/utils/engine/address-books/support";
@@ -312,7 +314,11 @@ class Pass implements PassTools {
       ),
     ].sort();
     if (JSON.stringify(list) === sent) return;
-    if (probing) return await this.probeContactFields(list);
+    if (probing) {
+      if (ownAddressesRefusedBefore(c.connectionId, JSON.stringify(list)))
+        return;
+      return await this.probeContactFields(list);
+    }
     await this.commit({ ownAddresses: list });
     c.state.ownAddresses = JSON.stringify(list);
   }
@@ -368,11 +374,13 @@ class Pass implements PassTools {
             c.link.personId,
             c.clock.now().getTime(),
           );
-        else
+        else {
+          rememberOwnAddressesRefused(c.connectionId, JSON.stringify(list));
           logger.error("Engine refused the own addresses", {
             connectionId: c.connectionId,
             code: error.code,
           });
+        }
       }
       return false;
     }

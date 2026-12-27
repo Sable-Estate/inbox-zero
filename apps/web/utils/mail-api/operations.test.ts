@@ -509,6 +509,12 @@ describe("createEmailProviderOperationExecutor", () => {
         ["TRASH", "DRAFT"],
         false,
       ],
+      [
+        "a sent mail left in Deleted Items on request",
+        { toInbox: false },
+        ["TRASH", "SENT"],
+        false,
+      ],
     ])("expects %s", async (_name, change, labelIds, confirmed) => {
       const { result } = await restore(change, { labelIds });
       expect(result.status === "confirmed").toBe(confirmed);

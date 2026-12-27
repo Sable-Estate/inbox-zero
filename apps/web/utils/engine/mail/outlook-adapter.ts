@@ -93,19 +93,35 @@ export function outlookAdapter(
     priority: p,
   });
   // While the bulk mark is taken along, mail without headers on a page that
-  // has some is left out and read alone, where its own answer decides.
-  const leaveOutHeaderless = (items: GraphMessage[]) => {
+  // has some is left out and read alone, where its own answer decides. Mail
+  // with a stored row keeps its stored mark, so it stays and is not read again.
+  const leaveOutHeaderless = async (items: GraphMessage[]) => {
     const headerless = items.filter(lacksHeaders);
     const mixed =
       pass.bulk &&
       headerless.length > 0 &&
       headerless.length < items.filter((m) => !m.isDraft).length;
     if (!mixed) return { kept: items, due: [] };
+    const stored = new Set(
+      (
+        await prisma.engineMailItem.findMany({
+          where: {
+            connectionId: pass.connectionId,
+            messageId: { in: headerless.map((m) => m.id as string) },
+            // A row made only to read the mail alone later holds no answer yet.
+            version: { not: null },
+          },
+          select: { messageId: true },
+        })
+      ).map((row) => row.messageId),
+    );
+    const leftOut = headerless.filter((m) => !stored.has(m.id as string));
+    if (leftOut.length === 0) return { kept: items, due: [] };
     return {
-      kept: items.filter((m) => !headerless.includes(m)),
+      kept: items.filter((m) => !leftOut.includes(m)),
       due: [
         {
-          ids: headerless.map((m) => m.id as string),
+          ids: leftOut.map((m) => m.id as string),
           due: DUE.again,
           force: true,
         },
@@ -230,7 +246,7 @@ export function outlookAdapter(
             ],
           });
         } else {
-          const { kept, due } = leaveOutHeaderless(page.items);
+          const { kept, due } = await leaveOutHeaderless(page.items);
           await pass.applyMessages(
             adapter,
             kept.map((m) => ({
@@ -281,7 +297,7 @@ export function outlookAdapter(
           ],
         });
       } else {
-        const { kept, due } = leaveOutHeaderless(page.items);
+        const { kept, due } = await leaveOutHeaderless(page.items);
         await pass.applyMessages(
           adapter,
           kept.map((m) => ({ id: m.id as string, message: m })),

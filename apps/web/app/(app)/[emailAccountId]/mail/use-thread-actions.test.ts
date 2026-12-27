@@ -501,18 +501,77 @@ describe("useThreadActions", () => {
       }
     });
 
-    it("brings the mails back to the inbox when a later page already shows the delete", async () => {
-      await deleteAndUndo((_key, page) =>
-        page.after
-          ? conversationHandle([{ id: "m101", roles: ["trash"] }])
-          : conversationHandle([{ id: "m1", roles: ["inbox"] }], {
+    describe("when a later page already shows the delete", () => {
+      const first = Array.from({ length: 100 }, (_, i) => ({
+        id: `m${i + 1}`,
+        roles: ["inbox"],
+      }));
+      const second = Array.from({ length: 100 }, (_, i) => ({
+        id: `m${i + 101}`,
+        roles: ["trash"],
+      }));
+      const third = Array.from({ length: 50 }, (_, i) => ({
+        id: `m${i + 201}`,
+        roles: ["inbox"],
+      }));
+      const longConversation = (
+        _key: unknown,
+        page: { after: string | null },
+      ) => {
+        if (page.after === "page-3") return conversationHandle(third);
+        if (page.after) {
+          return conversationHandle(second, { nextPage: "page-3" });
+        }
+        return conversationHandle(first, { nextPage: "page-2" });
+      };
+      const unarchived = () =>
+        mail.client.submitMetadata.mock.calls
+          .map(([command]) => command)
+          .find((command) => command.change.kind === "unarchive")?.targets;
+
+      it("keeps the places read before Delete and brings the other mails to the inbox", async () => {
+        await deleteAndUndo(longConversation);
+        expect(mail.client.submitConversations).toHaveBeenCalledWith(
+          expect.objectContaining({
+            change: { kind: "restore_from_trash", toInbox: false },
+          }),
+        );
+        expect(unarchived()).toHaveLength(250);
+      });
+
+      it("on Outlook leaves those mails in Deleted Items and says so", async () => {
+        mail.client.cancelOperation.mockResolvedValue({ status: "too_late" });
+        mail.client.observeConversation.mockImplementation(longConversation);
+        const { result } = renderActions({ provider: "microsoft" });
+        await act(() => result.current.trash(["thread"]));
+        await act(() => result.current.undo());
+        expect(unarchived()).toHaveLength(150);
+        expect(notifications.success).toHaveBeenCalledWith(
+          "Restored. Mails whose folder isn't known stayed in Deleted Items.",
+        );
+      });
+    });
+
+    it("never leaves a rejected lookup unhandled", async () => {
+      const unhandled = vi.fn();
+      process.on("unhandledRejection", unhandled);
+      try {
+        mail.client.cancelOperation.mockResolvedValue({ status: "too_late" });
+        mail.client.observeConversation.mockImplementation(
+          (_key: unknown, page: { after: string | null }) => {
+            if (page.after) throw new Error("store closed");
+            return conversationHandle([{ id: "m1", roles: ["inbox"] }], {
               nextPage: "page-2",
-            }),
-      );
-      expect(mail.client.submitConversations).toHaveBeenCalledWith(
-        expect.objectContaining({ change: { kind: "restore_from_trash" } }),
-      );
-      expect(mail.client.submitMetadata).not.toHaveBeenCalled();
+            });
+          },
+        );
+        const { result } = renderActions();
+        await act(() => result.current.trash(["thread"]));
+        await new Promise((resolve) => setTimeout(resolve, 20));
+        expect(unhandled).not.toHaveBeenCalled();
+      } finally {
+        process.off("unhandledRejection", unhandled);
+      }
     });
 
     it("brings the mails back to the inbox when the store has none of them", async () => {
@@ -960,7 +1019,7 @@ function loadingHandle() {
 function renderActions({
   onRemoved,
   onRestore,
-  provider,
+  provider = "google",
   threads = [createThread(["INBOX", "UNREAD"])],
 }: {
   provider?: string;

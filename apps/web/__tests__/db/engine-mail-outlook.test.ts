@@ -444,8 +444,12 @@ describe.skipIf(!process.env.RUN_DB_TESTS)(
 
       // Stored as a newsletter, it changes while Graph leaves its headers out.
       a.withheld.add("n1");
+      const readsAlone = reads();
       a.change("n1", { subject: "Made-up change again" });
+      a.change("n2", { subject: "Made-up change beside it" });
       for (let i = 0; i < 3; i++) await step();
+      // Its row is stored, so the page's answer is used; it is not read alone.
+      expect(reads()).toBe(readsAlone);
       expect(stored().find((i) => i.item_id === "n1")?.title).toBe(
         "Made-up change again",
       );

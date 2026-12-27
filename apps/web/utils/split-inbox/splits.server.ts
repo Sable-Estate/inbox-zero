@@ -316,17 +316,22 @@ async function planSenderAdditions({
   id: string;
   senders: string[];
 }) {
-  const split = await prisma.mailSplit.findFirst({
-    where: { id, emailAccountId },
-    select: {
-      name: true,
-      matchAll: true,
-      filters: {
-        select: { kind: true, value: true },
-        orderBy: { order: "asc" },
-      },
-    },
-  });
+  // One statement, so the split and its conditions are read at the same moment.
+  const [split] = await prisma.$queryRaw<
+    Array<{
+      name: string;
+      matchAll: boolean;
+      filters: Array<{ kind: MailSplitFilterKind; value: string | null }>;
+    }>
+  >`
+    SELECT s."name", s."matchAll",
+      COALESCE((
+        SELECT json_agg(json_build_object('kind', f."kind", 'value', f."value") ORDER BY f."order")
+        FROM "MailSplitFilter" f WHERE f."mailSplitId" = s."id"
+      ), '[]'::json) AS filters
+    FROM "MailSplit" s
+    WHERE s."id" = ${id} AND s."emailAccountId" = ${emailAccountId}
+  `;
   if (!split) throw new SafeError("Split not found");
 
   const result = addSendersToSplitFilters(split, senders);
