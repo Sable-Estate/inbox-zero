@@ -25,7 +25,7 @@ vi.mock("@/utils/collabora/discovery", () => ({
 }));
 vi.mock("@/utils/mcp/pds", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@/utils/mcp/pds")>()),
-  resolvePdsDriveId: async () => "wopi-db-own-drive",
+  resolvePdsDriveId: async () => OWN_DRIVE,
   getPdsConfig: () => ({
     domainId: "d",
     parentFileId: "root",
@@ -43,6 +43,7 @@ const organizationId = "wopi-db-org";
 const teamId = "wopi-db-team";
 const driveId = "wopi-db-drive";
 const fileId = "wopi-db-file";
+const OWN_DRIVE = "wopi-db-own-drive";
 const ref = wopiFileRef(driveId, fileId);
 
 describe.skipIf(!process.env.RUN_DB_TESTS)(
@@ -52,7 +53,7 @@ describe.skipIf(!process.env.RUN_DB_TESTS)(
     beforeEach(async () => {
       // Only the drive's own answer for the person's personal space is made up.
       vi.stubGlobal("fetch", async () =>
-        Response.json({ items: [{ drive_id: "wopi-db-own-drive" }] }),
+        Response.json({ items: [{ drive_id: OWN_DRIVE }] }),
       );
       await cleanup();
       await prisma.user.create({
@@ -131,12 +132,14 @@ describe.skipIf(!process.env.RUN_DB_TESTS)(
       expect(await decision(true)).toBe(401);
     });
 
-    it("refuses a save after the mailbox was unlinked", async () => {
-      expect(await decision(false)).toBe(200);
+    it("refuses a save in the person's own space after the mailbox was unlinked", async () => {
+      // No team is involved here, so only the mailbox decides.
       await prisma.orgTeamMember.deleteMany({ where: { teamId } });
       await prisma.member.deleteMany({ where: { emailAccountId } });
+      expect(await decision(false, sessionId, OWN_DRIVE)).toBe(200);
+      expect(await decision(true, sessionId, OWN_DRIVE)).toBe(200);
       await prisma.emailAccount.delete({ where: { id: emailAccountId } });
-      expect(await decision(true)).toBe(401);
+      expect(await decision(true, sessionId, OWN_DRIVE)).toBe(401);
     });
 
     it("refuses a save with another person's sign-in", async () => {
@@ -165,20 +168,21 @@ describe.skipIf(!process.env.RUN_DB_TESTS)(
   },
 );
 
-async function decision(write: boolean, session = sessionId) {
+async function decision(write: boolean, session = sessionId, drive = driveId) {
+  const fileRef = wopiFileRef(drive, fileId);
   const token = createWopiToken({
     userId,
     sessionId: session,
     emailAccountId,
-    spaceId: driveId,
-    driveId,
+    ...(drive === OWN_DRIVE ? {} : { spaceId: drive }),
+    driveId: drive,
     fileId,
     write: true,
   });
   const request = new NextRequest(
-    `http://localhost:3000/api/wopi/files/${ref}?access_token=${token}`,
+    `http://localhost:3000/api/wopi/files/${fileRef}?access_token=${token}`,
   );
-  const result = await authorizeWopi(request, ref, { write });
+  const result = await authorizeWopi(request, fileRef, { write });
   return result instanceof NextResponse ? result.status : 200;
 }
 

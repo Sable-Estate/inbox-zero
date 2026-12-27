@@ -115,6 +115,45 @@ describe("updateDriveFileForMcp", () => {
     expect(ttl).toBe(120);
   });
 
+  it("writes nothing when somebody opened the file in the editor during the write", async () => {
+    const ref = wopiFileRef("drive-1", "f1");
+    h.onCreate = async () => {
+      (h.memory as { store: Map<string, string> }).store.set(
+        `wopi-lock:${ref}`,
+        "lock-b",
+      );
+    };
+    const result = await updateDriveFileForMcp({
+      ...base,
+      contentBase64: Buffer.from("hello").toString("base64"),
+    });
+    expect(result).toMatchObject({ updated: false });
+    expect(h.calls.some((c) => c.url === "/v2/file/complete")).toBe(false);
+    expect(await getLock(ref)).toBe("lock-b");
+  });
+
+  it("renews its lock while it writes", async () => {
+    vi.useFakeTimers({ toFake: ["setInterval", "clearInterval"] });
+    try {
+      const ref = wopiFileRef("drive-1", "f1");
+      const memory = h.memory as { ttls: Map<string, number> };
+      let renewed = 0;
+      h.onCreate = async () => {
+        memory.ttls.set(`wopi-lock:${ref}`, 5);
+        vi.advanceTimersByTime(31_000);
+        for (let i = 0; i < 20; i++) await Promise.resolve();
+        renewed = memory.ttls.get(`wopi-lock:${ref}`) ?? 0;
+      };
+      await updateDriveFileForMcp({
+        ...base,
+        contentBase64: Buffer.from("hello").toString("base64"),
+      });
+      expect(renewed).toBe(120);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it("writes nothing and says so when the file changed during the write", async () => {
     h.changeAfterUpload = true;
     const result = await updateDriveFileForMcp({

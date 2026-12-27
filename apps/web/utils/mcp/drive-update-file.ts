@@ -5,7 +5,12 @@ import {
   getCollaboraConfig,
   isEditableFileName,
 } from "@/utils/collabora/config";
-import { refreshLock, releaseLock, takeLock } from "@/utils/collabora/lock";
+import {
+  getLock,
+  refreshLock,
+  releaseLock,
+  takeLock,
+} from "@/utils/collabora/lock";
 import { wopiFileRef } from "@/utils/collabora/token";
 import { MAX_BASE64_LENGTH, openUrlPartSource } from "@/utils/mcp/attach-draft";
 import { mcpAccountSelectorShape } from "@/utils/mcp/email-tools";
@@ -117,8 +122,21 @@ export async function updateDriveFileForMcp({
       fetchFn: space.fetchFn,
       logger,
       expectedUpdatedAt: meta.updated_at,
+      beforeComplete: async () => {
+        if ((await getLock(ref)) !== holder)
+          throw new SaveVersionError(
+            "conflict",
+            "The lock changed while saving; nothing was saved.",
+          );
+      },
     });
   } catch (error) {
+    if (error instanceof SaveVersionError && error.code === "conflict") {
+      logger.info(
+        "Did not update a drive file that was opened during the write",
+      );
+      return { updated: false as const, message: UPDATE_OPEN_MESSAGE };
+    }
     if (error instanceof SaveVersionError && error.code === "changed") {
       logger.info("Did not update a drive file that changed during the write");
       return { updated: false as const, message: UPDATE_CHANGED_MESSAGE };
