@@ -533,10 +533,12 @@ describe("the editor's proof signature", () => {
     a.writeUInt32BE(t.length);
     const b = Buffer.alloc(4);
     b.writeUInt32BE(u.length);
+    const cLength = Buffer.alloc(4);
+    cLength.writeUInt32BE(8);
     const c = Buffer.alloc(8);
     c.writeBigUInt64BE(ticks);
     const s = createSign("RSA-SHA256");
-    s.update(Buffer.concat([a, t, b, u, c]));
+    s.update(Buffer.concat([a, t, b, u, cLength, c]));
     return {
       "x-wopi-proof": s.sign(key).toString("base64"),
       "x-wopi-timestamp": ticks.toString(),
