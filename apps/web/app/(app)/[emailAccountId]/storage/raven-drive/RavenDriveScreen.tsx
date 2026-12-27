@@ -155,6 +155,7 @@ function RavenDriveInner() {
   const fileInput = useRef<HTMLInputElement>(null);
   const folderInput = useRef<HTMLInputElement>(null);
   const rowRefs = useRef<Record<string, HTMLButtonElement | null>>({});
+  const listRef = useRef<HTMLDivElement>(null);
   const backRef = useRef<HTMLButtonElement>(null);
   const phoneReturn = useRef<string | null>(null);
 
@@ -266,7 +267,7 @@ function RavenDriveInner() {
     if (!isPhone) return;
     if (openItem) backRef.current?.focus();
     else if (phoneReturn.current) {
-      rowRefs.current[phoneReturn.current]?.focus();
+      (rowRefs.current[phoneReturn.current] ?? listRef.current)?.focus();
       phoneReturn.current = null;
     }
   }, [isPhone, openItem]);
@@ -695,6 +696,7 @@ function RavenDriveInner() {
               )}
             </nav>
             <div
+              ref={listRef}
               data-testid="raven-drive-list"
               tabIndex={-1}
               onKeyDown={(event) => {
