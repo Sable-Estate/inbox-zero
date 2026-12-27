@@ -175,6 +175,43 @@ describe("ensureEmailAccountsWatched", () => {
     expect(results[0]).toMatchObject({ status: "error" });
   });
 
+  it("gives up on a start that hangs after 60 seconds and goes on with the next mailbox", async () => {
+    vi.useFakeTimers();
+    try {
+      const mailbox = (id: string) => ({
+        id,
+        account: { provider: "google" },
+        user: { aiApiKey: null, premium: null },
+      });
+      vi.mocked(prisma.emailAccount.findMany)
+        .mockResolvedValueOnce([] as any)
+        .mockResolvedValueOnce([mailbox("hangs"), mailbox("fine")] as any);
+
+      let hungSignal: AbortSignal | undefined;
+      vi.mocked(startRulesForMailbox).mockImplementation(
+        async ({ emailAccountId, signal }) => {
+          if (emailAccountId === "fine") return "already-started";
+          hungSignal = signal;
+          return new Promise(() => {});
+        },
+      );
+
+      const watching = ensureEmailAccountsWatched({
+        userIds: ["user-id"],
+        logger,
+      });
+      await vi.advanceTimersByTimeAsync(60_000);
+      await watching;
+
+      expect(startRulesForMailbox).toHaveBeenCalledTimes(2);
+      expect(hungSignal?.aborted).toBe(true);
+      expect(lookAtFirstMails).not.toHaveBeenCalled();
+    } finally {
+      vi.useRealTimers();
+      vi.mocked(startRulesForMailbox).mockReset();
+    }
+  });
+
   it.each([
     {
       name: "Gmail is disabled for the account",
@@ -648,7 +685,7 @@ describe("first look at new mailboxes", () => {
     expect(afterCallbacks).toHaveLength(1);
 
     const done = Promise.resolve(afterCallbacks[0]());
-    expect(lookAtFirstMails).toHaveBeenCalledTimes(1);
+    await vi.waitFor(() => expect(lookAtFirstMails).toHaveBeenCalledTimes(1));
     finishLook();
     await done;
   });

@@ -26,10 +26,12 @@ export async function startRulesForMailbox({
   emailAccountId,
   provider,
   logger,
+  signal,
 }: {
   emailAccountId: string;
   provider: string;
   logger: Logger;
+  signal?: AbortSignal;
 }): Promise<"started" | "already-started" | "has-own-rules" | "missing"> {
   const marker = await prisma.emailAccount.findUnique({
     where: { id: emailAccountId },
@@ -63,6 +65,7 @@ export async function startRulesForMailbox({
   // error leaves no half-made set behind for the person to delete.
   const prepared = [];
   for (const config of missing) {
+    signal?.throwIfAborted();
     const actions = await getActionsFromCategoryAction({
       ruleName: config.name,
       categoryAction: getCategoryAction(config.systemType, provider),
@@ -83,6 +86,9 @@ export async function startRulesForMailbox({
   }
 
   for (const { config, actions } of prepared) {
+    // A start that ran out of time is tried again later; it must not write now.
+    signal?.throwIfAborted();
+
     // Onboarding or another run may have settled the mailbox meanwhile; what
     // they left must stay, so look again right before each write.
     if (await isSettledOrHasRule(emailAccountId, config)) continue;
@@ -136,6 +142,7 @@ export async function lookAtFirstMails({
     maxEmails: ONBOARDING_PROCESS_EMAILS_COUNT,
     skipArchive: true,
     skipDraftReplies: true,
+    systemTypes: CONVERSATION_STATUS_TYPES,
     logger,
   });
 }

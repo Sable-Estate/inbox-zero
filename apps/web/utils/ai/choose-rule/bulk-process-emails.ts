@@ -1,3 +1,4 @@
+import type { SystemType } from "@/generated/prisma/enums";
 import prisma from "@/utils/prisma";
 import { createEmailProvider } from "@/utils/email/provider";
 import { runRules } from "@/utils/ai/choose-rule/run-rules";
@@ -11,6 +12,7 @@ export async function bulkProcessInboxEmails({
   maxEmails,
   skipArchive,
   skipDraftReplies,
+  systemTypes,
   logger: log,
 }: {
   emailAccount: EmailAccountForDrafting;
@@ -18,6 +20,7 @@ export async function bulkProcessInboxEmails({
   maxEmails: number;
   skipArchive: boolean;
   skipDraftReplies?: boolean;
+  systemTypes?: SystemType[];
   logger: Logger;
 }) {
   const logger = log.with({ module: "bulk-process-emails" });
@@ -37,6 +40,7 @@ export async function bulkProcessInboxEmails({
         where: {
           emailAccountId: emailAccount.id,
           enabled: true,
+          ...(systemTypes ? { systemType: { in: systemTypes } } : {}),
         },
         include: {
           actions: true,

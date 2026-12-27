@@ -728,7 +728,7 @@ export async function syncAppleSubscriptionToDb({
       previousPremium?.emailAccountsAccess !== resolvedEmailAccountsAccess;
 
     if (userIds.length && (!previousPremium || statusChanged)) {
-      ensureEmailAccountsWatched({ userIds, logger }).catch((error) => {
+      await ensureEmailAccountsWatched({ userIds, logger }).catch((error) => {
         logger.error("Failed to ensure email watches after Apple sync", {
           error,
           originalTransactionId: state.originalTransactionId,

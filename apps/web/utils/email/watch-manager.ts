@@ -8,10 +8,6 @@ import {
 } from "@/utils/premium";
 import type { Logger } from "@/utils/logger";
 import { createEmailProvider } from "@/utils/email/provider";
-import {
-  lookAtFirstMails,
-  startRulesForMailbox,
-} from "@/utils/rule/start-rules";
 import { captureException, isInvalidGrantError } from "@/utils/error";
 import { cleanupInvalidTokens } from "@/utils/auth/cleanup-invalid-tokens";
 import type { EmailProvider } from "@/utils/email/types";
@@ -70,6 +66,9 @@ const START_RULES_PER_RUN = 5;
 // the hourly run still reaches what follows it.
 const START_RULES_BUDGET_MS = 4 * 60 * 1000;
 
+// One hanging provider call must not hold up the mailboxes behind it.
+const START_RULES_TIMEOUT_MS = 60 * 1000;
+
 type FirstLook = { emailAccountId: string; provider: string; logger: Logger };
 
 // Linking and the hourly run both pass here, so a mailbox whose start failed
@@ -110,6 +109,9 @@ async function startRulesForNewMailboxes({
         !!emailAccount.user.aiApiKey,
       ),
     );
+    if (!withAiAccess.length) return looks;
+
+    const { startRulesForMailbox } = await loadStartRules();
 
     // The first mailbox moves on every hour, so mailboxes that are slow to fail
     // cannot use up the budget in front of the same ones each time.
@@ -126,11 +128,14 @@ async function startRulesForNewMailboxes({
 
       const log = logger.with({ emailAccountId: emailAccount.id });
       try {
-        const status = await startRulesForMailbox({
-          emailAccountId: emailAccount.id,
-          provider: emailAccount.account.provider,
-          logger: log,
-        });
+        const status = await withStartTimeout((signal) =>
+          startRulesForMailbox({
+            emailAccountId: emailAccount.id,
+            provider: emailAccount.account.provider,
+            logger: log,
+            signal,
+          }),
+        );
         if (status === "started")
           looks.push({
             emailAccountId: emailAccount.id,
@@ -138,7 +143,9 @@ async function startRulesForNewMailboxes({
             logger: log,
           });
       } catch (error) {
-        log.warn("Could not set up the starting rules yet", { error });
+        if (error instanceof StartTimeoutError)
+          log.warn("Setting up the starting rules took too long");
+        else log.warn("Could not set up the starting rules yet", { error });
       }
     }
   } catch (error) {
@@ -167,6 +174,8 @@ async function runFirstLooks(
   logger: Logger,
   deadline = Number.POSITIVE_INFINITY,
 ) {
+  const { lookAtFirstMails } = await loadStartRules();
+
   for (const look of looks) {
     if (Date.now() > deadline) {
       logger.warn("Out of time for the first look at new mailboxes");
@@ -178,6 +187,35 @@ async function runFirstLooks(
     } catch (error) {
       look.logger.warn("Could not look at the first mails", { error });
     }
+  }
+}
+
+// The rule and AI code is heavy and needs the full environment, so it is only
+// loaded once a mailbox really needs a start; every other caller of the
+// watcher stays light.
+function loadStartRules() {
+  return import("@/utils/rule/start-rules");
+}
+
+class StartTimeoutError extends Error {}
+
+// On timeout the signal is aborted, so a start that is still running stops
+// before its next write and cannot clash with the retry on a later run.
+async function withStartTimeout<T>(run: (signal: AbortSignal) => Promise<T>) {
+  const controller = new AbortController();
+  let timer: ReturnType<typeof setTimeout> | undefined;
+
+  const timeout = new Promise<never>((_, reject) => {
+    timer = setTimeout(() => {
+      controller.abort();
+      reject(new StartTimeoutError());
+    }, START_RULES_TIMEOUT_MS);
+  });
+
+  try {
+    return await Promise.race([run(controller.signal), timeout]);
+  } finally {
+    clearTimeout(timer);
   }
 }
 
