@@ -1223,7 +1223,8 @@ function metadataChangeSatisfied(
         return (
           change.toInbox === false &&
           providerName === "microsoft" &&
-          !roles.includes("draft")
+          !roles.includes("draft") &&
+          !roles.includes("sent")
         );
       }
       return (

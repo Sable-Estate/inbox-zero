@@ -36,9 +36,11 @@ export function lookUpPlacement(
 ): Placement | null | Promise<Placement | null> {
   try {
     const first = readPage(client, target, null);
-    if (isPromise(first)) return first.then((page) => readRest(page));
+    if (isPromise(first)) {
+      return first.then(readRest).catch(() => null);
+    }
     if (first && !first.nextPage) return toPlacement(first.messages, 0);
-    return readRest(first);
+    return readRest(first).catch(() => null);
   } catch {
     return null;
   }

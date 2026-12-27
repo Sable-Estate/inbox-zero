@@ -94,7 +94,7 @@ export function useThreadActions({
   threads,
 }: {
   emailAccountId: string;
-  provider?: string;
+  provider: string;
   /** Conversations an action took out of the view, for lists the engine doesn't hold. */
   onRemoved?: (threadKeys: string[]) => void;
   onRestore?: (targets: ThreadActionTarget[]) => void;

@@ -536,6 +536,28 @@ describe("useThreadActions", () => {
       });
     });
 
+    it("never leaves a rejected lookup unhandled", async () => {
+      const unhandled = vi.fn();
+      process.on("unhandledRejection", unhandled);
+      try {
+        mail.client.cancelOperation.mockResolvedValue({ status: "too_late" });
+        mail.client.observeConversation.mockImplementation(
+          (_key: unknown, page: { after: string | null }) => {
+            if (page.after) throw new Error("store closed");
+            return conversationHandle([{ id: "m1", roles: ["inbox"] }], {
+              nextPage: "page-2",
+            });
+          },
+        );
+        const { result } = renderActions();
+        await act(() => result.current.trash(["thread"]));
+        await new Promise((resolve) => setTimeout(resolve, 20));
+        expect(unhandled).not.toHaveBeenCalled();
+      } finally {
+        process.off("unhandledRejection", unhandled);
+      }
+    });
+
     it("brings the mails back to the inbox when the store has none of them", async () => {
       await deleteAndUndo(() => conversationHandle([]));
       expect(mail.client.submitConversations).toHaveBeenCalledWith(
@@ -981,7 +1003,7 @@ function loadingHandle() {
 function renderActions({
   onRemoved,
   onRestore,
-  provider,
+  provider = "google",
   threads = [createThread(["INBOX", "UNREAD"])],
 }: {
   provider?: string;
