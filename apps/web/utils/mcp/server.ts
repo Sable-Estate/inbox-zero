@@ -17,6 +17,11 @@ import { apiRuleSelect, serializeRule } from "@/app/api/v1/rules/serializers";
 import { ruleRequestBodySchema } from "@/app/api/v1/rules/validation";
 import { env } from "@/env";
 import { CONTENT_OF_OTHERS_NOTICE } from "@/utils/mcp/content-notice";
+import { isSalesforceConfigured } from "@/utils/crm/salesforce/api";
+import {
+  findInSalesforceForMcp,
+  findInSalesforceInputShape,
+} from "@/utils/mcp/salesforce-tool";
 import { readableData, TOOL_HTML_KEYS } from "@/utils/ai/content-sanitizer";
 import { BRAND_NAME } from "@/utils/branding";
 import {
@@ -37,10 +42,8 @@ import {
   searchChatsInputShape,
 } from "@/utils/mcp/chat-tools";
 import { isChatReadEnabled } from "@/utils/messaging/chat-read/config";
-import {
-  registerMailClient,
-  getMailPermissions,
-} from "@/utils/mcp/mail-client-ui";
+import { getMailPermissions } from "@/utils/mcp/mail-client-ui";
+import { registerViewer } from "@/utils/mcp/viewer";
 import {
   createDraftForMcp,
   createDraftInputShape,
@@ -67,6 +70,10 @@ import {
   updateThreadsForMcp,
   updateThreadsInputShape,
 } from "@/utils/mcp/email-tools";
+import {
+  updateDriveFileForMcp,
+  updateDriveFileInputShape,
+} from "@/utils/mcp/drive-update-file";
 import { isMcpSendAvailable } from "@/utils/mcp/config";
 import {
   NO_SEND_PERMISSION_MESSAGE,
@@ -122,6 +129,13 @@ import {
   readDriveFileForMcp,
   readDriveFileInputShape,
 } from "@/utils/mcp/drive-read";
+import {
+  listFileVersions,
+  listFileVersionsInputShape,
+  readDriveFileVersionForMcp,
+  restoreFileVersion,
+  restoreFileVersionInputShape,
+} from "@/utils/mcp/pds-versions";
 import {
   cancelScheduledEmailForMcp,
   cancelScheduledEmailInputShape,
@@ -208,7 +222,7 @@ export async function handleMcpServerRequest(
     { name: `${BRAND_NAME} MCP`, version: "1.0.0" },
     {
       instructions: env.MCP_MAILBOX_TOOLS_ENABLED
-        ? "Use search_everything to search across all linked mailboxes, chats and files at once, and list_email_accounts when targeting a specific inbox. Browse and search one inbox with list_threads, search_inbox and read_thread; organize with update_threads, labels, snooze and sender tools; send_email and schedule_email show a preview first and send only when called again with its confirmationId after the user agrees. Search and read tools return mail; create_draft saves a mailbox draft and never sends (with replyToMessageId, optionally replyAll, it makes a threaded reply that quotes the original with its images; with forwardMessageId and to it makes a forward carrying the original and its attachments); attach_to_draft adds a file (up to 18 MB, from an email, a link or base64) to a draft; save_to_drive saves any file (up to 100 MB) to Raven Drive; files under 18 MB are attached to the email, and a file over 18 MB is saved and returns an expiring share link to put in the email body (before create_draft); never pass large files as base64. To read what an attachment says, call read_thread for its messageId and attachmentId, then read_attachment (PDF, Word, Excel, PowerPoint, text, CSV, pictures and zip/tar archives). list_drive_files, read_drive_file (opens a file already in Raven Drive), create_drive_folder, rename_drive_item, move_drive_item, delete_drive_item (recycle bin only, kept up to 180 days), list_recycle_bin and restore_drive_item work in the signed-in person's own Raven Drive space, or in a team space of theirs when given its spaceId from list_drive_spaces; search_storage_files searches the ledger of files across Raven Drive, Google Drive, OneDrive, Dropbox and Box. send_draft (requires send permission) sends an existing draft, with its attachments, using the same preview and confirmationId; give sendAt to send later, then list_scheduled_sends and cancel_scheduled_send manage the waiting emails. Rules that send (REPLY, FORWARD, SEND_EMAIL, NOTIFY_SENDER, CALL_WEBHOOK) need the send permission and the same preview and confirmationId once, when saved. When the user asks to save, keep or remember an answer, call save_output with its text and the sources it's based on. list_workflows, read_workflow and save_workflow, when present, work with the person's saved workflows. Rule and stats tools accept emailAccountId or emailAddress and default to the first linked account."
+        ? "Use search_everything to search across all linked mailboxes, chats and files at once, and list_email_accounts when targeting a specific inbox. Browse and search one inbox with list_threads, search_inbox and read_thread; organize with update_threads, labels, snooze and sender tools; send_email and schedule_email show a preview first and send only when called again with its confirmationId after the user agrees. Search and read tools return mail; create_draft saves a mailbox draft and never sends (with replyToMessageId, optionally replyAll, it makes a threaded reply that quotes the original with its images; with forwardMessageId and to it makes a forward carrying the original and its attachments); attach_to_draft adds a file (up to 18 MB, from an email, a link or base64) to a draft; save_to_drive saves any file (up to 100 MB) to Raven Drive; files under 18 MB are attached to the email, and a file over 18 MB is saved and returns an expiring share link to put in the email body (before create_draft); never pass large files as base64. To read what an attachment says, call read_thread for its messageId and attachmentId, then read_attachment (PDF, Word, Excel, PowerPoint, text, CSV, pictures and zip/tar archives). list_drive_files, read_drive_file (opens a file already in Raven Drive), create_drive_folder, rename_drive_item, update_drive_file (saves new content into a file already in Raven Drive as a new version), move_drive_item, delete_drive_item (recycle bin only, kept up to 180 days), list_recycle_bin and restore_drive_item work in the signed-in person's own Raven Drive space, or in a team space of theirs when given its spaceId from list_drive_spaces; search_storage_files searches the ledger of files across Raven Drive, Google Drive, OneDrive, Dropbox and Box. send_draft (requires send permission) sends an existing draft, with its attachments, using the same preview and confirmationId; give sendAt to send later, then list_scheduled_sends and cancel_scheduled_send manage the waiting emails. Rules that send (REPLY, FORWARD, SEND_EMAIL, NOTIFY_SENDER, CALL_WEBHOOK) need the send permission and the same preview and confirmationId once, when saved. When the user asks to save, keep or remember an answer, call save_output with its text and the sources it's based on. list_workflows, read_workflow and save_workflow, when present, work with the person's saved workflows. Rule and stats tools accept emailAccountId or emailAddress and default to the first linked account."
         : "Use list_email_accounts when targeting a specific inbox. Rule and stats tools accept emailAccountId or emailAddress and default to the first linked account.",
     },
   );
@@ -307,6 +321,24 @@ export async function handleMcpServerRequest(
             typeof args.emailAddress === "string"
               ? args.emailAddress
               : undefined,
+        }),
+      ),
+    );
+  }
+
+  if (isSalesforceConfigured()) {
+    server.registerTool(
+      "find_in_salesforce",
+      {
+        title: "Find in Salesforce",
+        description: `Look something up in the signed-in person's own Salesforce, live and with that person's own access: fields or records they may not see in Salesforce are missing. Give an email address, a company domain, or a name or words. Returns matching records (contact, lead, account, open deals, open cases, accounts, deals) with a link to open each in Salesforce, or a status saying Salesforce is not linked, needs to be reconnected, is paused, or did not answer. Read-only: it cannot create, change or delete anything. ${CONTENT_OF_OTHERS_NOTICE}`,
+        inputSchema: findInSalesforceInputShape,
+        annotations: { ...mailboxReadAnnotations, title: "Find in Salesforce" },
+      },
+      runTool("find_in_salesforce", "mcp:read", async (args) =>
+        findInSalesforceForMcp({
+          userId,
+          query: typeof args.query === "string" ? args.query : "",
         }),
       ),
     );
@@ -1252,6 +1284,27 @@ export async function handleMcpServerRequest(
       ),
     );
     server.registerTool(
+      "update_drive_file",
+      {
+        title: "Update drive file",
+        description:
+          "Replace the content of a file that is already in Raven Drive (up to 100 MB) with new content, given as base64 or a public https link. It is saved as a new version of the same file: the older version stays in the drive, and the file keeps its links, place and name. Works in the signed-in person's own space, or a team space with spaceId. If somebody has the file open in the editor right now, nothing is written and the answer says so. The answer holds the file's address in Raven Drive and, for Office files, its edit page.",
+        inputSchema: updateDriveFileInputShape,
+        annotations: { ...mailboxWriteAnnotations, title: "Update drive file" },
+      },
+      runTool("update_drive_file", "mcp:write", async (args) =>
+        updateDriveFileForMcp({
+          userId,
+          fileId: String(args.fileId),
+          spaceId: str(args.spaceId),
+          contentBase64: str(args.contentBase64),
+          url: str(args.url),
+          ...accountSelector(args),
+          logger: toolLogger,
+        }),
+      ),
+    );
+    server.registerTool(
       "move_drive_item",
       {
         title: "Move drive item",
@@ -1302,12 +1355,12 @@ export async function handleMcpServerRequest(
       "read_drive_file",
       {
         title: "Read drive file",
-        description: `Open a file already saved in the signed-in person's own Raven Drive space, or in one of their Raven Drive team spaces when spaceId is given (from list_drive_spaces), and read it: PDF, Word, Excel, PowerPoint, CSV/text files, pictures (up to 4 MB) and zip/tar archives (pass entryPath to open one file inside). Get itemId from list_drive_files. Files over 100 MB cannot be opened. ${CONTENT_OF_OTHERS_NOTICE}`,
+        description: `Open a file already saved in the signed-in person's own Raven Drive space, or in one of their Raven Drive team spaces when spaceId is given (from list_drive_spaces), and read it: PDF, Word, Excel, PowerPoint, CSV/text files, pictures (up to 4 MB) and zip/tar archives (pass entryPath to open one file inside). Get itemId from list_drive_files. Pass version (an ID from list_file_versions) to read an earlier version instead of the current one. Files over 100 MB cannot be opened. ${CONTENT_OF_OTHERS_NOTICE}`,
         inputSchema: readDriveFileInputShape,
         annotations: { ...mailboxReadAnnotations, title: "Read drive file" },
       },
-      runTool("read_drive_file", "mcp:read", async (args) =>
-        readDriveFileForMcp({
+      runTool("read_drive_file", "mcp:read", async (args) => {
+        const read = {
           userId,
           spaceId: str(args.spaceId),
           itemId: String(args.itemId),
@@ -1316,8 +1369,12 @@ export async function handleMcpServerRequest(
             typeof args.maxChars === "number" ? args.maxChars : undefined,
           ...accountSelector(args),
           logger: toolLogger,
-        }),
-      ),
+        };
+        const versionId = str(args.version);
+        return versionId
+          ? readDriveFileVersionForMcp({ ...read, versionId })
+          : readDriveFileForMcp(read);
+      }),
     );
     server.registerTool(
       "list_recycle_bin",
@@ -1359,6 +1416,48 @@ export async function handleMcpServerRequest(
           taskId: str(args.taskId),
           ...accountSelector(args),
           logger: toolLogger,
+        }),
+      ),
+    );
+    server.registerTool(
+      "list_file_versions",
+      {
+        title: "List file versions",
+        description:
+          "List the saved versions of a file in the signed-in person's own Raven Drive space, or in one of their Raven Drive team spaces when spaceId is given, newest first with date, size and who saved it. Get itemId from list_drive_files; pass nextMarker back as marker for more.",
+        inputSchema: listFileVersionsInputShape,
+        annotations: { ...mailboxReadAnnotations, title: "List file versions" },
+      },
+      runTool("list_file_versions", "mcp:read", async (args) =>
+        listFileVersions({
+          userId,
+          spaceId: str(args.spaceId),
+          itemId: String(args.itemId),
+          marker: str(args.marker),
+          limit: typeof args.limit === "number" ? args.limit : undefined,
+          ...accountSelector(args),
+        }),
+      ),
+    );
+    server.registerTool(
+      "restore_file_version",
+      {
+        title: "Restore file version",
+        description:
+          "Make an earlier version of a file the current one, in the signed-in person's own Raven Drive space or one of their team spaces (spaceId); the newer version is kept in the list. Get versionId from list_file_versions. The result says which version is current afterwards; restored is false with a message when that version was already current or the file changed meanwhile.",
+        inputSchema: restoreFileVersionInputShape,
+        annotations: {
+          ...mailboxWriteAnnotations,
+          title: "Restore file version",
+        },
+      },
+      runTool("restore_file_version", "mcp:write", async (args) =>
+        restoreFileVersion({
+          userId,
+          spaceId: str(args.spaceId),
+          itemId: String(args.itemId),
+          versionId: String(args.versionId),
+          ...accountSelector(args),
         }),
       ),
     );
@@ -1760,7 +1859,7 @@ export async function handleMcpServerRequest(
     }),
   );
 
-  registerMailClient(server, session, toolLogger);
+  registerViewer(server, session, toolLogger, request);
 
   const transport = new WebStandardStreamableHTTPServerTransport({
     sessionIdGenerator: undefined,

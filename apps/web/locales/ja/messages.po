@@ -294,7 +294,7 @@ msgstr "{0, plural, other {誰かが # 回開封 · 最終開封 {lastOpened}}}"
 msgid "{0, plural, one {Reset # label to the default colors.} other {Reset # labels to the default colors.}}"
 msgstr "{0, plural, other {# 件のラベルをデフォルトの色に戻しました。}}"
 
-#. placeholder {0}: restored.length
+#. placeholder {0}: restoredFully.length
 #: app/(app)/[emailAccountId]/mail/use-thread-actions.ts
 msgid "{0, plural, one {Restored} other {Restored # conversations}}"
 msgstr "{0, plural, one {復元しました} other {# 件のスレッドを復元しました}}"
@@ -1127,6 +1127,7 @@ msgid "> 7 days"
 msgstr "7日超"
 
 #: app/(app)/[emailAccountId]/integrations/IntegrationRow.tsx
+#: app/(app)/[emailAccountId]/integrations/SalesforceRow.tsx
 msgid "✓ Connected"
 msgstr "✓ 接続済み"
 
@@ -1345,6 +1346,7 @@ msgstr "アクセスキー"
 msgid "Access key: {name}"
 msgstr "アクセスキー: {name}"
 
+#: app/(app)/[emailAccountId]/search/SalesforceSearchGroup.tsx
 #: app/(app)/settings/SettingsContent.tsx
 msgid "Account"
 msgstr "アカウント"
@@ -2482,6 +2484,10 @@ msgstr "ルール「{0}」を削除してもよろしいですか？"
 msgid "Are you sure you want to delete this rule?"
 msgstr "このルールを削除してもよろしいですか？"
 
+#: app/(app)/[emailAccountId]/integrations/SalesforceRow.tsx
+msgid "Are you sure you want to disconnect Salesforce?"
+msgstr "Salesforce の接続を解除してもよろしいですか？"
+
 #: app/(app)/[emailAccountId]/calendars/CalendarConnectionCard.tsx
 msgid "Are you sure you want to disconnect this calendar? This will remove all associated calendars."
 msgstr "このカレンダーの接続を解除してもよろしいですか？関連するすべてのカレンダーが削除されます。"
@@ -2737,6 +2743,7 @@ msgstr "平均応答時間"
 #: app/(app)/[emailAccountId]/outputs/[outputId]/OutputDetail.tsx
 #: app/(app)/[emailAccountId]/projects/ProjectPage.tsx
 #: app/(app)/[emailAccountId]/storage/FileDetail.tsx
+#: app/(app)/[emailAccountId]/storage/raven-drive/edit/[fileId]/EditorFrame.tsx
 #: app/(app)/[emailAccountId]/storage/raven-drive/RavenDriveScreen.tsx
 #: app/(app)/[emailAccountId]/workflows/EditWorkflow.tsx
 #: app/(app)/[emailAccountId]/workflows/WorkflowPage.tsx
@@ -2918,6 +2925,10 @@ msgstr "ブリーフを送信しました！受信トレイをご確認くださ
 #: app/(app)/[emailAccountId]/onboarding-brief/StepReady.tsx
 msgid "Briefs for every external meeting"
 msgstr "社外ミーティングごとのブリーフ"
+
+#: app/(app)/[emailAccountId]/mail/use-thread-actions.ts
+msgid "Brought back to the inbox"
+msgstr "受信トレイに戻しました"
 
 #: app/(app)/[emailAccountId]/mail/NewSplitDialog.tsx
 msgid "Build a split"
@@ -3156,6 +3167,10 @@ msgstr "キャンセル中"
 #: app/(app)/[emailAccountId]/meetings/MeetingRecorderSettingsDialog.tsx
 msgid "Cancels every call it is booked to join."
 msgstr "参加予定のすべての通話をキャンセルします。"
+
+#: app/(app)/[emailAccountId]/search/SalesforceSearchGroup.tsx
+msgid "Case"
+msgstr "ケース"
 
 #: utils/terminology-messages.ts
 msgid "categories"
@@ -3928,6 +3943,7 @@ msgstr "クリックしてすべての送信者を表示"
 #: app/(app)/[emailAccountId]/calendars/CreateBookingLinkDialog.tsx
 #: app/(app)/[emailAccountId]/mail/NewSplitDialog.tsx
 #: app/(app)/[emailAccountId]/onboarding/OnboardingCloseButton.tsx
+#: app/(landing)/welcome/form.tsx
 #: components/ai-elements/ai-text.tsx
 #: components/email-list/AttachmentPreview.tsx
 #: components/tags/TagPicker.tsx
@@ -4131,6 +4147,7 @@ msgstr "保存を確認"
 #: app/(app)/[emailAccountId]/channels/Channels.tsx
 #: app/(app)/[emailAccountId]/drive/ConnectDrive.tsx
 #: app/(app)/[emailAccountId]/integrations/IntegrationRow.tsx
+#: app/(app)/[emailAccountId]/integrations/SalesforceRow.tsx
 #: app/(app)/[emailAccountId]/settings/McpSection.tsx
 #: app/(app)/[emailAccountId]/setup/SetupContent.tsx
 #: components/assistant-chat/messaging-channel-hint.tsx
@@ -4311,6 +4328,7 @@ msgstr "接続済み。{toolsCount, plural, other {利用可能なツール # �
 #: app/(app)/[emailAccountId]/calendars/ConnectCalendar.tsx
 #: app/(app)/[emailAccountId]/drive/ConnectDrive.tsx
 #: app/(app)/[emailAccountId]/integrations/IntegrationRow.tsx
+#: app/(app)/[emailAccountId]/integrations/SalesforceRow.tsx
 #: app/(app)/[emailAccountId]/settings/ConnectedAppsSection.tsx
 #: components/assistant-chat/messaging-channel-hint.tsx
 msgid "Connecting..."
@@ -4339,6 +4357,10 @@ msgstr "接続のオプション"
 #: app/(app)/[emailAccountId]/onboarding/StepWho.tsx
 msgid "Consultant"
 msgstr "コンサルタント"
+
+#: app/(app)/[emailAccountId]/search/SalesforceSearchGroup.tsx
+msgid "Contact"
+msgstr "取引先責任者"
 
 #: app/(app)/[emailAccountId]/contacts/ContactList.tsx
 #: app/(app)/[emailAccountId]/contacts/page.tsx
@@ -4589,6 +4611,10 @@ msgstr "音声入力を完了できませんでした。"
 msgid "Could not load activity."
 msgstr "アクティビティを読み込めませんでした。"
 
+#: app/(app)/[emailAccountId]/storage/raven-drive/FileVersions.tsx
+msgid "Could not load earlier versions."
+msgstr "以前のバージョンを読み込めませんでした。"
+
 #. placeholder {0}: error.error
 #: components/assistant-chat/inline-email-card.tsx
 msgid "Could not load email content: {0}"
@@ -4643,6 +4669,10 @@ msgstr "{0} を削除できませんでした。"
 msgid "Could not remove the attachment."
 msgstr "添付ファイルを削除できませんでした。"
 
+#: app/(app)/[emailAccountId]/storage/raven-drive/FileVersions.tsx
+msgid "Could not restore this version."
+msgstr "このバージョンを復元できませんでした。"
+
 #: app/(app)/[emailAccountId]/compose/compose-error-messages.ts
 msgid "Could not save this email on the device."
 msgstr "このメールをデバイスに保存できませんでした。"
@@ -4679,6 +4709,10 @@ msgstr "接続を開始できませんでした"
 msgid "Could not start the microphone."
 msgstr "マイクを起動できませんでした。"
 
+#: app/(app)/[emailAccountId]/storage/raven-drive/FileVersions.tsx
+msgid "Could not undo."
+msgstr "元に戻せませんでした。"
+
 #. placeholder {0}: item.name
 #: app/(app)/[emailAccountId]/bulk-unsubscribe/hooks.ts
 msgid "Could not unsubscribe from {0}"
@@ -4713,6 +4747,10 @@ msgstr "取り除けませんでした。もう一度「削除」を試してく
 #: components/tags/use-tag-text.ts
 msgid "Couldn't change tags. Try again."
 msgstr "タグを変更できませんでした。もう一度お試しください。"
+
+#: app/(landing)/welcome/form.tsx
+msgid "Couldn't close the questions. Try again."
+msgstr "質問を閉じられませんでした。もう一度お試しください。"
 
 #: app/(app)/[emailAccountId]/mail/use-engine-mail-threads.ts
 msgid "Couldn't complete this search."
@@ -5143,6 +5181,7 @@ msgstr "{accountName} のクレジットと使用量"
 msgid "Cron expression in UTC"
 msgstr "UTC の cron 式"
 
+#: app/(app)/[emailAccountId]/storage/raven-drive/FileVersions.tsx
 #: app/(app)/[emailAccountId]/workflows/WorkflowVersions.tsx
 msgid "Current"
 msgstr "現在"
@@ -5241,6 +5280,10 @@ msgstr "日"
 #: app/(app)/[emailAccountId]/workflows/WorkflowEditor.tsx
 msgid "Days"
 msgstr "曜日"
+
+#: app/(app)/[emailAccountId]/search/SalesforceSearchGroup.tsx
+msgid "Deal"
+msgstr "商談"
 
 #: app/(app)/[emailAccountId]/meetings/MeetingDetail.tsx
 msgid "Decisions"
@@ -5671,6 +5714,7 @@ msgstr "下書きを破棄"
 #: app/(app)/[emailAccountId]/calendars/CalendarConnectionCard.tsx
 #: app/(app)/[emailAccountId]/drive/DriveConnectionCard.tsx
 #: app/(app)/[emailAccountId]/integrations/IntegrationRow.tsx
+#: app/(app)/[emailAccountId]/integrations/SalesforceRow.tsx
 #: app/(app)/[emailAccountId]/settings/ConnectedAppsSection.tsx
 #: app/(app)/[emailAccountId]/settings/McpSection.tsx
 #: app/(app)/settings/devices/DevicesAndApps.tsx
@@ -5705,6 +5749,7 @@ msgid "Disconnected from {0}"
 msgstr "{0} の接続を解除しました"
 
 #: app/(app)/[emailAccountId]/integrations/IntegrationRow.tsx
+#: app/(app)/[emailAccountId]/integrations/SalesforceRow.tsx
 msgid "Disconnected successfully"
 msgstr "接続を解除しました"
 
@@ -5753,6 +5798,7 @@ msgid "Docs and OneDrive"
 msgstr "ドキュメントと OneDrive"
 
 #: app/(app)/[emailAccountId]/storage/FilesScreen.tsx
+#: app/(app)/[emailAccountId]/storage/raven-drive/RavenDriveEditorButtons.tsx
 msgid "Document"
 msgstr "ドキュメント"
 
@@ -5814,6 +5860,7 @@ msgstr "完了しましたが、メール1通がまだ送信される可能性�
 
 #: app/(app)/[emailAccountId]/mail/MessageSourceDialog.tsx
 #: app/(app)/[emailAccountId]/projects/ItemReader.tsx
+#: app/(app)/[emailAccountId]/storage/raven-drive/FileVersions.tsx
 #: app/(app)/[emailAccountId]/storage/raven-drive/RavenDriveScreen.tsx
 #: components/email-list/AttachmentPreview.tsx
 msgid "Download"
@@ -5999,6 +6046,7 @@ msgstr "過去のサインインとアプリ"
 msgid "Earlier this month"
 msgstr "今月の前半"
 
+#: app/(app)/[emailAccountId]/storage/raven-drive/FileVersions.tsx
 #: app/(app)/[emailAccountId]/workflows/WorkflowPage.tsx
 #: app/(app)/[emailAccountId]/workflows/WorkflowVersions.tsx
 msgid "Earlier versions"
@@ -6036,6 +6084,7 @@ msgstr "編集"
 #: app/(app)/[emailAccountId]/mail/MailboxItemContextMenu.tsx
 #: app/(app)/[emailAccountId]/smart-categories/page.tsx
 #: app/(app)/[emailAccountId]/smart-categories/setup/SetUpCategories.tsx
+#: app/(app)/[emailAccountId]/storage/raven-drive/RavenDriveEditorButtons.tsx
 #: app/(app)/[emailAccountId]/workflows/EditWorkflow.tsx
 #: app/(app)/[emailAccountId]/workflows/WorkflowPage.tsx
 #: app/(app)/organization/[organizationId]/rules/OrgRules.tsx
@@ -6490,6 +6539,7 @@ msgstr "コールドメールかどうかの確認中にエラーが発生しま
 
 #. placeholder {0}: integration.displayName
 #: app/(app)/[emailAccountId]/integrations/IntegrationRow.tsx
+#: app/(app)/[emailAccountId]/integrations/SalesforceRow.tsx
 msgid "Error connecting to {0}"
 msgstr "{0} への接続中にエラーが発生しました"
 
@@ -6559,6 +6609,7 @@ msgid "Error deleting team"
 msgstr "チームの削除中にエラーが発生しました"
 
 #: app/(app)/[emailAccountId]/integrations/IntegrationRow.tsx
+#: app/(app)/[emailAccountId]/integrations/SalesforceRow.tsx
 msgid "Error disconnecting"
 msgstr "接続の解除中にエラーが発生しました"
 
@@ -8721,6 +8772,7 @@ msgid "Instructions:"
 msgstr "手順:"
 
 #: app/(app)/[emailAccountId]/integrations/IntegrationRow.tsx
+#: app/(app)/[emailAccountId]/integrations/SalesforceRow.tsx
 msgid "Integration actions"
 msgstr "連携アクション"
 
@@ -9494,6 +9546,7 @@ msgstr "昨年"
 msgid "Layout, tabs and bundles"
 msgstr "レイアウト、タブ、バンドル"
 
+#: app/(app)/[emailAccountId]/search/SalesforceSearchGroup.tsx
 #: app/(app)/organization/[organizationId]/teams/[teamId]/TeamDetail.tsx
 msgid "Lead"
 msgstr "リーダー"
@@ -9638,6 +9691,10 @@ msgstr "リンクをコピーしました"
 #: app/(app)/[emailAccountId]/bulk-unsubscribe/UnsubscribeCelebrationDialog.tsx
 msgid "Link copied to clipboard!"
 msgstr "リンクをクリップボードにコピーしました!"
+
+#: components/SalesforcePart.tsx
+msgid "Link Salesforce to see this"
+msgstr "これを表示するには Salesforce を連携してください"
 
 #. placeholder {0}: existingWorkspace.teamName
 #: app/(app)/[emailAccountId]/settings/ConnectedAppsSection.tsx
@@ -9836,6 +9893,7 @@ msgstr "読み込み中..."
 #: app/(app)/[emailAccountId]/projects/ItemReader.tsx
 #: app/(app)/[emailAccountId]/projects/ProjectList.tsx
 #: app/(app)/[emailAccountId]/projects/ProjectPage.tsx
+#: app/(app)/[emailAccountId]/storage/raven-drive/FileVersions.tsx
 msgid "Loading…"
 msgstr "読み込み中…"
 
@@ -10703,6 +10761,7 @@ msgid "Never write meeting notes again"
 msgstr "会議メモをもう書かなくていい"
 
 #: app/(app)/[emailAccountId]/calendars/BookingLinksSection.tsx
+#: app/(app)/[emailAccountId]/storage/raven-drive/RavenDriveEditorButtons.tsx
 msgid "New"
 msgstr "新規"
 
@@ -10976,6 +11035,10 @@ msgstr "Driveのファイルが見つかりません"
 #: utils/mcp/tool-specs-messages.ts
 msgid "No due date"
 msgstr "期限なし"
+
+#: app/(app)/[emailAccountId]/storage/raven-drive/FileVersions.tsx
+msgid "No earlier versions yet."
+msgstr "以前のバージョンはまだありません。"
 
 #: components/assistant-chat/inline-email-card.tsx
 msgid "No email content found."
@@ -11487,6 +11550,10 @@ msgstr "まだ実行されていません"
 msgid "Not set up"
 msgstr "未設定"
 
+#: app/(app)/[emailAccountId]/integrations/SalesforceRow.tsx
+msgid "Not set up yet"
+msgstr "まだ設定されていません"
+
 #: components/team-comments/CommentComposer.tsx
 msgid "Not shared yet"
 msgstr "まだ共有されていません"
@@ -11818,6 +11885,7 @@ msgstr "あなただけに表示されます"
 
 #: app/(app)/[emailAccountId]/setup/SetupContent.tsx
 #: app/(app)/[emailAccountId]/storage/FileDetail.tsx
+#: app/(app)/[emailAccountId]/storage/raven-drive/FileVersions.tsx
 #: app/(app)/[emailAccountId]/storage/raven-drive/RavenDriveScreen.tsx
 #: app/(app)/settings/SettingsContent.tsx
 #: components/assistant-chat/save-reply-button.tsx
@@ -11832,9 +11900,17 @@ msgstr "{filename}をドライブで開く"
 msgid "Open booking link"
 msgstr "予約リンクを開く"
 
+#: components/SalesforcePart.tsx
+msgid "Open cases"
+msgstr "未解決のケース"
+
 #: components/email-list/EmailDetails.tsx
 msgid "Open contact"
 msgstr "連絡先を開く"
+
+#: components/SalesforcePart.tsx
+msgid "Open deals"
+msgstr "進行中の商談"
 
 #: app/(app)/[emailAccountId]/drive/DriveSetup.tsx
 #: components/assistant-chat/inline-email-card.tsx
@@ -11877,6 +11953,10 @@ msgstr "メールで開く"
 msgid "Open in reader"
 msgstr "リーダーで開く"
 
+#: components/SalesforcePart.tsx
+msgid "Open in Salesforce"
+msgstr "Salesforce で開く"
+
 #: app/(app)/[emailAccountId]/mail/chats/ChatInbox.tsx
 msgid "Open in Slack"
 msgstr "Slackで開く"
@@ -11908,6 +11988,10 @@ msgstr "Microsoft管理者の承認を開く"
 #: app/(app)/[emailAccountId]/mail/ListToolbar.tsx
 msgid "Open navigation"
 msgstr "ナビゲーションを開く"
+
+#: app/(app)/[emailAccountId]/storage/raven-drive/edit/[fileId]/EditorFrame.tsx
+msgid "Open only"
+msgstr "開くのみ"
 
 #: app/(app)/[emailAccountId]/bulk-unsubscribe/hooks.ts
 #: app/(app)/[emailAccountId]/mail/use-unsubscribe-sender.ts
@@ -12054,6 +12138,7 @@ msgstr "アウトリーチ"
 
 #: app/(app)/[emailAccountId]/projects/PeopleTab.tsx
 #: app/(app)/organization/[organizationId]/Members.tsx
+#: components/SalesforcePart.tsx
 msgid "Owner"
 msgstr "オーナー"
 
@@ -12069,6 +12154,14 @@ msgstr "{page}/{0}ページ"
 #: components/ai-elements/tool.tsx
 msgid "Parameters"
 msgstr "パラメータ"
+
+#: app/(app)/[emailAccountId]/mail/use-thread-actions.ts
+msgid "Partly restored. Some mails are not back in their place."
+msgstr "一部のみ元に戻しました。元の場所に戻っていないメールがあります。"
+
+#: app/(app)/[emailAccountId]/mail/use-thread-actions.ts
+msgid "Partly restored. Trying once more."
+msgstr "一部のみ元に戻しました。もう一度試します。"
 
 #: app/(app)/[emailAccountId]/assistant/TestCustomEmailForm.tsx
 msgid "Paste in email content or write your own. e.g. Receipt from Stripe for $49"
@@ -12308,6 +12401,7 @@ msgstr "もう一度お試しいただくか、サポートにお問い合わせ
 
 #: app/(app)/[emailAccountId]/integrations/AddCustomMcpServerDialog.tsx
 #: app/(app)/[emailAccountId]/integrations/IntegrationRow.tsx
+#: app/(app)/[emailAccountId]/integrations/SalesforceRow.tsx
 msgid "Please try again or contact support if the issue persists."
 msgstr "問題が解決しない場合は、もう一度お試しいただくか、サポートにお問い合わせください。"
 
@@ -12407,6 +12501,7 @@ msgid "Preparing to move emails to trash..."
 msgstr "メールをゴミ箱に移動する準備をしています..."
 
 #: app/(app)/[emailAccountId]/storage/FilesScreen.tsx
+#: app/(app)/[emailAccountId]/storage/raven-drive/RavenDriveEditorButtons.tsx
 msgid "Presentation"
 msgstr "プレゼンテーション"
 
@@ -12902,6 +12997,9 @@ msgstr "宛先"
 
 #: app/(app)/[emailAccountId]/compose/ComposeContactRecipientField.tsx
 #: app/(app)/[emailAccountId]/integrations/IntegrationRow.tsx
+#: app/(app)/[emailAccountId]/integrations/SalesforceRow.tsx
+#: app/(app)/[emailAccountId]/search/SalesforceSearchGroup.tsx
+#: components/SalesforcePart.tsx
 msgid "Reconnect"
 msgstr "再接続"
 
@@ -13366,6 +13464,7 @@ msgid "Restart to update"
 msgstr "再起動して更新"
 
 #: app/(app)/[emailAccountId]/mail/chats/ChatInbox.tsx
+#: app/(app)/[emailAccountId]/storage/raven-drive/FileVersions.tsx
 #: app/(app)/[emailAccountId]/storage/raven-drive/RavenDriveScreen.tsx
 msgid "Restore"
 msgstr "復元"
@@ -13377,6 +13476,14 @@ msgstr "作成画面を復元"
 #: app/(app)/[emailAccountId]/settings/ResetLabelColorsSection.tsx
 msgid "Restore the default colors for {BRAND_NAME} labels like To Reply and Newsletter"
 msgstr "To Reply や Newsletter など、{BRAND_NAME} ラベルの色を初期設定に戻します"
+
+#: app/(app)/[emailAccountId]/storage/raven-drive/FileVersions.tsx
+msgid "Restored"
+msgstr "復元しました"
+
+#: app/(app)/[emailAccountId]/mail/use-thread-actions.ts
+msgid "Restored. Mails whose folder isn't known stayed in Deleted Items."
+msgstr "元に戻しました。フォルダーが不明なメールは「削除済みアイテム」に残っています。"
 
 #: app/(app)/[emailAccountId]/bulk-unsubscribe/common.tsx
 msgid "Resubscribe"
@@ -13611,6 +13718,32 @@ msgstr "アーカイブして安全"
 msgid "Sales"
 msgstr "営業"
 
+#: app/(app)/[emailAccountId]/search/SalesforceSearchGroup.tsx
+#: components/SalesforcePart.tsx
+msgid "Salesforce"
+msgstr "Salesforce"
+
+#: components/SalesforcePart.tsx
+msgid "Salesforce asked for a pause."
+msgstr "Salesforce から一時停止の要求がありました。"
+
+#: components/SalesforcePauseNote.tsx
+msgid "Salesforce asked for a pause. Try again in {minutes} min."
+msgstr "Salesforce が一時停止を求めました。{minutes} 分後にもう一度お試しください。"
+
+#: app/(app)/[emailAccountId]/search/SalesforceSearchGroup.tsx
+#: components/SalesforcePart.tsx
+msgid "Salesforce didn't answer."
+msgstr "Salesforce から応答がありませんでした。"
+
+#: components/SalesforcePart.tsx
+msgid "Same company"
+msgstr "同じ会社"
+
+#: app/(app)/[emailAccountId]/integrations/SalesforceRow.tsx
+msgid "Sandbox org"
+msgstr "サンドボックス組織"
+
 #: app/(app)/[emailAccountId]/calendars/availability-schedule.ts
 #: app/(app)/[emailAccountId]/settings/DigestSettingsForm.tsx
 msgid "Saturday"
@@ -13694,6 +13827,7 @@ msgstr "スニペットを保存"
 msgid "Save up to 20%"
 msgstr "最大 20% お得"
 
+#: app/(app)/[emailAccountId]/storage/raven-drive/edit/[fileId]/EditorFrame.tsx
 #: components/assistant-chat/save-reply-button.tsx
 #: components/assistant-chat/tools.tsx
 msgid "Saved"
@@ -13729,6 +13863,10 @@ msgstr "メモリを保存中..."
 #: components/BulkArchiveCards.tsx
 msgid "Saving..."
 msgstr "保存中..."
+
+#: app/(app)/[emailAccountId]/storage/raven-drive/edit/[fileId]/EditorFrame.tsx
+msgid "Saving…"
+msgstr "保存中…"
 
 #: app/(app)/[emailAccountId]/workflows/WorkflowEditor.tsx
 msgid "Say what this step should do"
@@ -14549,6 +14687,7 @@ msgstr "セットアップ"
 msgid "Setup incomplete"
 msgstr "セットアップ未完了"
 
+#: app/(app)/[emailAccountId]/storage/raven-drive/edit/[fileId]/EditorFrame.tsx
 #: app/(app)/[emailAccountId]/storage/raven-drive/RavenDriveScreen.tsx
 #: components/ReferralDialog.tsx
 #: components/team-comments/ShareConversationDialog.tsx
@@ -14676,6 +14815,7 @@ msgstr "一致したメールをダイジェストの要約に表示します。
 #: app/(app)/[emailAccountId]/contacts/ActivityTab.tsx
 #: app/(app)/[emailAccountId]/contacts/ContactList.tsx
 #: app/(app)/[emailAccountId]/outputs/OutputsList.tsx
+#: app/(app)/[emailAccountId]/storage/raven-drive/FileVersions.tsx
 #: app/(app)/[emailAccountId]/storage/raven-drive/RavenDriveScreen.tsx
 #: app/(app)/[emailAccountId]/workflows/WorkflowPage.tsx
 #: app/(app)/settings/devices/DevicesHistory.tsx
@@ -15055,6 +15195,7 @@ msgid "Splits you build yourself land here."
 msgstr "自分で作成した分割はここに表示されます。"
 
 #: app/(app)/[emailAccountId]/storage/FilesScreen.tsx
+#: app/(app)/[emailAccountId]/storage/raven-drive/RavenDriveEditorButtons.tsx
 msgid "Spreadsheet"
 msgstr "スプレッドシート"
 
@@ -15665,6 +15806,10 @@ msgstr "以前のコピーをプロジェクトから取り下げられません
 msgid "The email account has been deleted successfully."
 msgstr "メールアカウントを削除しました。"
 
+#: app/(app)/[emailAccountId]/storage/raven-drive/FileVersions.tsx
+msgid "The file changed, so nothing was restored. Try again."
+msgstr "ファイルが変更されたため、何も復元されませんでした。もう一度お試しください。"
+
 #: app/(app)/[emailAccountId]/workflows/WorkflowPage.tsx
 msgid "The first press is still at work. Nothing is started twice."
 msgstr "最初の操作がまだ処理中です。二重に開始されることはありません。"
@@ -15700,6 +15845,11 @@ msgstr "メールがまだ送信される可能性があります。"
 #: app/(app)/[emailAccountId]/workflows/workflow-words.ts
 msgid "The limit for today was reached"
 msgstr "本日の上限に達しました"
+
+#: app/(app)/[emailAccountId]/search/SalesforceSearchGroup.tsx
+#: components/SalesforcePart.tsx
+msgid "The link to Salesforce was lost."
+msgstr "Salesforce との連携が失われました。"
 
 #: app/(app)/[emailAccountId]/compose/useComposeDraft.ts
 msgid "The local draft will be discarded. A mailbox draft may still exist; check Drafts in Gmail or Outlook."
@@ -16224,6 +16374,10 @@ msgstr "このタグは、絞り込める件数を超える会話に付いてい
 msgid "This tag is on more emails than can be filtered. Showing the first 10,000."
 msgstr "このタグは、絞り込める件数を超えるメールに付いています。最初の10,000件を表示しています。"
 
+#: app/(app)/[emailAccountId]/storage/raven-drive/FileVersions.tsx
+msgid "This version is already current."
+msgstr "このバージョンはすでに最新です。"
+
 #: app/(app)/[emailAccountId]/mail/snooze-command-palette.ts
 msgid "This weekend"
 msgstr "今週末"
@@ -16561,6 +16715,7 @@ msgstr "別のフィルターまたは期間をお試しください。"
 #: app/(app)/[emailAccountId]/projects/ItemRow.tsx
 #: app/(app)/[emailAccountId]/projects/ProjectList.tsx
 #: app/(app)/[emailAccountId]/projects/ProjectPage.tsx
+#: app/(app)/[emailAccountId]/search/SalesforceSearchGroup.tsx
 #: app/(app)/[emailAccountId]/storage/FilesScreen.tsx
 #: app/(app)/[emailAccountId]/storage/RavenDriveUploadPanel.tsx
 #: app/(app)/[emailAccountId]/today/TodayBlock.tsx
@@ -16571,6 +16726,7 @@ msgstr "別のフィルターまたは期間をお試しください。"
 #: app/(app)/[emailAccountId]/workflows/WorkflowsList.tsx
 #: app/(app)/[emailAccountId]/workflows/WorkflowVersions.tsx
 #: components/AddToProject.tsx
+#: components/SalesforcePart.tsx
 msgid "Try again"
 msgstr "もう一度試す"
 
@@ -16734,6 +16890,7 @@ msgstr "Understand your email statistics"
 #: app/(app)/[emailAccountId]/assistant/group/ViewLearnedPatterns.tsx
 #: app/(app)/[emailAccountId]/clean/EmailFirehoseItem.tsx
 #: app/(app)/[emailAccountId]/mail/use-end-snooze.ts
+#: app/(app)/[emailAccountId]/storage/raven-drive/FileVersions.tsx
 #: app/(app)/[emailAccountId]/storage/raven-drive/RavenDriveScreen.tsx
 #: app/(app)/[emailAccountId]/workflows/WorkflowPage.tsx
 #: app/(app)/settings/devices/DevicesAndApps.tsx

@@ -294,7 +294,7 @@ msgstr "{0, plural, other {누군가 #회 열람 · 마지막 열람 {lastOpened
 msgid "{0, plural, one {Reset # label to the default colors.} other {Reset # labels to the default colors.}}"
 msgstr "{0, plural, one {라벨 #개를 기본 색상으로 되돌렸어요.} other {라벨 #개를 기본 색상으로 되돌렸어요.}}"
 
-#. placeholder {0}: restored.length
+#. placeholder {0}: restoredFully.length
 #: app/(app)/[emailAccountId]/mail/use-thread-actions.ts
 msgid "{0, plural, one {Restored} other {Restored # conversations}}"
 msgstr "{0, plural, one {복원했어요} other {대화 #개를 복원했어요}}"
@@ -1127,6 +1127,7 @@ msgid "> 7 days"
 msgstr "7일 초과"
 
 #: app/(app)/[emailAccountId]/integrations/IntegrationRow.tsx
+#: app/(app)/[emailAccountId]/integrations/SalesforceRow.tsx
 msgid "✓ Connected"
 msgstr "✓ 연결됨"
 
@@ -1345,6 +1346,7 @@ msgstr "액세스 키"
 msgid "Access key: {name}"
 msgstr "액세스 키: {name}"
 
+#: app/(app)/[emailAccountId]/search/SalesforceSearchGroup.tsx
 #: app/(app)/settings/SettingsContent.tsx
 msgid "Account"
 msgstr "계정"
@@ -2482,6 +2484,10 @@ msgstr "“{0}” 규칙을 삭제할까요?"
 msgid "Are you sure you want to delete this rule?"
 msgstr "이 규칙을 삭제할까요?"
 
+#: app/(app)/[emailAccountId]/integrations/SalesforceRow.tsx
+msgid "Are you sure you want to disconnect Salesforce?"
+msgstr "Salesforce 연결을 해제하시겠습니까?"
+
 #: app/(app)/[emailAccountId]/calendars/CalendarConnectionCard.tsx
 msgid "Are you sure you want to disconnect this calendar? This will remove all associated calendars."
 msgstr "이 캘린더 연결을 해제할까요? 관련된 모든 캘린더가 제거돼요."
@@ -2737,6 +2743,7 @@ msgstr "평균 응답"
 #: app/(app)/[emailAccountId]/outputs/[outputId]/OutputDetail.tsx
 #: app/(app)/[emailAccountId]/projects/ProjectPage.tsx
 #: app/(app)/[emailAccountId]/storage/FileDetail.tsx
+#: app/(app)/[emailAccountId]/storage/raven-drive/edit/[fileId]/EditorFrame.tsx
 #: app/(app)/[emailAccountId]/storage/raven-drive/RavenDriveScreen.tsx
 #: app/(app)/[emailAccountId]/workflows/EditWorkflow.tsx
 #: app/(app)/[emailAccountId]/workflows/WorkflowPage.tsx
@@ -2918,6 +2925,10 @@ msgstr "브리프를 보냈어요! 받은편지함을 확인하세요"
 #: app/(app)/[emailAccountId]/onboarding-brief/StepReady.tsx
 msgid "Briefs for every external meeting"
 msgstr "모든 외부 미팅을 위한 브리프"
+
+#: app/(app)/[emailAccountId]/mail/use-thread-actions.ts
+msgid "Brought back to the inbox"
+msgstr "받은편지함으로 되돌렸습니다"
 
 #: app/(app)/[emailAccountId]/mail/NewSplitDialog.tsx
 msgid "Build a split"
@@ -3156,6 +3167,10 @@ msgstr "취소 중"
 #: app/(app)/[emailAccountId]/meetings/MeetingRecorderSettingsDialog.tsx
 msgid "Cancels every call it is booked to join."
 msgstr "예약된 모든 통화 참여를 취소해요."
+
+#: app/(app)/[emailAccountId]/search/SalesforceSearchGroup.tsx
+msgid "Case"
+msgstr "케이스"
 
 #: utils/terminology-messages.ts
 msgid "categories"
@@ -3928,6 +3943,7 @@ msgstr "클릭하면 모든 보낸 사람을 표시해요"
 #: app/(app)/[emailAccountId]/calendars/CreateBookingLinkDialog.tsx
 #: app/(app)/[emailAccountId]/mail/NewSplitDialog.tsx
 #: app/(app)/[emailAccountId]/onboarding/OnboardingCloseButton.tsx
+#: app/(landing)/welcome/form.tsx
 #: components/ai-elements/ai-text.tsx
 #: components/email-list/AttachmentPreview.tsx
 #: components/tags/TagPicker.tsx
@@ -4131,6 +4147,7 @@ msgstr "저장 확인"
 #: app/(app)/[emailAccountId]/channels/Channels.tsx
 #: app/(app)/[emailAccountId]/drive/ConnectDrive.tsx
 #: app/(app)/[emailAccountId]/integrations/IntegrationRow.tsx
+#: app/(app)/[emailAccountId]/integrations/SalesforceRow.tsx
 #: app/(app)/[emailAccountId]/settings/McpSection.tsx
 #: app/(app)/[emailAccountId]/setup/SetupContent.tsx
 #: components/assistant-chat/messaging-channel-hint.tsx
@@ -4311,6 +4328,7 @@ msgstr "연결됨. {toolsCount, plural, one {사용 가능한 도구 #개.} othe
 #: app/(app)/[emailAccountId]/calendars/ConnectCalendar.tsx
 #: app/(app)/[emailAccountId]/drive/ConnectDrive.tsx
 #: app/(app)/[emailAccountId]/integrations/IntegrationRow.tsx
+#: app/(app)/[emailAccountId]/integrations/SalesforceRow.tsx
 #: app/(app)/[emailAccountId]/settings/ConnectedAppsSection.tsx
 #: components/assistant-chat/messaging-channel-hint.tsx
 msgid "Connecting..."
@@ -4339,6 +4357,10 @@ msgstr "연결 옵션"
 #: app/(app)/[emailAccountId]/onboarding/StepWho.tsx
 msgid "Consultant"
 msgstr "컨설턴트"
+
+#: app/(app)/[emailAccountId]/search/SalesforceSearchGroup.tsx
+msgid "Contact"
+msgstr "연락처"
 
 #: app/(app)/[emailAccountId]/contacts/ContactList.tsx
 #: app/(app)/[emailAccountId]/contacts/page.tsx
@@ -4589,6 +4611,10 @@ msgstr "음성 받아쓰기를 마치지 못했어요."
 msgid "Could not load activity."
 msgstr "활동을 불러오지 못했어요."
 
+#: app/(app)/[emailAccountId]/storage/raven-drive/FileVersions.tsx
+msgid "Could not load earlier versions."
+msgstr "이전 버전을 불러오지 못했습니다."
+
 #. placeholder {0}: error.error
 #: components/assistant-chat/inline-email-card.tsx
 msgid "Could not load email content: {0}"
@@ -4643,6 +4669,10 @@ msgstr "{0}을(를) 제거하지 못했어요."
 msgid "Could not remove the attachment."
 msgstr "첨부 파일을 제거하지 못했어요."
 
+#: app/(app)/[emailAccountId]/storage/raven-drive/FileVersions.tsx
+msgid "Could not restore this version."
+msgstr "이 버전을 복원하지 못했습니다."
+
 #: app/(app)/[emailAccountId]/compose/compose-error-messages.ts
 msgid "Could not save this email on the device."
 msgstr "이 이메일을 기기에 저장하지 못했어요."
@@ -4679,6 +4709,10 @@ msgstr "연결을 시작할 수 없습니다"
 msgid "Could not start the microphone."
 msgstr "마이크를 시작하지 못했어요."
 
+#: app/(app)/[emailAccountId]/storage/raven-drive/FileVersions.tsx
+msgid "Could not undo."
+msgstr "실행 취소하지 못했습니다."
+
 #. placeholder {0}: item.name
 #: app/(app)/[emailAccountId]/bulk-unsubscribe/hooks.ts
 msgid "Could not unsubscribe from {0}"
@@ -4713,6 +4747,10 @@ msgstr "제거하지 못했습니다. 제거를 다시 시도하세요."
 #: components/tags/use-tag-text.ts
 msgid "Couldn't change tags. Try again."
 msgstr "태그를 변경하지 못했습니다. 다시 시도하세요."
+
+#: app/(landing)/welcome/form.tsx
+msgid "Couldn't close the questions. Try again."
+msgstr "질문을 닫지 못했습니다. 다시 시도하세요."
 
 #: app/(app)/[emailAccountId]/mail/use-engine-mail-threads.ts
 msgid "Couldn't complete this search."
@@ -5143,6 +5181,7 @@ msgstr "{accountName}의 크레딧 및 사용량"
 msgid "Cron expression in UTC"
 msgstr "UTC 기준 Cron 표현식"
 
+#: app/(app)/[emailAccountId]/storage/raven-drive/FileVersions.tsx
 #: app/(app)/[emailAccountId]/workflows/WorkflowVersions.tsx
 msgid "Current"
 msgstr "현재"
@@ -5241,6 +5280,10 @@ msgstr "일"
 #: app/(app)/[emailAccountId]/workflows/WorkflowEditor.tsx
 msgid "Days"
 msgstr "요일"
+
+#: app/(app)/[emailAccountId]/search/SalesforceSearchGroup.tsx
+msgid "Deal"
+msgstr "거래"
 
 #: app/(app)/[emailAccountId]/meetings/MeetingDetail.tsx
 msgid "Decisions"
@@ -5671,6 +5714,7 @@ msgstr "초안 삭제"
 #: app/(app)/[emailAccountId]/calendars/CalendarConnectionCard.tsx
 #: app/(app)/[emailAccountId]/drive/DriveConnectionCard.tsx
 #: app/(app)/[emailAccountId]/integrations/IntegrationRow.tsx
+#: app/(app)/[emailAccountId]/integrations/SalesforceRow.tsx
 #: app/(app)/[emailAccountId]/settings/ConnectedAppsSection.tsx
 #: app/(app)/[emailAccountId]/settings/McpSection.tsx
 #: app/(app)/settings/devices/DevicesAndApps.tsx
@@ -5705,6 +5749,7 @@ msgid "Disconnected from {0}"
 msgstr "{0} 연결이 해제되었어요"
 
 #: app/(app)/[emailAccountId]/integrations/IntegrationRow.tsx
+#: app/(app)/[emailAccountId]/integrations/SalesforceRow.tsx
 msgid "Disconnected successfully"
 msgstr "연결을 해제했어요"
 
@@ -5753,6 +5798,7 @@ msgid "Docs and OneDrive"
 msgstr "문서 및 OneDrive"
 
 #: app/(app)/[emailAccountId]/storage/FilesScreen.tsx
+#: app/(app)/[emailAccountId]/storage/raven-drive/RavenDriveEditorButtons.tsx
 msgid "Document"
 msgstr "문서"
 
@@ -5814,6 +5860,7 @@ msgstr "완료했지만 메일 한 통이 아직 발송될 수 있습니다. 되
 
 #: app/(app)/[emailAccountId]/mail/MessageSourceDialog.tsx
 #: app/(app)/[emailAccountId]/projects/ItemReader.tsx
+#: app/(app)/[emailAccountId]/storage/raven-drive/FileVersions.tsx
 #: app/(app)/[emailAccountId]/storage/raven-drive/RavenDriveScreen.tsx
 #: components/email-list/AttachmentPreview.tsx
 msgid "Download"
@@ -5999,6 +6046,7 @@ msgstr "이전 로그인 및 앱"
 msgid "Earlier this month"
 msgstr "이번 달 초"
 
+#: app/(app)/[emailAccountId]/storage/raven-drive/FileVersions.tsx
 #: app/(app)/[emailAccountId]/workflows/WorkflowPage.tsx
 #: app/(app)/[emailAccountId]/workflows/WorkflowVersions.tsx
 msgid "Earlier versions"
@@ -6036,6 +6084,7 @@ msgstr "편집"
 #: app/(app)/[emailAccountId]/mail/MailboxItemContextMenu.tsx
 #: app/(app)/[emailAccountId]/smart-categories/page.tsx
 #: app/(app)/[emailAccountId]/smart-categories/setup/SetUpCategories.tsx
+#: app/(app)/[emailAccountId]/storage/raven-drive/RavenDriveEditorButtons.tsx
 #: app/(app)/[emailAccountId]/workflows/EditWorkflow.tsx
 #: app/(app)/[emailAccountId]/workflows/WorkflowPage.tsx
 #: app/(app)/organization/[organizationId]/rules/OrgRules.tsx
@@ -6490,6 +6539,7 @@ msgstr "콜드 이메일인지 확인하는 중 오류가 발생했어요."
 
 #. placeholder {0}: integration.displayName
 #: app/(app)/[emailAccountId]/integrations/IntegrationRow.tsx
+#: app/(app)/[emailAccountId]/integrations/SalesforceRow.tsx
 msgid "Error connecting to {0}"
 msgstr "{0}에 연결하는 중 오류가 발생했어요"
 
@@ -6559,6 +6609,7 @@ msgid "Error deleting team"
 msgstr "팀 삭제 중 오류가 발생했습니다"
 
 #: app/(app)/[emailAccountId]/integrations/IntegrationRow.tsx
+#: app/(app)/[emailAccountId]/integrations/SalesforceRow.tsx
 msgid "Error disconnecting"
 msgstr "연결을 해제하는 중 오류가 발생했어요"
 
@@ -8721,6 +8772,7 @@ msgid "Instructions:"
 msgstr "지침:"
 
 #: app/(app)/[emailAccountId]/integrations/IntegrationRow.tsx
+#: app/(app)/[emailAccountId]/integrations/SalesforceRow.tsx
 msgid "Integration actions"
 msgstr "연동 작업"
 
@@ -9494,6 +9546,7 @@ msgstr "작년"
 msgid "Layout, tabs and bundles"
 msgstr "레이아웃, 탭, 묶음"
 
+#: app/(app)/[emailAccountId]/search/SalesforceSearchGroup.tsx
 #: app/(app)/organization/[organizationId]/teams/[teamId]/TeamDetail.tsx
 msgid "Lead"
 msgstr "리더"
@@ -9638,6 +9691,10 @@ msgstr "링크 복사됨"
 #: app/(app)/[emailAccountId]/bulk-unsubscribe/UnsubscribeCelebrationDialog.tsx
 msgid "Link copied to clipboard!"
 msgstr "링크를 클립보드에 복사했어요!"
+
+#: components/SalesforcePart.tsx
+msgid "Link Salesforce to see this"
+msgstr "이 내용을 보려면 Salesforce를 연결하세요"
 
 #. placeholder {0}: existingWorkspace.teamName
 #: app/(app)/[emailAccountId]/settings/ConnectedAppsSection.tsx
@@ -9836,6 +9893,7 @@ msgstr "불러오는 중..."
 #: app/(app)/[emailAccountId]/projects/ItemReader.tsx
 #: app/(app)/[emailAccountId]/projects/ProjectList.tsx
 #: app/(app)/[emailAccountId]/projects/ProjectPage.tsx
+#: app/(app)/[emailAccountId]/storage/raven-drive/FileVersions.tsx
 msgid "Loading…"
 msgstr "불러오는 중…"
 
@@ -10703,6 +10761,7 @@ msgid "Never write meeting notes again"
 msgstr "회의록은 이제 직접 쓰지 마세요"
 
 #: app/(app)/[emailAccountId]/calendars/BookingLinksSection.tsx
+#: app/(app)/[emailAccountId]/storage/raven-drive/RavenDriveEditorButtons.tsx
 msgid "New"
 msgstr "새로 만들기"
 
@@ -10976,6 +11035,10 @@ msgstr "Drive 파일을 찾을 수 없어요"
 #: utils/mcp/tool-specs-messages.ts
 msgid "No due date"
 msgstr "마감일 없음"
+
+#: app/(app)/[emailAccountId]/storage/raven-drive/FileVersions.tsx
+msgid "No earlier versions yet."
+msgstr "아직 이전 버전이 없습니다."
 
 #: components/assistant-chat/inline-email-card.tsx
 msgid "No email content found."
@@ -11487,6 +11550,10 @@ msgstr "아직 실행하지 않음"
 msgid "Not set up"
 msgstr "설정되지 않음"
 
+#: app/(app)/[emailAccountId]/integrations/SalesforceRow.tsx
+msgid "Not set up yet"
+msgstr "아직 설정되지 않음"
+
 #: components/team-comments/CommentComposer.tsx
 msgid "Not shared yet"
 msgstr "아직 공유되지 않음"
@@ -11818,6 +11885,7 @@ msgstr "나만 볼 수 있습니다"
 
 #: app/(app)/[emailAccountId]/setup/SetupContent.tsx
 #: app/(app)/[emailAccountId]/storage/FileDetail.tsx
+#: app/(app)/[emailAccountId]/storage/raven-drive/FileVersions.tsx
 #: app/(app)/[emailAccountId]/storage/raven-drive/RavenDriveScreen.tsx
 #: app/(app)/settings/SettingsContent.tsx
 #: components/assistant-chat/save-reply-button.tsx
@@ -11832,9 +11900,17 @@ msgstr "드라이브에서 {filename} 열기"
 msgid "Open booking link"
 msgstr "예약 링크 열기"
 
+#: components/SalesforcePart.tsx
+msgid "Open cases"
+msgstr "진행 중인 케이스"
+
 #: components/email-list/EmailDetails.tsx
 msgid "Open contact"
 msgstr "연락처 열기"
+
+#: components/SalesforcePart.tsx
+msgid "Open deals"
+msgstr "진행 중인 거래"
 
 #: app/(app)/[emailAccountId]/drive/DriveSetup.tsx
 #: components/assistant-chat/inline-email-card.tsx
@@ -11877,6 +11953,10 @@ msgstr "이메일에서 열기"
 msgid "Open in reader"
 msgstr "리더에서 열기"
 
+#: components/SalesforcePart.tsx
+msgid "Open in Salesforce"
+msgstr "Salesforce에서 열기"
+
 #: app/(app)/[emailAccountId]/mail/chats/ChatInbox.tsx
 msgid "Open in Slack"
 msgstr "Slack에서 열기"
@@ -11908,6 +11988,10 @@ msgstr "Microsoft 관리자 승인 열기"
 #: app/(app)/[emailAccountId]/mail/ListToolbar.tsx
 msgid "Open navigation"
 msgstr "탐색 열기"
+
+#: app/(app)/[emailAccountId]/storage/raven-drive/edit/[fileId]/EditorFrame.tsx
+msgid "Open only"
+msgstr "열기 전용"
 
 #: app/(app)/[emailAccountId]/bulk-unsubscribe/hooks.ts
 #: app/(app)/[emailAccountId]/mail/use-unsubscribe-sender.ts
@@ -12054,6 +12138,7 @@ msgstr "아웃리치"
 
 #: app/(app)/[emailAccountId]/projects/PeopleTab.tsx
 #: app/(app)/organization/[organizationId]/Members.tsx
+#: components/SalesforcePart.tsx
 msgid "Owner"
 msgstr "소유자"
 
@@ -12069,6 +12154,14 @@ msgstr "{page}/{0} 페이지"
 #: components/ai-elements/tool.tsx
 msgid "Parameters"
 msgstr "매개변수"
+
+#: app/(app)/[emailAccountId]/mail/use-thread-actions.ts
+msgid "Partly restored. Some mails are not back in their place."
+msgstr "일부만 복원했습니다. 일부 메일이 원래 위치로 돌아가지 않았습니다."
+
+#: app/(app)/[emailAccountId]/mail/use-thread-actions.ts
+msgid "Partly restored. Trying once more."
+msgstr "일부만 복원했습니다. 한 번 더 시도합니다."
 
 #: app/(app)/[emailAccountId]/assistant/TestCustomEmailForm.tsx
 msgid "Paste in email content or write your own. e.g. Receipt from Stripe for $49"
@@ -12308,6 +12401,7 @@ msgstr "다시 시도하거나 지원팀에 문의해 주세요"
 
 #: app/(app)/[emailAccountId]/integrations/AddCustomMcpServerDialog.tsx
 #: app/(app)/[emailAccountId]/integrations/IntegrationRow.tsx
+#: app/(app)/[emailAccountId]/integrations/SalesforceRow.tsx
 msgid "Please try again or contact support if the issue persists."
 msgstr "다시 시도해 주세요. 문제가 계속되면 지원팀에 문의해 주세요."
 
@@ -12407,6 +12501,7 @@ msgid "Preparing to move emails to trash..."
 msgstr "이메일을 휴지통으로 옮길 준비 중..."
 
 #: app/(app)/[emailAccountId]/storage/FilesScreen.tsx
+#: app/(app)/[emailAccountId]/storage/raven-drive/RavenDriveEditorButtons.tsx
 msgid "Presentation"
 msgstr "프레젠테이션"
 
@@ -12902,6 +12997,9 @@ msgstr "수신자"
 
 #: app/(app)/[emailAccountId]/compose/ComposeContactRecipientField.tsx
 #: app/(app)/[emailAccountId]/integrations/IntegrationRow.tsx
+#: app/(app)/[emailAccountId]/integrations/SalesforceRow.tsx
+#: app/(app)/[emailAccountId]/search/SalesforceSearchGroup.tsx
+#: components/SalesforcePart.tsx
 msgid "Reconnect"
 msgstr "다시 연결"
 
@@ -13366,6 +13464,7 @@ msgid "Restart to update"
 msgstr "다시 시작하여 업데이트"
 
 #: app/(app)/[emailAccountId]/mail/chats/ChatInbox.tsx
+#: app/(app)/[emailAccountId]/storage/raven-drive/FileVersions.tsx
 #: app/(app)/[emailAccountId]/storage/raven-drive/RavenDriveScreen.tsx
 msgid "Restore"
 msgstr "복원"
@@ -13377,6 +13476,14 @@ msgstr "작성 내용 복원"
 #: app/(app)/[emailAccountId]/settings/ResetLabelColorsSection.tsx
 msgid "Restore the default colors for {BRAND_NAME} labels like To Reply and Newsletter"
 msgstr "To Reply, Newsletter 등 {BRAND_NAME} 라벨의 기본 색상을 복원해요"
+
+#: app/(app)/[emailAccountId]/storage/raven-drive/FileVersions.tsx
+msgid "Restored"
+msgstr "복원됨"
+
+#: app/(app)/[emailAccountId]/mail/use-thread-actions.ts
+msgid "Restored. Mails whose folder isn't known stayed in Deleted Items."
+msgstr "복원했습니다. 폴더를 알 수 없는 메일은 지운 편지함에 남아 있습니다."
 
 #: app/(app)/[emailAccountId]/bulk-unsubscribe/common.tsx
 msgid "Resubscribe"
@@ -13611,6 +13718,32 @@ msgstr "보관해도 안전"
 msgid "Sales"
 msgstr "영업"
 
+#: app/(app)/[emailAccountId]/search/SalesforceSearchGroup.tsx
+#: components/SalesforcePart.tsx
+msgid "Salesforce"
+msgstr "Salesforce"
+
+#: components/SalesforcePart.tsx
+msgid "Salesforce asked for a pause."
+msgstr "Salesforce에서 잠시 멈춤을 요청했습니다."
+
+#: components/SalesforcePauseNote.tsx
+msgid "Salesforce asked for a pause. Try again in {minutes} min."
+msgstr "Salesforce가 잠시 대기를 요청했습니다. {minutes}분 후에 다시 시도하세요."
+
+#: app/(app)/[emailAccountId]/search/SalesforceSearchGroup.tsx
+#: components/SalesforcePart.tsx
+msgid "Salesforce didn't answer."
+msgstr "Salesforce가 응답하지 않았습니다."
+
+#: components/SalesforcePart.tsx
+msgid "Same company"
+msgstr "같은 회사"
+
+#: app/(app)/[emailAccountId]/integrations/SalesforceRow.tsx
+msgid "Sandbox org"
+msgstr "샌드박스 조직"
+
 #: app/(app)/[emailAccountId]/calendars/availability-schedule.ts
 #: app/(app)/[emailAccountId]/settings/DigestSettingsForm.tsx
 msgid "Saturday"
@@ -13694,6 +13827,7 @@ msgstr "스니펫 저장"
 msgid "Save up to 20%"
 msgstr "최대 20% 할인"
 
+#: app/(app)/[emailAccountId]/storage/raven-drive/edit/[fileId]/EditorFrame.tsx
 #: components/assistant-chat/save-reply-button.tsx
 #: components/assistant-chat/tools.tsx
 msgid "Saved"
@@ -13729,6 +13863,10 @@ msgstr "메모리 저장 중..."
 #: components/BulkArchiveCards.tsx
 msgid "Saving..."
 msgstr "저장 중..."
+
+#: app/(app)/[emailAccountId]/storage/raven-drive/edit/[fileId]/EditorFrame.tsx
+msgid "Saving…"
+msgstr "저장 중…"
 
 #: app/(app)/[emailAccountId]/workflows/WorkflowEditor.tsx
 msgid "Say what this step should do"
@@ -14549,6 +14687,7 @@ msgstr "설정"
 msgid "Setup incomplete"
 msgstr "설정이 완료되지 않았어요"
 
+#: app/(app)/[emailAccountId]/storage/raven-drive/edit/[fileId]/EditorFrame.tsx
 #: app/(app)/[emailAccountId]/storage/raven-drive/RavenDriveScreen.tsx
 #: components/ReferralDialog.tsx
 #: components/team-comments/ShareConversationDialog.tsx
@@ -14676,6 +14815,7 @@ msgstr "일치하는 이메일을 요약에 표시해요."
 #: app/(app)/[emailAccountId]/contacts/ActivityTab.tsx
 #: app/(app)/[emailAccountId]/contacts/ContactList.tsx
 #: app/(app)/[emailAccountId]/outputs/OutputsList.tsx
+#: app/(app)/[emailAccountId]/storage/raven-drive/FileVersions.tsx
 #: app/(app)/[emailAccountId]/storage/raven-drive/RavenDriveScreen.tsx
 #: app/(app)/[emailAccountId]/workflows/WorkflowPage.tsx
 #: app/(app)/settings/devices/DevicesHistory.tsx
@@ -15055,6 +15195,7 @@ msgid "Splits you build yourself land here."
 msgstr "직접 만든 분할이 여기에 표시돼요."
 
 #: app/(app)/[emailAccountId]/storage/FilesScreen.tsx
+#: app/(app)/[emailAccountId]/storage/raven-drive/RavenDriveEditorButtons.tsx
 msgid "Spreadsheet"
 msgstr "스프레드시트"
 
@@ -15665,6 +15806,10 @@ msgstr "이전 사본을 프로젝트에서 회수하지 못했습니다."
 msgid "The email account has been deleted successfully."
 msgstr "이메일 계정을 삭제했어요."
 
+#: app/(app)/[emailAccountId]/storage/raven-drive/FileVersions.tsx
+msgid "The file changed, so nothing was restored. Try again."
+msgstr "파일이 변경되어 아무것도 복원되지 않았습니다. 다시 시도하세요."
+
 #: app/(app)/[emailAccountId]/workflows/WorkflowPage.tsx
 msgid "The first press is still at work. Nothing is started twice."
 msgstr "첫 번째 누름이 아직 처리 중입니다. 두 번 시작되지 않습니다."
@@ -15700,6 +15845,11 @@ msgstr "메일이 아직 발송될 수 있습니다."
 #: app/(app)/[emailAccountId]/workflows/workflow-words.ts
 msgid "The limit for today was reached"
 msgstr "오늘의 한도에 도달했습니다"
+
+#: app/(app)/[emailAccountId]/search/SalesforceSearchGroup.tsx
+#: components/SalesforcePart.tsx
+msgid "The link to Salesforce was lost."
+msgstr "Salesforce 연결이 끊어졌습니다."
 
 #: app/(app)/[emailAccountId]/compose/useComposeDraft.ts
 msgid "The local draft will be discarded. A mailbox draft may still exist; check Drafts in Gmail or Outlook."
@@ -16224,6 +16374,10 @@ msgstr "이 태그는 필터링할 수 있는 수보다 많은 대화에 붙어 
 msgid "This tag is on more emails than can be filtered. Showing the first 10,000."
 msgstr "이 태그는 필터링할 수 있는 수보다 많은 이메일에 붙어 있습니다. 처음 10,000개를 표시합니다."
 
+#: app/(app)/[emailAccountId]/storage/raven-drive/FileVersions.tsx
+msgid "This version is already current."
+msgstr "이 버전이 이미 현재 버전입니다."
+
 #: app/(app)/[emailAccountId]/mail/snooze-command-palette.ts
 msgid "This weekend"
 msgstr "이번 주말"
@@ -16561,6 +16715,7 @@ msgstr "다른 필터나 기간을 시도해 보세요."
 #: app/(app)/[emailAccountId]/projects/ItemRow.tsx
 #: app/(app)/[emailAccountId]/projects/ProjectList.tsx
 #: app/(app)/[emailAccountId]/projects/ProjectPage.tsx
+#: app/(app)/[emailAccountId]/search/SalesforceSearchGroup.tsx
 #: app/(app)/[emailAccountId]/storage/FilesScreen.tsx
 #: app/(app)/[emailAccountId]/storage/RavenDriveUploadPanel.tsx
 #: app/(app)/[emailAccountId]/today/TodayBlock.tsx
@@ -16571,6 +16726,7 @@ msgstr "다른 필터나 기간을 시도해 보세요."
 #: app/(app)/[emailAccountId]/workflows/WorkflowsList.tsx
 #: app/(app)/[emailAccountId]/workflows/WorkflowVersions.tsx
 #: components/AddToProject.tsx
+#: components/SalesforcePart.tsx
 msgid "Try again"
 msgstr "다시 시도"
 
@@ -16734,6 +16890,7 @@ msgstr "Understand your email statistics"
 #: app/(app)/[emailAccountId]/assistant/group/ViewLearnedPatterns.tsx
 #: app/(app)/[emailAccountId]/clean/EmailFirehoseItem.tsx
 #: app/(app)/[emailAccountId]/mail/use-end-snooze.ts
+#: app/(app)/[emailAccountId]/storage/raven-drive/FileVersions.tsx
 #: app/(app)/[emailAccountId]/storage/raven-drive/RavenDriveScreen.tsx
 #: app/(app)/[emailAccountId]/workflows/WorkflowPage.tsx
 #: app/(app)/settings/devices/DevicesAndApps.tsx

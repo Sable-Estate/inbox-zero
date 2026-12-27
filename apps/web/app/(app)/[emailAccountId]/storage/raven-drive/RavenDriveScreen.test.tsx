@@ -413,4 +413,37 @@ describe("Raven Drive screen", () => {
     expect(mocks.fetch).toHaveBeenCalledWith("/api/user/raven-drive/spaces");
     expect(mocks.fetch).toHaveBeenCalledTimes(1);
   });
+
+  describe("document editor", () => {
+    const withDoc = (editor: boolean) =>
+      mocks.fetch.mockImplementation(async (url: string) => {
+        const doc = { id: "doc-1", name: "Plan.docx", kind: "file", size: 20 };
+        const value = url.includes("/spaces")
+          ? { ...spaces, ...(editor ? { editor: true } : {}) }
+          : url.includes("/recycle-bin")
+            ? { items: [] }
+            : { ...files, items: [doc] };
+        return new Response(JSON.stringify(value), { status: 200 });
+      });
+
+    it("shows Edit and New for Word files when the editor is set up", async () => {
+      withDoc(true);
+      renderScreen();
+      fireEvent.click(await screen.findByRole("button", { name: /Plan.docx/ }));
+      const edit = await screen.findByRole("link", { name: "Edit" });
+      expect(edit.getAttribute("href")).toBe(
+        "/mailbox-one/storage/raven-drive/edit/doc-1",
+      );
+      expect(screen.getByRole("button", { name: "New" })).not.toBeNull();
+    });
+
+    it("shows no Edit and no New without the editor", async () => {
+      withDoc(false);
+      renderScreen();
+      fireEvent.click(await screen.findByRole("button", { name: /Plan.docx/ }));
+      await screen.findByRole("link", { name: /Download/ });
+      expect(screen.queryByRole("link", { name: "Edit" })).toBeNull();
+      expect(screen.queryByRole("button", { name: "New" })).toBeNull();
+    });
+  });
 });

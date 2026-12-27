@@ -217,6 +217,7 @@ const ACTIVITY_TOOL_TYPES = new Set([
   "tool-getSenderCategorizationStatus",
   "tool-searchMemories",
   "tool-getCalendarEvents",
+  "tool-findInSalesforce",
 ]);
 
 function groupActivity(parts: ChatMessage["parts"]): PartSegment[] {

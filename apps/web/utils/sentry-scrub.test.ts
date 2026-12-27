@@ -262,4 +262,24 @@ describe("beforeSendTransaction on the tracking picture", () => {
       ).not.toBeNull();
     }
   });
+
+  it("keeps the document editor's access token out of events", () => {
+    const event = {
+      request: {
+        url: "https://app.example.test/api/wopi/files/abc?access_token=editor-token",
+        query_string: "access_token=editor-token",
+      },
+      contexts: {
+        trace: {
+          data: {
+            "url.full":
+              "https://app.example.test/api/wopi/files/abc?access_token=editor-token",
+          },
+        },
+      },
+    };
+    const output = JSON.stringify(scrubSentryEvent(event as never));
+    expect(output).not.toContain("editor-token");
+    expect(beforeSendTransaction(event as never)).toBeNull();
+  });
 });

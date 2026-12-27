@@ -90,7 +90,32 @@ function mountWith(workflow = view()) {
 
 const ok = { data: { ok: true, value: { version: 4 } } };
 
+const pendingTimers = new Set<number>();
+
 beforeEach(() => {
+  pendingTimers.clear();
+  const realSet = globalThis.setTimeout;
+  const realClear = globalThis.clearTimeout;
+  vi.spyOn(globalThis, "setTimeout").mockImplementation(((
+    callback: (...callbackArgs: unknown[]) => void,
+    ms?: number,
+    ...args: unknown[]
+  ) => {
+    const id: number = realSet(
+      () => {
+        pendingTimers.delete(id);
+        callback(...args);
+      },
+      ms,
+      ...args,
+    ) as unknown as number;
+    pendingTimers.add(id);
+    return id as unknown as ReturnType<typeof setTimeout>;
+  }) as typeof setTimeout);
+  vi.spyOn(globalThis, "clearTimeout").mockImplementation(((id?: number) => {
+    if (id !== undefined) pendingTimers.delete(id);
+    realClear(id);
+  }) as typeof clearTimeout);
   server.hide.mockResolvedValue(ok);
   server.remove.mockResolvedValue({ data: { ok: true, value: true } });
   server.sw.mockResolvedValue(ok);
@@ -105,8 +130,17 @@ afterEach(async () => {
   });
   toast.dismiss();
   cleanup();
-  vi.clearAllMocks();
-  vi.useRealTimers();
+  // The message box takes a moment to let go of a closed notice; nothing of it
+  // is left to fire into a later test.
+  try {
+    await vi.waitFor(() => expect(pendingTimers.size).toBe(0), {
+      timeout: 2000,
+    });
+  } finally {
+    vi.restoreAllMocks();
+    vi.clearAllMocks();
+    vi.useRealTimers();
+  }
 });
 
 async function deleteIt(workflow = view()) {

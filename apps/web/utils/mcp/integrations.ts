@@ -9,6 +9,8 @@ type McpIntegrationConfig = {
   authType: "oauth" | "api-token";
   scopes: string[];
   skipResourceParam?: boolean; // Some OAuth servers don't support RFC 8707 resource parameter
+  // Kept only so an existing link keeps working; never offered as a new one
+  legacy?: boolean;
   filterWriteTools?: boolean; // Require read-only annotations and names; new tools start disabled
   ruleActionWriteTools?: string[];
 };
@@ -189,8 +191,9 @@ export const MCP_INTEGRATIONS: Record<
   },
   salesforce: {
     name: "salesforce",
-    displayName: "Salesforce",
+    displayName: "Salesforce (earlier link)",
     url: "salesforce.com",
+    legacy: true,
     provider: { id: "composio", app: "salesforce" },
     authType: "oauth",
     scopes: [],

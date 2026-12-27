@@ -11,6 +11,10 @@ import {
   trackUserDeletionRequested,
 } from "@/utils/posthog";
 import { captureException, SafeError } from "@/utils/error";
+import {
+  readStoredLink,
+  revokeInBackground,
+} from "@/utils/crm/salesforce/link";
 import { releaseMailbox } from "@/utils/user/release-mailbox";
 import { clearMailboxCache } from "@/utils/redis/mailbox-keys";
 import type { Logger } from "@/utils/logger";
@@ -194,6 +198,9 @@ async function deleteUserRows({
     // Members restrict email account deletion, so they go first.
     // Deleting the user cascades through all remaining account data, which
     // can outlast the default 5s transaction timeout for large accounts.
+    // The link row goes with the user. Read as late as possible so a token
+    // renewed meanwhile is the one revoked, afterwards and in the background.
+    const salesforceLink = await readStoredLink(userId);
     const [, deletedUser] = await prisma.$transaction(
       [
         prisma.member.deleteMany({ where: { emailAccount: { userId } } }),
@@ -201,6 +208,9 @@ async function deleteUserRows({
       ],
       { timeout: 60_000 },
     );
+    if (salesforceLink && deletedUser.count > 0) {
+      revokeInBackground(salesforceLink);
+    }
     await notifyConversations();
 
     // PostHog tracks the completed delete after the database delete succeeds.

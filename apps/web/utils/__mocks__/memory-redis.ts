@@ -58,6 +58,19 @@ export function createMemoryRedis() {
           }
           return 1;
         }
+        case "wopi-lock-refresh":
+        case "wopi-lock-release":
+        case "wopi-lock-swap": {
+          const current = store.get(key) ?? "";
+          if (current !== args[0] || !store.has(key)) return [0, current];
+          if (op === "wopi-lock-release") store.delete(key);
+          else {
+            const next = op === "wopi-lock-swap" ? args[1]! : args[0]!;
+            store.set(key, next);
+            ttls.set(key, Number(args.at(-1)));
+          }
+          return [1, ""];
+        }
         default:
           throw new Error(`memory-redis has no double for this script: ${op}`);
       }

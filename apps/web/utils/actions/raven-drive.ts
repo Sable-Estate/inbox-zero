@@ -9,12 +9,14 @@ import {
   restoreDriveItemForMcp,
   resolveDriveSpace,
 } from "@/utils/mcp/drive-folders";
+import { createBlankDriveDocument } from "@/utils/mcp/drive-new-document";
 import { pdsCall } from "@/utils/mcp/pds";
 import { createDriveShare, stopDriveShare } from "@/utils/mcp/drive-shares";
 import {
   driveDeleteInput,
   driveFolderInput,
   driveMoveInput,
+  driveNewDocumentInput,
   driveRenameInput,
   driveRestoreInput,
   driveShareInput,
@@ -27,6 +29,13 @@ export const createRavenDriveFolderAction = actionClient
   .inputSchema(driveFolderInput)
   .action(async ({ ctx, parsedInput }) =>
     createDriveFolderForMcp({ ...ctx, ...parsedInput }),
+  );
+
+export const createRavenDriveDocumentAction = actionClient
+  .metadata({ name: "createRavenDriveDocument" })
+  .inputSchema(driveNewDocumentInput)
+  .action(async ({ ctx, parsedInput }) =>
+    createBlankDriveDocument({ ...ctx, ...parsedInput }),
   );
 
 export const renameRavenDriveItemAction = actionClient

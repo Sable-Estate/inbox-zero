@@ -558,6 +558,22 @@ describe.skipIf(!process.env.RUN_DB_TESTS)(
       expect(bulkProcessInboxEmails).not.toHaveBeenCalled();
     });
 
+    it("leaves no mark and no listener when the mailbox cannot be found", async () => {
+      const id = await createMailbox("g", null);
+      vi.spyOn(prisma.emailAccount, "findUnique").mockResolvedValueOnce(null);
+      const controller = new AbortController();
+      const add = vi.spyOn(controller.signal, "addEventListener");
+      await lookAtFirstMails({
+        emailAccountId: id,
+        provider: "google",
+        logger,
+        signal: controller.signal,
+      });
+      expect(add).not.toHaveBeenCalled();
+      expect((await getMailbox(id)).startRulesAt).toBeNull();
+      expectLooks(0);
+    });
+
     it("does nothing for a disconnected mailbox", async () => {
       const id = await createMailbox("h", null, { disconnected: true });
       await ensure({ userIds: [userId], logger });

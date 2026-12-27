@@ -1,5 +1,6 @@
 import type { UIMessage } from "ai";
 import type { Prisma } from "@/generated/prisma/client";
+import { withoutStoredCrmAnswers } from "@/utils/crm/stored-answers";
 import { trimToNonEmptyString } from "@/utils/string";
 import type { AssistantInput } from "@/utils/actions/assistant-chat.validation";
 import type { MailViewContext } from "@/utils/ai/assistant/chat-context-validation";
@@ -31,7 +32,7 @@ export function mapUiMessagesToChatMessageRows(
       ...(persistedMessageId ? { id: persistedMessageId } : {}),
       chatId,
       role: message.role,
-      parts: message.parts as Prisma.InputJsonValue,
+      parts: withoutStoredCrmAnswers(message.parts) as Prisma.InputJsonValue,
       ...(message.role === "assistant" && assistantRun
         ? { metadata: buildAssistantChatMessageMetadata(assistantRun) }
         : {}),

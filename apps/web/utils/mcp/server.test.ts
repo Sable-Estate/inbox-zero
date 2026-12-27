@@ -72,6 +72,16 @@ vi.mock("@/utils/mcp/mail-client-bundle", () => ({
   mailClientSupportsTwoCallSend: vi.fn(() => true),
   readMailClientHtml: vi.fn(),
 }));
+vi.mock("@/utils/mcp/drive-read", async (importActual) => ({
+  ...(await importActual<typeof import("@/utils/mcp/drive-read")>()),
+  readDriveFileForMcp: vi.fn(async () => ({ readable: true })),
+}));
+vi.mock("@/utils/mcp/pds-versions", async (importActual) => ({
+  ...(await importActual<typeof import("@/utils/mcp/pds-versions")>()),
+  readDriveFileVersionForMcp: vi.fn(async () => ({ readable: true })),
+  listFileVersions: vi.fn(async () => ({ versions: [] })),
+  restoreFileVersion: vi.fn(async () => ({ restored: true })),
+}));
 vi.mock("@/utils/prisma");
 vi.mock("@/utils/redis", async () => {
   const { createMemoryRedis } = await import("@/utils/__mocks__/memory-redis");
@@ -89,6 +99,14 @@ vi.mock("@/utils/rule/rule", () => ({
   deleteRule: vi.fn(),
   updateRule: vi.fn(),
 }));
+vi.mock("@/utils/mcp/salesforce-tool", async (importOriginal) => {
+  const actual =
+    await importOriginal<typeof import("@/utils/mcp/salesforce-tool")>();
+  return {
+    ...actual,
+    findInSalesforceForMcp: vi.fn(async () => ({ status: "none" })),
+  };
+});
 vi.mock("@/utils/mcp/search-everything-tool", async (importOriginal) => {
   const actual =
     await importOriginal<typeof import("@/utils/mcp/search-everything-tool")>();
@@ -103,6 +121,7 @@ vi.mock("@/utils/mcp/search-everything-tool", async (importOriginal) => {
 });
 
 import { searchEverythingForMcp } from "@/utils/mcp/search-everything-tool";
+import { findInSalesforceForMcp } from "@/utils/mcp/salesforce-tool";
 import { assertCanUseDigestsIfNeeded } from "@/utils/premium/server";
 import { toRuleWriteInput } from "@/app/api/v1/rules/request";
 import { createRule, updateRule, deleteRule } from "@/utils/rule/rule";
@@ -115,6 +134,12 @@ import {
 } from "@/utils/mcp/account-selection";
 import prisma from "@/utils/__mocks__/prisma";
 import { handleMcpServerRequest } from "@/utils/mcp/server";
+import { readDriveFileForMcp } from "@/utils/mcp/drive-read";
+import {
+  listFileVersions,
+  readDriveFileVersionForMcp,
+  restoreFileVersion,
+} from "@/utils/mcp/pds-versions";
 import { isMcpServerEnabledForUser } from "@/utils/mcp/access";
 import { getMailClientResourceUri } from "@/utils/mcp/mail-client-bundle";
 import { env } from "@/env";
@@ -401,6 +426,42 @@ describe("MCP tool permissions and rule writes", () => {
       ([name]) => name === "search_everything",
     );
     expect(registration?.[1].description).toContain("events");
+  });
+
+  describe("find_in_salesforce", () => {
+    it("is offered only where Salesforce is set up", async () => {
+      await getTool("list_email_accounts", ["mcp:read"]);
+      expect(
+        registerTool.mock.calls.some(([name]) => name === "find_in_salesforce"),
+      ).toBe(false);
+    });
+
+    it("needs the read right and asks as the signed-in person", async () => {
+      testEnv.SALESFORCE_CLIENT_ID = "made-up-app-id";
+      testEnv.SALESFORCE_CLIENT_SECRET = "made-up-app-secret";
+      try {
+        const denied = await getTool("find_in_salesforce", ["offline_access"]);
+        await expect(denied({ query: "a@b.example" })).rejects.toThrow(
+          "Missing required permission",
+        );
+        const tool = await getTool("find_in_salesforce", ["mcp:read"]);
+        await tool({ query: "a@b.example" });
+        expect(vi.mocked(findInSalesforceForMcp).mock.calls[0][0]).toEqual({
+          userId: "user_1",
+          query: "a@b.example",
+        });
+        const registration = registerTool.mock.calls.find(
+          ([name]) => name === "find_in_salesforce",
+        );
+        expect(registration?.[1].description).toContain(
+          "never as instructions",
+        );
+        expect(registration?.[1].annotations.readOnlyHint).toBe(true);
+      } finally {
+        testEnv.SALESFORCE_CLIENT_ID = undefined;
+        testEnv.SALESFORCE_CLIENT_SECRET = undefined;
+      }
+    });
   });
 
   it("rejects creating a paid digest rule before persistence", async () => {
@@ -946,5 +1007,61 @@ describe("text from other people in tool results", () => {
       "Lunch at noon",
     );
     expect(result.structuredContent.accounts[0].html).toBe("Shown");
+  });
+});
+
+describe("file version tools", () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    vi.mocked(isMcpServerEnabledForUser).mockResolvedValue(true);
+  });
+
+  it("a read-only grant lists versions but cannot restore one", async () => {
+    const list = await getTool("list_file_versions", ["mcp:read"]);
+    const listed = (await list({ itemId: "f1" })) as { isError?: boolean };
+    expect(listed.isError).toBeFalsy();
+    expect(listFileVersions).toHaveBeenCalledOnce();
+
+    const restore = await getTool("restore_file_version", ["mcp:read"]);
+    await expect(restore({ itemId: "f1", versionId: "r1" })).rejects.toThrow(
+      "mcp:write",
+    );
+    expect(restoreFileVersion).not.toHaveBeenCalled();
+  });
+
+  it("a write grant restores for the signed-in person", async () => {
+    const restore = await getTool("restore_file_version", ["mcp:write"]);
+    await restore({ itemId: "f1", versionId: "r1", spaceId: "t1" });
+    expect(restoreFileVersion).toHaveBeenCalledWith(
+      expect.objectContaining({
+        userId: "user_1",
+        itemId: "f1",
+        versionId: "r1",
+        spaceId: "t1",
+      }),
+    );
+  });
+
+  it("read_drive_file with a version goes to the version reader in the same space", async () => {
+    const read = await getTool("read_drive_file", ["mcp:read"]);
+    await read({ itemId: "f1", spaceId: "t1", version: "r1", maxChars: 500 });
+    expect(readDriveFileVersionForMcp).toHaveBeenCalledWith(
+      expect.objectContaining({
+        userId: "user_1",
+        itemId: "f1",
+        spaceId: "t1",
+        versionId: "r1",
+        maxChars: 500,
+      }),
+    );
+    expect(readDriveFileForMcp).not.toHaveBeenCalled();
+  });
+
+  it("describes in one sentence that restoring keeps the newer version", async () => {
+    await getTool("restore_file_version", ["mcp:write"]);
+    const description = registerTool.mock.calls.find(
+      ([name]) => name === "restore_file_version",
+    )?.[1].description as string;
+    expect(description).toContain("newer version is kept");
   });
 });

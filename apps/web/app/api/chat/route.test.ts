@@ -262,6 +262,37 @@ describe("chat route rule freshness persistence", () => {
     });
   });
 
+  it("does not save what Salesforce answered, from the route", async () => {
+    streamState.finishMessages = [
+      {
+        id: "assistant-1",
+        role: "assistant",
+        parts: [
+          {
+            type: "tool-findInSalesforce",
+            toolCallId: "t1",
+            state: "output-available",
+            input: { query: "northwind.example" },
+            output: {
+              status: "ok",
+              records: [{ name: "Ada O'Neil", fields: { Phone: "000-0000" } }],
+            },
+          },
+          { type: "text", text: "Found one contact." },
+        ],
+      },
+    ];
+
+    await POST(createRequest(), { params: Promise.resolve({}) });
+
+    const saved = JSON.stringify(
+      prisma.chatMessage.createMany.mock.calls.map((call) => call[0]?.data),
+    );
+    expect(saved).toContain("Found one contact.");
+    expect(saved).not.toContain("Ada O'Neil");
+    expect(saved).not.toContain("000-0000");
+  });
+
   it("only enables inline email cards for clients that declare support", async () => {
     await POST(createRequest(), { params: Promise.resolve({}) });
 

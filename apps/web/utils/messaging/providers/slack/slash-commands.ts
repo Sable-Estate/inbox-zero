@@ -20,6 +20,7 @@ import { PROMPT_COMMANDS } from "@/utils/messaging/prompt-commands";
 import { markdownToSlackMrkdwn } from "@/utils/messaging/providers/slack/format";
 import { disableSlackLinkUnfurls } from "@/utils/messaging/providers/slack/send";
 import prisma from "@/utils/prisma";
+import { withoutStoredCrmAnswers } from "@/utils/crm/stored-answers";
 import { getEmailAccountWithAi } from "@/utils/user/get";
 import { BRAND_NAME } from "@/utils/branding";
 
@@ -251,7 +252,9 @@ async function runSlackSlashCommandAi({
       id: assistantMessageId,
       chat: { connect: { id: chat.id } },
       role: "assistant",
-      parts: (assistantMessage.parts || []) as Prisma.InputJsonValue,
+      parts: withoutStoredCrmAnswers(
+        assistantMessage.parts || [],
+      ) as Prisma.InputJsonValue,
     },
   });
 

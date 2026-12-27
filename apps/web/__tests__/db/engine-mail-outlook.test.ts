@@ -414,6 +414,83 @@ describe.skipIf(!process.env.RUN_DB_TESTS)(
       expect((await readerOf("engine-a")).bulkDone).toBe(true);
     });
 
+    it("bulk mark: on a page where only some mail lacks headers, those are left out and read again; a stored newsletter mark is never replaced by a guess; mail that never has headers is read once more only", async () => {
+      engine.noContactFields = true;
+      const news = { "List-Unsubscribe": "<mailto:u@n.invalid>" };
+      a.add({ id: "n1", headers: news });
+      a.add({ id: "n2", headers: news });
+      a.add({ id: "p1" });
+      await step();
+      await step();
+      engine.noContactFields = false;
+      forgetAddressBookSupport();
+      a.withheld.add("n1");
+      for (let i = 0; i < 5; i++) await step();
+      const linkId = (await link()).id;
+      const stored = () => engine.visibleItems(linkId);
+      expect(stored().find((i) => i.item_id === "n2")?.bulk).toBe(true);
+      expect(stored().find((i) => i.item_id === "n1")?.bulk).toBeUndefined();
+      expect((await readerOf("engine-a")).bulkDone).toBe(true);
+      const reads = () => a.count("/me/messages/n1");
+      const readsBefore = reads();
+      for (let i = 0; i < 4; i++) await step();
+      expect(reads()).toBe(readsBefore);
+
+      // The headers come back: the mail is marked when it next changes.
+      a.withheld.delete("n1");
+      a.change("n1", { subject: "Made-up change" });
+      for (let i = 0; i < 3; i++) await step();
+      expect(stored().find((i) => i.item_id === "n1")?.bulk).toBe(true);
+
+      // Stored as a newsletter, it changes while Graph leaves its headers out.
+      a.withheld.add("n1");
+      const readsAlone = reads();
+      a.change("n1", { subject: "Made-up change again" });
+      a.change("n2", { subject: "Made-up change beside it" });
+      for (let i = 0; i < 3; i++) await step();
+      // Its row is stored, so the page's answer is used; it is not read alone.
+      expect(reads()).toBe(readsAlone);
+      expect(stored().find((i) => i.item_id === "n1")?.title).toBe(
+        "Made-up change again",
+      );
+      expect(stored().find((i) => i.item_id === "n1")?.bulk).toBe(true);
+    });
+
+    it("bulk mark: a whole page that never has headers is passed after a few rounds", async () => {
+      engine.noContactFields = true;
+      a.add({
+        id: "n1",
+        headers: { "List-Unsubscribe": "<mailto:u@n.invalid>" },
+      });
+      a.add({ id: "p1" });
+      await step();
+      await step();
+      engine.noContactFields = false;
+      forgetAddressBookSupport();
+      a.withholdHeaders = true;
+      for (let i = 0; i < 12; i++) await step();
+      expect((await readerOf("engine-a")).bulkDone).toBe(true);
+      expect(JSON.stringify(engine.requests)).not.toContain('"bulk"');
+    });
+
+    it("bulk mark: mail without headers on a first listing that has some is read alone", async () => {
+      a.withheld.add("n1");
+      a.add({
+        id: "n1",
+        headers: { "List-Unsubscribe": "<mailto:u@n.invalid>" },
+      });
+      a.add({
+        id: "n2",
+        headers: { "List-Unsubscribe": "<mailto:u@n.invalid>" },
+      });
+      for (let i = 0; i < 4; i++) await step();
+      expect(a.count("/me/messages/n1")).toBeGreaterThan(0);
+      expect(a.count("/me/messages/n2")).toBe(0);
+      const stored = engine.visibleItems((await link()).id);
+      expect(stored.map((i) => i.item_id).sort()).toEqual(["n1", "n2"]);
+      expect(stored.find((i) => i.item_id === "n2")?.bulk).toBe(true);
+    });
+
     it("bulk mark: a page of drafts only does not stop the round", async () => {
       engine.noContactFields = true;
       a.add({ id: "d1", isDraft: true });

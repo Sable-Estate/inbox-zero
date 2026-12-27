@@ -145,6 +145,43 @@ describe("processSlackSlashCommand", () => {
     );
   });
 
+  it("does not keep what Salesforce answered in the saved reply", async () => {
+    mockReadUIMessageStream.mockImplementationOnce(async function* () {
+      yield {
+        id: "assistant-message",
+        role: "assistant",
+        parts: [
+          {
+            type: "tool-findInSalesforce",
+            toolCallId: "t1",
+            state: "output-available",
+            input: { query: "northwind.example" },
+            output: {
+              status: "ok",
+              records: [{ name: "Ada O'Neil", fields: { Phone: "000-0000" } }],
+            },
+          },
+          { type: "text", text: "Found one contact." },
+        ],
+      };
+    });
+
+    await processSlackSlashCommand({
+      command: "/summary",
+      userId: "slack-user",
+      teamId: "slack-team",
+      responseUrl: "https://hooks.slack.com/commands/response",
+      logger,
+    });
+
+    const saved = JSON.stringify(
+      prisma.chatMessage.create.mock.calls.map(([args]) => args.data.parts),
+    );
+    expect(saved).not.toContain("Ada O'Neil");
+    expect(saved).not.toContain("000-0000");
+    expect(saved).toContain("Found one contact.");
+  });
+
   it("converts markdown in the assistant response to Slack mrkdwn", async () => {
     const assistantText =
       "### Action Required\n\n**Important:** review these items.\n\n* First item";

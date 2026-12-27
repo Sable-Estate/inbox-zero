@@ -1,12 +1,14 @@
 import { NextResponse } from "next/server";
 import { withEmailAccount } from "@/utils/middleware";
 import { listRavenDriveSpaces } from "@/utils/mcp/drive-screen";
+import { getCollaboraConfig } from "@/utils/collabora/config";
 import { shareExpiryOptions } from "@/utils/mcp/drive-shares";
 
 export type GetRavenDriveSpacesResponse = Awaited<
   ReturnType<typeof listRavenDriveSpaces>
 > & {
   share: ReturnType<typeof shareExpiryOptions>;
+  editor: boolean;
 };
 
 export const GET = withEmailAccount(
@@ -22,6 +24,7 @@ export const GET = withEmailAccount(
         {
           ...result,
           share: shareExpiryOptions(),
+          editor: Boolean(getCollaboraConfig()),
         } satisfies GetRavenDriveSpacesResponse,
         { headers: { "Cache-Control": "private, no-store" } },
       );

@@ -1,0 +1,127 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <title>Raven Elite viewer demo</title>
+    <link rel="icon" href="data:,">
+    <style>
+    body {
+      padding: 16px;
+      margin: 0;
+      font-family: system-ui, sans-serif;
+      color: #222;
+      background: #f3f2ec;
+    }
+    h1 {
+      margin: 0 0 12px;
+      font-size: 18px;
+    }
+    form {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 12px;
+      align-items: center;
+      margin-bottom: 16px;
+    }
+    .stage {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 24px;
+      align-items: flex-start;
+    }
+    .device {
+      padding: 12px;
+      background: #111;
+      border-radius: 36px;
+    }
+    .device iframe {
+      display: block;
+      background: #fff;
+      border: 0;
+      border-radius: 26px;
+    }
+    .wide {
+      padding: 8px;
+      background: #111;
+      border-radius: 12px;
+    }
+    .wide iframe {
+      display: block;
+      border: 0;
+      border-radius: 6px;
+    }
+    figcaption {
+      margin-top: 6px;
+      font-size: 13px;
+      color: #555;
+    }
+    </style>
+  </head>
+  <body>
+    <h1>Raven Elite viewer: a page that plays the AI app, with made-up data</h1>
+    <form id="controls">
+      <label
+        >Place
+        <select name="place">
+          <option>today</option>
+          <option>emails</option>
+          <option>files</option>
+          <option>messages</option>
+          <option>projects</option>
+        </select>
+      </label>
+      <label
+        >Size
+        <select name="mode">
+          <option value="inline">Inline in the conversation</option>
+          <option value="fullscreen">Full screen</option>
+        </select>
+      </label>
+      <label
+        >Theme
+        <select name="theme">
+          <option>light</option>
+          <option>dark</option>
+        </select>
+      </label>
+      <button type="submit">Show</button>
+    </form>
+    <div class="stage">
+      <figure class="device">
+        <iframe
+          id="phone"
+          width="390"
+          height="844"
+          title="Phone 390 by 844"
+        ></iframe>
+        <figcaption style="color:#ccc">Phone, 390 × 844</figcaption>
+      </figure>
+      <figure class="wide">
+        <iframe
+          id="wide"
+          width="1280"
+          height="800"
+          title="Wide 1280 by 800"
+        ></iframe>
+        <figcaption style="color:#ccc">Wide, 1280 × 800</figcaption>
+      </figure>
+    </div>
+    <script>
+    "use strict";
+    const form = document.getElementById("controls");
+    const params = new URLSearchParams(location.search);
+    for (const [k, v] of params)
+      if (form.elements[k]) form.elements[k].value = v;
+    const load = () => {
+      const q = new URLSearchParams(new FormData(form)).toString();
+      document.getElementById("phone").src = `/demo/frame.html?${q}`;
+      document.getElementById("wide").src = `/demo/frame.html?${q}`;
+    };
+    form.addEventListener("submit", (event) => {
+      event.preventDefault();
+      load();
+    });
+    load();
+    </script>
+  </body>
+</html>
