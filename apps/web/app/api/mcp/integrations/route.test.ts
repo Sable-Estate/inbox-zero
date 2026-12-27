@@ -37,7 +37,11 @@ describe("integrations list", () => {
       row.displayName.startsWith("Salesforce"),
     );
     expect(rows).toHaveLength(1);
-    expect(rows[0].direct).toEqual({ app: "salesforce", state: "not_linked" });
+    expect(rows[0].direct).toEqual({
+      app: "salesforce",
+      state: "not_linked",
+      isSandbox: false,
+    });
   });
 
   it("says Not set up yet without the app settings", async () => {

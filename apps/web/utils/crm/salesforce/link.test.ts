@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import prisma from "@/utils/__mocks__/prisma";
-import { decryptToken } from "@/utils/encryption";
+import { decryptToken, encryptToken } from "@/utils/encryption";
 import { clearCrmCache, cachedForPerson } from "@/utils/crm/cache";
 import {
   buildAuthorizationUrl,
@@ -81,6 +81,27 @@ describe("Salesforce link", () => {
     expect(call.create.needsReconnect).toBe(false);
   });
 
+  it("revokes the old refresh token when someone signs in again", async () => {
+    prisma.salesforceConnection.findUnique.mockResolvedValue({
+      isSandbox: false,
+      refreshToken: encryptToken("old-refresh-token"),
+    } as never);
+    prisma.salesforceConnection.upsert.mockResolvedValue({} as never);
+    const spy = vi.fn(fake.fetch);
+    vi.stubGlobal("fetch", spy);
+    await exchangeCodeAndLink({
+      userId: "user-ada",
+      code: "c",
+      verifier: "v",
+      isSandbox: false,
+      redirectUri: "https://app.example/cb",
+    });
+    const revoked = spy.mock.calls.find(([url]) =>
+      String(url).endsWith("/services/oauth2/revoke"),
+    );
+    expect(String(revoked?.[1]?.body)).toContain("old-refresh-token");
+  });
+
   it("refuses an instance address outside Salesforce's domains", async () => {
     const evil = vi.fn(async () =>
       Response.json({
@@ -120,14 +141,14 @@ describe("Salesforce link", () => {
 
   it("reports the state of a link", async () => {
     prisma.salesforceConnection.findUnique.mockResolvedValue(null);
-    expect(await getLinkStatus("u")).toBe("not_linked");
+    expect((await getLinkStatus("u")).state).toBe("not_linked");
     prisma.salesforceConnection.findUnique.mockResolvedValue({
       needsReconnect: true,
     } as never);
-    expect(await getLinkStatus("u")).toBe("reconnect");
+    expect((await getLinkStatus("u")).state).toBe("reconnect");
     prisma.salesforceConnection.findUnique.mockResolvedValue({
       needsReconnect: false,
     } as never);
-    expect(await getLinkStatus("u")).toBe("linked");
+    expect((await getLinkStatus("u")).state).toBe("linked");
   });
 });

@@ -13,7 +13,9 @@ import { createScopedLogger } from "@/utils/logger";
 const logger = createScopedLogger("crm-part");
 
 const MAX_ACCOUNTS = 5;
-const MAX_ADDRESSES = 8;
+const CONTACT_ADDRESSES = 8;
+const PROJECT_ADDRESSES = 24;
+const BATCH = 4;
 const PART_LIMIT_MS = 6000;
 
 // Domains shared by many unrelated people; they never name a company.
@@ -21,16 +23,48 @@ const PUBLIC_MAIL_DOMAINS = new Set([
   "gmail.com",
   "googlemail.com",
   "outlook.com",
+  "outlook.fr",
   "hotmail.com",
+  "hotmail.fr",
+  "hotmail.co.uk",
   "live.com",
+  "live.co.uk",
+  "msn.com",
   "yahoo.com",
+  "yahoo.co.uk",
+  "yahoo.fr",
+  "yahoo.de",
+  "yahoo.co.jp",
+  "ymail.com",
   "icloud.com",
   "me.com",
   "aol.com",
   "proton.me",
   "protonmail.com",
+  "pm.me",
   "gmx.com",
+  "gmx.de",
+  "gmx.net",
+  "web.de",
   "mail.com",
+  "mail.ru",
+  "yandex.com",
+  "zoho.com",
+  "fastmail.com",
+  "hey.com",
+  "qq.com",
+  "163.com",
+  "comcast.net",
+  "verizon.net",
+  "att.net",
+  "sbcglobal.net",
+  "btinternet.com",
+  "orange.fr",
+  "free.fr",
+  "libero.it",
+  "wp.pl",
+  "o2.pl",
+  "rediffmail.com",
 ]);
 
 export type CrmView = {
@@ -53,47 +87,74 @@ export type SalesforcePart =
   | { status: "error" };
 
 export function readContactPart(userId: string, addresses: string[]) {
-  return readPart(userId, async (client) => {
-    for (const address of addresses.slice(0, MAX_ADDRESSES)) {
-      const view = await viewForAddress(client, address);
-      if (view) return [view];
+  return readPart(userId, async (client, sink) => {
+    const list = addresses.slice(0, CONTACT_ADDRESSES);
+    // An exact address match anywhere beats a same-company match.
+    const found = await Promise.all(
+      list.map((a) => personByAddress(client, a)),
+    );
+    const index = found.findIndex((person) => person !== null);
+    if (index >= 0) {
+      sink.push(await viewOfPerson(client, found[index] as CrmRecord));
+      return;
     }
-    return [];
+    for (const address of list) {
+      const view = await viewByDomain(client, address);
+      if (view) {
+        sink.push(view);
+        return;
+      }
+    }
   });
 }
 
-export function readProjectPart(userId: string, addresses: string[]) {
-  return readPart(userId, async (client) => {
-    const views: CrmView[] = [];
+// `ownDomains` are the person's own mailbox domains; their own company is not
+// a customer.
+export function readProjectPart(
+  userId: string,
+  addresses: string[],
+  ownDomains: string[] = [],
+) {
+  const own = new Set(ownDomains.map((d) => d.toLowerCase()));
+  const list = [...new Set(addresses.map((a) => a.trim().toLowerCase()))]
+    .filter((a) => !own.has(a.split("@")[1] ?? ""))
+    .slice(0, PROJECT_ADDRESSES);
+
+  return readPart(userId, async (client, sink) => {
     const seen = new Set<string>();
-    for (const address of addresses.slice(0, MAX_ADDRESSES)) {
-      if (views.length >= MAX_ACCOUNTS) break;
-      const view = await viewForAddress(client, address);
-      const key = view?.account?.id ?? view?.person?.id;
-      if (!view || !key || seen.has(key)) continue;
-      seen.add(key);
-      views.push(view);
+    for (let i = 0; i < list.length && sink.length < MAX_ACCOUNTS; i += BATCH) {
+      const views = await Promise.all(
+        list.slice(i, i + BATCH).map((a) => viewForAddress(client, a)),
+      );
+      // In the order of the addresses, which come most recent first.
+      for (const view of views) {
+        const key = view?.account?.id ?? view?.person?.id;
+        if (!view || !key || seen.has(key) || sink.length >= MAX_ACCOUNTS) {
+          continue;
+        }
+        seen.add(key);
+        sink.push(view);
+      }
     }
-    return views;
   });
 }
 
+// `sink` holds what was found so far, so a slow Salesforce part way through
+// still shows what it had answered.
 async function readPart(
   userId: string,
-  run: (client: CrmClient) => Promise<CrmView[]>,
+  run: (client: CrmClient, sink: CrmView[]) => Promise<void>,
 ): Promise<SalesforcePart> {
   if (!isSalesforceConfigured()) return { status: "not_set_up" };
-  const timer = withLimit();
+  const sink: CrmView[] = [];
   try {
-    const views = await Promise.race([
-      run(createSalesforceClient(userId)),
-      timer.expired,
-    ]);
-    return views.length ? { status: "ok", views } : { status: "none" };
+    await withinLimit(run(createSalesforceClient(userId), sink));
+    return sink.length ? { status: "ok", views: sink } : { status: "none" };
   } catch (error) {
+    if (error instanceof CrmSlowError && sink.length) {
+      return { status: "ok", views: sink };
+    }
     return statusOfError(error);
-  } finally {
-    timer.stop();
   }
 }
 
@@ -112,35 +173,55 @@ export function statusOfError(
   return { status: "error" };
 }
 
-function withLimit() {
+// All of one lookup shares this limit; the page itself never waits on it.
+export async function withinLimit<T>(work: Promise<T>): Promise<T> {
   let handle: ReturnType<typeof setTimeout> | undefined;
   const expired = new Promise<never>((_, reject) => {
     handle = setTimeout(() => reject(new CrmSlowError()), PART_LIMIT_MS);
   });
-  return { expired, stop: () => clearTimeout(handle) };
+  try {
+    return await Promise.race([work, expired]);
+  } finally {
+    clearTimeout(handle);
+    // The race is over; a later failure of the abandoned work is not news.
+    work.catch(() => undefined);
+  }
+}
+
+async function personByAddress(client: CrmClient, address: string) {
+  const found = await client.findByEmail(address.trim().toLowerCase());
+  return (
+    found.find((r) => r.kind === "contact") ??
+    found.find((r) => r.kind === "lead") ??
+    null
+  );
 }
 
 async function viewForAddress(
   client: CrmClient,
   address: string,
 ): Promise<CrmView | null> {
-  const email = address.trim().toLowerCase();
-  const found = await client.findByEmail(email);
-  const person =
-    found.find((r) => r.kind === "contact") ??
-    found.find((r) => r.kind === "lead") ??
-    null;
+  const person = await personByAddress(client, address);
+  return person ? viewOfPerson(client, person) : viewByDomain(client, address);
+}
 
-  if (person) {
-    const accountId =
-      typeof person.fields.AccountId === "string"
-        ? person.fields.AccountId
-        : null;
-    const account = accountId ? await client.read("account", accountId) : null;
-    return withRelated(client, "email", person, account);
-  }
+async function viewOfPerson(
+  client: CrmClient,
+  person: CrmRecord,
+): Promise<CrmView> {
+  const accountId =
+    typeof person.fields.AccountId === "string"
+      ? person.fields.AccountId
+      : null;
+  const account = accountId ? await client.read("account", accountId) : null;
+  return withRelated(client, "email", person, account);
+}
 
-  const domain = email.split("@")[1];
+async function viewByDomain(
+  client: CrmClient,
+  address: string,
+): Promise<CrmView | null> {
+  const domain = address.trim().toLowerCase().split("@")[1];
   if (!domain || PUBLIC_MAIL_DOMAINS.has(domain)) return null;
   const [account] = await client.findAccountsByDomain(domain);
   return account ? withRelated(client, "domain", null, account) : null;

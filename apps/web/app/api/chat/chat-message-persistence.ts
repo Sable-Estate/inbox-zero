@@ -31,7 +31,7 @@ export function mapUiMessagesToChatMessageRows(
       ...(persistedMessageId ? { id: persistedMessageId } : {}),
       chatId,
       role: message.role,
-      parts: message.parts as Prisma.InputJsonValue,
+      parts: withoutStoredCrmAnswers(message.parts) as Prisma.InputJsonValue,
       ...(message.role === "assistant" && assistantRun
         ? { metadata: buildAssistantChatMessageMetadata(assistantRun) }
         : {}),
@@ -98,4 +98,14 @@ function buildAssistantChatMessageMetadata(
       visibleTextProduced: assistantRun.visibleTextProduced,
     },
   };
+}
+
+// What Salesforce answered is shown live and never kept: the record would
+// otherwise outlive the five-minute cache and the person's link.
+function withoutStoredCrmAnswers(parts: UIMessage["parts"]) {
+  return parts.map((part) =>
+    part.type === "tool-findInSalesforce" && "output" in part
+      ? { ...part, output: { status: "not_stored" } }
+      : part,
+  );
 }

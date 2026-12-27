@@ -94,6 +94,17 @@ export async function exchangeCodeAndLink({
   }
   const instanceUrl = parseInstanceUrl(body.instance_url);
 
+  // Signing in again replaces the old link, so the old refresh token must not
+  // stay valid at Salesforce.
+  const previous = await prisma.salesforceConnection.findUnique({
+    where: { userId },
+    select: { isSandbox: true, refreshToken: true },
+  });
+  if (previous) {
+    const old = decryptToken(previous.refreshToken);
+    if (old) await revoke(previous.isSandbox, old);
+  }
+
   const data = {
     isSandbox,
     instanceUrl,
@@ -123,15 +134,19 @@ export async function unlinkSalesforce(userId: string) {
   clearCrmCache(userId);
 }
 
-export async function getLinkStatus(
-  userId: string,
-): Promise<Exclude<SalesforceLinkStatus, "not_set_up">> {
+export async function getLinkStatus(userId: string): Promise<{
+  state: Exclude<SalesforceLinkStatus, "not_set_up">;
+  isSandbox: boolean;
+}> {
   const row = await prisma.salesforceConnection.findUnique({
     where: { userId },
-    select: { needsReconnect: true },
+    select: { needsReconnect: true, isSandbox: true },
   });
-  if (!row) return "not_linked";
-  return row.needsReconnect ? "reconnect" : "linked";
+  if (!row) return { state: "not_linked", isSandbox: false };
+  return {
+    state: row.needsReconnect ? "reconnect" : "linked",
+    isSandbox: row.isSandbox,
+  };
 }
 
 // A failed revoke must not keep the person linked.

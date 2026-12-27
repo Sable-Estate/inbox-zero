@@ -1,21 +1,21 @@
 "use client";
 
-import { Trans } from "@lingui/react/macro";
+import { Trans, useLingui } from "@lingui/react/macro";
 import useSWR from "swr";
 import type { GetSalesforceSearchResponse } from "@/app/api/search/salesforce/route";
 import { Button } from "@/components/ui/button";
 
-const KIND_LABELS = {
-  account: "Account",
-  contact: "Contact",
-  lead: "Lead",
-  deal: "Deal",
-  case: "Case",
-} as const;
-
 // Salesforce answers on its own, live, as the signed-in person; the other
 // groups never wait for it, and it names itself when it did not answer.
 export function SalesforceSearchGroup({ text }: { text: string }) {
+  const { t } = useLingui();
+  const labels = {
+    account: t`Account`,
+    contact: t`Contact`,
+    lead: t`Lead`,
+    deal: t`Deal`,
+    case: t`Case`,
+  };
   const { data, error, isLoading, mutate } =
     useSWR<GetSalesforceSearchResponse>(
       `/api/search/salesforce?text=${encodeURIComponent(text)}`,
@@ -28,7 +28,7 @@ export function SalesforceSearchGroup({ text }: { text: string }) {
   }
 
   return (
-    <section className="mt-6" aria-label="Salesforce">
+    <section className="mt-6" aria-label={t`Salesforce`}>
       <h2 className="flex items-baseline gap-2 text-sm font-semibold">
         <Trans>Salesforce</Trans>
         {data?.status === "ok" ? ` (${data.records.length})` : null}
@@ -41,7 +41,7 @@ export function SalesforceSearchGroup({ text }: { text: string }) {
               className="flex items-baseline gap-2 border-b px-3 py-2 text-sm last:border-b-0"
             >
               <span className="text-xs text-muted-foreground">
-                {KIND_LABELS[record.kind]}
+                {labels[record.kind]}
               </span>
               <a
                 href={record.url}

@@ -460,7 +460,7 @@ export function EmailThread({
     if (!element) return;
     openMessageShown.current = true;
     element.scrollIntoView?.({ block: "start" });
-  }, [openMessageId, organizedMessages]);
+  }, [openMessageId]);
   const selectRelativeMessage = (direction: -1 | 1, fromId = selectedId) => {
     const currentIndex = organizedMessages.findIndex(
       ({ message }) => message.id === fromId,

@@ -570,7 +570,7 @@ function ChatReader({
       element.scrollTop = element.scrollHeight;
       didInitialScroll.current = true;
     }
-  }, [data, olderPages]);
+  }, [olderPages]);
 
   const loadOlder = async () => {
     const position = nextBefore ?? data?.position;

@@ -77,9 +77,9 @@ async function getData(emailAccountId: string, userId: string) {
     isCustom: false,
     direct: {
       app: "salesforce" as const,
-      state: isSalesforceConfigured()
+      ...(isSalesforceConfigured()
         ? await getLinkStatus(userId)
-        : ("not_set_up" as const),
+        : { state: "not_set_up" as const, isSandbox: false }),
     },
     connection: undefined,
   };

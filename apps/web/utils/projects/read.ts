@@ -182,7 +182,13 @@ export async function readProject(
     string,
     { address: string; name: string | null }
   >();
-  for (const c of copies) {
+  const sentAtOf = new Map(
+    readyRows.map((r) => [r.shareId, r.sentAt?.getTime() ?? 0]),
+  );
+  const newestFirst = [...copies].sort(
+    (a, b) => (sentAtOf.get(b.shareId) ?? 0) - (sentAtOf.get(a.shareId) ?? 0),
+  );
+  for (const c of newestFirst) {
     const meta = c.meta as {
       people?: { address: string; name?: string | null }[];
     };

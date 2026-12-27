@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { readContactPart } from "@/utils/crm/part";
 import { withAuth } from "@/utils/middleware";
 import { readPerson } from "@/utils/people/person";
+import { ProjectUnavailableError } from "@/utils/projects/access";
 
 export type GetPersonSalesforceResponse = Awaited<ReturnType<typeof getPart>>;
 
@@ -19,8 +20,10 @@ async function getPart(userId: string, contactId: string) {
   let addresses: string[];
   try {
     addresses = (await readPerson(userId, contactId)).addresses;
-  } catch {
-    return { status: "none" as const };
+  } catch (error) {
+    return error instanceof ProjectUnavailableError
+      ? { status: "none" as const }
+      : { status: "error" as const };
   }
   return readContactPart(userId, addresses);
 }

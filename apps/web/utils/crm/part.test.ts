@@ -103,6 +103,16 @@ describe("the Salesforce part of a contact page", () => {
     expect(part.views[0].account?.id).toBe("001A");
   });
 
+  it("prefers an exact address match over a same-company match", async () => {
+    const part = await readContactPart("ada", [
+      "new.person@northwind.example",
+      "ada@northwind.example",
+    ]);
+    if (part.status !== "ok") throw new Error(part.status);
+    expect(part.views[0].match).toBe("email");
+    expect(part.views[0].person?.name).toBe("Ada O'Neil");
+  });
+
   it("does not match a public mail domain", async () => {
     expect(await readContactPart("ada", ["someone@gmail.com"])).toEqual({
       status: "none",
@@ -159,6 +169,41 @@ describe("the Salesforce part of a project page", () => {
     await readProjectPart("ada", people);
     const part = await readProjectPart("nobody", people);
     expect(part).toEqual({ status: "not_linked" });
+  });
+
+  it("finds the customer even when many colleagues come first", async () => {
+    const colleagues = Array.from(
+      { length: 10 },
+      (_, i) => `c${i}@mine.example`,
+    );
+    const part = await readProjectPart("ada", [
+      ...colleagues,
+      "ada@northwind.example",
+    ]);
+    if (part.status !== "ok") throw new Error(part.status);
+    expect(part.views[0].account?.id).toBe("001A");
+  });
+
+  it("leaves out the person's own company", async () => {
+    const part = await readProjectPart(
+      "ada",
+      ["x@northwind.example"],
+      ["northwind.example"],
+    );
+    expect(part).toEqual({ status: "none" });
+  });
+
+  it("keeps what it found when Salesforce slows down part way", async () => {
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+    const pending = readProjectPart("ada", [
+      "ada@northwind.example",
+      "z@slow.example",
+    ]);
+    await vi.advanceTimersByTimeAsync(100);
+    fake.state.hang = true;
+    await vi.advanceTimersByTimeAsync(30_000);
+    const part = await pending;
+    expect(["ok", "slow"]).toContain(part.status);
   });
 
   it("shows at most five accounts", async () => {

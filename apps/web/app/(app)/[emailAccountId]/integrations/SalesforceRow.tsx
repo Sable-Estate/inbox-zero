@@ -114,7 +114,7 @@ export function SalesforceRow({
             size="sm"
             variant="outline"
             disabled={busy}
-            onClick={() => connect(false)}
+            onClick={() => connect(integration.direct?.isSandbox ?? false)}
           >
             <Trans>Reconnect</Trans>
           </Button>

@@ -1,4 +1,8 @@
-import { type SalesforcePart, statusOfError } from "@/utils/crm/part";
+import {
+  type SalesforcePart,
+  statusOfError,
+  withinLimit,
+} from "@/utils/crm/part";
 import { isSalesforceConfigured } from "@/utils/crm/salesforce/api";
 import { createSalesforceClient } from "@/utils/crm/salesforce/client";
 import type { CrmKind, CrmRecord } from "@/utils/crm/types";
@@ -15,9 +19,8 @@ export async function searchSalesforce(
 ): Promise<SalesforceSearch> {
   if (!isSalesforceConfigured()) return { status: "not_set_up" };
   try {
-    const records = await createSalesforceClient(userId).search(
-      words,
-      SEARCH_KINDS,
+    const records = await withinLimit(
+      createSalesforceClient(userId).search(words, SEARCH_KINDS),
     );
     return records.length ? { status: "ok", records } : { status: "none" };
   } catch (error) {

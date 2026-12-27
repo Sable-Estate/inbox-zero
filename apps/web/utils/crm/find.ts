@@ -25,15 +25,21 @@ export async function findInSalesforce(
     const part = await readContactPart(userId, [
       byAddress ? text : `someone@${text}`,
     ]);
-    if (part.status !== "ok") return part;
-    const [view] = part.views;
-    return {
-      status: "ok",
-      matchedBy: view.match,
-      records: [view.person, view.account, ...view.deals, ...view.cases].filter(
-        (record): record is CrmRecord => record !== null,
-      ),
-    };
+    if (part.status === "ok") {
+      const [view] = part.views;
+      return {
+        status: "ok",
+        matchedBy: view.match,
+        records: [
+          view.person,
+          view.account,
+          ...view.deals,
+          ...view.cases,
+        ].filter((record): record is CrmRecord => record !== null),
+      };
+    }
+    // A name with a dot ("Acme.Inc") is searched as words when no site fits.
+    if (byAddress || part.status !== "none") return part;
   }
   const found = await searchSalesforce(userId, text);
   if (found.status !== "ok") return found;

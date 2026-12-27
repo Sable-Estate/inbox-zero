@@ -60,7 +60,7 @@ function Lists({
   refresh: () => Promise<unknown>;
 }) {
   const { t, i18n } = useLingui();
-  const router = useRouter();
+  const _router = useRouter();
   const rootRef = useRef<HTMLDivElement>(null);
   const [hidden, setHidden] = useState<Set<string>>(new Set());
   const [message, setMessage] = useState("");
