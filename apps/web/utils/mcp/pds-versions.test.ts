@@ -524,6 +524,61 @@ describe("file versions", () => {
     expect(await redis.get(editorLock)).toBeNull();
   });
 
+  it("changes nothing when the editor's lock cannot be checked while Redis holds the restore lock", async () => {
+    const { redis } = await import("@/utils/redis");
+    const { fetchFn, calls } = drive({ f1: makeRevisions("f1", 3) });
+    const realSet = redis.set.bind(redis);
+    const spy = vi.spyOn(redis, "set").mockImplementation((async (
+      key: string,
+      ...more: unknown[]
+    ) => {
+      if (key === RESTORE_LOCK)
+        return (realSet as (...a: unknown[]) => unknown)(key, ...more);
+      throw new Error("connection reset");
+    }) as never);
+    await expect(
+      restoreFileVersion({
+        ...base,
+        fetchFn,
+        itemId: "f1",
+        versionId: "f1-r1",
+      }),
+    ).rejects.toThrow();
+    spy.mockRestore();
+    expect(calls.some((c) => c.url.endsWith("/restore_revision"))).toBe(false);
+    expect(await redis.get(RESTORE_LOCK)).toBeNull();
+  });
+
+  it("renews both locks while a slow restore runs", async () => {
+    vi.useFakeTimers({ toFake: ["setInterval", "clearInterval"] });
+    try {
+      const { redis } = await import("@/utils/redis");
+      const memory = redis as unknown as { ttls: Map<string, number> };
+      const { fetchFn } = drive({ f1: makeRevisions("f1", 3) });
+      const editorLock = `wopi-lock:${wopiFileRef("mine", "f1")}`;
+      let seen: number[] = [];
+      const slow = vi.fn(async (url: string, init?: RequestInit) => {
+        if (url.endsWith("/v2/file/restore_revision")) {
+          memory.ttls.set(RESTORE_LOCK, 1);
+          memory.ttls.set(editorLock, 1);
+          await vi.advanceTimersByTimeAsync(11_000);
+          seen = [memory.ttls.get(RESTORE_LOCK)!, memory.ttls.get(editorLock)!];
+        }
+        return fetchFn(url, init);
+      }) as unknown as typeof fetch;
+      await restoreFileVersion({
+        ...base,
+        fetchFn: slow,
+        itemId: "f1",
+        versionId: "f1-r1",
+      });
+      expect(seen[0]).toBeGreaterThan(1);
+      expect(seen[1]).toBeGreaterThan(1);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it("starts a restore of its own on the same terms once the first one is done", async () => {
     const { fetchFn, calls } = drive({ f1: makeRevisions("f1", 3) });
     await restoreFileVersion({

@@ -359,6 +359,19 @@ describe("saveNewVersion", () => {
       expect(calls.filter((c) => c === "/v2/file/complete")).toHaveLength(1);
     });
 
+    it("does not use the last save when the drive gives a SHA-1 that differs", async () => {
+      const marked = untimed({
+        startTime: "2026-12-27T10:00:00.000Z",
+        afterUpload: { updated_at: "2026-12-27T10:00:00.000Z" },
+      });
+      await save(marked.fetchFn);
+      const { calls, fetchFn } = untimed({
+        afterUpload: { size: 5, content_hash: "f".repeat(40) },
+      });
+      await expect(save(fetchFn)).rejects.toMatchObject({ code: "changed" });
+      expect(calls).not.toContain("/v2/file/complete");
+    });
+
     it("does not take another file's content for the same save", async () => {
       let completed = false;
       const fetchFn = vi.fn(

@@ -188,10 +188,7 @@ export async function saveNewVersion({
   const before = instantOf(expectedUpdatedAt ?? meta.updated_at);
   const after = instantOf(now.updated_at);
   if (!before || !after || before !== after) {
-    if (
-      storedContentIs(now, sha1) ||
-      (await lastSaveWas({ driveId, fileId, size, sha1 }, now.size))
-    )
+    if (await holdsContent(now, { driveId, fileId, size, sha1 }))
       return { name: now.name, size: now.size, unchanged: true };
     throw new SaveVersionError(
       "changed",
@@ -248,15 +245,25 @@ async function rememberSave({ driveId, fileId, size, sha1 }: SaveMark) {
     .catch(() => undefined);
 }
 
-async function lastSaveWas(
+/**
+ * Whether the drive's file holds exactly this content: by its SHA-1, or, when
+ * the drive gives none, by the size and hash of the last save.
+ */
+export async function holdsContent(
+  meta: StoredMeta,
   { driveId, fileId, size, sha1 }: SaveMark,
-  sizeNow: number | undefined,
 ) {
-  if (sizeNow !== size) return false;
+  if (storedContentIs(meta, sha1)) return true;
+  if (hasSha1(meta) || meta.size !== size) return false;
   const kept = await redis
     .get<string>(saveKey(driveId, fileId))
     .catch(() => null);
   return kept === `${size}:${sha1}`;
+}
+
+function hasSha1(meta: StoredMeta) {
+  const name = meta.content_hash_name?.toLowerCase();
+  return !!meta.content_hash && (!name || name === "sha1");
 }
 
 function saveKey(driveId: string, fileId: string) {

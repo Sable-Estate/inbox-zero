@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { z } from "zod";
-import { releaseLock, takeLock } from "@/utils/collabora/lock";
+import { refreshLock, releaseLock, takeLock } from "@/utils/collabora/lock";
 import { wopiFileRef } from "@/utils/collabora/token";
 import prisma from "@/utils/prisma";
 import { mcpAccountSelectorShape } from "@/utils/mcp/email-tools";
@@ -13,7 +13,8 @@ const PAGE_SIZE_DEFAULT = 50;
 const PAGE_SIZE_MAX = 100;
 const MAX_SCAN_PAGES = 50;
 const DEFAULT_CHARS = 20_000;
-const RESTORE_LOCK_SECONDS = 5;
+const RESTORE_LOCK_SECONDS = 30;
+const RENEW_EVERY_MS = 10_000;
 const ALREADY_CURRENT = "This version is already current.";
 const FILE_CHANGED = "The file changed, so nothing was restored. Try again.";
 const EDITOR_LOCK_SECONDS = 60;
@@ -220,7 +221,8 @@ async function doRestore({
 
   const restoreLock = `drive-restore:${space.driveId}:${rest.itemId}`;
   const holder = `restore:${randomUUID()}`;
-  if (!(await takeRestoreLock(restoreLock, holder))) {
+  const kind = await takeRestoreLock(restoreLock, holder);
+  if (!kind) {
     const current = await currentVersion(space, rest.itemId);
     return {
       restored: false,
@@ -232,13 +234,25 @@ async function doRestore({
 
   const editorRef = wopiFileRef(space.driveId, rest.itemId);
   const editorHolder = `mcp-restore:${randomUUID()}`;
+  const renew = setInterval(() => {
+    if (kind === "redis")
+      refreshLock(restoreLock, holder, RESTORE_LOCK_SECONDS).catch(
+        () => undefined,
+      );
+    refreshLock(editorRef, editorHolder, EDITOR_LOCK_SECONDS).catch(
+      () => undefined,
+    );
+  }, RENEW_EVERY_MS);
   try {
-    // Without Redis nobody can have the file open, so the restore goes on.
+    // Only when Redis is away for the restore lock too can nobody have the file open.
     const editor = await takeLock(
       editorRef,
       editorHolder,
       EDITOR_LOCK_SECONDS,
-    ).catch(() => ({ ok: true as const }));
+    ).catch((error) => {
+      if (kind === "redis") throw error;
+      return { ok: true as const };
+    });
     if (!editor.ok) {
       const current = await currentVersion(space, rest.itemId);
       return {
@@ -254,6 +268,7 @@ async function doRestore({
       await releaseLock(editorRef, editorHolder).catch(() => undefined);
     }
   } finally {
+    clearInterval(renew);
     await giveBackRestoreLock(restoreLock, holder);
   }
 }
@@ -303,10 +318,10 @@ async function takeRestoreLock(name: string, holder: string) {
   const taken = await takeLock(name, holder, RESTORE_LOCK_SECONDS).catch(
     () => undefined,
   );
-  if (taken) return taken.ok;
+  if (taken) return taken.ok ? ("redis" as const) : false;
   if (processLocks.has(name)) return false;
   processLocks.set(name, holder);
-  return true;
+  return "process" as const;
 }
 
 async function giveBackRestoreLock(name: string, holder: string) {
