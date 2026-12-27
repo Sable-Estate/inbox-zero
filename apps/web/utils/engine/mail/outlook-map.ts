@@ -3,11 +3,35 @@ import type { FolderInfo } from "@/utils/engine/mail/outlook-folders";
 import type { MappedMail } from "@/utils/engine/mail/pass-types";
 import { fileItemId } from "@/utils/engine/mail/gmail-map";
 import type { GraphMessage } from "@/utils/engine/mail/outlook-graph";
+import { isBulkMail } from "@/utils/engine/mail/bulk";
 
-// Changes for sent mail when the Bcc is taken along, so that it is read and
-// sent once more, and only once.
-export function outlookMark(message: GraphMessage, sentWithBcc = false) {
-  return `${message.changeKey ?? ""}|${message.parentFolderId ?? ""}${sentWithBcc ? "|b" : ""}`;
+const BULK_SUFFIX = "|l";
+
+// Changes for sent mail when the Bcc is taken along, and for bulk mail when the
+// bulk mark is taken along, so that it is read and sent once more, and only once.
+export function outlookMark(
+  message: GraphMessage,
+  options: { bcc?: boolean; bulk?: boolean; sent?: boolean } = {},
+) {
+  const { bcc = false, bulk = false, sent = false } = options;
+  return `${message.changeKey ?? ""}|${message.parentFolderId ?? ""}${bcc && sent ? "|b" : ""}${bulk && isOutlookBulk(message, sent) ? BULK_SUFFIX : ""}`;
+}
+
+// A check that lists without headers compares marks without the bulk part.
+export function withoutBulkMark(mark: string | null) {
+  return mark?.endsWith(BULK_SUFFIX)
+    ? mark.slice(0, -BULK_SUFFIX.length)
+    : mark;
+}
+
+export function isOutlookBulk(message: GraphMessage, sent: boolean) {
+  const headers = new Map<string, string>();
+  for (const h of message.internetMessageHeaders ?? []) {
+    const name = h.name?.toLowerCase();
+    if (name && typeof h.value === "string" && !headers.has(name))
+      headers.set(name, h.value);
+  }
+  return isBulkMail((name) => headers.get(name), sent);
 }
 
 export function outlookSentAt(message: GraphMessage) {
@@ -17,19 +41,22 @@ export function outlookSentAt(message: GraphMessage) {
 }
 
 // The mail item and one item per real attachment. Never a body, a preview,
-// Bcc, a url or headers beyond the ones the contract has a field for.
+// Bcc, a url or headers; the bulk mark is only a yes.
 export function mapOutlookMessage({
   message,
   folder,
   version,
   bcc = false,
+  bulk = false,
 }: {
   message: GraphMessage;
   folder: FolderInfo;
   version: number;
   bcc?: boolean;
+  bulk?: boolean;
 }): MappedMail {
-  const withBcc = bcc && folder.folder === "sent";
+  const sent = folder.folder === "sent";
+  const withBcc = bcc && sent;
   const id = message.id as string;
   const from = people(message.from ? [message.from] : [], "from");
   const sentAt = new Date(outlookSentAt(message)).toISOString();
@@ -64,6 +91,7 @@ export function mapOutlookMessage({
       ...(message.categories ?? []),
       ...(folder.label ? [folder.label] : []),
     ],
+    ...(bulk && isOutlookBulk(message, sent) ? { bulk: true } : {}),
   };
 
   const files = (message.attachments ?? [])
@@ -83,7 +111,7 @@ export function mapOutlookMessage({
       }),
     );
   return {
-    mark: outlookMark(message, withBcc),
+    mark: outlookMark(message, { bcc, bulk, sent }),
     files: files.length,
     items: [mail, ...files],
   };

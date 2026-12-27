@@ -69,6 +69,23 @@ export function batchRows(link: EngineLink, items: EngineItem[], now: Date) {
   }));
 }
 
+// An empty batch that only replaces the list of own addresses.
+export function ownAddressesRow(
+  link: EngineLink,
+  addresses: string[],
+  now: Date,
+) {
+  return {
+    personId: link.personId,
+    connectionId: link.connectionId,
+    kind: "batch",
+    body: { items: [], own_addresses: addresses },
+    batchId: randomUUID(),
+    nextTryAt: now,
+    createdAt: now,
+  };
+}
+
 export type AnswerAction =
   | { action: "done" }
   | { action: "drop" }
@@ -95,7 +112,9 @@ export function classifyAnswer(
   if (isRemoval) return { action: "retry" };
   if (status === 409 && REMOVED_IDENTITY_CODES.has(code))
     return { action: "drop" };
-  if (status === 400 || status === 409) return { action: "park", code };
+  // 413: the body is too big; it goes in halves like a refused batch.
+  if (status === 400 || status === 409 || status === 413)
+    return { action: "park", code };
   return { action: "retry" };
 }
 
@@ -261,7 +280,9 @@ async function call(row: EngineOutbox) {
   });
   // Retired meanwhile: its removal is queued, so this batch is not wanted.
   if (!connection || connection.retiredAt) return;
+  const own = (row.body as { own_addresses?: string[] } | null)?.own_addresses;
   await ingest({
+    ...(own ? { own_addresses: own } : {}),
     person_id: person.id,
     org_id: person.orgId,
     connection_id: connection.id,
@@ -356,6 +377,7 @@ const ITEM_FIELDS = [
   "size",
   "mime",
   "labels",
+  "bulk",
   "url",
   "last_verified_at",
 ] as const satisfies readonly (keyof EngineItem)[];

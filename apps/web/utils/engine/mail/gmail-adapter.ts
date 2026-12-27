@@ -7,6 +7,7 @@ import {
   getGmailMailChangesPage,
 } from "@/utils/gmail/local-mail-sync";
 import { extractErrorInfo } from "@/utils/gmail/retry";
+import { createEmailProvider } from "@/utils/email/provider";
 import {
   gmailMailSyncCosts,
   withLocalMailSyncBudget,
@@ -54,7 +55,7 @@ export function gmailAdapter(
 
   return {
     source: "gmail",
-    mark: (message) => gmailMark(message, pass.bcc),
+    mark: (message) => gmailMark(message, pass.bcc, pass.bulk),
     sentAt: sentAtMs,
     keptOut: isKeptOut,
     map: (message, version) =>
@@ -63,7 +64,25 @@ export function gmailAdapter(
         userLabels: labels,
         version,
         bcc: pass.bcc,
+        bulk: pass.bulk,
       }),
+
+    async ownAddresses() {
+      try {
+        const provider = await createEmailProvider({
+          emailAccountId,
+          provider: "google",
+          logger,
+          gmailClient: gmail,
+        });
+        return (await provider.getSendAsAddresses()).map((a) => a.email);
+      } catch {
+        logger.warn("Send-as addresses could not be looked up", {
+          emailAccountId,
+        });
+        return null;
+      }
+    },
 
     async read(rows, priority) {
       // Before the reads, so a failure of this call cannot lose messages read.
@@ -157,6 +176,44 @@ export function gmailAdapter(
             ids: (data.messages ?? []).flatMap((m) => (m.id ? [m.id] : [])),
             due: DUE.changed,
             force: true,
+          },
+        ],
+      });
+      Object.assign(state, reader);
+    },
+
+    // Stored mail in the window is read once more; only what gets the bulk mark
+    // is sent again.
+    async bulkPage() {
+      await pass.keepLease();
+      const { data } = await withLocalMailSyncBudget(
+        {
+          emailAccountId,
+          provider: "google",
+          priority: "backfill",
+          cost: gmailMailSyncCosts.list,
+        },
+        (signal) =>
+          gmail.users.messages.list(
+            {
+              userId: "me",
+              q: `after:${Math.floor(state.after.getTime() / 1000) - 1}`,
+              maxResults: PAGE,
+              pageToken: state.bulkCursor ?? undefined,
+              fields: "nextPageToken,messages/id",
+            },
+            { signal, retry: false, timeout: 30_000 },
+          ),
+      );
+      const bulkCursor = data.nextPageToken ?? null;
+      const reader = { bulkCursor, bulkDone: !bulkCursor };
+      await pass.commit({
+        reader,
+        due: [
+          {
+            ids: (data.messages ?? []).flatMap((m) => (m.id ? [m.id] : [])),
+            due: DUE.again,
+            idleOnly: true,
           },
         ],
       });

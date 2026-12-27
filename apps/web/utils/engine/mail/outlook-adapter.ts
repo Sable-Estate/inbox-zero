@@ -25,6 +25,7 @@ import {
   mapOutlookMessage,
   outlookMark,
   outlookSentAt,
+  withoutBulkMark,
 } from "@/utils/engine/mail/outlook-map";
 import {
   BEFORE_MARGIN_MS,
@@ -85,10 +86,11 @@ export function outlookAdapter(
     source: "microsoft_mail",
     waitsForOutbox: true,
     mark: (message) =>
-      outlookMark(
-        message,
-        pass.bcc && folderOf.get(message)?.folder === "sent",
-      ),
+      outlookMark(message, {
+        bcc: pass.bcc,
+        bulk: pass.bulk,
+        sent: folderOf.get(message)?.folder === "sent",
+      }),
     sentAt: outlookSentAt,
     async keptOut(message) {
       if (message.isDraft) return true;
@@ -102,6 +104,7 @@ export function outlookAdapter(
         folder: folderOf.get(message) as FolderInfo,
         version,
         bcc: pass.bcc,
+        bulk: pass.bulk,
       }),
 
     async read(rows, p) {
@@ -114,7 +117,7 @@ export function outlookAdapter(
         try {
           const message = await graphGet<GraphMessage>(graph(p), {
             path: `/me/messages/${encodeURIComponent(id)}`,
-            select: listSelect(pass.bcc),
+            select: listSelect(pass),
             expand: LIST_EXPAND,
           });
           if (message.id !== id)
@@ -171,7 +174,7 @@ export function outlookAdapter(
           prop: "lastModifiedDateTime",
           direction: "asc",
           size: PAGE,
-          select: listSelect(pass.bcc),
+          select: listSelect(pass),
           expand: LIST_EXPAND,
           priority: "current",
         });
@@ -221,7 +224,7 @@ export function outlookAdapter(
         direction: "desc",
         lowest: state.after.getTime(),
         size: PAGE,
-        select: listSelect(pass.bcc),
+        select: listSelect(pass),
         expand: LIST_EXPAND,
         priority: "backfill",
       });
@@ -296,6 +299,47 @@ export function outlookAdapter(
       Object.assign(state, reader);
     },
 
+    // Stored mail in the window is read once more; only what gets the bulk mark
+    // is sent again.
+    async bulkPage() {
+      priority = "backfill";
+      await pass.keepLease();
+      const link = state.bulkCursor;
+      if (link && !isAllowedMessagesLink(link)) {
+        await pass.commit({ reader: { bulkCursor: null } });
+        state.bulkCursor = null;
+        return;
+      }
+      const page = await graphGet<{
+        value?: { id?: string }[];
+        "@odata.nextLink"?: string;
+      }>(
+        graph("backfill"),
+        link
+          ? { link, top: PAGE }
+          : {
+              path: "/me/messages",
+              select: "id",
+              filter: `receivedDateTime ge ${state.after.toISOString()}`,
+              top: PAGE,
+            },
+      );
+      const next = page["@odata.nextLink"];
+      const bulkCursor = next && isAllowedMessagesLink(next) ? next : null;
+      const reader = { bulkCursor, bulkDone: !bulkCursor };
+      await pass.commit({
+        reader,
+        due: [
+          {
+            ids: (page.value ?? []).flatMap((m) => (m.id ? [m.id] : [])),
+            due: DUE.again,
+            idleOnly: true,
+          },
+        ],
+      });
+      Object.assign(state, reader);
+    },
+
     // The check for permanent deletions, one page at a time.
     async more() {
       const now = pass.clock.now();
@@ -347,7 +391,12 @@ export function outlookAdapter(
         } else if (
           page.idsOnly ||
           keptOut !== false ||
-          row.mark !== outlookMark(item, pass.bcc && folder?.folder === "sent")
+          // The check lists without headers, so it cannot see the bulk mark.
+          withoutBulkMark(row.mark) !==
+            outlookMark(item, {
+              bcc: pass.bcc,
+              sent: folder?.folder === "sent",
+            })
         ) {
           promote.push(id);
         } else {
