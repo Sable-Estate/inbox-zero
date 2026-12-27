@@ -286,6 +286,7 @@ function appendMessage(
   source: Buffer,
   flags: string[] = [],
   date: Date = new Date("2026-01-15T10:00:00Z"),
+  emailId?: string,
 ): FakeMessage {
   folder.highestModseq += 1;
   const message: FakeMessage = {
@@ -294,7 +295,9 @@ function appendMessage(
     internalDate: date,
     source,
     modseq: folder.highestModseq,
-    emailId: `E${folder.uidValidity}-${folder.uidNext}-${Math.random().toString(36).slice(2, 8)}`,
+    emailId:
+      emailId ??
+      `E${folder.uidValidity}-${folder.uidNext}-${Math.random().toString(36).slice(2, 8)}`,
   };
   folder.uidNext += 1;
   folder.messages.push(message);
@@ -953,6 +956,7 @@ class ImapSession {
         message.source,
         [...message.flags],
         message.internalDate,
+        this.server.switches.noObjectId ? undefined : message.emailId,
       );
       copies.push([message.uid, copy.uid]);
     }
@@ -1160,7 +1164,10 @@ function matchesSearch(
     }
     const key = token.value.toUpperCase();
     const arg = () => {
-      const value = tokenValue(tokens[i]);
+      // Tokens arrive as binary strings; the words are UTF-8.
+      const value = Buffer.from(tokenValue(tokens[i]), "binary").toString(
+        "utf8",
+      );
       i += 1;
       return value;
     };

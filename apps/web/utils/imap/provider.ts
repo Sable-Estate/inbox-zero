@@ -628,6 +628,14 @@ export class ImapProvider implements EmailProvider {
         cursor: options.pageToken,
         format: options.format,
       });
+      // Some servers cannot search these words and answer with nothing.
+      if (
+        page.messages.length === 0 &&
+        hasNonAscii(criteria) &&
+        !options.pageToken
+      ) {
+        return this.searchStoredText(criteria, options.maxResults ?? 50);
+      }
       return page;
     } catch (error) {
       if (!isSearchRefusal(error)) throw error;
@@ -1713,6 +1721,14 @@ function isSearchRefusal(error: unknown) {
     info.serverResponseCode === "BADCHARSET" ||
     info.responseStatus === "NO" ||
     info.responseStatus === "BAD"
+  );
+}
+
+function hasNonAscii(criteria: MailCriteria) {
+  return [criteria.text, criteria.from, criteria.to, criteria.subject].some(
+    (v) =>
+      // biome-ignore lint/suspicious/noControlCharactersInRegex: tests for bytes outside ASCII
+      v ? /[^\x00-\x7f]/.test(v) : false,
   );
 }
 

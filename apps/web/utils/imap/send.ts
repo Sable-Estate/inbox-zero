@@ -1,3 +1,4 @@
+import { Readable } from "node:stream";
 import type { Logger } from "@/utils/logger";
 import { SafeError } from "@/utils/error";
 import {
@@ -37,12 +38,23 @@ export async function submitMail({
       );
     },
   );
+  // The message goes out as a stream so we can tell whether all of its data
+  // left before the connection broke.
+  const body = Readable.from([raw]);
+  let dataSent = false;
+  body.on("end", () => {
+    dataSent = true;
+  });
   try {
-    await transport.sendMail({ envelope, raw });
+    await transport.sendMail({ envelope, raw: body });
   } catch (error) {
-    const info = error as { code?: string; command?: string };
+    const info = error as {
+      code?: string;
+      command?: string;
+      responseCode?: number;
+    };
     logger.warn("SMTP send failed", { code: info.code, command: info.command });
-    if (afterDataWasSent(info)) {
+    if (dataSent && !serverAnswered(info)) {
       throw new Error(
         "The mail server closed the connection while taking the message",
       );
@@ -53,23 +65,10 @@ export async function submitMail({
   }
 }
 
-const BEFORE_DATA = new Set([
-  "CONN",
-  "EHLO",
-  "HELO",
-  "STARTTLS",
-  "AUTH PLAIN",
-  "AUTH LOGIN",
-  "AUTH XOAUTH2",
-  "MAIL FROM",
-  "RCPT TO",
-]);
-
-function afterDataWasSent(error: { code?: string; command?: string }) {
-  const command = error.command ?? "";
-  if (BEFORE_DATA.has(command) || command.startsWith("AUTH")) return false;
-  // A refusal after the data (EMESSAGE) is an answer; a lost connection is not.
-  return error.code !== "EMESSAGE" && command !== "";
+// A reply to the message data, even a refusal, is an answer. A lost
+// connection is not.
+function serverAnswered(error: { code?: string; responseCode?: number }) {
+  return error.code === "EMESSAGE" || typeof error.responseCode === "number";
 }
 
 function sendFailureText(kind: string) {
