@@ -142,7 +142,7 @@ export const ListToolbar = memo(function ListToolbar({
   return (
     <MailListToolbarSurface
       className={cn(
-        "mail-list-toolbar",
+        "mail-list-toolbar max-sm:flex-wrap",
         selectedCount > 0 && "flex-wrap !gap-1",
         isSidebarCollapsed && "sidebar-collapsed",
       )}

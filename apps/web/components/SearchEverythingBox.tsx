@@ -313,7 +313,14 @@ export function SearchEverythingBox(props: SearchEverythingBoxProps) {
   );
 
   const field = (
-    <div className="relative min-w-0 flex-1">
+    <div
+      className={cn(
+        "relative min-w-0 flex-1",
+        // On a phone the toolbar's other buttons would squeeze the field to
+        // nothing, so it takes a row of its own below them.
+        mail && "max-sm:order-last max-sm:min-w-[12rem] max-sm:basis-full",
+      )}
+    >
       {surface}
       {dropdownOpen ? (
         <div
@@ -413,7 +420,7 @@ export function SearchEverythingBox(props: SearchEverythingBoxProps) {
         <PopoverContent
           align="start"
           sideOffset={6}
-          className="w-[min(34rem,calc(100vw-1.5rem))] p-4"
+          className="max-h-[calc(100dvh-6rem)] w-[min(34rem,calc(100vw-1.5rem))] overflow-y-auto p-4"
           onPointerDownOutside={(event) => {
             const target = event.target as HTMLElement | null;
             if (target?.closest("[data-radix-select-viewport]")) {

@@ -64,3 +64,12 @@ describe("ListToolbar put back", () => {
     expect(screen.queryByRole("button", { name: "Put back" })).toBeNull();
   });
 });
+
+describe("ListToolbar on a phone", () => {
+  it("lets its buttons wrap so the search field keeps its own row", () => {
+    const { container } = render(toolbar({ selectedCount: 0 }));
+    expect(container.querySelector(".mail-list-toolbar")?.className).toContain(
+      "max-sm:flex-wrap",
+    );
+  });
+});

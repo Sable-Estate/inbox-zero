@@ -226,4 +226,12 @@ describe("SearchEverythingBox", () => {
     renderPageBox("?q=lease");
     expect((boxInput() as HTMLInputElement).value).toBe("lease");
   });
+
+  it("takes a row of its own on a phone in Emails, so there is room to type", () => {
+    renderMailBox(vi.fn());
+    const field = screen.getByRole("search").parentElement?.parentElement;
+    expect(field?.className).toContain("max-sm:basis-full");
+    expect(field?.className).toContain("max-sm:order-last");
+    expect(field?.className).toContain("max-sm:min-w-[12rem]");
+  });
 });
