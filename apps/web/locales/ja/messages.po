@@ -12972,6 +12972,7 @@ msgstr "宛先"
 #: app/(app)/[emailAccountId]/compose/ComposeContactRecipientField.tsx
 #: app/(app)/[emailAccountId]/integrations/IntegrationRow.tsx
 #: app/(app)/[emailAccountId]/integrations/SalesforceRow.tsx
+#: app/(app)/[emailAccountId]/search/SalesforceSearchGroup.tsx
 #: components/SalesforcePart.tsx
 msgid "Reconnect"
 msgstr "再接続"
@@ -13695,6 +13696,10 @@ msgstr "Salesforce"
 #: components/SalesforcePart.tsx
 msgid "Salesforce asked for a pause."
 msgstr "Salesforce から一時停止の要求がありました。"
+
+#: components/SalesforcePart.tsx
+msgid "Salesforce asked for a pause. Try again in {minutes} min."
+msgstr "Salesforce が一時停止を求めました。{minutes} 分後にもう一度お試しください。"
 
 #: app/(app)/[emailAccountId]/search/SalesforceSearchGroup.tsx
 #: components/SalesforcePart.tsx

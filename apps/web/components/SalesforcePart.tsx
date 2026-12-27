@@ -46,12 +46,7 @@ export function SalesforcePart({
             <View key={view.account?.id ?? view.person?.id} view={view} />
           ))}
           {data.retryAfterSeconds ? (
-            <p className="text-xs text-muted-foreground" role="status">
-              <Trans>
-                Salesforce asked for a pause. Try again in{" "}
-                {Math.ceil(data.retryAfterSeconds / 60)} min.
-              </Trans>
-            </p>
+            <PauseNote seconds={data.retryAfterSeconds} />
           ) : null}
         </div>
       )}
@@ -87,6 +82,15 @@ export function SalesforcePart({
         </p>
       )}
     </section>
+  );
+}
+
+function PauseNote({ seconds }: { seconds: number }) {
+  const minutes = Math.ceil(seconds / 60);
+  return (
+    <p className="text-xs text-muted-foreground" role="status">
+      <Trans>Salesforce asked for a pause. Try again in {minutes} min.</Trans>
+    </p>
   );
 }
 
