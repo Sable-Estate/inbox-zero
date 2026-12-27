@@ -82,41 +82,43 @@ export async function recordDriveShare({
   for (let attempt = 0; attempt < ATTEMPTS; attempt++) {
     try {
       await prisma.ravenDriveLink.create({ data });
-      await redis.del(key);
-      return;
-    } catch {}
-  }
-
-  let cancelled = false;
-  for (let attempt = 0; attempt < ATTEMPTS; attempt++) {
-    try {
-      await pdsCall(
-        config,
-        "/v2/share_link/cancel",
-        { drive_id: driveId, share_id: shareId },
-        fetchFn,
-        { retryable: false, logger },
-      );
-      cancelled = true;
       break;
-    } catch {}
+    } catch {
+      if (attempt === ATTEMPTS - 1) return recoverUnrecordedShare();
+    }
   }
-  if (cancelled) {
-    await redis.del(key);
-    throw new Error("No share link was made. Try again.");
-  }
+  await redis.del(key).catch(() => undefined);
 
-  await redis.set(
-    key,
-    { shareId, expiresAt },
-    {
-      ex: Math.max(
-        1,
-        Math.ceil((new Date(expiresAt).getTime() - Date.now()) / 1000),
-      ),
-    },
-  );
-  throw new DriveShareUncertainError();
+  async function recoverUnrecordedShare(): Promise<void> {
+    let cancelled = false;
+    for (let attempt = 0; attempt < ATTEMPTS; attempt++) {
+      try {
+        await pdsCall(
+          config,
+          "/v2/share_link/cancel",
+          { drive_id: driveId, share_id: shareId },
+          fetchFn,
+          { retryable: false, logger },
+        );
+        cancelled = true;
+        break;
+      } catch {}
+    }
+    if (cancelled) {
+      await redis.del(key).catch(() => undefined);
+      throw new Error("No share link was made. Try again.");
+    }
+
+    await redis
+      .set(key, { shareId, expiresAt } satisfies UncertainDriveShare, {
+        ex: Math.max(
+          1,
+          Math.ceil((new Date(expiresAt).getTime() - Date.now()) / 1000),
+        ),
+      })
+      .catch(() => undefined);
+    throw new DriveShareUncertainError();
+  }
 }
 
 export async function assertNoUncertainDriveShare({

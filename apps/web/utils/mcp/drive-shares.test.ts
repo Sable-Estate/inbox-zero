@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import prisma from "@/utils/prisma";
+import { redis } from "@/utils/redis";
 import { createPdsShareLink, getPdsConfig, pdsCall } from "@/utils/mcp/pds";
 import { resolveDriveSpace } from "@/utils/mcp/drive-folders";
 
@@ -192,6 +193,38 @@ describe("Raven Drive sharing", () => {
     ).resolves.toMatchObject({ shareId: "share-one" });
     expect(pdsCall).not.toHaveBeenCalled();
     expect(prisma.ravenDriveLink.create).toHaveBeenCalledTimes(2);
+  });
+
+  it("keeps a recorded link when marker cleanup fails", async () => {
+    vi.mocked(redis.del).mockRejectedValueOnce(
+      new Error("made-up redis error"),
+    );
+    await expect(
+      createDriveShare({
+        ...base,
+        itemId: "item-one",
+        expiresAt: "2027-01-02",
+      }),
+    ).resolves.toMatchObject({ shareId: "share-one" });
+    expect(prisma.ravenDriveLink.create).toHaveBeenCalledTimes(1);
+    expect(pdsCall).not.toHaveBeenCalled();
+  });
+
+  it("reports an uncertain link when its marker cannot be refreshed", async () => {
+    vi.mocked(prisma.ravenDriveLink.create).mockRejectedValue(
+      new Error("made-up database failure"),
+    );
+    vi.mocked(pdsCall).mockRejectedValue(new Error("made-up network failure"));
+    vi.mocked(redis.set)
+      .mockImplementationOnce(async () => "OK")
+      .mockRejectedValueOnce(new Error("made-up redis error"));
+    await expect(
+      createDriveShare({
+        ...base,
+        itemId: "item-one",
+        expiresAt: "2027-01-02",
+      }),
+    ).rejects.toThrow("A share link may exist");
   });
 
   it("reports an uncertain link and does not create another on retry", async () => {
