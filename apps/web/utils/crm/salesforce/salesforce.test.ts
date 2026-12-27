@@ -65,8 +65,30 @@ const bob: FakePerson = {
   refusedObjects: ["Case"],
 };
 
+// Ten different questions that all find Ada, so none is answered from the cache.
+const TEN_NAMES = [
+  "Ada",
+  "da O",
+  "a O'",
+  "O'N",
+  "'Ne",
+  "Nei",
+  "eil",
+  "il",
+  "Ada O'Neil",
+  "ada o'neil",
+];
+
 let rows: Map<string, Row>;
 let fake: ReturnType<typeof createFakeSalesforce>;
+
+function sentContactQueries() {
+  return new Set(
+    fake.state.calls
+      .map((c) => c.query)
+      .filter((q): q is string => Boolean(q?.includes("FROM Contact"))),
+  );
+}
 
 function link(userId: string, person: FakePerson, expiresInMs = 3_600_000) {
   rows.set(userId, {
@@ -281,6 +303,20 @@ describe("instance address", () => {
   });
 });
 
+describe("answers in several pages", () => {
+  it("uses the first page and follows nothing, as every query is limited", async () => {
+    fake.state.pageSize = 1;
+    const found = await createSalesforceClient("user-ada").findByName(
+      "Made-Up",
+      ["account"],
+    );
+    expect(found).toHaveLength(1);
+    expect(fake.state.calls.some((c) => c.path.includes("/query/"))).toBe(
+      false,
+    );
+  });
+});
+
 describe("redirects", () => {
   it("does not follow one, so the token never goes elsewhere", async () => {
     fake.state.redirectTo = "https://elsewhere.example/collect";
@@ -299,24 +335,23 @@ describe("tokens", () => {
     fake.state.expire(ada.accessToken);
     const client = createSalesforceClient("user-ada");
     const results = await Promise.all(
-      Array.from({ length: 10 }, (_, i) =>
-        client.findByEmail(`ada@northwind.example${i === 0 ? "" : ""}`),
-      ),
+      TEN_NAMES.map((name) => client.findByName(name, ["contact"])),
     );
     expect(results.every((r) => r[0]?.id === "003A")).toBe(true);
     expect(fake.state.refreshCalls).toBe(1);
+    expect(sentContactQueries().size).toBe(10);
   });
 
   it("renews a token the row already knows is expired, once", async () => {
     link("user-ada", ada, -1000);
     const client = createSalesforceClient("user-ada");
     fake.state.expire(ada.accessToken);
-    await Promise.all(
-      Array.from({ length: 10 }, (_, i) =>
-        client.findByName(`Ada${" ".repeat(i)}`, ["contact"]),
-      ),
+    const results = await Promise.all(
+      TEN_NAMES.map((name) => client.findByName(name, ["contact"])),
     );
+    expect(results.every((r) => r[0]?.id === "003A")).toBe(true);
     expect(fake.state.refreshCalls).toBe(1);
+    expect(sentContactQueries().size).toBe(10);
   });
 
   it("asks to reconnect when the refresh is refused", async () => {
@@ -354,6 +389,7 @@ describe("tokens", () => {
   });
 
   it("puts no token in a log line, an error or an answer", async () => {
+    // The real logger writes through console; read what it writes.
     const lines: string[] = [];
     const spies = (["log", "info", "warn", "error", "debug"] as const).map(
       (m) =>
@@ -370,14 +406,28 @@ describe("tokens", () => {
     fake.state.expire(ada.accessToken);
     const client = createSalesforceClient("user-ada");
     const answer = await client.findByEmail("ada@northwind.example");
+    // A pause and a refused renewal are the two things Salesforce's part logs.
     fake.state.limit = 403;
     const error = await client.findByName("zzz", ["contact"]).catch((e) => e);
+    fake.state.limit = null;
+    link("user-bob", bob, -1000);
+    fake.state.refuseRefresh = true;
+    const refused = await createSalesforceClient("user-bob")
+      .findByName("Ada", ["contact"])
+      .catch((e) => e);
     for (const spy of spies) spy.mockRestore();
     write.mockRestore();
+
+    expect(error).toBeInstanceOf(CrmBusyError);
+    expect(refused).toBeInstanceOf(CrmReconnectError);
+    const logged = lines.filter((line) => line.includes("[salesforce]"));
+    expect(logged.length).toBeGreaterThanOrEqual(2);
     const everything = JSON.stringify([lines, answer, String(error)]);
     for (const secret of [
       ada.accessToken,
       ada.refreshToken,
+      bob.accessToken,
+      bob.refreshToken,
       "made-up-app-secret",
       "renewed-token",
     ]) {
