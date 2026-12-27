@@ -183,7 +183,13 @@ describe("EmailThread open at a message", () => {
   const newest = createReaderMessage("newest", "2000");
 
   it("shows only the last message unfolded by default", () => {
-    render(<EmailThread messages={[older, newest]} refetch={vi.fn()} />);
+    render(
+      <EmailThread
+        messages={[older, newest]}
+        refetch={vi.fn()}
+        showReplyButton
+      />,
+    );
     expect(
       screen.getByRole("button", { name: "Expand all messages" }),
     ).toBeTruthy();
@@ -195,6 +201,7 @@ describe("EmailThread open at a message", () => {
         messages={[older, newest]}
         openMessageId="older"
         refetch={vi.fn()}
+        showReplyButton
       />,
     );
     expect(
