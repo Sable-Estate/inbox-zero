@@ -31,3 +31,17 @@ describe("classifyImapError at sign-in", () => {
     );
   });
 });
+
+describe("classifyImapError without a tagged answer", () => {
+  it("does not call it a refused password", () => {
+    expect(
+      classifyImapError(
+        { authenticationFailed: true, response: "BAD User is authenticated" },
+        "imap",
+      ).kind,
+    ).toBe("server_not_reached");
+    expect(classifyImapError({ authenticationFailed: true }, "imap").kind).toBe(
+      "server_not_reached",
+    );
+  });
+});

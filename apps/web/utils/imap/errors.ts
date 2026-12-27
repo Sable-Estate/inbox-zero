@@ -96,11 +96,15 @@ export function classifyImapError(
   if (/^(LIMIT|INUSE)$/.test(responseCode)) {
     return new ImapConnectionError("throttled", server);
   }
-  if (e.authenticationFailed === true || status === "NO") {
+  if (status === "NO") {
     if (DISABLED_TEXT.test(serverText)) {
       return new ImapConnectionError("imap_disabled", server);
     }
     return new ImapConnectionError("password_refused", server);
+  }
+  if (e.authenticationFailed === true) {
+    // No tagged NO: the server did not turn the password down.
+    return new ImapConnectionError("server_not_reached", server);
   }
   return new ImapConnectionError(
     "server_not_reached",
