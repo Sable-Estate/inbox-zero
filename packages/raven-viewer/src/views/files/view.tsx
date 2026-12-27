@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { callData } from "../../api";
+import type { Host } from "../../host";
 import { InlineCard, type CardRow } from "../../card";
 import type { ViewerFileEntry, ViewerFilesPage } from "../../contract";
 import { formatSize } from "../../format";
@@ -101,6 +102,8 @@ function FilesFull() {
   );
   const [opened, setOpened] = useState<ViewerFileEntry | null>(null);
   const [removed, setRemoved] = useState<Set<string>>(new Set());
+  const [moving, setMoving] = useState<Set<string>>(new Set());
+  const [moveFailed, setMoveFailed] = useState(false);
   const [renamed, setRenamed] = useState<Record<string, string>>({});
   const here = trail.at(-1);
 
@@ -171,18 +174,23 @@ function FilesFull() {
       spaceId: entry.spaceId ?? undefined,
       itemId: entry.id,
     };
-    await callData(host, "delete_drive_item", base);
-    setRemoved((current) => new Set(current).add(key(entry)));
     setOpen(null);
+    setMoveFailed(false);
+    setMoving((current) => new Set(current).add(key(entry)));
+    try {
+      await finishMove(host, "delete_drive_item", base);
+    } catch {
+      setMoving((current) => without(current, key(entry)));
+      setMoveFailed(true);
+      return;
+    }
+    setMoving((current) => without(current, key(entry)));
+    setRemoved((current) => new Set(current).add(key(entry)));
     viewer.undo.offer({
       label: t("deleted"),
       revert: async () => {
-        await callData(host, "restore_drive_item", base);
-        setRemoved((current) => {
-          const next = new Set(current);
-          next.delete(key(entry));
-          return next;
-        });
+        await finishMove(host, "restore_drive_item", base);
+        setRemoved((current) => without(current, key(entry)));
       },
     });
   };
@@ -229,6 +237,7 @@ function FilesFull() {
         </h2>
       </div>
       {load.data?.message ? <Notice>{load.data.message}</Notice> : null}
+      {moveFailed ? <Notice tone="danger">{t("moveFailed")}</Notice> : null}
       {load.loading && !load.data ? <Skeleton rows={6} /> : null}
       {load.error ? (
         <Notice
@@ -244,14 +253,23 @@ function FilesFull() {
       <ul className="list">
         {entries.map((entry) => (
           <li key={key(entry)}>
-            <button type="button" className="row" onClick={() => go(entry)}>
+            <button
+              type="button"
+              className="row"
+              disabled={moving.has(key(entry))}
+              onClick={() => go(entry)}
+            >
               <Icon name={entry.kind === "file" ? "file" : "folder"} />
               <span className="row-main">
                 <span className="row-primary">{entry.name}</span>
                 <span className="row-secondary">{entry.sourceLabel}</span>
               </span>
               <span className="row-meta">
-                {entry.kind === "file" ? formatSize(entry.size) : ""}
+                {moving.has(key(entry))
+                  ? t("moving")
+                  : entry.kind === "file"
+                    ? formatSize(entry.size)
+                    : ""}
               </span>
             </button>
           </li>
@@ -262,4 +280,35 @@ function FilesFull() {
       ) : null}
     </div>
   );
+}
+
+function without(set: Set<string>, key: string) {
+  const next = new Set(set);
+  next.delete(key);
+  return next;
+}
+
+type MoveAnswer = { completed?: boolean; item?: { taskId?: string } };
+
+const MOVE_CHECK_MS = 1500;
+const MOVE_CHECKS = 40;
+
+/**
+ * Runs a delete or restore until the drive says it is finished. `completed:
+ * false` with a task is a move still going: it is asked about again with that
+ * task. `completed: false` without one means it did not finish.
+ */
+async function finishMove(
+  host: Host,
+  tool: "delete_drive_item" | "restore_drive_item",
+  base: Record<string, unknown>,
+) {
+  let answer = await callData<MoveAnswer>(host, tool, base);
+  for (let check = 0; !answer.completed; check += 1) {
+    const taskId = answer.item?.taskId;
+    if (!taskId || check >= MOVE_CHECKS)
+      throw new Error("The move did not finish");
+    await new Promise((resolve) => setTimeout(resolve, MOVE_CHECK_MS));
+    answer = await callData<MoveAnswer>(host, tool, { ...base, taskId });
+  }
 }

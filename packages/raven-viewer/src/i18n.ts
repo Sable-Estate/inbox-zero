@@ -1,4 +1,7 @@
 const en = {
+  moving: "Moving…",
+  moveFailed: "This could not be moved. It is back in the list.",
+  fromMailbox: "From",
   today: "Today",
   emails: "Emails",
   files: "Files",
@@ -106,6 +109,10 @@ export type Translate = (
 ) => string;
 
 const de: Partial<Words> = {
+  moving: "Wird verschoben …",
+  moveFailed:
+    "Das konnte nicht verschoben werden. Es steht wieder in der Liste.",
+  fromMailbox: "Von",
   today: "Heute",
   emails: "E-Mails",
   files: "Dateien",
@@ -207,6 +214,9 @@ const de: Partial<Words> = {
 };
 
 const es: Partial<Words> = {
+  moving: "Moviendo…",
+  moveFailed: "No se pudo mover. Vuelve a estar en la lista.",
+  fromMailbox: "De",
   today: "Hoy",
   emails: "Correos",
   files: "Archivos",
@@ -307,6 +317,10 @@ const es: Partial<Words> = {
 };
 
 const fr: Partial<Words> = {
+  moving: "Déplacement…",
+  moveFailed:
+    "Le déplacement n'a pas abouti. L'élément est de retour dans la liste.",
+  fromMailbox: "De",
   today: "Aujourd'hui",
   emails: "E-mails",
   files: "Fichiers",
@@ -409,6 +423,9 @@ const fr: Partial<Words> = {
 };
 
 const it: Partial<Words> = {
+  moving: "Spostamento…",
+  moveFailed: "Impossibile spostare. L'elemento è tornato nell'elenco.",
+  fromMailbox: "Da",
   today: "Oggi",
   emails: "Email",
   files: "File",
@@ -509,6 +526,9 @@ const it: Partial<Words> = {
 };
 
 const ja: Partial<Words> = {
+  moving: "移動しています…",
+  moveFailed: "移動できませんでした。一覧に戻しました。",
+  fromMailbox: "差出人",
   today: "今日",
   emails: "メール",
   files: "ファイル",
@@ -610,6 +630,9 @@ const ja: Partial<Words> = {
 };
 
 const ko: Partial<Words> = {
+  moving: "이동하는 중…",
+  moveFailed: "이동하지 못했습니다. 목록에 다시 표시했습니다.",
+  fromMailbox: "보낸 사람",
   today: "오늘",
   emails: "이메일",
   files: "파일",
@@ -710,6 +733,9 @@ const ko: Partial<Words> = {
 };
 
 const nl: Partial<Words> = {
+  moving: "Verplaatsen…",
+  moveFailed: "Verplaatsen is niet gelukt. Het staat weer in de lijst.",
+  fromMailbox: "Van",
   today: "Vandaag",
   emails: "E-mails",
   files: "Bestanden",
@@ -810,6 +836,9 @@ const nl: Partial<Words> = {
 };
 
 const pl: Partial<Words> = {
+  moving: "Przenoszenie…",
+  moveFailed: "Nie udało się przenieść. Pozycja wróciła na listę.",
+  fromMailbox: "Od",
   today: "Dzisiaj",
   emails: "E-maile",
   files: "Pliki",
@@ -910,6 +939,9 @@ const pl: Partial<Words> = {
 };
 
 const ptBR: Partial<Words> = {
+  moving: "Movendo…",
+  moveFailed: "Não foi possível mover. Voltou para a lista.",
+  fromMailbox: "De",
   today: "Hoje",
   emails: "E-mails",
   files: "Arquivos",
@@ -1010,6 +1042,9 @@ const ptBR: Partial<Words> = {
 };
 
 const tr: Partial<Words> = {
+  moving: "Taşınıyor…",
+  moveFailed: "Taşınamadı. Listeye geri döndü.",
+  fromMailbox: "Gönderen",
   today: "Bugün",
   emails: "E-postalar",
   files: "Dosyalar",
@@ -1111,6 +1146,9 @@ const tr: Partial<Words> = {
 };
 
 const zhCN: Partial<Words> = {
+  moving: "正在移动…",
+  moveFailed: "无法移动，已放回列表。",
+  fromMailbox: "发件人",
   today: "今天",
   emails: "邮件",
   files: "文件",
