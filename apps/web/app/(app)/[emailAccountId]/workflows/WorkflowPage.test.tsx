@@ -313,7 +313,7 @@ describe("workflow page with the runner", () => {
   it("stops waiting for a run that never shows up, and the last read ends the waiting on the page", async () => {
     vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout", "Date"] });
     try {
-      vi.mocked(startRunAction).mockResolvedValue({
+      vi.mocked(startRunAction).mockResolvedValueOnce({
         data: { ok: true, value: { runId: "r-missing" } },
       } as never);
       mount(true, { runs: () => [] });
