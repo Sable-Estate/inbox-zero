@@ -663,6 +663,7 @@ export class GmailProvider implements EmailProvider {
   }
 
   async untrashMessages(messageIds: string[]): Promise<void> {
+    const restoredIds: string[] = [];
     await mapWithConcurrency(
       [...new Set(messageIds)],
       GMAIL_MESSAGE_WRITE_CONCURRENCY,
@@ -672,11 +673,14 @@ export class GmailProvider implements EmailProvider {
             userId: "me",
             id: messageId,
           });
+          restoredIds.push(messageId);
         } catch (error) {
           if (extractErrorInfo(error).status !== 404) throw error;
         }
       },
     );
+    // Gmail's untrash only lifts the Trash label; the inbox is added here.
+    await this.unarchiveMessages(restoredIds);
   }
 
   async markMessagesStarredState(
