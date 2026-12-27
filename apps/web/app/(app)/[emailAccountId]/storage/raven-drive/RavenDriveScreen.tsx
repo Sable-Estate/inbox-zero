@@ -292,56 +292,67 @@ function RavenDriveInner() {
       });
     let taskIds: Record<string, string> | undefined;
     const failures: DriveResult[] = [];
-    for (;;) {
-      const result = await (typeof action === "function"
-        ? action(taskIds)
-        : action);
-      if (result.serverError || result.validationErrors) {
-        clearMoving();
-        toastError({ description: getActionErrorMessage(result) });
-        onFailure?.([]);
-        refresh();
-        return null;
-      }
-      const entries = driveResults(result.data);
-      failures.push(
-        ...entries.filter(
-          (entry) => entry.completed === false && !entry.item?.taskId,
-        ),
-      );
-      const pending = entries.filter(
-        (entry) => entry.completed === false && entry.item?.taskId,
-      );
-      if (pending.length > 0) {
-        taskIds = Object.fromEntries(
-          pending.map((entry) => [entry.item!.id, entry.item!.taskId!]),
+    try {
+      for (;;) {
+        const result = await (typeof action === "function"
+          ? action(taskIds)
+          : action);
+        if (result.serverError || result.validationErrors) {
+          clearMoving();
+          toastError({ description: getActionErrorMessage(result) });
+          onFailure?.([]);
+          refresh();
+          return null;
+        }
+        const entries = driveResults(result.data);
+        failures.push(
+          ...entries.filter(
+            (entry) => entry.completed === false && !entry.item?.taskId,
+          ),
         );
-        setMoving((current) => ({
-          ...current,
-          ...Object.fromEntries(Object.keys(taskIds!).map((id) => [id, true])),
-        }));
-        await new Promise((resolve) => setTimeout(resolve, 1000));
-        continue;
-      }
-      clearMoving();
-      const failed =
-        entries.find((entry) => entry.completed === false) ?? failures[0];
-      if (failed) {
-        toastError({
-          description: failed.note ?? t`Raven Drive could not finish this.`,
-        });
-        onFailure?.(failures);
+        const pending = entries.filter(
+          (entry) => entry.completed === false && entry.item?.taskId,
+        );
+        if (pending.length > 0) {
+          taskIds = Object.fromEntries(
+            pending.map((entry) => [entry.item!.id, entry.item!.taskId!]),
+          );
+          setMoving((current) => ({
+            ...current,
+            ...Object.fromEntries(
+              Object.keys(taskIds!).map((id) => [id, true]),
+            ),
+          }));
+          await new Promise((resolve) => setTimeout(resolve, 1000));
+          continue;
+        }
+        clearMoving();
+        const failed =
+          entries.find((entry) => entry.completed === false) ?? failures[0];
+        if (failed) {
+          toastError({
+            description: failed.note ?? t`Raven Drive could not finish this.`,
+          });
+          onFailure?.(failures);
+          refresh();
+          return null;
+        }
+        resetLoadedPages();
+        if (undo)
+          toastSuccess({
+            description: t`Done`,
+            action: { label: t`Undo`, onClick: () => undo() },
+          });
         refresh();
-        return null;
+        return result.data;
       }
-      resetLoadedPages();
-      if (undo)
-        toastSuccess({
-          description: t`Done`,
-          action: { label: t`Undo`, onClick: () => undo() },
-        });
+    } catch {
+      toastError({ description: t`Raven Drive could not finish this.` });
+      onFailure?.([]);
       refresh();
-      return result.data;
+      return null;
+    } finally {
+      clearMoving();
     }
   };
   const remove = async (ids: string[]) => {
