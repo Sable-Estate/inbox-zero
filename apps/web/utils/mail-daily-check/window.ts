@@ -27,7 +27,7 @@ export const OVERDUE_AFTER_MS = 30 * MINUTE_MS;
  */
 export const WAIT_FOR_MAILBOXES_MS = 270 * 1000;
 
-export const MIGRATION_NAME = "20261225200000_mail_work";
+export const MIGRATION_NAME = "20261227120000_mail_daily_check";
 
 export type CheckWindow = { from: Date; to: Date };
 

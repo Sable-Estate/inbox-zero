@@ -65,6 +65,19 @@ export async function isMessageDone(message: MessageKey): Promise<boolean> {
   }
 }
 
+/** False when Redis can't tell, like `isMessageDone`. */
+export async function isMessageMovedIn(message: MessageKey): Promise<boolean> {
+  try {
+    return (await redis.get(getMessageMovedInKey(message))) != null;
+  } catch (error) {
+    createScopedLogger("message-processing").warn(
+      "Failed to read whether a message was moved in",
+      { error },
+    );
+    return false;
+  }
+}
+
 /**
  * Like `isMessageDone`, and tells moved-in mail too, but a failed read throws:
  * a check that counts mail must not take "can't tell" for "not done".
