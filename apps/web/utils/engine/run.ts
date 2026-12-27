@@ -110,18 +110,25 @@ export async function runEngineSync(
     where: { id: { in: ids("signed_out") }, retiredAt: null },
     select: { id: true, personId: true, source: true, sourceRowId: true },
   });
+  // A connection whose letters were not all taken back is not marked, so the
+  // next pass finds it again.
+  const notTakenBack = new Set<string>();
   for (const connection of signedOut) {
     if (!isMailLink(connection.source)) continue;
+    const failedBefore = summary.failed;
     await attempt("signed_out", connection.id, async () => {
       summary.failed += await cancelHeldLetters({
         personId: connection.personId,
         mailboxIds: [connection.sourceRowId],
       });
     });
+    if (summary.failed > failedBefore) notTakenBack.add(connection.id);
   }
   await Promise.all([
     prisma.engineConnection.updateMany({
-      where: { id: { in: ids("signed_out") } },
+      where: {
+        id: { in: ids("signed_out").filter((id) => !notTakenBack.has(id)) },
+      },
       data: { signedOut: true },
     }),
     // A repaired sign-in of the same account keeps identity and epoch; the

@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto";
 import { afterAll, afterEach, describe, expect, it, vi } from "vitest";
 
 vi.mock("server-only", () => ({}));
@@ -172,6 +173,47 @@ describe.skipIf(!process.env.RUN_DB_TESTS)(
         0,
       );
 
+      expect(await statusOf(a)).toBe("CANCELLED");
+    });
+
+    it("marks a connection signed out only when its letters were taken back, else tries again at the next pass", async () => {
+      const a = await seed();
+      const mailbox = await prisma.emailAccount.findUniqueOrThrow({
+        where: { id: a.emailAccountId },
+        select: { account: { select: { id: true, providerAccountId: true } } },
+      });
+      await prisma.account.update({
+        where: { id: mailbox.account.id },
+        data: { disconnectedAt: new Date() },
+      });
+      await prisma.enginePerson.update({
+        where: { id: a.personId },
+        data: { orgId: `private-${a.personId}` },
+      });
+      await prisma.engineConnection.update({
+        where: { id: a.connectionId },
+        data: {
+          accountHash: createHash("sha256")
+            .update(`mail:${mailbox.account.providerAccountId}`)
+            .digest("hex"),
+        },
+      });
+      const failing = vi
+        .spyOn(prisma.scheduledEmail, "updateMany")
+        .mockRejectedValue(new Error("made-up failure"));
+
+      const first = await runEngineSync(new Date());
+      expect(first).toMatchObject({ engine: "on" });
+      expect(first.engine === "on" && first.failed).toBeGreaterThanOrEqual(1);
+      const after = () =>
+        prisma.engineConnection.findUniqueOrThrow({
+          where: { id: a.connectionId },
+        });
+      expect((await after()).signedOut).toBe(false);
+
+      failing.mockRestore();
+      await runEngineSync(new Date());
+      expect((await after()).signedOut).toBe(true);
       expect(await statusOf(a)).toBe("CANCELLED");
     });
 
