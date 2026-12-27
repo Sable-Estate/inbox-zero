@@ -165,6 +165,8 @@ export async function prepareLetter({
   let modelCalls = 0;
   let text = ctx.draft;
   if (!text) {
+    // An earlier Write step that made no text had nothing to write from.
+    if (earlierWriteWithoutText(ctx)) return skip("nothing_to_do");
     if (!(await hasModelAccess(env.person.userId))) {
       return skip("no_ai_access", true);
     }
@@ -678,4 +680,11 @@ async function answeredRecently(
         )
       )`;
   return Number(rows[0]?.n ?? 0) > 0;
+}
+
+function earlierWriteWithoutText(ctx: RunContext) {
+  const writes = ctx.steps
+    .slice(0, ctx.cursor)
+    .filter((s) => s.do === "draft" || s.do === "ask");
+  return writes.length > 0 && !writes.some((s) => ctx.texts[s.id]);
 }
