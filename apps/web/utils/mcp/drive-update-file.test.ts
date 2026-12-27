@@ -3,13 +3,20 @@ import { createMemoryRedis } from "@/utils/__mocks__/memory-redis";
 import { createScopedLogger } from "@/utils/logger";
 import { wopiFileRef } from "@/utils/collabora/token";
 import { getLock, takeLock } from "@/utils/collabora/lock";
-import { updateDriveFileForMcp } from "./drive-update-file";
+import { z } from "zod";
+import {
+  updateDriveFileForMcp,
+  updateDriveFileInputShape,
+} from "./drive-update-file";
+import { PDS_MAX_FILE_BYTES } from "./pds";
 
 const h = vi.hoisted(() => ({
   memory: null as unknown,
   editor: true,
   calls: [] as { url: string; body?: Record<string, unknown> }[],
   onCreate: null as null | (() => Promise<void>),
+  changeAfterUpload: false,
+  uploaded: false,
 }));
 vi.mock("@/utils/redis", () => ({
   get redis() {
@@ -39,6 +46,7 @@ vi.mock("@/utils/mcp/drive-folders", () => ({
       const url = String(input);
       if (url.startsWith("https://upload.example.test")) {
         h.calls.push({ url: "PUT" });
+        h.uploaded = true;
         return new Response("");
       }
       const body = JSON.parse(String(init!.body));
@@ -49,6 +57,10 @@ vi.mock("@/utils/mcp/drive-folders", () => ({
           name: "plan.docx",
           type: "file",
           parent_file_id: "folder-9",
+          updated_at:
+            h.uploaded && h.changeAfterUpload
+              ? "2026-12-27T09:00:00.000Z"
+              : "2026-12-27T10:00:00.000Z",
         });
       if (url.endsWith("/v2/file/create")) await h.onCreate?.();
       if (url.endsWith("/v2/file/create"))
@@ -72,6 +84,45 @@ describe("updateDriveFileForMcp", () => {
     h.onCreate = null;
     h.editor = true;
     h.calls = [];
+    h.changeAfterUpload = false;
+    h.uploaded = false;
+  });
+
+  it("refuses base64 content longer than save_to_drive allows, before decoding", () => {
+    const schema = z.object(updateDriveFileInputShape);
+    const tooLong = "A".repeat(Math.ceil((PDS_MAX_FILE_BYTES * 4) / 3) + 100);
+    expect(
+      schema.safeParse({ fileId: "f1", contentBase64: tooLong }).success,
+    ).toBe(false);
+    expect(
+      schema.safeParse({ fileId: "f1", contentBase64: "aGk=" }).success,
+    ).toBe(true);
+  });
+
+  it("holds the lock for two minutes", async () => {
+    const ref = wopiFileRef("drive-1", "f1");
+    let ttl = 0;
+    h.onCreate = async () => {
+      ttl =
+        (h.memory as { ttls: Map<string, number> }).ttls.get(
+          `wopi-lock:${ref}`,
+        ) ?? 0;
+    };
+    await updateDriveFileForMcp({
+      ...base,
+      contentBase64: Buffer.from("hello").toString("base64"),
+    });
+    expect(ttl).toBe(120);
+  });
+
+  it("writes nothing and says so when the file changed during the write", async () => {
+    h.changeAfterUpload = true;
+    const result = await updateDriveFileForMcp({
+      ...base,
+      contentBase64: Buffer.from("hello").toString("base64"),
+    });
+    expect(result.updated).toBe(false);
+    expect(h.calls.some((c) => c.url === "/v2/file/complete")).toBe(false);
   });
 
   it("saves new content as a new version of the same file and gives both addresses", async () => {

@@ -1,4 +1,9 @@
-import { createHmac, createSign, generateKeyPairSync } from "node:crypto";
+import {
+  createHash,
+  createHmac,
+  createSign,
+  generateKeyPairSync,
+} from "node:crypto";
 import { NextRequest } from "next/server";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import prisma from "@/utils/__mocks__/prisma";
@@ -19,6 +24,10 @@ const h = vi.hoisted(() => ({
   updatedAt: "2026-12-27T10:00:00.000Z",
   refreshes: 0,
   stealLock: false,
+  allowUnsigned: true,
+  contentHash: undefined as string | undefined,
+  changeAfterUpload: false,
+  uploaded: false,
   proofKeyAfterRefresh: null as null | {
     current: { modulus: string; exponent: string };
   },
@@ -37,6 +46,7 @@ vi.mock("@/utils/collabora/config", async (importOriginal) => ({
       ? {
           publicUrl: "https://editor.example.test",
           internalUrl: "https://editor.example.test",
+          ...(h.allowUnsigned ? { allowUnsignedCalls: true } : {}),
         }
       : null,
 }));
@@ -76,6 +86,7 @@ function driveFetch() {
     const url = String(input);
     if (url.startsWith("https://upload.example.test")) {
       h.pdsCalls.push({ url: "PUT part" });
+      if (h.changeAfterUpload) h.uploaded = true;
       if (h.stealLock)
         (h.memory as { store: Map<string, string> }).store.set(
           `wopi-lock:${wopiFileRef("drive-1", "file-1")}`,
@@ -92,7 +103,11 @@ function driveFetch() {
         type: "file",
         size: 11,
         content_type: "application/x-docx",
-        updated_at: h.updatedAt,
+        updated_at:
+          h.uploaded && h.changeAfterUpload
+            ? "2026-12-27T09:30:00.000Z"
+            : h.updatedAt,
+        content_hash: h.contentHash,
         parent_file_id: "p",
       });
     if (url.endsWith("/v2/file/get_download_url"))
@@ -137,6 +152,10 @@ beforeEach(() => {
   h.proofKeyAfterRefresh = null;
   h.refreshes = 0;
   h.stealLock = false;
+  h.allowUnsigned = true;
+  h.contentHash = undefined;
+  h.changeAfterUpload = false;
+  h.uploaded = false;
   h.pdsCalls = [];
   h.updatedAt = "2026-12-27T10:00:00.000Z";
   h.memory = createMemoryRedis();
@@ -406,6 +425,24 @@ describe("saving", () => {
     expect(old.status).toBe(409);
   });
 
+  it("answers 409 with 1010 and writes nothing when the file changed during the upload", async () => {
+    h.changeAfterUpload = true;
+    const res = await put({ "x-cool-wopi-timestamp": h.updatedAt });
+    expect(res.status).toBe(409);
+    expect(await res.json()).toEqual({ COOLStatusCode: 1010 });
+    expect(h.pdsCalls.some((c) => c.url === "/v2/file/complete")).toBe(false);
+  });
+
+  it("answers 200 with the present time when a repeated save carries what is stored", async () => {
+    h.contentHash = createHash("sha1").update("hello").digest("hex");
+    const res = await put({
+      "x-cool-wopi-timestamp": "2026-12-27T09:00:00.000Z",
+    });
+    expect(res.status).toBe(200);
+    expect(await res.json()).toEqual({ LastModifiedTime: h.updatedAt });
+    expect(h.pdsCalls.some((c) => c.url === "/v2/file/create")).toBe(false);
+  });
+
   it("refuses to save under somebody else's lock", async () => {
     const res = await put({ "x-wopi-lock": "lock-b" });
     expect(res.status).toBe(409);
@@ -526,7 +563,14 @@ describe("the editor's proof signature", () => {
     expect(h.refreshes).toBe(1);
   });
 
-  it("does not ask for a signature when no key is published", async () => {
+  it("refuses every call when the editor publishes no key", async () => {
+    h.allowUnsigned = false;
+    expect((await checkFileInfo(req(ref), ctx())).status).toBe(401);
+    expect((await getFile(req(`${ref}/contents`), ctx())).status).toBe(401);
+  });
+
+  it("lets calls through without a key only when the trial setting allows it", async () => {
+    h.allowUnsigned = true;
     expect((await checkFileInfo(req(ref), ctx())).status).toBe(200);
   });
 });

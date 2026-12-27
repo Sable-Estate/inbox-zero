@@ -19,16 +19,25 @@ export type CollaboraConfig = {
   publicUrl: string;
   /** The address our server uses to reach the editor. */
   internalUrl: string;
+  /** Trials only: accept calls when the editor publishes no proof key. */
+  allowUnsignedCalls?: boolean;
 };
 
 export function getCollaboraConfig(
-  source: { COLLABORA_URL?: string; COLLABORA_INTERNAL_URL?: string } = env,
+  source: {
+    COLLABORA_URL?: string;
+    COLLABORA_INTERNAL_URL?: string;
+    COLLABORA_ALLOW_UNSIGNED_CALLS?: boolean;
+  } = env,
 ): CollaboraConfig | null {
   const publicUrl = normalizeBase(source.COLLABORA_URL);
   if (!publicUrl) return null;
   return {
     publicUrl,
     internalUrl: normalizeBase(source.COLLABORA_INTERNAL_URL) ?? publicUrl,
+    ...(source.COLLABORA_ALLOW_UNSIGNED_CALLS
+      ? { allowUnsignedCalls: true }
+      : {}),
   };
 }
 

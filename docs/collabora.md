@@ -10,6 +10,7 @@ Without `COLLABORA_URL` nothing changes: there is no Edit button, no New menu an
 | --- | --- |
 | `COLLABORA_URL` | The address the browser uses to reach the editor, for example `https://editor.example.com`. The page may embed exactly this address (Content-Security-Policy), and `http://localhost` in development. |
 | `COLLABORA_INTERNAL_URL` | Optional. The address the app's server uses to reach the editor (for example `http://collabora:9980` inside a private network). Defaults to `COLLABORA_URL`. |
+| `COLLABORA_ALLOW_UNSIGNED_CALLS` | Optional, for trials only, off by default. Accepts the editor's calls even though it publishes no proof key. See "Proof key". |
 
 `COLLABORA_URL` is also read when the app is built, because the page's security headers (the address the page may embed) are made then. Set it for the build as well as for the running app.
 
@@ -30,8 +31,14 @@ docker run -d --name collabora --restart unless-stopped \
 - `aliasgroup1`: the address of the app (scheme, host and port), the only host the editor may fetch files from. Add `aliasgroup2` and so on for more.
 - `server_name`: the public host name of the editor, as the browser sees it.
 - `ssl.enable=false` and `ssl.termination=true`: the editor speaks plain HTTP and a reverse proxy in front of it (nginx, Caddy, a load balancer) provides TLS. The proxy must pass WebSocket traffic.
-- Proof key: the editor signs every call with a key it publishes at `/hosting/discovery`. The app checks that signature on every call as soon as a key is published, so no extra setting is needed; do not strip the `X-WOPI-Proof`, `X-WOPI-ProofOld` and `X-WOPI-Timestamp` headers in the proxy.
+- Proof key: the editor signs every call with a key it publishes at `/hosting/discovery`, and the app checks that signature on every call. If `COLLABORA_URL` is set and the editor publishes no key, every call is refused. Only for a trial, set `COLLABORA_ALLOW_UNSIGNED_CALLS=true` to accept unsigned calls; never in production. Do not strip the `X-WOPI-Proof`, `X-WOPI-ProofOld` and `X-WOPI-Timestamp` headers in the proxy.
 - Memory: plan on about 2 GB for the container plus around 100 MB for each open document. Raise `--memory` for more people editing at once.
+
+## Good to know
+
+- The editor puts its access token in the address of its calls to the app (`?access_token=...`). A proxy, load balancer or log in front of the app must not keep those addresses, or they hold a token that works until it expires (about ten hours) or the person signs out. Strip or mask the query string of `/api/wopi/` in access logs.
+- Raven Drive has no read-only role yet. Everybody who can open a file can change it; the token and every call are already ready for a reader, but no person is a reader today.
+- The editor runs in a sandboxed frame that allows scripts, forms, pop-ups for printing, dialogs and downloads, and nothing else.
 
 ## Check that it works
 

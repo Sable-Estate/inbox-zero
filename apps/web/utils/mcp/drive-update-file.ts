@@ -5,13 +5,13 @@ import {
   getCollaboraConfig,
   isEditableFileName,
 } from "@/utils/collabora/config";
-import { releaseLock, takeLock } from "@/utils/collabora/lock";
+import { refreshLock, releaseLock, takeLock } from "@/utils/collabora/lock";
 import { wopiFileRef } from "@/utils/collabora/token";
-import { openUrlPartSource } from "@/utils/mcp/attach-draft";
+import { MAX_BASE64_LENGTH, openUrlPartSource } from "@/utils/mcp/attach-draft";
 import { mcpAccountSelectorShape } from "@/utils/mcp/email-tools";
 import { resolveDriveSpace, type Base } from "@/utils/mcp/drive-folders";
 import { PDS_MAX_FILE_BYTES, pdsCall } from "@/utils/mcp/pds";
-import { saveNewVersion } from "@/utils/mcp/pds-overwrite";
+import { saveNewVersion, SaveVersionError } from "@/utils/mcp/pds-overwrite";
 
 export const updateDriveFileInputShape = {
   ...mcpAccountSelectorShape,
@@ -33,6 +33,7 @@ export const updateDriveFileInputShape = {
   contentBase64: z
     .string()
     .min(1)
+    .max(MAX_BASE64_LENGTH)
     .optional()
     .describe(
       "The new content of the whole file as base64 (only for small files; use url for larger ones).",
@@ -47,6 +48,12 @@ export const updateDriveFileInputShape = {
 
 export const UPDATE_OPEN_MESSAGE =
   "Somebody has this file open in the editor right now, so it was not changed. Ask them to close it, or try again in a few minutes.";
+
+export const UPDATE_CHANGED_MESSAGE =
+  "The file was changed by somebody else while it was being updated, so nothing was written. Read it again and try again.";
+
+const LOCK_SECONDS = 120;
+const RENEW_EVERY_MS = 30_000;
 
 /**
  * Writes new content into an existing Raven Drive file as its newest version;
@@ -72,7 +79,7 @@ export async function updateDriveFileForMcp({
   const space = await resolveDriveSpace({ ...rest, spaceId });
   const ref = wopiFileRef(space.driveId, fileId);
   const holder = `mcp-update:${randomUUID()}`;
-  const taken = await takeLock(ref, holder);
+  const taken = await takeLock(ref, holder, LOCK_SECONDS);
   if (!taken.ok) {
     logger.info("Did not update a drive file that is open in the editor");
     return { updated: false as const, message: UPDATE_OPEN_MESSAGE };
@@ -81,11 +88,14 @@ export async function updateDriveFileForMcp({
   let meta: DriveMeta;
   let source: Awaited<ReturnType<typeof urlSource>>;
   let saved: { name?: string };
+  const renew = setInterval(() => {
+    refreshLock(ref, holder, LOCK_SECONDS).catch(() => undefined);
+  }, RENEW_EVERY_MS);
   try {
     meta = await pdsCall<DriveMeta>(
       space.driveConfig,
       "/v2/file/get",
-      { drive_id: space.driveId, file_id: fileId },
+      { drive_id: space.driveId, file_id: fileId, fields: "*" },
       space.fetchFn,
     );
     if (meta.trashed || meta.type === "folder") throw new Error("Not found.");
@@ -106,8 +116,16 @@ export async function updateDriveFileForMcp({
       body: source.chunks,
       fetchFn: space.fetchFn,
       logger,
+      expectedUpdatedAt: meta.updated_at,
     });
+  } catch (error) {
+    if (error instanceof SaveVersionError && error.code === "changed") {
+      logger.info("Did not update a drive file that changed during the write");
+      return { updated: false as const, message: UPDATE_CHANGED_MESSAGE };
+    }
+    throw error;
   } finally {
+    clearInterval(renew);
     await releaseLock(ref, holder).catch(() => undefined);
   }
 
@@ -165,4 +183,5 @@ type DriveMeta = {
   type?: string;
   parent_file_id?: string;
   trashed?: boolean;
+  updated_at?: string;
 };

@@ -1,7 +1,8 @@
 import { describe, expect, it, vi } from "vitest";
 import { PDS_PART_BYTES } from "@/utils/mcp/pds-browser";
 import type { PdsConfig } from "@/utils/mcp/pds";
-import { saveNewVersion } from "./pds-overwrite";
+import { createHash } from "node:crypto";
+import { saveNewVersion, SaveVersionError } from "./pds-overwrite";
 
 const config: PdsConfig = {
   domainId: "d1",
@@ -132,5 +133,84 @@ describe("saveNewVersion", () => {
       }),
     ).rejects.toThrow();
     expect(calls.some((c) => c.url === "/v2/file/complete")).toBe(false);
+  });
+
+  describe("a change while the save runs", () => {
+    function changing(afterUpload: Record<string, unknown>) {
+      let uploaded = false;
+      const calls: string[] = [];
+      const fetchFn = vi.fn(
+        async (input: RequestInfo | URL, init?: RequestInit) => {
+          const url = String(input);
+          if (url.startsWith("https://upload.example.test/")) {
+            uploaded = true;
+            return new Response("", { status: 200 });
+          }
+          calls.push(url.replace(config.endpoint, ""));
+          const body = JSON.parse(String(init?.body));
+          if (url.endsWith("/v2/file/get"))
+            return Response.json({
+              file_id: "f1",
+              name: "a.docx",
+              type: "file",
+              parent_file_id: "p1",
+              updated_at: uploaded
+                ? "2026-12-27T09:00:00.000Z"
+                : "2026-12-27T10:00:00.000Z",
+              ...(uploaded ? afterUpload : {}),
+            });
+          if (url.endsWith("/v2/file/create"))
+            return Response.json({
+              upload_id: "u1",
+              part_info_list: (
+                body.part_info_list as { part_number: number }[]
+              ).map((p) => ({
+                part_number: p.part_number,
+                upload_url: `https://upload.example.test/${p.part_number}`,
+              })),
+            });
+          return Response.json({ name: "a.docx", size: 1 });
+        },
+      ) as unknown as typeof fetch;
+      return { calls, fetchFn };
+    }
+
+    it("writes nothing when an older version was restored in the middle of the upload", async () => {
+      const { calls, fetchFn } = changing({});
+      await expect(
+        saveNewVersion({
+          config,
+          driveId: "drive-1",
+          fileId: "f1",
+          size: 5,
+          body: streamOf([5]),
+          fetchFn,
+          expectedUpdatedAt: "2026-12-27T10:00:00.000Z",
+        }),
+      ).rejects.toMatchObject({ code: "changed" });
+      expect(calls).not.toContain("/v2/file/complete");
+    });
+
+    it("answers as saved, without writing, when the file now holds exactly this content", async () => {
+      const hash = createHash("sha1")
+        .update(new Uint8Array(5).fill(7))
+        .digest("hex");
+      const { calls, fetchFn } = changing({ content_hash: hash.toUpperCase() });
+      const result = await saveNewVersion({
+        config,
+        driveId: "drive-1",
+        fileId: "f1",
+        size: 5,
+        body: streamOf([5]),
+        fetchFn,
+        expectedUpdatedAt: "2026-12-27T10:00:00.000Z",
+      });
+      expect(result).toMatchObject({ unchanged: true });
+      expect(calls).not.toContain("/v2/file/complete");
+    });
+
+    it("is a SaveVersionError", () => {
+      expect(new SaveVersionError("changed", "x").code).toBe("changed");
+    });
   });
 });

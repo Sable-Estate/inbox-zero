@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto";
 import {
   PDS_MAX_FILE_BYTES,
   pdsCall,
@@ -11,7 +12,7 @@ import type { Logger } from "@/utils/logger";
 type PartInfo = { part_number: number; upload_url?: string };
 
 export class SaveVersionError extends Error {
-  code: "empty" | "too_large" | "cut_off" | "too_long" | "conflict";
+  code: "empty" | "too_large" | "cut_off" | "too_long" | "conflict" | "changed";
   constructor(code: SaveVersionError["code"], message: string) {
     super(message);
     this.name = "SaveVersionError";
@@ -25,6 +26,12 @@ export class SaveVersionError extends Error {
  * links, place and name stay. The body is read once, one 8 MB part at a time.
  * Nothing becomes visible until complete, so a body that stops early or runs
  * long leaves the old content in place.
+ *
+ * Right before complete the file's time is read again. If it is not the one
+ * the caller checked at the start (`expectedUpdatedAt`, by default the time
+ * read here), somebody else changed the file during the upload: nothing is
+ * written and the save fails with code "changed", unless the file now holds
+ * exactly this content, which is answered as saved (`unchanged`).
  */
 export async function saveNewVersion({
   config,
@@ -36,6 +43,7 @@ export async function saveNewVersion({
   sleepFn = (ms) => new Promise<void>((resolve) => setTimeout(resolve, ms)),
   logger,
   beforeComplete,
+  expectedUpdatedAt,
 }: {
   config: PdsConfig;
   driveId: string;
@@ -48,6 +56,8 @@ export async function saveNewVersion({
   logger?: Logger;
   /** Runs once all parts are up; throwing stops the save before it becomes visible. */
   beforeComplete?: () => Promise<void>;
+  /** The file's time as the caller checked it at the start. */
+  expectedUpdatedAt?: string;
 }) {
   if (!Number.isSafeInteger(size) || size <= 0)
     throw new SaveVersionError("empty", "There is no content to save.");
@@ -62,10 +72,17 @@ export async function saveNewVersion({
     type?: string;
     parent_file_id?: string;
     content_type?: string;
-  }>(config, "/v2/file/get", { drive_id: driveId, file_id: fileId }, fetchFn, {
-    logger,
-    sleepFn,
-  });
+    updated_at?: string;
+  }>(
+    config,
+    "/v2/file/get",
+    { drive_id: driveId, file_id: fileId, fields: "*" },
+    fetchFn,
+    {
+      logger,
+      sleepFn,
+    },
+  );
   if (meta.type === "folder") throw new Error("That is a folder, not a file.");
 
   const total = Math.ceil(size / PDS_PART_BYTES);
@@ -99,11 +116,13 @@ export async function saveNewVersion({
     ),
   );
 
+  const digest = createHash("sha1");
   let partNumber = 0;
   let received = 0;
   for await (const chunk of partsOf(body)) {
     partNumber++;
     received += chunk.length;
+    digest.update(chunk);
     if (received > size)
       throw new SaveVersionError(
         "too_long",
@@ -150,13 +169,69 @@ export async function saveNewVersion({
     );
 
   await beforeComplete?.();
-  return pdsCall<{ name?: string; size?: number }>(
+
+  const now = await pdsCall<StoredMeta>(
+    config,
+    "/v2/file/get",
+    { drive_id: driveId, file_id: fileId, fields: "*" },
+    fetchFn,
+    { logger, sleepFn },
+  );
+  if (
+    instantOf(now.updated_at) !==
+    instantOf(expectedUpdatedAt ?? meta.updated_at)
+  ) {
+    if (storedContentIs(now, digest.digest("hex")))
+      return { name: now.name, size: now.size, unchanged: true };
+    throw new SaveVersionError(
+      "changed",
+      "The file was changed while saving; nothing was saved.",
+    );
+  }
+
+  return pdsCall<{ name?: string; size?: number; unchanged?: boolean }>(
     config,
     "/v2/file/complete",
     { drive_id: driveId, file_id: fileId, upload_id: uploadId },
     fetchFn,
     { retryable: false, logger },
   );
+}
+
+type StoredMeta = {
+  name?: string;
+  size?: number;
+  updated_at?: string;
+  content_hash?: string;
+  content_hash_name?: string;
+};
+
+/** Whether the drive's content hash is the SHA-1 (hex) of the given content. */
+export function storedContentIs(
+  meta: { content_hash?: string; content_hash_name?: string },
+  sha1Hex: string,
+) {
+  const name = meta.content_hash_name?.toLowerCase();
+  if (!meta.content_hash || (name && name !== "sha1")) return false;
+  return meta.content_hash.toLowerCase() === sha1Hex;
+}
+
+/** Reads a body to its end without keeping it: its length and SHA-1 (hex). */
+export async function measureBody(
+  body: ReadableStream<Uint8Array> | AsyncIterable<Uint8Array>,
+) {
+  const digest = createHash("sha1");
+  let length = 0;
+  for await (const chunk of body as AsyncIterable<Uint8Array>) {
+    digest.update(chunk);
+    length += chunk.length;
+  }
+  return { length, sha1: digest.digest("hex") };
+}
+
+function instantOf(value: string | undefined) {
+  const time = value ? Date.parse(value) : Number.NaN;
+  return Number.isNaN(time) ? 0 : time;
 }
 
 async function* partsOf(

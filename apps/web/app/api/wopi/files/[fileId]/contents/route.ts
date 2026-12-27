@@ -7,7 +7,12 @@ import {
   getDriveFileMetadata,
   openDriveFile,
 } from "@/utils/mcp/drive-read";
-import { saveNewVersion, SaveVersionError } from "@/utils/mcp/pds-overwrite";
+import {
+  measureBody,
+  saveNewVersion,
+  SaveVersionError,
+  storedContentIs,
+} from "@/utils/mcp/pds-overwrite";
 import { PDS_MAX_FILE_BYTES } from "@/utils/mcp/pds";
 
 export const maxDuration = 300;
@@ -76,8 +81,22 @@ export const POST = withError("wopi/put-file", async (request, context) => {
     const sentAt =
       request.headers.get("x-cool-wopi-timestamp") ??
       request.headers.get("x-lool-wopi-timestamp");
-    if (sentAt && sameInstant(sentAt) !== sameInstant(before.updatedAt))
+    if (sentAt && sameInstant(sentAt) !== sameInstant(before.updatedAt)) {
+      // An answer that got lost: the editor sends the same content again.
+      const sent = await measureBody(request.body);
+      if (
+        sent.length === size &&
+        storedContentIs(
+          {
+            content_hash: before.contentHash,
+            content_hash_name: before.contentHashName,
+          },
+          sent.sha1,
+        )
+      )
+        return savedAt(before.updatedAt);
       return refuse(409, { COOLStatusCode: 1010 });
+    }
 
     await saveNewVersion({
       config: space.driveConfig,
@@ -87,6 +106,7 @@ export const POST = withError("wopi/put-file", async (request, context) => {
       body: request.body,
       fetchFn: space.fetchFn,
       logger: request.logger,
+      expectedUpdatedAt: before.updatedAt,
       beforeComplete: async () => {
         if ((await getLock(ref)) !== sentLock)
           throw new SaveVersionError(
@@ -96,17 +116,15 @@ export const POST = withError("wopi/put-file", async (request, context) => {
       },
     });
     const after = await getDriveFileMetadata(lookup);
-    return NextResponse.json(
-      {
-        LastModifiedTime: new Date(sameInstant(after.updatedAt)).toISOString(),
-      },
-      { headers: { "Cache-Control": "private, no-store" } },
-    );
+    return savedAt(after.updatedAt);
   } catch (error) {
-    if (error instanceof SaveVersionError)
+    if (error instanceof SaveVersionError) {
+      if (error.code === "changed")
+        return refuse(409, { COOLStatusCode: 1010 });
       return error.code === "conflict"
         ? conflict({ "X-WOPI-Lock": (await getLock(ref)) ?? "" })
         : refuse(400, { error: error.code });
+    }
     if (error instanceof DriveFileError && error.code !== "upstream")
       return refuse(404);
     request.logger.warn("The editor could not save a drive file", {
@@ -115,6 +133,13 @@ export const POST = withError("wopi/put-file", async (request, context) => {
     return refuse(500);
   }
 });
+
+function savedAt(updatedAt: string | undefined) {
+  return NextResponse.json(
+    { LastModifiedTime: new Date(sameInstant(updatedAt)).toISOString() },
+    { headers: { "Cache-Control": "private, no-store" } },
+  );
+}
 
 function conflict(headers: Record<string, string>) {
   return new NextResponse("{}", {

@@ -9,6 +9,18 @@ import { statusFromEditorMessage, type EditorStatus } from "./editor-status";
 
 const FRAME_NAME = "raven-document-editor";
 
+// Scripts and the editor's own storage, its form post, the print and PDF
+// windows, dialogs and downloads: nothing else (no top-level navigation).
+const FRAME_SANDBOX = [
+  "allow-scripts",
+  "allow-same-origin",
+  "allow-forms",
+  "allow-popups",
+  "allow-popups-to-escape-sandbox",
+  "allow-modals",
+  "allow-downloads",
+].join(" ");
+
 export function EditorFrame({
   fileName,
   actionUrl,
@@ -100,6 +112,7 @@ export function EditorFrame({
         name={FRAME_NAME}
         title={fileName}
         className="w-full flex-1 border-0"
+        sandbox={FRAME_SANDBOX}
         allow="clipboard-read; clipboard-write"
       />
     </div>

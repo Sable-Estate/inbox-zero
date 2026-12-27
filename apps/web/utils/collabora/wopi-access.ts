@@ -118,15 +118,16 @@ async function proofIsValid(
 ) {
   const signed = request.headers.has("x-wopi-proof");
   const fits = (proofKey: ProofKey | null) =>
-    !proofKey ||
-    verifyWopiProof({
-      url: requestAddress(request),
-      accessToken,
-      timestamp: request.headers.get("x-wopi-timestamp") ?? undefined,
-      proof: request.headers.get("x-wopi-proof") ?? undefined,
-      proofOld: request.headers.get("x-wopi-proofold") ?? undefined,
-      key: proofKey,
-    });
+    proofKey
+      ? verifyWopiProof({
+          url: requestAddress(request),
+          accessToken,
+          timestamp: request.headers.get("x-wopi-timestamp") ?? undefined,
+          proof: request.headers.get("x-wopi-proof") ?? undefined,
+          proofOld: request.headers.get("x-wopi-proofold") ?? undefined,
+          key: proofKey,
+        })
+      : Boolean(config.allowUnsignedCalls);
   let { proofKey } = await getCollaboraDiscovery(config);
   if (fits(proofKey) && (proofKey || !signed)) return true;
   ({ proofKey } = await refreshCollaboraDiscovery(config));

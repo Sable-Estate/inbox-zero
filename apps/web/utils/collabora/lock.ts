@@ -31,14 +31,18 @@ end
 return {0, current or ""}`;
 
 /** One lock per file, shared by everybody who has it open. */
-export async function takeLock(ref: string, lock: string): Promise<LockResult> {
+export async function takeLock(
+  ref: string,
+  lock: string,
+  seconds = LOCK_SECONDS,
+): Promise<LockResult> {
   for (let attempt = 0; attempt < 3; attempt++) {
     const placed = await redis.set(key(ref), lock, {
       nx: true,
-      ex: LOCK_SECONDS,
+      ex: seconds,
     });
     if (placed !== null) return { ok: true };
-    const result = await refreshLock(ref, lock);
+    const result = await refreshLock(ref, lock, seconds);
     if (result.ok || result.current !== "") return result;
   }
   return { ok: false, current: "" };
@@ -49,8 +53,8 @@ export async function getLock(ref: string) {
   return value === null || value === undefined ? null : String(value);
 }
 
-export function refreshLock(ref: string, lock: string) {
-  return run(REFRESH_SCRIPT, ref, [lock, String(LOCK_SECONDS)]);
+export function refreshLock(ref: string, lock: string, seconds = LOCK_SECONDS) {
+  return run(REFRESH_SCRIPT, ref, [lock, String(seconds)]);
 }
 
 export function releaseLock(ref: string, lock: string) {

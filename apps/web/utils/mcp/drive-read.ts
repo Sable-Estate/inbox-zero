@@ -85,6 +85,8 @@ export async function getDriveFileMetadata({
       parent_file_id?: string;
       updated_at?: string;
       starred?: boolean;
+      content_hash?: string;
+      content_hash_name?: string;
     }
   >(
     space.driveConfig,
@@ -102,6 +104,8 @@ export async function getDriveFileMetadata({
     parentId: meta.parent_file_id,
     updatedAt: meta.updated_at,
     starred: meta.starred,
+    contentHash: meta.content_hash,
+    contentHashName: meta.content_hash_name,
   };
 }
 
