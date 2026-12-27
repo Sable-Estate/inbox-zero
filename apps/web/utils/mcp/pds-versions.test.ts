@@ -9,6 +9,10 @@ vi.mock("@/utils/mcp/account-selection", () => ({
 }));
 vi.mock("@/utils/mcp/email-tools", () => ({ mcpAccountSelectorShape: {} }));
 vi.mock("@/utils/prisma");
+vi.mock("@/utils/redis", async () => {
+  const { createMemoryRedis } = await import("@/utils/__mocks__/memory-redis");
+  return { redis: createMemoryRedis() };
+});
 vi.mock("@/utils/mcp/drive-link", () => ({
   assertDriveLinkActive: vi.fn(async () => undefined),
   checkDriveAccountMatch: vi.fn(async () => ({ ok: true })),
@@ -341,5 +345,38 @@ describe("file versions", () => {
     expect(
       calls.filter((c) => c.url.endsWith("/restore_revision")),
     ).toHaveLength(1);
+  });
+
+  it("a second instance pressing at the same time makes no second restore", async () => {
+    const { redis } = await import("@/utils/redis");
+    const { fetchFn, calls } = drive({ f1: makeRevisions("f1", 3) });
+    await redis.set("drive-version-restore:mine:f1:f1-r1", "1", { ex: 5 });
+    const result = await restoreFileVersion({
+      ...base,
+      fetchFn,
+      itemId: "f1",
+      versionId: "f1-r1",
+    });
+    expect(result.restored).toBe(false);
+    expect(calls.some((c) => c.url.endsWith("/restore_revision"))).toBe(false);
+    await redis.del("drive-version-restore:mine:f1:f1-r1");
+  });
+
+  it("still reports the restore when the follow-up read fails", async () => {
+    const { fetchFn } = drive({ f1: makeRevisions("f1", 3) });
+    let listCalls = 0;
+    const flaky = vi.fn(async (url: string, init?: RequestInit) => {
+      if (url.endsWith("/v2/file/list_revision") && ++listCalls > 2)
+        return new Response("boom", { status: 400 });
+      return fetchFn(url, init);
+    }) as unknown as typeof fetch;
+    const result = await restoreFileVersion({
+      ...base,
+      fetchFn: flaky,
+      itemId: "f1",
+      versionId: "f1-r1",
+    });
+    expect(result.restored).toBe(true);
+    expect(result.current).toBeUndefined();
   });
 });

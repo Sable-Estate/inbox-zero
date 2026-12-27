@@ -7,6 +7,10 @@ import {
   DRIVE_OFF_MESSAGE,
   DRIVE_SETUP_MESSAGE,
 } from "@/utils/mcp/drive-access";
+import {
+  buildAttachmentContentDisposition,
+  sanitizeMimeType,
+} from "@/utils/mcp/drive-route-guard";
 import { getPersonalRavenDriveAvailability } from "@/utils/mcp/drive-folders";
 import {
   DriveFileError,
@@ -17,7 +21,6 @@ import {
 export const maxDuration = 300;
 
 const NO_STORE_HEADERS = { "Cache-Control": "private, no-store" };
-const MIME_TYPE_RE = /^[a-z0-9!#$&^_.+-]+\/[a-z0-9!#$&^_.+-]+$/i;
 
 const fileParamsSchema = z.object({
   fileId: z.string().trim().min(1).max(128),
@@ -155,25 +158,6 @@ export const GET = withAuth(
     }
   },
 );
-
-function buildAttachmentContentDisposition(rawName: string) {
-  const cleaned =
-    Array.from(rawName.toWellFormed().replace(/[\r\n\p{Cc}]+/gu, " "))
-      .slice(0, 200)
-      .join("")
-      .trim() || "file";
-  const fallback = cleaned.replace(/[^\x20-\x7e]|["\\]/g, "_").trim() || "file";
-  const encoded = encodeURIComponent(cleaned).replace(
-    /[!'()*]/g,
-    (char) => `%${char.charCodeAt(0).toString(16).toUpperCase()}`,
-  );
-  return `attachment; filename="${fallback}"; filename*=UTF-8''${encoded}`;
-}
-
-function sanitizeMimeType(rawMimeType: string) {
-  const essence = rawMimeType.split(";")[0]?.trim().toLowerCase() ?? "";
-  return MIME_TYPE_RE.test(essence) ? essence : "application/octet-stream";
-}
 
 function isNotFoundStatus(error: unknown) {
   return (

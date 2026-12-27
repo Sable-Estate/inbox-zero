@@ -114,3 +114,24 @@ function notFoundResponse() {
     { status: 404, headers: NO_STORE_HEADERS },
   );
 }
+
+const MIME_TYPE_RE = /^[a-z0-9!#$&^_.+-]+\/[a-z0-9!#$&^_.+-]+$/i;
+
+export function buildAttachmentContentDisposition(rawName: string) {
+  const cleaned =
+    Array.from(rawName.toWellFormed().replace(/[\r\n\p{Cc}]+/gu, " "))
+      .slice(0, 200)
+      .join("")
+      .trim() || "file";
+  const fallback = cleaned.replace(/[^\x20-\x7e]|["\\]/g, "_").trim() || "file";
+  const encoded = encodeURIComponent(cleaned).replace(
+    /[!'()*]/g,
+    (char) => `%${char.charCodeAt(0).toString(16).toUpperCase()}`,
+  );
+  return `attachment; filename="${fallback}"; filename*=UTF-8''${encoded}`;
+}
+
+export function sanitizeMimeType(rawMimeType: string) {
+  const essence = rawMimeType.split(";")[0]?.trim().toLowerCase() ?? "";
+  return MIME_TYPE_RE.test(essence) ? essence : "application/octet-stream";
+}

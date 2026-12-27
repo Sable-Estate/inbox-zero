@@ -14,6 +14,10 @@ vi.mock("@/utils/redis/account-validation", () => ({
   getEmailAccount: getEmailAccountMock,
 }));
 vi.mock("@/utils/prisma");
+vi.mock("@/utils/redis", async () => {
+  const { createMemoryRedis } = await import("@/utils/__mocks__/memory-redis");
+  return { redis: createMemoryRedis() };
+});
 
 const PDS_ENDPOINT = "https://secret-pds.internal.example";
 const DOWNLOAD_URL = "https://oss-private.internal.example/b/f?Signature=abc";

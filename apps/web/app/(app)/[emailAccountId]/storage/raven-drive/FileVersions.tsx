@@ -83,7 +83,9 @@ export function FileVersions({
     setRestoring(versionId);
     try {
       const answer = await postRestore(versionId);
-      mutate();
+      // The page-level toast, with its Undo, cannot be reached behind an open panel.
+      setOpen(false);
+      await mutate();
       refreshFile();
       onRestored();
       const before = answer.previous;
@@ -107,6 +109,7 @@ export function FileVersions({
             : undefined,
       });
     } catch {
+      mutate();
       toastError({ description: t`Could not restore this version.` });
     } finally {
       setRestoring(null);

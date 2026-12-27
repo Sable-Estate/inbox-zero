@@ -1,5 +1,6 @@
 import { z } from "zod";
 import prisma from "@/utils/prisma";
+import { redis } from "@/utils/redis";
 import { mcpAccountSelectorShape } from "@/utils/mcp/email-tools";
 import { pdsCall } from "@/utils/mcp/pds";
 import { resolveDriveSpace, type Base } from "@/utils/mcp/drive-folders";
@@ -10,6 +11,7 @@ const PAGE_SIZE_DEFAULT = 50;
 const PAGE_SIZE_MAX = 100;
 const MAX_SCAN_PAGES = 50;
 const DEFAULT_CHARS = 20_000;
+const RESTORE_LOCK_SECONDS = 5;
 
 export const listFileVersionsInputShape = {
   ...mcpAccountSelectorShape,
@@ -210,24 +212,41 @@ async function doRestore({
   if (wanted.is_latest_version || newest?.revision_id === versionId)
     return { restored: false, current: previous, previous };
 
-  await pdsCall(
-    space.driveConfig,
-    "/v2/file/restore_revision",
-    {
-      drive_id: space.driveId,
-      file_id: rest.itemId,
-      revision_id: versionId,
-    },
-    space.fetchFn,
-    { retryable: false },
-  );
-  const after = (await listRevisionPage(space, rest.itemId, undefined, 1))
-    .items[0];
-  return {
-    restored: true,
-    current: after ? toVersion(after, new Map()) : undefined,
-    previous,
-  };
+  const lockKey = `drive-version-restore:${space.driveId}:${rest.itemId}:${versionId}`;
+  const claimed = await redis.set(lockKey, "1", {
+    nx: true,
+    ex: RESTORE_LOCK_SECONDS,
+  });
+  if (!claimed) return { restored: false, current: previous, previous };
+
+  try {
+    await pdsCall(
+      space.driveConfig,
+      "/v2/file/restore_revision",
+      {
+        drive_id: space.driveId,
+        file_id: rest.itemId,
+        revision_id: versionId,
+      },
+      space.fetchFn,
+      { retryable: false },
+    );
+    // The restore has happened; a failed follow-up read must not report it as failed.
+    const after = await listRevisionPage(
+      space,
+      rest.itemId,
+      undefined,
+      1,
+    ).catch(() => null);
+    const newestNow = after?.items[0];
+    return {
+      restored: true,
+      current: newestNow ? toVersion(newestNow, new Map()) : undefined,
+      previous,
+    };
+  } finally {
+    await redis.del(lockKey).catch(() => undefined);
+  }
 }
 
 const NOT_YOUR_SPACE = "That space is not one of your team spaces.";

@@ -910,7 +910,7 @@ function RavenDriveInner() {
                     {formatFileSize(openItem.size ?? null)} ·{" "}
                     {formatWhen(openItem.updatedAt ?? null)}
                   </p>
-                  <div className="flex gap-2">
+                  <div className="flex flex-wrap gap-2">
                     {canPreview && (
                       <Button className="min-h-[44px]" onClick={preview}>
                         <Trans>Open</Trans>

@@ -1,14 +1,15 @@
 import { z } from "zod";
 import { withAuth } from "@/utils/middleware";
 import {
+  buildAttachmentContentDisposition,
   driveRouteError,
   resolveDriveRouteScope,
+  sanitizeMimeType,
 } from "@/utils/mcp/drive-route-guard";
 import { openFileVersion } from "@/utils/mcp/pds-versions";
 
 export const maxDuration = 300;
 
-const MIME_TYPE_RE = /^[a-z0-9!#$&^_.+-]+\/[a-z0-9!#$&^_.+-]+$/i;
 const paramsSchema = z.object({
   fileId: z.string().trim().min(1).max(128),
   versionId: z.string().trim().min(1).max(256),
@@ -48,22 +49,3 @@ export const GET = withAuth(
     }
   },
 );
-
-function buildAttachmentContentDisposition(rawName: string) {
-  const cleaned =
-    Array.from(rawName.toWellFormed().replace(/[\r\n\p{Cc}]+/gu, " "))
-      .slice(0, 200)
-      .join("")
-      .trim() || "file";
-  const fallback = cleaned.replace(/[^\x20-\x7e]|["\\]/g, "_").trim() || "file";
-  const encoded = encodeURIComponent(cleaned).replace(
-    /[!'()*]/g,
-    (char) => `%${char.charCodeAt(0).toString(16).toUpperCase()}`,
-  );
-  return `attachment; filename="${fallback}"; filename*=UTF-8''${encoded}`;
-}
-
-function sanitizeMimeType(rawMimeType: string) {
-  const essence = rawMimeType.split(";")[0]?.trim().toLowerCase() ?? "";
-  return MIME_TYPE_RE.test(essence) ? essence : "application/octet-stream";
-}
