@@ -85,7 +85,7 @@ export async function createBrowserUpload(input: CreateBrowserUploadInput) {
       existing.size === input.size &&
       (existing.parent_file_id || "root") === (input.folderId || "root");
     if (!available) {
-      if (!(await replaceUploadedWithReservation(ledgerKey)))
+      if (!(await replaceUploadedWithReservation(ledgerKey, entry.uploadId)))
         throw new Error(
           "This file is already being uploaded. Try again shortly.",
         );
@@ -218,6 +218,7 @@ export async function uploadBrowserPart(
   const updated = await addCompletedUploadPart(
     record.ledgerKey,
     input.partNumber,
+    entry.uploadId,
   );
   if (!updated) throw new Error("Upload not found.");
   input.logger.info("Uploaded browser drive part", {
@@ -257,7 +258,7 @@ export async function completeBrowserUpload(
       });
       if (!existing) throw error;
     }
-    const updated = await markUploadUploaded(record.ledgerKey);
+    const updated = await markUploadUploaded(record.ledgerKey, entry.uploadId);
     if (!updated) throw new Error("Upload not found.");
     entry.status = updated.status;
   }

@@ -2,11 +2,11 @@ import { createHash, createHmac } from "node:crypto";
 import { PDS_PART_BYTES } from "@/utils/mcp/pds-browser";
 import {
   addCompletedUploadPart,
-  clearUploadLedgerEntry,
   contentHashOf,
+  deleteOwnedUploadLedgerEntry,
   getUploadLedgerEntry,
-  markCreating,
   markUploadUploaded,
+  replaceUploadedWithReservation,
   reserveUploadSlot,
   saveUploadLedgerEntry,
   uploadLedgerKey,
@@ -291,6 +291,7 @@ export async function uploadToPds({
   });
 
   let entry = await claimOrWaitForEntry({ key, sleepFn });
+  let staleUploadId: string | undefined;
 
   if (entry?.status === "uploaded") {
     const existing = await findExistingFile({
@@ -304,8 +305,12 @@ export async function uploadToPds({
     });
     if (existing)
       return { driveId, fileId: entry.fileId, name, size: entry.size };
-    // The file is gone: this call now owns a fresh upload under the same key.
-    await markCreating(key).catch(() => undefined);
+    // If the reset itself was lost, only this stale record may be replaced.
+    try {
+      await replaceUploadedWithReservation(key, entry.uploadId);
+    } catch {
+      staleUploadId = entry.uploadId;
+    }
     entry = null;
   }
 
@@ -338,7 +343,7 @@ export async function uploadToPds({
     } catch (err) {
       // A created file stays unlisted until complete, and is cleared after
       // 10 days, so a lost reply here is safe to retry.
-      await clearUploadLedgerEntry(key).catch(() => undefined);
+      await deleteOwnedUploadLedgerEntry(key).catch(() => undefined);
       throw err;
     }
     if (!created.file_id || !created.upload_id)
@@ -351,7 +356,7 @@ export async function uploadToPds({
       completedParts: [],
       status: "uploading",
     };
-    await saveUploadLedgerEntry(key, entry).catch(() => {
+    await saveUploadLedgerEntry(key, entry, staleUploadId).catch(() => {
       initialSaveNeeded = true;
     });
   }
@@ -365,6 +370,7 @@ export async function uploadToPds({
     key,
     partUrls,
     initialSaveNeeded,
+    staleUploadId,
     fetchFn,
     logger,
     sleepFn,
@@ -400,7 +406,14 @@ export async function uploadToPds({
     name: completed.name ?? name,
     size: completed.size ?? size,
   };
-  await markUploadUploaded(key).catch(() => undefined);
+  entry.status = "uploaded";
+  const finished = await markUploadUploaded(key, entry.uploadId).catch(
+    () => null,
+  );
+  if (!finished)
+    await saveUploadLedgerEntry(key, entry, staleUploadId).catch(
+      () => undefined,
+    );
   return result;
 }
 
@@ -884,6 +897,7 @@ async function uploadRemainingParts({
   key,
   partUrls,
   initialSaveNeeded,
+  staleUploadId,
   fetchFn,
   logger,
   sleepFn,
@@ -896,6 +910,7 @@ async function uploadRemainingParts({
   key: string;
   partUrls: Record<number, string>;
   initialSaveNeeded: boolean;
+  staleUploadId?: string;
   fetchFn: FetchLike;
   logger?: Logger;
   sleepFn: (ms: number) => Promise<void>;
@@ -903,14 +918,18 @@ async function uploadRemainingParts({
   const total = partCount(size);
   const done = new Set(entry.completedParts);
   if (initialSaveNeeded)
-    await saveUploadLedgerEntry(key, entry).catch(() => undefined);
+    await saveUploadLedgerEntry(key, entry, staleUploadId).catch(
+      () => undefined,
+    );
   let partNumber = 0;
   let uploadedBytes = 0;
   for await (const chunk of parts) {
     partNumber++;
     uploadedBytes += chunk.length;
     if (uploadedBytes > size) {
-      await clearUploadLedgerEntry(key).catch(() => undefined);
+      await deleteOwnedUploadLedgerEntry(key, entry.uploadId).catch(
+        () => undefined,
+      );
       throw new Error(
         `The file source delivered more than the declared ${size} bytes.`,
       );
@@ -966,10 +985,20 @@ async function uploadRemainingParts({
 
     done.add(partNumber);
     entry.completedParts = [...done];
-    await addCompletedUploadPart(key, partNumber).catch(() => undefined);
+    const updated = await addCompletedUploadPart(
+      key,
+      partNumber,
+      entry.uploadId,
+    ).catch(() => null);
+    if (!updated)
+      await saveUploadLedgerEntry(key, entry, staleUploadId).catch(
+        () => undefined,
+      );
   }
   if (partNumber !== total || uploadedBytes !== size) {
-    await clearUploadLedgerEntry(key).catch(() => undefined);
+    await deleteOwnedUploadLedgerEntry(key, entry.uploadId).catch(
+      () => undefined,
+    );
     throw new Error(
       `The file source delivered ${uploadedBytes} of the declared ${size} bytes, in ${partNumber} of ${total} parts.`,
     );

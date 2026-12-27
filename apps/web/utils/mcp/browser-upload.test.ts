@@ -35,11 +35,31 @@ vi.mock("@/utils/redis", () => ({
       const current = redisStore.get(key) as
         | {
             status?: string;
+            uploadId?: string;
             completedParts?: number[];
           }
         | undefined;
+      if (script.includes("-- op: upload-save")) {
+        if (
+          current &&
+          current.status !== "creating" &&
+          (current.status !== "uploaded" ||
+            !args[2] ||
+            current.uploadId !== args[2])
+        )
+          return 0;
+        redisStore.set(key, JSON.parse(args[0]));
+        return 1;
+      }
+      if (script.includes("-- op: upload-reset")) {
+        if (current?.status !== "uploaded" || current.uploadId !== args[2])
+          return 0;
+        redisStore.set(key, JSON.parse(args[0]));
+        return 1;
+      }
       if (!current || current.status === "creating") return null;
       if (script.includes('entry["completedParts"]')) {
+        if (current.uploadId !== args[2]) return null;
         const partNumber = Number(args[0]);
         if (!current.completedParts?.includes(partNumber))
           current.completedParts = [
@@ -50,6 +70,7 @@ vi.mock("@/utils/redis", () => ({
         return current;
       }
       if (script.includes('entry["status"] = "uploaded"')) {
+        if (current.uploadId !== args[1]) return null;
         current.status = "uploaded";
         redisStore.set(key, current);
         return current;

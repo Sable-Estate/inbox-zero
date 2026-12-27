@@ -58,9 +58,28 @@ export function createMemoryRedis() {
           }
           return 1;
         }
+        case "upload-save": {
+          const current = parseStored(store.get(key));
+          if (
+            current &&
+            current.status !== "creating" &&
+            (current.status !== "uploaded" ||
+              !args[2] ||
+              current.uploadId !== args[2])
+          )
+            return 0;
+          store.set(key, args[0]!);
+          ttls.set(key, Number(args[1]));
+          return 1;
+        }
         case "upload-part": {
           const current = parseStored(store.get(key));
-          if (!current || current.status === "creating") return null;
+          if (
+            !current ||
+            current.status === "creating" ||
+            current.uploadId !== args[2]
+          )
+            return null;
           const part = Number(args[0]);
           current.completedParts = Array.isArray(current.completedParts)
             ? current.completedParts
@@ -74,11 +93,34 @@ export function createMemoryRedis() {
         }
         case "upload-finish": {
           const current = parseStored(store.get(key));
-          if (!current || current.status === "creating") return null;
+          if (
+            !current ||
+            current.status === "creating" ||
+            current.uploadId !== args[1]
+          )
+            return null;
           current.status = "uploaded";
           store.set(key, JSON.stringify(current));
           ttls.set(key, Number(args[0]));
           return current;
+        }
+        case "upload-reset": {
+          const current = parseStored(store.get(key));
+          if (current?.status !== "uploaded" || current.uploadId !== args[2])
+            return 0;
+          store.set(key, args[0]!);
+          ttls.set(key, Number(args[1]));
+          return 1;
+        }
+        case "upload-delete": {
+          const current = parseStored(store.get(key));
+          if (!current) return 0;
+          if (args[0]) {
+            if (current.uploadId !== args[0]) return 0;
+          } else if (current.status !== "creating") return 0;
+          store.delete(key);
+          ttls.delete(key);
+          return 1;
         }
         case "wopi-lock-refresh":
         case "wopi-lock-release":

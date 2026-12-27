@@ -541,8 +541,18 @@ describe("pds", () => {
     // clock the test drives by hand — no need to wait out real seconds.
     let virtualSeconds = 0;
     const lastSetTtl = new Map<string, number>();
-    let setCalls = 0;
     const realSet = memory.set.bind(memory);
+    const realEval = memory.eval.bind(memory);
+    let initialSave = true;
+    const evalSpy = vi
+      .spyOn(memory, "eval")
+      .mockImplementation(async (script, keys, args) => {
+        if (script.startsWith("-- op: upload-save") && initialSave) {
+          initialSave = false;
+          throw new Error("redis down");
+        }
+        return realEval(script, keys, args);
+      });
     const setSpy = vi
       .spyOn(memory, "set")
       .mockImplementation(
@@ -551,9 +561,6 @@ describe("pds", () => {
           value: unknown,
           options?: { ex?: number; nx?: boolean },
         ) => {
-          setCalls++;
-          // The one save right after /v2/file/create is the one Redis drops.
-          if (setCalls === 2) throw new Error("redis down");
           const result = await realSet(key, value, options);
           if (result === "OK" && options?.ex) lastSetTtl.set(key, options.ex);
           return result;
@@ -598,7 +605,12 @@ describe("pds", () => {
       // Simulate 90 real Redis seconds passing: anything whose last
       // recorded ttl would have expired by now is gone.
       virtualSeconds = 90;
-      if ((lastSetTtl.get(key) ?? 0) < virtualSeconds) memory.store.delete(key);
+      const current = JSON.parse(memory.store.get(key) ?? "null");
+      if (
+        current?.status === "creating" &&
+        (lastSetTtl.get(key) ?? 0) < virtualSeconds
+      )
+        memory.store.delete(key);
 
       const secondServer = uploadServer({ totalParts: 1 });
       const secondResult = await uploadToPds({
@@ -620,6 +632,7 @@ describe("pds", () => {
       );
       expect(creates).toHaveLength(1);
     } finally {
+      evalSpy.mockRestore();
       setSpy.mockRestore();
     }
   });

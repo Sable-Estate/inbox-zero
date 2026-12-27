@@ -5,8 +5,8 @@ import {
   clearUploadLedgerEntry,
   contentHashOf,
   getUploadLedgerEntry,
-  markCreating,
   markUploadUploaded,
+  replaceUploadedWithReservation,
   reserveUploadSlot,
   saveUploadLedgerEntry,
   uploadLedgerKey,
@@ -108,8 +108,10 @@ describe("atomic upload progress", () => {
   });
 
   it("keeps no-part records as lists and adds a one-part record", async () => {
-    expect(await markUploadUploaded(key)).toMatchObject({ completedParts: [] });
-    expect(await addCompletedUploadPart(key, 1)).toMatchObject({
+    expect(await markUploadUploaded(key, "up1")).toMatchObject({
+      completedParts: [],
+    });
+    expect(await addCompletedUploadPart(key, 1, "up1")).toMatchObject({
       completedParts: [1],
       status: "uploaded",
     });
@@ -117,8 +119,8 @@ describe("atomic upload progress", () => {
 
   it("keeps both parts when they finish together", async () => {
     await Promise.all([
-      addCompletedUploadPart(key, 1),
-      addCompletedUploadPart(key, 2),
+      addCompletedUploadPart(key, 1, "up1"),
+      addCompletedUploadPart(key, 2, "up1"),
     ]);
     expect(await getUploadLedgerEntry(key)).toMatchObject({
       completedParts: [1, 2],
@@ -127,8 +129,8 @@ describe("atomic upload progress", () => {
 
   it("keeps a late part when it races completion", async () => {
     await Promise.all([
-      markUploadUploaded(key),
-      addCompletedUploadPart(key, 1),
+      markUploadUploaded(key, "up1"),
+      addCompletedUploadPart(key, 1, "up1"),
     ]);
     expect(await getUploadLedgerEntry(key)).toMatchObject({
       completedParts: [1],
@@ -145,7 +147,7 @@ describe("reserveUploadSlot", () => {
     expect(await getUploadLedgerEntry(key)).toEqual({ status: "creating" });
   });
 
-  it("markCreating resets an existing key so a fresh upload can start", async () => {
+  it("replaces only the stale finished upload with a reservation", async () => {
     const key = "pds-upload:reserve-2";
     await saveUploadLedgerEntry(key, {
       fileId: "f1",
@@ -154,8 +156,51 @@ describe("reserveUploadSlot", () => {
       completedParts: [1],
       status: "uploaded",
     });
-    await markCreating(key);
+    expect(await replaceUploadedWithReservation(key, "other")).toBe(false);
+    expect(await getUploadLedgerEntry(key)).toMatchObject({ uploadId: "up1" });
+    expect(await replaceUploadedWithReservation(key, "up1")).toBe(true);
     expect(await getUploadLedgerEntry(key)).toEqual({ status: "creating" });
+  });
+
+  it("does not let another upload change parts or finish the record", async () => {
+    const key = "pds-upload:owned-progress";
+    await saveUploadLedgerEntry(key, {
+      fileId: "f1",
+      uploadId: "up1",
+      size: 10,
+      completedParts: [],
+      status: "uploading",
+    });
+    expect(await addCompletedUploadPart(key, 1, "other")).toBeNull();
+    expect(await markUploadUploaded(key, "other")).toBeNull();
+    expect(await getUploadLedgerEntry(key)).toMatchObject({
+      uploadId: "up1",
+      completedParts: [],
+      status: "uploading",
+    });
+  });
+
+  it("saves over nothing, a reservation, or only the named stale upload", async () => {
+    const key = "pds-upload:atomic-save";
+    const entry: UploadLedgerEntry = {
+      fileId: "f2",
+      uploadId: "up2",
+      size: 10,
+      completedParts: [],
+      status: "uploading",
+    };
+    expect(await saveUploadLedgerEntry(key, entry)).toBe(true);
+    await reserveUploadSlot("pds-upload:other-reservation");
+    await clearUploadLedgerEntry(key);
+    await reserveUploadSlot(key);
+    expect(await saveUploadLedgerEntry(key, entry)).toBe(true);
+    memory.store.set(
+      key,
+      JSON.stringify({ ...entry, uploadId: "stale", status: "uploaded" }),
+    );
+    expect(await saveUploadLedgerEntry(key, entry)).toBe(false);
+    expect(await saveUploadLedgerEntry(key, entry, "other")).toBe(false);
+    expect(await saveUploadLedgerEntry(key, entry, "stale")).toBe(true);
   });
 
   it("clearUploadLedgerEntry frees the key for an immediate fresh claim", async () => {
