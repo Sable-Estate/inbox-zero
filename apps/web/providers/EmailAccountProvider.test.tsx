@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 
 import { cleanup, render, screen, waitFor } from "@testing-library/react";
+import { Component, type ReactNode } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
   EmailAccountProvider,
@@ -21,6 +22,9 @@ const cookie = vi.hoisted(() => ({ setLastAccount: vi.fn() }));
 vi.mock("next/navigation", () => ({
   useParams: () => ({ emailAccountId: navigation.emailAccountId }),
   useRouter: () => ({ replace: navigation.replace }),
+  notFound: () => {
+    throw new Error("NEXT_NOT_FOUND");
+  },
 }));
 
 vi.mock("@/utils/actions/email-account-cookie", () => ({
@@ -101,8 +105,8 @@ describe("EmailAccountProvider", () => {
   });
 
   it("does not rewrite the last-account cookie for a deleted route account", async () => {
-    navigation.emailAccountId = "deleted-account";
-    window.history.replaceState(null, "", "/deleted-account/mail");
+    navigation.emailAccountId = "cdeletedaccount000000000000";
+    window.history.replaceState(null, "", "/cdeletedaccount000000000000/mail");
     vi.stubGlobal(
       "fetch",
       vi.fn().mockResolvedValue({
@@ -147,15 +151,15 @@ describe("EmailAccountProvider", () => {
   });
 
   it("replaces a deleted account route after the account list refreshes", async () => {
-    navigation.emailAccountId = "account-2";
-    window.history.replaceState(null, "", "/account-2/mail");
+    navigation.emailAccountId = "caccounttwo0000000000000";
+    window.history.replaceState(null, "", "/caccounttwo0000000000000/mail");
     vi.stubGlobal(
       "fetch",
       vi
         .fn()
         .mockResolvedValueOnce({
           ok: true,
-          json: async () => accountResponse("account-2"),
+          json: async () => accountResponse("caccounttwo0000000000000"),
         })
         .mockResolvedValueOnce({
           ok: true,
@@ -173,7 +177,9 @@ describe("EmailAccountProvider", () => {
     );
 
     await waitFor(() =>
-      expect(screen.getByTestId("account-id").textContent).toBe("account-2"),
+      expect(screen.getByTestId("account-id").textContent).toBe(
+        "caccounttwo0000000000000",
+      ),
     );
     expect(navigation.replace).not.toHaveBeenCalled();
 
@@ -188,7 +194,7 @@ describe("EmailAccountProvider", () => {
   });
 
   it("does not replace a global route when remaining accounts exist", async () => {
-    navigation.emailAccountId = "deleted-account";
+    navigation.emailAccountId = "cdeletedaccount000000000000";
     window.history.replaceState(null, "", "/accounts");
     vi.stubGlobal(
       "fetch",
@@ -209,8 +215,8 @@ describe("EmailAccountProvider", () => {
   });
 
   it("does not replace a deleted account route when no accounts remain", async () => {
-    navigation.emailAccountId = "deleted-account";
-    window.history.replaceState(null, "", "/deleted-account/mail");
+    navigation.emailAccountId = "cdeletedaccount000000000000";
+    window.history.replaceState(null, "", "/cdeletedaccount000000000000/mail");
     vi.stubGlobal(
       "fetch",
       vi.fn().mockResolvedValue({
@@ -228,7 +234,44 @@ describe("EmailAccountProvider", () => {
     await screen.findByText("ready without an account");
     expect(navigation.replace).not.toHaveBeenCalled();
   });
+
+  it("ends on Page not found for an address that is no mailbox, and never opens another mailbox's page", async () => {
+    navigation.emailAccountId = "welcome";
+    window.history.replaceState(null, "", "/welcome/onboarding");
+    vi.stubGlobal(
+      "fetch",
+      vi.fn().mockResolvedValue({
+        ok: true,
+        json: async () => accountResponse("account-1"),
+      }),
+    );
+    vi.spyOn(console, "error").mockImplementation(() => {});
+
+    render(
+      <NotFoundBoundary>
+        <EmailAccountProvider>
+          <AccountState />
+        </EmailAccountProvider>
+      </NotFoundBoundary>,
+    );
+
+    await screen.findByText("Page not found");
+    expect(navigation.replace).not.toHaveBeenCalled();
+  });
 });
+
+class NotFoundBoundary extends Component<
+  { children: ReactNode },
+  { failed: boolean }
+> {
+  state = { failed: false };
+  static getDerivedStateFromError() {
+    return { failed: true };
+  }
+  render() {
+    return this.state.failed ? "Page not found" : this.props.children;
+  }
+}
 
 function AccountState() {
   const { emailAccountId, isLoading } = useAccount();

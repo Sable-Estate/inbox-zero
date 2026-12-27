@@ -22,7 +22,7 @@ export default function NotFound() {
     <>
       <ClientBasicLayout>
         <ErrorPage
-          title="Page Not Found"
+          title="Page not found"
           description="The page you are looking for could not be found."
           button={
             <div className="flex flex-wrap justify-center gap-2">
