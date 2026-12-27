@@ -26,9 +26,29 @@ export function collapseEmailConversations(
       continue;
     }
     existing.mailCount += 1;
-    if (time(item) > time(existing.item)) existing.item = item;
+    existing.item = joinMailboxes(existing.item, item);
   }
   return rows;
+}
+
+// The newer mail stands for the row; the mailboxes of both stay on it.
+function joinMailboxes(first: SearchItem, second: SearchItem): SearchItem {
+  const [older, newer] =
+    time(second) > time(first) ? [first, second] : [second, first];
+  const accounts = [...new Set([...newer.accounts, ...older.accounts])];
+  if (newer.open.kind !== "email" || older.open.kind !== "email") {
+    return { ...newer, accounts };
+  }
+  const locations = [...newer.open.locations];
+  for (const location of older.open.locations) {
+    const known = locations.some(
+      (candidate) =>
+        candidate.emailAccountId === location.emailAccountId &&
+        candidate.messageId === location.messageId,
+    );
+    if (!known) locations.push(location);
+  }
+  return { ...newer, accounts, open: { ...newer.open, locations } };
 }
 
 function conversationKey(item: SearchItem): string {

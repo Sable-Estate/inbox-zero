@@ -245,6 +245,45 @@ describe("SearchScreen", () => {
     });
   });
 
+  it("opens each own mailbox of one conversation from its row", async () => {
+    const base = emailItem("a1", "Harbor lease");
+    const item: SearchItem = {
+      ...base,
+      accounts: ["work@example.com", "home@example.com"],
+      open: {
+        kind: "email",
+        emailAccountId: "account-work",
+        messageId: "a1",
+        threadId: "thread-a1",
+        locations: [
+          {
+            emailAccountId: "account-work",
+            account: "work@example.com",
+            messageId: "a1",
+            threadId: "thread-a1",
+          },
+          {
+            emailAccountId: "account-home",
+            account: "home@example.com",
+            messageId: "h1",
+            threadId: "thread-h1",
+          },
+        ],
+      },
+    };
+    const sources = [status()];
+    mocks.fetch.mockResolvedValue(
+      streamResponse([
+        sourceLine(sources[0], [item]),
+        doneLine([item], sources),
+      ]),
+    );
+    renderScreen("q=lease");
+    const other = await screen.findByRole("link", { name: "home@example.com" });
+    expect(other.getAttribute("href")).toContain("/account-home/mail?");
+    expect(other.getAttribute("href")).toContain("thread-id=thread-h1");
+  });
+
   it("announces the count, keeps row order, and shows a title with HTML as text", async () => {
     const a1 = emailItem("a1", "<b>Harbor</b> & more");
     const a2 = emailItem("a2", "Second subject");

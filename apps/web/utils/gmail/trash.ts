@@ -1,6 +1,7 @@
 import type { gmail_v1 } from "@googleapis/gmail";
 import { publishDelete, type TinybirdEmailAction } from "@inboxzero/tinybird";
 import { createScopedLogger } from "@/utils/logger";
+import { GmailLabel } from "@/utils/gmail/label";
 import { withGmailRetry } from "@/utils/gmail/retry";
 
 const logger = createScopedLogger("gmail/trash");
@@ -69,8 +70,8 @@ export async function trashThread(options: {
 }
 
 /**
- * Restores a trashed thread. Gmail returns it to the labels it held before the
- * trash, so a thread trashed from the inbox lands back in the inbox.
+ * Restores a trashed thread. Gmail only lifts the Trash label, so the inbox
+ * is added besides the labels the thread held before.
  */
 export async function untrashThread(options: {
   gmail: gmail_v1.Gmail;
@@ -78,10 +79,18 @@ export async function untrashThread(options: {
 }) {
   const { gmail, threadId } = options;
 
-  return withGmailRetry(() =>
+  await withGmailRetry(() =>
     gmail.users.threads.untrash({
       userId: "me",
       id: threadId,
+    }),
+  );
+
+  return withGmailRetry(() =>
+    gmail.users.threads.modify({
+      userId: "me",
+      id: threadId,
+      requestBody: { addLabelIds: [GmailLabel.INBOX] },
     }),
   );
 }

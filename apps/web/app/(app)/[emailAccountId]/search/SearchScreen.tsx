@@ -30,6 +30,7 @@ import { redirectToSafeUrl } from "@/utils/redirect";
 import type {
   SearchItem,
   SearchItemWhy,
+  SearchEmailLocation,
   SearchSourceStatus,
 } from "@/utils/search/search-everything";
 import { collapseEmailConversations } from "@/utils/search/search-conversations";
@@ -754,9 +755,33 @@ function ResultRow({
     row = <div className={rowClassName}>{content}</div>;
   }
 
+  const otherMailboxes =
+    item.open.kind === "email"
+      ? otherLocations(item.open.locations, activeEmailAccountId)
+      : [];
+
   return (
     <div className="flex w-full min-w-0 items-start">
       {row}
+      {otherMailboxes.map((location) => {
+        const other = searchItemOpenTarget(
+          item,
+          location.emailAccountId,
+          searchAddress,
+        );
+        if (other.type !== "internal") return null;
+        return (
+          <Link
+            key={`${location.emailAccountId}:${location.messageId}`}
+            href={other.href}
+            onClick={onOpenMail}
+            title={t`Open in ${location.account}`}
+            className="mt-2 mr-2 max-w-32 shrink-0 truncate rounded p-1 text-xs text-muted-foreground hover:bg-accent"
+          >
+            {location.account}
+          </Link>
+        );
+      })}
       {conversation}
     </div>
   );
@@ -834,6 +859,20 @@ function conversationRows(items: SearchItem[], thread: string | undefined) {
   return thread
     ? items.map((item) => ({ item, mailCount: 1 }))
     : collapseEmailConversations(items);
+}
+
+// The row itself opens the active mailbox's copy, else the first; the rest are
+// offered beside it.
+function otherLocations(
+  locations: SearchEmailLocation[],
+  activeEmailAccountId: string,
+) {
+  const shown =
+    locations.find((loc) => loc.emailAccountId === activeEmailAccountId) ??
+    locations[0];
+  return locations.filter(
+    (loc) => loc !== shown && loc.emailAccountId !== shown?.emailAccountId,
+  );
 }
 
 function placeKey(address: string) {
