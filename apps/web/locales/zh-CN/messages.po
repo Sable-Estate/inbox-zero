@@ -4605,6 +4605,10 @@ msgstr "无法完成语音输入。"
 msgid "Could not load activity."
 msgstr "无法加载动态。"
 
+#: app/(app)/[emailAccountId]/storage/raven-drive/FileVersions.tsx
+msgid "Could not load earlier versions."
+msgstr "无法加载早期版本。"
+
 #. placeholder {0}: error.error
 #: components/assistant-chat/inline-email-card.tsx
 msgid "Could not load email content: {0}"
@@ -4659,6 +4663,10 @@ msgstr "无法移除 {0}。"
 msgid "Could not remove the attachment."
 msgstr "无法移除附件。"
 
+#: app/(app)/[emailAccountId]/storage/raven-drive/FileVersions.tsx
+msgid "Could not restore this version."
+msgstr "无法恢复此版本。"
+
 #: app/(app)/[emailAccountId]/compose/compose-error-messages.ts
 msgid "Could not save this email on the device."
 msgstr "无法将此邮件保存到设备上。"
@@ -4694,6 +4702,10 @@ msgstr "无法开始连接"
 #: components/voice/VoiceInput.tsx
 msgid "Could not start the microphone."
 msgstr "无法启动麦克风。"
+
+#: app/(app)/[emailAccountId]/storage/raven-drive/FileVersions.tsx
+msgid "Could not undo."
+msgstr "无法撤销。"
 
 #. placeholder {0}: item.name
 #: app/(app)/[emailAccountId]/bulk-unsubscribe/hooks.ts
@@ -5159,6 +5171,7 @@ msgstr "{accountName} 的额度与用量"
 msgid "Cron expression in UTC"
 msgstr "UTC 时间的 Cron 表达式"
 
+#: app/(app)/[emailAccountId]/storage/raven-drive/FileVersions.tsx
 #: app/(app)/[emailAccountId]/workflows/WorkflowVersions.tsx
 msgid "Current"
 msgstr "当前"
@@ -5836,6 +5849,7 @@ msgstr "已完成，但有一封邮件可能仍会发出。要撤回，请打开
 
 #: app/(app)/[emailAccountId]/mail/MessageSourceDialog.tsx
 #: app/(app)/[emailAccountId]/projects/ItemReader.tsx
+#: app/(app)/[emailAccountId]/storage/raven-drive/FileVersions.tsx
 #: app/(app)/[emailAccountId]/storage/raven-drive/RavenDriveScreen.tsx
 #: components/email-list/AttachmentPreview.tsx
 msgid "Download"
@@ -6021,6 +6035,7 @@ msgstr "过往登录和应用"
 msgid "Earlier this month"
 msgstr "本月早些时候"
 
+#: app/(app)/[emailAccountId]/storage/raven-drive/FileVersions.tsx
 #: app/(app)/[emailAccountId]/workflows/WorkflowPage.tsx
 #: app/(app)/[emailAccountId]/workflows/WorkflowVersions.tsx
 msgid "Earlier versions"
@@ -9866,6 +9881,7 @@ msgstr "加载中..."
 #: app/(app)/[emailAccountId]/projects/ItemReader.tsx
 #: app/(app)/[emailAccountId]/projects/ProjectList.tsx
 #: app/(app)/[emailAccountId]/projects/ProjectPage.tsx
+#: app/(app)/[emailAccountId]/storage/raven-drive/FileVersions.tsx
 msgid "Loading…"
 msgstr "加载中…"
 
@@ -11007,6 +11023,10 @@ msgstr "未找到云盘文件"
 msgid "No due date"
 msgstr "无截止日期"
 
+#: app/(app)/[emailAccountId]/storage/raven-drive/FileVersions.tsx
+msgid "No earlier versions yet."
+msgstr "暂无早期版本。"
+
 #: components/assistant-chat/inline-email-card.tsx
 msgid "No email content found."
 msgstr "未找到邮件内容。"
@@ -11852,6 +11872,7 @@ msgstr "只有你能看到这些"
 
 #: app/(app)/[emailAccountId]/setup/SetupContent.tsx
 #: app/(app)/[emailAccountId]/storage/FileDetail.tsx
+#: app/(app)/[emailAccountId]/storage/raven-drive/FileVersions.tsx
 #: app/(app)/[emailAccountId]/storage/raven-drive/RavenDriveScreen.tsx
 #: app/(app)/settings/SettingsContent.tsx
 #: components/assistant-chat/save-reply-button.tsx
@@ -13416,6 +13437,7 @@ msgid "Restart to update"
 msgstr "重启以更新"
 
 #: app/(app)/[emailAccountId]/mail/chats/ChatInbox.tsx
+#: app/(app)/[emailAccountId]/storage/raven-drive/FileVersions.tsx
 #: app/(app)/[emailAccountId]/storage/raven-drive/RavenDriveScreen.tsx
 msgid "Restore"
 msgstr "恢复"
@@ -13427,6 +13449,10 @@ msgstr "恢复撰写内容"
 #: app/(app)/[emailAccountId]/settings/ResetLabelColorsSection.tsx
 msgid "Restore the default colors for {BRAND_NAME} labels like To Reply and Newsletter"
 msgstr "恢复 {BRAND_NAME} 标签（如 To Reply 和 Newsletter）的默认颜色"
+
+#: app/(app)/[emailAccountId]/storage/raven-drive/FileVersions.tsx
+msgid "Restored"
+msgstr "已恢复"
 
 #: app/(app)/[emailAccountId]/bulk-unsubscribe/common.tsx
 msgid "Resubscribe"
@@ -14748,6 +14774,7 @@ msgstr "在摘要中显示匹配的邮件。"
 #: app/(app)/[emailAccountId]/contacts/ActivityTab.tsx
 #: app/(app)/[emailAccountId]/contacts/ContactList.tsx
 #: app/(app)/[emailAccountId]/outputs/OutputsList.tsx
+#: app/(app)/[emailAccountId]/storage/raven-drive/FileVersions.tsx
 #: app/(app)/[emailAccountId]/storage/raven-drive/RavenDriveScreen.tsx
 #: app/(app)/[emailAccountId]/workflows/WorkflowPage.tsx
 #: app/(app)/settings/devices/DevicesHistory.tsx
@@ -15737,6 +15764,10 @@ msgstr "之前的副本无法从项目中撤回。"
 msgid "The email account has been deleted successfully."
 msgstr "邮箱账号已成功删除。"
 
+#: app/(app)/[emailAccountId]/storage/raven-drive/FileVersions.tsx
+msgid "The file changed, so nothing was restored. Try again."
+msgstr "文件已更改，因此未恢复任何内容。请重试。"
+
 #: app/(app)/[emailAccountId]/workflows/WorkflowPage.tsx
 msgid "The first press is still at work. Nothing is started twice."
 msgstr "第一次点击仍在处理中。不会重复启动。"
@@ -16301,6 +16332,10 @@ msgstr "此标签所在的会话数量超过可筛选的上限。显示前 10,00
 msgid "This tag is on more emails than can be filtered. Showing the first 10,000."
 msgstr "此标签所在的邮件数量超过可筛选的上限。显示前 10,000 封。"
 
+#: app/(app)/[emailAccountId]/storage/raven-drive/FileVersions.tsx
+msgid "This version is already current."
+msgstr "此版本已是当前版本。"
+
 #: app/(app)/[emailAccountId]/mail/snooze-command-palette.ts
 msgid "This weekend"
 msgstr "本周末"
@@ -16813,6 +16848,7 @@ msgstr "Understand your email statistics"
 #: app/(app)/[emailAccountId]/assistant/group/ViewLearnedPatterns.tsx
 #: app/(app)/[emailAccountId]/clean/EmailFirehoseItem.tsx
 #: app/(app)/[emailAccountId]/mail/use-end-snooze.ts
+#: app/(app)/[emailAccountId]/storage/raven-drive/FileVersions.tsx
 #: app/(app)/[emailAccountId]/storage/raven-drive/RavenDriveScreen.tsx
 #: app/(app)/[emailAccountId]/workflows/WorkflowPage.tsx
 #: app/(app)/settings/devices/DevicesAndApps.tsx
