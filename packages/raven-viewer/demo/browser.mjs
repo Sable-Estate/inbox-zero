@@ -33,7 +33,8 @@ function browserFolders() {
 }
 
 export function findChromium() {
-  for (const candidate of FIXED) if (candidate && existsSync(candidate)) return candidate;
+  for (const candidate of FIXED)
+    if (candidate && existsSync(candidate)) return candidate;
   for (const folder of browserFolders())
     for (const name of readdirSync(folder).sort().reverse())
       if (name.startsWith("chromium-"))
