@@ -12,6 +12,12 @@ export type UncertainDriveShare = {
   expiresAt: string;
 };
 
+export type LocatedUncertainDriveShare = UncertainDriveShare & {
+  userId: string;
+  driveId: string;
+  itemId: string;
+};
+
 export class DriveShareUncertainError extends Error {
   constructor() {
     super(
@@ -109,29 +115,55 @@ export async function recordDriveShare({
       throw new Error("No share link was made. Try again.");
     }
 
-    await redis
-      .set(key, { shareId, expiresAt } satisfies UncertainDriveShare, {
-        ex: Math.max(
-          1,
-          Math.ceil((new Date(expiresAt).getTime() - Date.now()) / 1000),
-        ),
-      })
-      .catch(() => undefined);
+    const ttl = Math.max(
+      1,
+      Math.ceil((new Date(expiresAt).getTime() - Date.now()) / 1000),
+    );
+    await Promise.all([
+      redis.set(key, { shareId, expiresAt }, { ex: ttl }),
+      redis.set(
+        uncertainShareIdKey(shareId),
+        { shareId, expiresAt, userId, driveId, itemId },
+        { ex: ttl },
+      ),
+    ]).catch(() => undefined);
     throw new DriveShareUncertainError();
   }
 }
 
-export async function assertNoUncertainDriveShare({
-  userId,
-  driveId,
-  itemId,
-}: {
+export async function getUncertainDriveShare(place: {
   userId: string;
   driveId: string;
   itemId: string;
-}) {
-  if (await redis.get(uncertainShareKey({ userId, driveId, itemId })))
-    throw new DriveShareUncertainError();
+}): Promise<UncertainDriveShare | null> {
+  const value = await redis.get<UncertainDriveShare>(uncertainShareKey(place));
+  return value?.shareId && value.expiresAt ? value : null;
+}
+
+export async function getUncertainDriveShareById({
+  userId,
+  shareId,
+}: {
+  userId: string;
+  shareId: string;
+}): Promise<LocatedUncertainDriveShare | null> {
+  const value = await redis.get<LocatedUncertainDriveShare>(
+    uncertainShareIdKey(shareId),
+  );
+  return value?.userId === userId ? value : null;
+}
+
+export async function clearUncertainDriveShare(
+  share: LocatedUncertainDriveShare,
+) {
+  await Promise.all([
+    redis.del(uncertainShareKey(share)).catch(() => undefined),
+    redis.del(uncertainShareIdKey(share.shareId)).catch(() => undefined),
+  ]);
+}
+
+function uncertainShareIdKey(shareId: string) {
+  return `raven-drive-uncertain-share-id:${shareId}`;
 }
 
 function uncertainShareKey({

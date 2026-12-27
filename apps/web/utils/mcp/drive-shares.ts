@@ -2,7 +2,13 @@ import prisma from "@/utils/prisma";
 import { createPdsShareLink, getPdsConfig, pdsCall } from "@/utils/mcp/pds";
 import { resolveDriveSpace, type Base } from "@/utils/mcp/drive-folders";
 import { getShareExpiry } from "@/utils/mcp/save-to-drive";
-import { claimDriveShare, recordDriveShare } from "@/utils/mcp/share-recovery";
+import {
+  claimDriveShare,
+  clearUncertainDriveShare,
+  getUncertainDriveShare,
+  getUncertainDriveShareById,
+  recordDriveShare,
+} from "@/utils/mcp/share-recovery";
 
 export function shareExpiryOptions(now = new Date()) {
   const defaultDays = getShareExpiry();
@@ -64,34 +70,59 @@ export async function listDriveShares(
     (input.spaceId ? getPdsConfig()?.shareBaseUrl : undefined) ??
     space?.driveConfig.shareBaseUrl ??
     "";
-  const rows = await prisma.ravenDriveLink.findMany({
-    where: {
+  const [rows, uncertain] = await Promise.all([
+    prisma.ravenDriveLink.findMany({
+      where: {
+        userId: input.userId,
+        spaceId: driveId,
+        itemId: input.itemId,
+        expiresAt: { gt: new Date() },
+      },
+      orderBy: { expiresAt: "asc" },
+    }),
+    getUncertainDriveShare({
       userId: input.userId,
-      spaceId: driveId,
+      driveId,
       itemId: input.itemId,
-      expiresAt: { gt: new Date() },
-    },
-    orderBy: { expiresAt: "asc" },
-  });
+    }).catch(() => null),
+  ]);
   const base = shareBaseUrl.endsWith("/") ? shareBaseUrl : `${shareBaseUrl}/`;
-  return rows.map((row) => ({
+  const shares = rows.map((row) => ({
     shareId: row.shareId,
     expiresAt: row.expiresAt.toISOString(),
     url: `${base}${row.shareId}`,
   }));
+  if (
+    uncertain &&
+    new Date(uncertain.expiresAt) > new Date() &&
+    !shares.some((share) => share.shareId === uncertain.shareId)
+  )
+    shares.push({
+      shareId: uncertain.shareId,
+      expiresAt: new Date(uncertain.expiresAt).toISOString(),
+      url: `${base}${uncertain.shareId}`,
+    });
+  return shares;
 }
 
 export async function stopDriveShare(input: Base & { shareId: string }) {
   const row = await prisma.ravenDriveLink.findFirst({
     where: { userId: input.userId, shareId: input.shareId },
   });
-  if (!row) throw new Error("Share link not found.");
-  const space = serverDriveSpace(row.spaceId);
+  const uncertain = row
+    ? null
+    : await getUncertainDriveShareById({
+        userId: input.userId,
+        shareId: input.shareId,
+      });
+  if (!row && !uncertain) throw new Error("Share link not found.");
+  const driveId = row?.spaceId ?? uncertain!.driveId;
+  const space = serverDriveSpace(driveId);
   try {
     await pdsCall(
       space.driveConfig,
       "/v2/share_link/cancel",
-      { drive_id: space.driveId, share_id: row.shareId },
+      { drive_id: space.driveId, share_id: input.shareId },
       input.fetchFn ?? fetch,
       { retryable: false, logger: input.logger },
     );
@@ -102,9 +133,11 @@ export async function stopDriveShare(input: Base & { shareId: string }) {
         : undefined;
     if (status !== 404 && status !== 410) throw error;
   }
-  await prisma.ravenDriveLink.deleteMany({
-    where: { userId: input.userId, shareId: row.shareId },
-  });
+  if (row)
+    await prisma.ravenDriveLink.deleteMany({
+      where: { userId: input.userId, shareId: row.shareId },
+    });
+  if (uncertain) await clearUncertainDriveShare(uncertain);
   input.logger.info("Stopped Raven Drive share link");
   return { stopped: true };
 }

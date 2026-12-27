@@ -250,6 +250,38 @@ describe("Raven Drive sharing", () => {
     expect(prisma.ravenDriveLink.create).toHaveBeenCalledTimes(3);
   });
 
+  it("lists and stops a live link whose record could not be saved", async () => {
+    vi.mocked(prisma.ravenDriveLink.create).mockRejectedValue(
+      new Error("made-up database failure"),
+    );
+    vi.mocked(pdsCall).mockRejectedValue(new Error("made-up network failure"));
+    await expect(
+      createDriveShare({
+        ...base,
+        itemId: "item-one",
+        expiresAt: "2027-01-02",
+      }),
+    ).rejects.toThrow("A share link may exist");
+    vi.mocked(prisma.ravenDriveLink.findMany).mockResolvedValue([]);
+    await expect(
+      listDriveShares({ ...base, itemId: "item-one" }),
+    ).resolves.toEqual([
+      {
+        shareId: "share-one",
+        expiresAt: "2027-01-02T12:00:00.000Z",
+        url: "https://links.invalid/share-one",
+      },
+    ]);
+    vi.mocked(prisma.ravenDriveLink.findFirst).mockResolvedValue(null);
+    vi.mocked(pdsCall).mockResolvedValue({} as never);
+    await expect(
+      stopDriveShare({ ...base, shareId: "share-one" }),
+    ).resolves.toEqual({ stopped: true });
+    await expect(
+      listDriveShares({ ...base, itemId: "item-one" }),
+    ).resolves.toEqual([]);
+  });
+
   it("uses the maker's drive user id in a team space and hides sharing without one", async () => {
     vi.mocked(resolveDriveSpace).mockResolvedValue(teamSpace as never);
     await createDriveShare({
