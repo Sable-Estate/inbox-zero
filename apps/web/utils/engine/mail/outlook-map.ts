@@ -11,10 +11,33 @@ const BULK_SUFFIX = "|l";
 // bulk mark is taken along, so that it is read and sent once more, and only once.
 export function outlookMark(
   message: GraphMessage,
-  options: { bcc?: boolean; bulk?: boolean; sent?: boolean } = {},
+  options: {
+    bcc?: boolean;
+    bulk?: boolean;
+    sent?: boolean;
+    stored?: string | null;
+  } = {},
 ) {
-  const { bcc = false, bulk = false, sent = false } = options;
-  return `${message.changeKey ?? ""}|${message.parentFolderId ?? ""}${bcc && sent ? "|b" : ""}${bulk && isOutlookBulk(message, sent) ? BULK_SUFFIX : ""}`;
+  const { bcc = false, bulk = false, sent = false, stored } = options;
+  return `${message.changeKey ?? ""}|${message.parentFolderId ?? ""}${bcc && sent ? "|b" : ""}${bulk && outlookBulk(message, sent, stored) ? BULK_SUFFIX : ""}`;
+}
+
+// A message that came without headers says nothing about being bulk mail: it
+// keeps what is stored, and is never taken for a plain one.
+export function outlookBulk(
+  message: GraphMessage,
+  sent: boolean,
+  stored?: string | null,
+) {
+  if (message.internetMessageHeaders?.length) {
+    return isOutlookBulk(message, sent);
+  }
+  return stored?.endsWith(BULK_SUFFIX) === true;
+}
+
+// A message that is not a draft and has no headers at all.
+export function lacksHeaders(message: GraphMessage) {
+  return !message.isDraft && !message.internetMessageHeaders?.length;
 }
 
 // A check that lists without headers compares marks without the bulk part.
@@ -48,12 +71,14 @@ export function mapOutlookMessage({
   version,
   bcc = false,
   bulk = false,
+  stored,
 }: {
   message: GraphMessage;
   folder: FolderInfo;
   version: number;
   bcc?: boolean;
   bulk?: boolean;
+  stored?: string | null;
 }): MappedMail {
   const sent = folder.folder === "sent";
   const withBcc = bcc && sent;
@@ -91,7 +116,7 @@ export function mapOutlookMessage({
       ...(message.categories ?? []),
       ...(folder.label ? [folder.label] : []),
     ],
-    ...(bulk && isOutlookBulk(message, sent) ? { bulk: true } : {}),
+    ...(bulk && outlookBulk(message, sent, stored) ? { bulk: true } : {}),
   };
 
   const files = (message.attachments ?? [])
@@ -111,7 +136,7 @@ export function mapOutlookMessage({
       }),
     );
   return {
-    mark: outlookMark(message, { bcc, bulk, sent }),
+    mark: outlookMark(message, { bcc, bulk, sent, stored }),
     files: files.length,
     items: [mail, ...files],
   };

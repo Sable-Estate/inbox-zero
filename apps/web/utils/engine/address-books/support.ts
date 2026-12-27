@@ -1,5 +1,8 @@
 import { EngineHttpError, listAddressBooks } from "@/utils/engine/client";
 import type { EngineClaimSubject } from "@/utils/engine/claim";
+import { createScopedLogger } from "@/utils/logger";
+
+const logger = createScopedLogger("engine-address-books");
 
 const KEPT_MS = 5 * 60 * 1000;
 const answers = new Map<
@@ -42,7 +45,29 @@ export async function addressBooksSupported(
 const refusals = new Map<string, number>();
 
 // The engine's answer to a field it does not know.
-export const UNKNOWN_FIELD_CODES = new Set(["invalid_ingest", "unknown_field"]);
+const UNKNOWN_FIELD_CODES = new Set(["invalid_ingest", "unknown_field"]);
+const CONTACT_FIELDS = new Set(["bulk", "own_addresses"]);
+const unnamedLogged = new Set<string>();
+
+// Whether a 400 says the engine does not know the contact fields. When the
+// answer names the refused property, only `bulk` or `own_addresses` counts.
+// When it names none, the code decides, or any code does if `byCode` is set (a
+// batch of mail that may carry the fields goes without them once), and the code
+// is logged once.
+export function refusesContactFields(
+  error: EngineHttpError,
+  { byCode }: { byCode: boolean },
+) {
+  if (error.field !== undefined) return CONTACT_FIELDS.has(error.field);
+  const refused = byCode || UNKNOWN_FIELD_CODES.has(error.code);
+  if (refused && !unnamedLogged.has(error.code)) {
+    unnamedLogged.add(error.code);
+    logger.warn("Engine refused the contact fields without naming one", {
+      code: error.code,
+    });
+  }
+  return refused;
+}
 
 export function contactFieldsRefusedRecently(personId: string, now: number) {
   const at = refusals.get(personId);
@@ -56,6 +81,7 @@ export function rememberContactFieldsRefused(personId: string, now: number) {
 export function forgetAddressBookSupport() {
   answers.clear();
   refusals.clear();
+  unnamedLogged.clear();
 }
 
 function remember(

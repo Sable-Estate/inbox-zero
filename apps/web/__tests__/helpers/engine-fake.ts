@@ -223,9 +223,13 @@ export class FakeEngine {
   // 400 to a batch that carries own_addresses or a bulk item, like an engine
   // from before those fields.
   noContactFields = false;
+  // How that refusal is worded: the code, and the property it names, if any.
+  refusalCode = "invalid_ingest";
+  refusalField: string | undefined = undefined;
   forced: {
     status: number;
     code: string;
+    field?: string;
     match: (r: FakeRequest) => boolean;
   }[] = [];
   slowMs = 0;
@@ -312,7 +316,7 @@ export class FakeEngine {
     if (headers.authorization !== `Bearer ${this.serviceKey}`)
       return error(401, "invalid_credentials");
     const forced = this.forced.find((f) => f.match(request));
-    if (forced) return error(forced.status, forced.code);
+    if (forced) return error(forced.status, forced.code, forced.field);
 
     const serviceOnly =
       path === "/v1/ingest" ||
@@ -506,7 +510,7 @@ export class FakeEngine {
       (b.own_addresses !== undefined ||
         (b.items as Item[]).some((i) => "bulk" in i))
     )
-      return error(400, "invalid_ingest");
+      return error(400, this.refusalCode, this.refusalField);
     if (this.removedPeople.has(b.person_id))
       return error(409, "person_removed");
     let c = this.connections.get(b.connection_id);
@@ -1201,8 +1205,10 @@ function decodeCursor(cursor: string): { o: number; f: string } | null {
   }
 }
 
-function error(status: number, code: string) {
-  return reply(status, { error: { code, message: "made up" } });
+function error(status: number, code: string, field?: string) {
+  return reply(status, {
+    error: { code, message: "made up", ...(field ? { field } : {}) },
+  });
 }
 
 export function makeItems(count: number, prefix = "item", version = 1): Item[] {
