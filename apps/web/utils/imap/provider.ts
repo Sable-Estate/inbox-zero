@@ -60,6 +60,7 @@ import {
   toImapSearch,
 } from "@/utils/imap/search";
 import { submitMail } from "@/utils/imap/send";
+import { redirectRawMessageToEmailTestSink } from "@/utils/email/test-sink";
 import type { ImapStore } from "@/utils/imap/store";
 import type { FolderRole } from "@/utils/imap/folders";
 import { parseMessageSource } from "@/utils/imap/mime";
@@ -1303,18 +1304,23 @@ export class ImapProvider implements EmailProvider {
       { id, threadId: "", labelIds: [] },
       {},
     );
-    const recipients = [
-      parsed.headers.to,
-      parsed.headers.cc,
-      parsed.headers.bcc,
-    ]
+    const redirectedSource = redirectRawMessageToEmailTestSink(
+      stored.toString("latin1"),
+    );
+    const outgoing = Buffer.from(redirectedSource, "latin1");
+    const sent = await parseMessageSource(
+      outgoing,
+      { id, threadId: "", labelIds: [] },
+      {},
+    );
+    const recipients = [sent.headers.to, sent.headers.cc, sent.headers.bcc]
       .flatMap((list) => (list ? list.split(",") : []))
       .map((a) => extractEmailAddress(a))
       .filter(Boolean);
     await submitMail({
       settings: this.settings,
       network: this.network,
-      raw: withoutBccHeader(stored),
+      raw: withoutBccHeader(outgoing),
       envelope: {
         from: extractEmailAddress(parsed.headers.from),
         to: [...new Set(recipients)],

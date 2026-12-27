@@ -66,7 +66,9 @@ export async function composeMail(input: ComposeInput): Promise<ComposedMail> {
   const redirected = redirectToEmailTestSink(options);
   const forStoring = await build(redirected, true);
   const forSending = await build(redirected, false);
-  const recipients = [input.to, input.cc, input.bcc]
+  const recipients = [redirected.to, redirected.cc, redirected.bcc]
+    .flatMap((list) => (Array.isArray(list) ? list : [list ?? ""]))
+    .map((list) => (typeof list === "string" ? list : (list.address ?? "")))
     .flatMap((list) => splitRecipientList(list ?? ""))
     .map((address) => extractEmailAddress(address))
     .filter(Boolean);
