@@ -196,6 +196,12 @@ describe("Raven Drive screen", () => {
     renderScreen();
     const list = await screen.findByTestId("raven-drive-list");
     await screen.findByText("Alpha");
+    fireEvent.keyDown(list, { key: "Enter" });
+    fireEvent.keyDown(list, { key: "F2" });
+    fireEvent.keyDown(list, { key: "Delete" });
+    expect(screen.queryByRole("dialog")).toBeNull();
+    expect(mocks.remove).not.toHaveBeenCalled();
+    fireEvent.keyDown(list, { key: "ArrowDown" });
     fireEvent.keyDown(list, { key: "ArrowDown" });
     fireEvent.keyDown(list, { key: "ArrowDown" });
     fireEvent.keyDown(list, { key: "Enter" });
@@ -239,6 +245,9 @@ describe("Raven Drive screen", () => {
       );
     renderScreen();
     fireEvent.keyDown(await screen.findByTestId("raven-drive-list"), {
+      key: "ArrowDown",
+    });
+    fireEvent.keyDown(screen.getByTestId("raven-drive-list"), {
       key: "Delete",
     });
     expect(await screen.findByText("Moving...")).not.toBeNull();

@@ -66,7 +66,7 @@ export async function addCompletedUploadPart(
   key: string,
   partNumber: number,
 ): Promise<UploadLedgerEntry | null> {
-  const result = await redis.eval<string, string | null>(
+  const result = await redis.eval<string[], string | null>(
     `local value = redis.call("GET", KEYS[1])
 if not value then return nil end
 local entry = cjson.decode(value)
@@ -88,7 +88,7 @@ return cjson.encode(entry)`,
 export async function markUploadUploaded(
   key: string,
 ): Promise<UploadLedgerEntry | null> {
-  const result = await redis.eval<string, string | null>(
+  const result = await redis.eval<string[], string | null>(
     `local value = redis.call("GET", KEYS[1])
 if not value then return nil end
 local entry = cjson.decode(value)
