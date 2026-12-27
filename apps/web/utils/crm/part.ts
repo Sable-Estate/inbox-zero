@@ -91,13 +91,15 @@ async function readPart(
     ]);
     return views.length ? { status: "ok", views } : { status: "none" };
   } catch (error) {
-    return partFromError(error);
+    return statusOfError(error);
   } finally {
     timer.stop();
   }
 }
 
-function partFromError(error: unknown): SalesforcePart {
+export function statusOfError(
+  error: unknown,
+): Exclude<SalesforcePart, { status: "ok" | "none" | "not_set_up" }> {
   if (error instanceof CrmNotLinkedError) return { status: "not_linked" };
   if (error instanceof CrmReconnectError) return { status: "reconnect" };
   if (error instanceof CrmBusyError) {

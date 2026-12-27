@@ -61,6 +61,7 @@ import {
   type SearchPageState,
 } from "@/utils/search/search-url";
 import { cn } from "@/utils";
+import { SalesforceSearchGroup } from "@/app/(app)/[emailAccountId]/search/SalesforceSearchGroup";
 import { extractEmailAddress, extractNameFromEmail } from "@/utils/email";
 
 export function SearchScreen({ emailAccountId }: { emailAccountId: string }) {
@@ -630,6 +631,9 @@ export function SearchScreen({ emailAccountId }: { emailAccountId: string }) {
           )}
         </>
       )}
+      {pageState.kind === "all" && parsed.text ? (
+        <SalesforceSearchGroup text={parsed.text} />
+      ) : null}
     </div>
   );
 }
