@@ -15,6 +15,7 @@ import {
   ensureEngineConnection,
   type EngineLink,
 } from "@/utils/engine/identity";
+import { rememberContactFieldsRefused } from "@/utils/engine/address-books/support";
 import { createRunClock, type RunClock } from "@/utils/engine/run-clock";
 import type { EngineItem, EngineSource } from "@/utils/engine/types";
 
@@ -193,6 +194,13 @@ async function sendRow(row: EngineOutbox, now: Date) {
       await prisma.engineOutbox.deleteMany({ where: { seq: row.seq } });
       return true;
     case "park": {
+      // An engine that went back to an older version does not know the
+      // contact fields: everything waiting goes without them, before any
+      // halving or parking.
+      if (error?.status === 400 && carriesContactFields(row)) {
+        await withdrawContactFields(row, now);
+        return true;
+      }
       const { part, rest } = nextPart(row);
       if (part.length === 0) {
         // A refused list of own addresses: the reader sends it again.
@@ -262,6 +270,63 @@ async function sendRow(row: EngineOutbox, now: Date) {
       return false;
     }
   }
+}
+
+function carriesContactFields(row: EngineOutbox) {
+  const body = row.body as {
+    own_addresses?: unknown;
+    items?: EngineItem[];
+  } | null;
+  return (
+    row.kind === "batch" &&
+    (body?.own_addresses !== undefined ||
+      (body?.items ?? []).some((i) => i.bulk !== undefined))
+  );
+}
+
+// The waiting rows of the connection lose the fields. The mail that went
+// out marked loses its stored mark, so that the round sends it again once the
+// engine knows the fields; the connection starts that round afresh then.
+async function withdrawContactFields(row: EngineOutbox, now: Date) {
+  const connectionId = row.connectionId as string;
+  const waiting = await prisma.engineOutbox.findMany({
+    where: { connectionId, parkedCode: null, kind: "batch" },
+  });
+  const markedIds: string[] = [];
+  for (const waitingRow of waiting) {
+    if (!carriesContactFields(waitingRow)) continue;
+    const items = nextBody(waitingRow);
+    for (const item of items)
+      if (item.bulk !== undefined) markedIds.push(item.item_id);
+    const rest = items.map(({ bulk: _bulk, ...item }) => item);
+    if (rest.length === 0)
+      await prisma.engineOutbox.deleteMany({ where: { seq: waitingRow.seq } });
+    else
+      await prisma.engineOutbox.updateMany({
+        where: { seq: waitingRow.seq },
+        data: { body: { items: rest }, batchId: randomUUID(), tries: 0 },
+      });
+  }
+  if (markedIds.length > 0)
+    await prisma.engineMailItem.updateMany({
+      where: { connectionId, messageId: { in: markedIds } },
+      data: { mark: null },
+    });
+  await prisma.engineMailReader.updateMany({
+    where: { connectionId },
+    data: {
+      bulkSince: null,
+      bulkDone: false,
+      bulkCursor: null,
+      ownAddresses: null,
+    },
+  });
+  rememberContactFieldsRefused(row.personId, now.getTime());
+}
+
+function nextBody(row: EngineOutbox) {
+  return ((row.body as { items?: EngineItem[] } | null)?.items ??
+    []) as EngineItem[];
 }
 
 async function attempt(row: EngineOutbox): Promise<EngineHttpError | null> {

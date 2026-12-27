@@ -107,8 +107,8 @@ export type MailAdapter<M> = {
   // One page of the list of sent mail, to read it once more with its Bcc.
   sentPage?(): Promise<void>;
   // One page of the list of mail in the window, to read stored mail once more
-  // for the bulk mark.
-  bulkPage?(): Promise<void>;
+  // for the bulk mark. false: nothing was done, it is tried again at the next run.
+  bulkPage?(): Promise<undefined | false>;
   // The mailbox's other own addresses; null when they could not be looked up.
   ownAddresses?(): Promise<string[] | null>;
   // After catch-up and the due rows: more work of its own, or false.

@@ -72,6 +72,7 @@ export class FakeOutlook {
   hidden = new Set<string>();
   // Pages shorter than $top, still with a link, as Graph may give.
   pageLimit: number | null = null;
+  withholdHeaders = false;
   // The 404 of a mailbox that cannot be read, not of a missing message.
   mailboxGone = false;
   notFoundCode = "ErrorItemNotFound";
@@ -383,9 +384,14 @@ export class FakeOutlook {
       isDraft: mail.isDraft,
       categories: mail.categories,
       parentFolderId: mail.parentFolderId,
-      internetMessageHeaders: Object.entries(mail.headers ?? {}).map(
-        ([name, value]) => ({ name, value }),
-      ),
+      // Every real message has some headers; Graph leaves them out when asked
+      // to, here by withholdHeaders.
+      internetMessageHeaders: this.withholdHeaders
+        ? undefined
+        : Object.entries({
+            "Message-ID": `<${mail.id}@mail.invalid>`,
+            ...mail.headers,
+          }).map(([name, value]) => ({ name, value })),
     };
     const out: Record<string, unknown> = {};
     for (const field of select.length > 0 ? select : [...MESSAGE_FIELDS])

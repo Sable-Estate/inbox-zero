@@ -47,6 +47,9 @@ import { MESSAGES_PER_RESERVATION } from "@/utils/engine/mail/gmail-read";
 
 const logger = createScopedLogger("engine-mail");
 
+// The engine's answer to a field it does not know.
+const UNKNOWN_FIELD_CODES = new Set(["invalid_ingest", "unknown_field"]);
+
 const QUIET_MS = 2 * MINUTE_MS;
 // The send-as look-up is made at most this often for a mailbox that has one
 // sent; a failed look-up is tried again at the next run.
@@ -222,6 +225,7 @@ class Pass implements PassTools {
     const { clock } = this.c;
     const adapter = await openAdapter(this.c.source, this);
     const waits = () => adapter.waitsForOutbox && this.outboxFull();
+    let bulkStalled = false;
     if (this.c.bcc) await this.syncOwnAddresses(adapter);
     if (!(await waits())) await adapter.changes();
     for (;;) {
@@ -255,8 +259,13 @@ class Pass implements PassTools {
         await adapter.sentPage();
         continue;
       }
-      if (this.bulk && !this.c.state.bulkDone && adapter.bulkPage) {
-        await adapter.bulkPage();
+      if (
+        this.bulk &&
+        !this.c.state.bulkDone &&
+        adapter.bulkPage &&
+        !bulkStalled
+      ) {
+        bulkStalled = (await adapter.bulkPage()) === false;
         continue;
       }
       if (await adapter.more?.()) continue;
@@ -290,7 +299,8 @@ class Pass implements PassTools {
     if (!account) return;
     const others = (await adapter.ownAddresses?.()) ?? null;
     if (others !== null) ownAddressesChecked.set(c.connectionId, now);
-    if (others === null && sent !== null) return;
+    // Gmail's look-up failed: its address alone is never sent as the list.
+    if (others === null && adapter.ownAddresses) return;
     const list = [
       ...new Set(
         [account.email, ...(others ?? [])]
@@ -306,6 +316,19 @@ class Pass implements PassTools {
 
   private async probeContactFields(list: string[]) {
     const { c } = this;
+    // A list still waiting in the outbox is older than this one and would
+    // replace it once sent.
+    const waiting = await prisma.engineOutbox.findMany({
+      where: { connectionId: c.connectionId, parkedCode: null, kind: "batch" },
+      select: { seq: true, body: true },
+    });
+    const older = waiting
+      .filter(
+        (r) => (r.body as { own_addresses?: unknown } | null)?.own_addresses,
+      )
+      .map((r) => r.seq);
+    if (older.length > 0)
+      await prisma.engineOutbox.deleteMany({ where: { seq: { in: older } } });
     try {
       await ingest({
         person_id: c.link.personId,
@@ -320,8 +343,18 @@ class Pass implements PassTools {
     } catch (error) {
       // Only a plain refusal is an engine without the fields; no answer, a
       // 5xx or a pause is not known yet and is asked again at the next run.
-      if (error instanceof EngineHttpError && error.status === 400)
-        rememberContactFieldsRefused(c.link.personId, c.clock.now().getTime());
+      if (error instanceof EngineHttpError && error.status === 400) {
+        if (UNKNOWN_FIELD_CODES.has(error.code))
+          rememberContactFieldsRefused(
+            c.link.personId,
+            c.clock.now().getTime(),
+          );
+        else
+          logger.error("Engine refused the own addresses", {
+            connectionId: c.connectionId,
+            code: error.code,
+          });
+      }
       return;
     }
     const bulkSince = c.clock.now();

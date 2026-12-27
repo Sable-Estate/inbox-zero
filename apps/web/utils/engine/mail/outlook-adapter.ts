@@ -1,4 +1,5 @@
 import prisma from "@/utils/prisma";
+import { createScopedLogger } from "@/utils/logger";
 import type { OutlookClient } from "@/utils/outlook/client-types";
 import {
   CHECK_PAGE,
@@ -41,6 +42,10 @@ import {
   type PassTools,
   type Priority,
 } from "@/utils/engine/mail/pass-types";
+
+const logger = createScopedLogger("engine-mail-outlook");
+// One line per mailbox until a page comes with headers again.
+const headerlessLogged = new Set<string>();
 
 const CHANGES_OVERLAP_MS = 2 * MINUTE_MS;
 const CHECK_EVERY_MS = 6 * HOUR_MS;
@@ -304,9 +309,10 @@ export function outlookAdapter(
     // message is sent again only when its mark changes.
     async bulkPage() {
       priority = "backfill";
+      // From the present: mail that came after the first reading is stored too.
       const position = state.bulkCursor
         ? (JSON.parse(state.bulkCursor) as Position)
-        : { t: state.before.getTime() - 1000, skip: 0 };
+        : { t: pass.clock.now().getTime() + CHECK_MARGIN_MS, skip: 0 };
       const page = await listPage(graph("backfill"), walks.bulk, position, {
         prop: "receivedDateTime",
         direction: "desc",
@@ -316,6 +322,20 @@ export function outlookAdapter(
         expand: LIST_EXPAND,
         priority: "backfill",
       });
+      if (
+        !page.idsOnly &&
+        page.items.length > 0 &&
+        !page.items.some((m) => m.internetMessageHeaders?.length)
+      ) {
+        // Graph sent no headers: the page is not marked as seen, the next
+        // round reads it again.
+        if (!headerlessLogged.has(pass.connectionId)) {
+          headerlessLogged.add(pass.connectionId);
+          logger.warn("A page of mail came without headers; tried again later");
+        }
+        return false;
+      }
+      headerlessLogged.delete(pass.connectionId);
       const bulkCursor = page.end ? null : JSON.stringify(page.next);
       const reader = { bulkCursor, bulkDone: page.end };
       if (page.idsOnly) {
