@@ -99,6 +99,23 @@ const en = {
     "Attachments are not included in a forward from here. Open the mail in Raven Elite to forward it with its attachments.",
   cutShort:
     "This mail is long and is shown cut short. Open it in Raven Elite to read all of it.",
+  chatsOff: "Chats are switched off.",
+  noChatLinked: "No chat is linked.",
+  conversationNotAvailable: "This conversation is not available.",
+  syncFailed: "The latest read failed. Stored messages are shown.",
+  chatCutShort:
+    "Some messages are cut short. Open Raven Elite to read all of them.",
+  olderMatchesMissing: "Older matches may be missing.",
+  stayedRead: "This conversation stayed read: every message is yours.",
+  actionFailed: "This could not be changed. Try again.",
+  olderMessages: "Older messages",
+  answerInSlack: "Answer in Slack",
+  answerInTeams: "Answer in Teams",
+  restore: "Restore",
+  restored: "Restored",
+  markedDone: "Marked done",
+  you: "You",
+  someone: "Someone",
 };
 
 export type Key = keyof typeof en;
@@ -211,6 +228,25 @@ const de: Partial<Words> = {
     "Anhänge werden von hier aus nicht mitgesendet. Öffne die E-Mail in Raven Elite, um sie mit Anhängen weiterzuleiten.",
   cutShort:
     "Diese E-Mail ist lang und wird gekürzt angezeigt. Öffne sie in Raven Elite, um alles zu lesen.",
+  chatsOff: "Chats sind ausgeschaltet.",
+  noChatLinked: "Kein Chat ist verknüpft.",
+  conversationNotAvailable: "Diese Unterhaltung ist nicht verfügbar.",
+  syncFailed:
+    "Das letzte Lesen ist fehlgeschlagen. Gespeicherte Nachrichten werden angezeigt.",
+  chatCutShort:
+    "Einige Nachrichten sind gekürzt. Öffne Raven Elite, um alle zu lesen.",
+  olderMatchesMissing: "Ältere Treffer fehlen möglicherweise.",
+  stayedRead:
+    "Diese Unterhaltung bleibt gelesen: Alle Nachrichten sind von dir.",
+  actionFailed: "Das konnte nicht geändert werden. Versuche es erneut.",
+  olderMessages: "Ältere Nachrichten",
+  answerInSlack: "In Slack antworten",
+  answerInTeams: "In Teams antworten",
+  restore: "Wiederherstellen",
+  restored: "Wiederhergestellt",
+  markedDone: "Als fertig markiert",
+  you: "Du",
+  someone: "Jemand",
 };
 
 const es: Partial<Words> = {
@@ -314,6 +350,23 @@ const es: Partial<Words> = {
     "Los adjuntos no se incluyen al reenviar desde aquí. Abre el correo en Raven Elite para reenviarlo con sus adjuntos.",
   cutShort:
     "Este correo es largo y se muestra recortado. Ábrelo en Raven Elite para leerlo completo.",
+  chatsOff: "Los chats están desactivados.",
+  noChatLinked: "No hay ningún chat vinculado.",
+  conversationNotAvailable: "Esta conversación no está disponible.",
+  syncFailed: "Falló la última lectura. Se muestran los mensajes guardados.",
+  chatCutShort:
+    "Algunos mensajes están recortados. Abre Raven Elite para leerlos todos.",
+  olderMatchesMissing: "Puede que falten coincidencias más antiguas.",
+  stayedRead: "Esta conversación sigue leída: todos los mensajes son tuyos.",
+  actionFailed: "No se pudo cambiar. Inténtalo de nuevo.",
+  olderMessages: "Mensajes anteriores",
+  answerInSlack: "Responder en Slack",
+  answerInTeams: "Responder en Teams",
+  restore: "Restaurar",
+  restored: "Restaurado",
+  markedDone: "Marcado como listo",
+  you: "Tú",
+  someone: "Alguien",
 };
 
 const fr: Partial<Words> = {
@@ -420,6 +473,24 @@ const fr: Partial<Words> = {
     "Les pièces jointes ne sont pas incluses dans un transfert depuis ici. Ouvrez l'e-mail dans Raven Elite pour le transférer avec ses pièces jointes.",
   cutShort:
     "Cet e-mail est long et s'affiche tronqué. Ouvrez-le dans Raven Elite pour le lire en entier.",
+  chatsOff: "Les chats sont désactivés.",
+  noChatLinked: "Aucun chat n'est lié.",
+  conversationNotAvailable: "Cette conversation n'est pas disponible.",
+  syncFailed:
+    "La dernière lecture a échoué. Les messages enregistrés sont affichés.",
+  chatCutShort:
+    "Certains messages sont tronqués. Ouvrez Raven Elite pour tout lire.",
+  olderMatchesMissing: "Des correspondances plus anciennes peuvent manquer.",
+  stayedRead: "Cette conversation reste lue : tous les messages sont de vous.",
+  actionFailed: "Impossible de modifier. Réessayez.",
+  olderMessages: "Messages plus anciens",
+  answerInSlack: "Répondre dans Slack",
+  answerInTeams: "Répondre dans Teams",
+  restore: "Restaurer",
+  restored: "Restauré",
+  markedDone: "Marqué comme terminé",
+  you: "Vous",
+  someone: "Quelqu'un",
 };
 
 const it: Partial<Words> = {
@@ -523,6 +594,24 @@ const it: Partial<Words> = {
     "Gli allegati non sono inclusi in un inoltro da qui. Apri l'email in Raven Elite per inoltrarla con gli allegati.",
   cutShort:
     "Questa email è lunga e viene mostrata troncata. Aprila in Raven Elite per leggerla tutta.",
+  chatsOff: "Le chat sono disattivate.",
+  noChatLinked: "Nessuna chat è collegata.",
+  conversationNotAvailable: "Questa conversazione non è disponibile.",
+  syncFailed:
+    "L'ultima lettura non è riuscita. Sono mostrati i messaggi salvati.",
+  chatCutShort:
+    "Alcuni messaggi sono troncati. Apri Raven Elite per leggerli tutti.",
+  olderMatchesMissing: "Potrebbero mancare corrispondenze più vecchie.",
+  stayedRead: "Questa conversazione resta letta: tutti i messaggi sono tuoi.",
+  actionFailed: "Impossibile modificare. Riprova.",
+  olderMessages: "Messaggi precedenti",
+  answerInSlack: "Rispondi in Slack",
+  answerInTeams: "Rispondi in Teams",
+  restore: "Ripristina",
+  restored: "Ripristinato",
+  markedDone: "Segnato come fatto",
+  you: "Tu",
+  someone: "Qualcuno",
 };
 
 const ja: Partial<Words> = {
@@ -627,6 +716,24 @@ const ja: Partial<Words> = {
     "ここからの転送には添付ファイルが含まれません。添付ファイルごと転送するには、Raven Eliteでメールを開いてください。",
   cutShort:
     "このメールは長いため、途中までの表示です。全文はRaven Eliteで開いて読んでください。",
+  chatsOff: "チャットはオフになっています。",
+  noChatLinked: "チャットは連携されていません。",
+  conversationNotAvailable: "この会話は利用できません。",
+  syncFailed:
+    "前回の読み込みに失敗しました。保存済みのメッセージを表示しています。",
+  chatCutShort:
+    "一部のメッセージは省略されています。全文はRaven Eliteで開いてください。",
+  olderMatchesMissing: "古い一致結果は含まれていない場合があります。",
+  stayedRead: "この会話は既読のままです。すべてのメッセージが自分のものです。",
+  actionFailed: "変更できませんでした。もう一度お試しください。",
+  olderMessages: "古いメッセージ",
+  answerInSlack: "Slackで返信",
+  answerInTeams: "Teamsで返信",
+  restore: "復元",
+  restored: "復元しました",
+  markedDone: "完了にしました",
+  you: "自分",
+  someone: "誰か",
 };
 
 const ko: Partial<Words> = {
@@ -730,6 +837,23 @@ const ko: Partial<Words> = {
     "여기에서 전달하면 첨부 파일이 포함되지 않습니다. 첨부 파일과 함께 전달하려면 Raven Elite에서 메일을 여세요.",
   cutShort:
     "이 메일은 길어서 일부만 표시됩니다. 전체를 읽으려면 Raven Elite에서 여세요.",
+  chatsOff: "채팅이 꺼져 있습니다.",
+  noChatLinked: "연결된 채팅이 없습니다.",
+  conversationNotAvailable: "이 대화는 사용할 수 없습니다.",
+  syncFailed: "마지막 읽기에 실패했습니다. 저장된 메시지를 표시합니다.",
+  chatCutShort:
+    "일부 메시지는 잘렸습니다. 전체를 읽으려면 Raven Elite에서 여세요.",
+  olderMatchesMissing: "오래된 일치 결과가 누락되었을 수 있습니다.",
+  stayedRead: "이 대화는 읽음으로 유지됩니다. 모든 메시지가 자신의 것입니다.",
+  actionFailed: "변경할 수 없습니다. 다시 시도하세요.",
+  olderMessages: "이전 메시지",
+  answerInSlack: "Slack에서 답변",
+  answerInTeams: "Teams에서 답변",
+  restore: "복원",
+  restored: "복원했습니다",
+  markedDone: "완료로 표시했습니다",
+  you: "나",
+  someone: "누군가",
 };
 
 const nl: Partial<Words> = {
@@ -833,6 +957,24 @@ const nl: Partial<Words> = {
     "Bijlagen worden vanaf hier niet meegestuurd. Open de e-mail in Raven Elite om hem met bijlagen door te sturen.",
   cutShort:
     "Deze e-mail is lang en wordt ingekort getoond. Open hem in Raven Elite om alles te lezen.",
+  chatsOff: "Chats zijn uitgeschakeld.",
+  noChatLinked: "Er is geen chat gekoppeld.",
+  conversationNotAvailable: "Dit gesprek is niet beschikbaar.",
+  syncFailed:
+    "De laatste keer lezen is mislukt. Opgeslagen berichten worden getoond.",
+  chatCutShort:
+    "Sommige berichten zijn ingekort. Open Raven Elite om alles te lezen.",
+  olderMatchesMissing: "Oudere treffers kunnen ontbreken.",
+  stayedRead: "Dit gesprek blijft gelezen: alle berichten zijn van jou.",
+  actionFailed: "Dit kon niet worden gewijzigd. Probeer het opnieuw.",
+  olderMessages: "Oudere berichten",
+  answerInSlack: "Antwoorden in Slack",
+  answerInTeams: "Antwoorden in Teams",
+  restore: "Herstellen",
+  restored: "Hersteld",
+  markedDone: "Als klaar gemarkeerd",
+  you: "Jij",
+  someone: "Iemand",
 };
 
 const pl: Partial<Words> = {
@@ -936,6 +1078,25 @@ const pl: Partial<Words> = {
     "Załączniki nie są dołączane przy przekazywaniu stąd. Otwórz wiadomość w Raven Elite, aby przekazać ją z załącznikami.",
   cutShort:
     "Ta wiadomość jest długa i pokazana w skrócie. Otwórz ją w Raven Elite, aby przeczytać całość.",
+  chatsOff: "Czaty są wyłączone.",
+  noChatLinked: "Żaden czat nie jest połączony.",
+  conversationNotAvailable: "Ta rozmowa jest niedostępna.",
+  syncFailed:
+    "Ostatnie odczytywanie nie powiodło się. Wyświetlane są zapisane wiadomości.",
+  chatCutShort:
+    "Niektóre wiadomości są skrócone. Otwórz Raven Elite, aby przeczytać wszystkie.",
+  olderMatchesMissing: "Może brakować starszych dopasowań.",
+  stayedRead:
+    "Ta rozmowa pozostaje przeczytana: wszystkie wiadomości są twoje.",
+  actionFailed: "Nie udało się zmienić. Spróbuj ponownie.",
+  olderMessages: "Starsze wiadomości",
+  answerInSlack: "Odpowiedz w Slack",
+  answerInTeams: "Odpowiedz w Teams",
+  restore: "Przywróć",
+  restored: "Przywrócono",
+  markedDone: "Oznaczono jako gotowe",
+  you: "Ty",
+  someone: "Ktoś",
 };
 
 const ptBR: Partial<Words> = {
@@ -1039,6 +1200,23 @@ const ptBR: Partial<Words> = {
     "Os anexos não são incluídos ao encaminhar daqui. Abra o e-mail no Raven Elite para encaminhá-lo com os anexos.",
   cutShort:
     "Este e-mail é longo e aparece cortado. Abra-o no Raven Elite para ler tudo.",
+  chatsOff: "Os chats estão desativados.",
+  noChatLinked: "Nenhum chat está vinculado.",
+  conversationNotAvailable: "Esta conversa não está disponível.",
+  syncFailed: "A última leitura falhou. As mensagens salvas são mostradas.",
+  chatCutShort:
+    "Algumas mensagens estão cortadas. Abra o Raven Elite para ler todas.",
+  olderMatchesMissing: "Correspondências mais antigas podem estar faltando.",
+  stayedRead: "Esta conversa continua lida: todas as mensagens são suas.",
+  actionFailed: "Não foi possível alterar. Tente novamente.",
+  olderMessages: "Mensagens anteriores",
+  answerInSlack: "Responder no Slack",
+  answerInTeams: "Responder no Teams",
+  restore: "Restaurar",
+  restored: "Restaurado",
+  markedDone: "Marcado como concluído",
+  you: "Você",
+  someone: "Alguém",
 };
 
 const tr: Partial<Words> = {
@@ -1143,6 +1321,23 @@ const tr: Partial<Words> = {
     "Buradan iletirken ekler dahil edilmez. E-postayı eklerle iletmek için Raven Elite'te aç.",
   cutShort:
     "Bu e-posta uzun ve kısaltılmış gösteriliyor. Tamamını okumak için Raven Elite'te aç.",
+  chatsOff: "Sohbetler kapalı.",
+  noChatLinked: "Bağlı sohbet yok.",
+  conversationNotAvailable: "Bu sohbet kullanılamıyor.",
+  syncFailed: "Son okuma başarısız oldu. Kayıtlı mesajlar gösteriliyor.",
+  chatCutShort:
+    "Bazı mesajlar kısaltıldı. Tümünü okumak için Raven Elite'i aç.",
+  olderMatchesMissing: "Daha eski eşleşmeler eksik olabilir.",
+  stayedRead: "Bu sohbet okundu olarak kaldı: tüm mesajlar senin.",
+  actionFailed: "Bu değiştirilemedi. Tekrar dene.",
+  olderMessages: "Eski mesajlar",
+  answerInSlack: "Slack'te yanıtla",
+  answerInTeams: "Teams'te yanıtla",
+  restore: "Geri yükle",
+  restored: "Geri yüklendi",
+  markedDone: "Bitti olarak işaretlendi",
+  you: "Sen",
+  someone: "Biri",
 };
 
 const zhCN: Partial<Words> = {
@@ -1243,6 +1438,22 @@ const zhCN: Partial<Words> = {
   forwardNoAttachments:
     "从这里转发不包含附件。如需连同附件转发，请在 Raven Elite 中打开邮件。",
   cutShort: "这封邮件很长，已截短显示。请在 Raven Elite 中打开以阅读全文。",
+  chatsOff: "聊天已关闭。",
+  noChatLinked: "未关联任何聊天。",
+  conversationNotAvailable: "此对话不可用。",
+  syncFailed: "上次读取失败。显示已保存的消息。",
+  chatCutShort: "部分消息已被截短。请在 Raven Elite 中打开以阅读全部。",
+  olderMatchesMissing: "可能缺少较早的匹配结果。",
+  stayedRead: "此对话保持已读：所有消息都是你自己的。",
+  actionFailed: "无法更改。请重试。",
+  olderMessages: "较早的消息",
+  answerInSlack: "在 Slack 中回复",
+  answerInTeams: "在 Teams 中回复",
+  restore: "恢复",
+  restored: "已恢复",
+  markedDone: "已标记为完成",
+  you: "你",
+  someone: "某人",
 };
 
 export const WORDS: Record<string, Partial<Words>> = {

@@ -15,6 +15,7 @@ type Hit = {
     kind: string;
     emailAccountId: string;
     threadId?: string;
+    conversationId?: string;
     permalink?: string | null;
     url?: string | null;
   };
@@ -47,6 +48,13 @@ export function SearchResults({ query }: { query: string }) {
         place: "emails",
         query: "",
         itemId: hit.threadId,
+        accountId: hit.open.emailAccountId,
+      });
+    if (hit.kind === "chat" && hit.open.conversationId)
+      return viewer.go({
+        place: "messages",
+        query: "",
+        itemId: hit.open.conversationId,
         accountId: hit.open.emailAccountId,
       });
     const url = hit.open.permalink ?? hit.open.url;

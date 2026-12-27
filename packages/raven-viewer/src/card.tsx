@@ -1,3 +1,4 @@
+import type { ReactNode } from "react";
 import { Button, Notice, Skeleton } from "./ui";
 import { useViewer } from "./state";
 
@@ -26,6 +27,7 @@ export function InlineCard({
   openAll,
   ravenPath,
   ravenAccountId,
+  notice,
 }: {
   title: string;
   loading: boolean;
@@ -36,12 +38,14 @@ export function InlineCard({
   openAll: () => void;
   ravenPath: string;
   ravenAccountId: string | null;
+  notice?: ReactNode;
 }) {
   const { t, canFullscreen, openLink, ravenUrl } = useViewer();
   const shown = rows.slice(0, INLINE_ROWS);
   return (
     <article className="card" aria-label={title}>
       <h1 className="card-title">{title}</h1>
+      {notice}
       {loading && !shown.length ? <Skeleton rows={3} /> : null}
       {error ? (
         <Notice
