@@ -44,11 +44,20 @@ function signedText(accessToken: string, url: string, ticks: bigint) {
   const address = Buffer.from(url.toUpperCase(), "utf8");
   const tokenLength = Buffer.alloc(4);
   const addressLength = Buffer.alloc(4);
+  const timeLength = Buffer.alloc(4);
   const time = Buffer.alloc(8);
+  timeLength.writeUInt32BE(8);
   tokenLength.writeUInt32BE(token.length);
   addressLength.writeUInt32BE(address.length);
   time.writeBigUInt64BE(ticks);
-  return Buffer.concat([tokenLength, token, addressLength, address, time]);
+  return Buffer.concat([
+    tokenLength,
+    token,
+    addressLength,
+    address,
+    timeLength,
+    time,
+  ]);
 }
 
 function publicKey(part: { modulus: string; exponent: string }) {
