@@ -22,8 +22,8 @@ vi.mock("@/utils/prisma", () => ({
     user: {
       findUnique: vi.fn(async () => ({ aiApiKey: null, premium: null })),
     },
-    chatReadMessage: { findFirst: vi.fn() },
-    storageFile: { findFirst: vi.fn() },
+    chatReadMessage: { findFirst: vi.fn(), findMany: vi.fn() },
+    storageFile: { findFirst: vi.fn(), findMany: vi.fn() },
   },
 }));
 vi.mock("@/utils/premium", () => ({
@@ -85,6 +85,7 @@ import { listTags } from "@/utils/engine/client";
 import { searchEngine } from "@/utils/engine/search";
 import { setTagOnPlaces } from "@/utils/engine/tags/apply";
 import { createScopedLogger } from "@/utils/logger";
+import { fileConnectionKey } from "@/utils/engine/store-feeds/files";
 import { sendMobilePushNotification } from "@/utils/mobile-push";
 import { saveOutput } from "@/utils/outputs/save-output";
 import {
@@ -465,6 +466,14 @@ describe("draft without a found item, with a later save, or with several convers
       conversation: { id: "cv1", name: "Team", webUrl: null },
       connection: { emailAccountId: "acc1" },
     } as never);
+    vi.mocked(prisma.chatReadMessage.findMany).mockResolvedValue([
+      {
+        connectionId: "chat1",
+        providerMessageId: "c-1",
+        conversation: { id: "cv1", name: "Team", webUrl: null },
+        connection: { emailAccountId: "acc1" },
+      },
+    ] as never);
     const result = await run(
       step({ do: "draft" }),
       ctxOf({ items: [mailRef, chat] }),
@@ -509,12 +518,16 @@ describe("saved results", () => {
   });
 
   it("carry a found file as a source", async () => {
-    vi.mocked(prisma.storageFile.findFirst).mockResolvedValue({
-      id: "sf1",
-      name: "Lease.pdf",
-      webUrl: "https://files.example.test/lease",
-      emailAccountId: "acc1",
-    } as never);
+    vi.mocked(prisma.storageFile.findMany).mockResolvedValue([
+      {
+        id: "sf1",
+        name: "Lease.pdf",
+        webUrl: "https://files.example.test/lease",
+        emailAccountId: "acc1",
+        connectionKey: fileConnectionKey("google_drive", "acc1"),
+        fileId: "file-1",
+      },
+    ] as never);
     const file: ItemRef = {
       connectionId: "c3",
       itemId: "file-1",
@@ -533,6 +546,28 @@ describe("saved results", () => {
         emailAccountId: "acc1",
       }),
     ]);
+  });
+
+  it("are looked up with one query for all the files and one for all the chat messages", async () => {
+    vi.mocked(prisma.storageFile.findMany).mockResolvedValue([] as never);
+    vi.mocked(prisma.chatReadMessage.findMany).mockResolvedValue([] as never);
+    const items: ItemRef[] = [1, 2, 3].flatMap((n) => [
+      {
+        connectionId: "c3",
+        itemId: `file-${n}`,
+        kind: "file",
+        source: "google_drive",
+      },
+      {
+        connectionId: "c2",
+        itemId: `chat-${n}`,
+        kind: "message",
+        source: "slack",
+      },
+    ]);
+    await run(step({ do: "save_output" }), ctxOf({ items, texts: { a: "x" } }));
+    expect(prisma.storageFile.findMany).toHaveBeenCalledTimes(1);
+    expect(prisma.chatReadMessage.findMany).toHaveBeenCalledTimes(1);
   });
 
   it("have no sources when nothing was found", async () => {
