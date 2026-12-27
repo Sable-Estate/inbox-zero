@@ -29,7 +29,7 @@ import { SnoozeButton } from "@/app/(app)/[emailAccountId]/mail/SnoozeButton";
 import { Tooltip } from "@/components/Tooltip";
 import { useSidebar } from "@/components/ui/sidebar";
 import { Button } from "@/components/ui/button";
-import { touchTarget } from "@/components/email-list/touch-target";
+import { touchTargetMd as touchTarget } from "@/components/email-list/touch-target";
 import { cn } from "@/utils";
 
 type ReaderToolbarProps = {
@@ -140,11 +140,11 @@ export function ReaderToolbar({
               {t`Back to inbox now`}
             </Button>
           ) : onPutBack ? null : (
-            <SnoozeButton onClick={onSnooze} />
+            <SnoozeButton onClick={onSnooze} touchClassName={touchTarget} />
           )}
           {onDelete ? (
             <Button
-              className={cn("gap-1.5 max-sm:hidden", touchTarget)}
+              className={cn("gap-1.5 max-md:hidden", touchTarget)}
               onClick={onDelete}
               size="xs-2"
               variant="ghost"
@@ -155,7 +155,7 @@ export function ReaderToolbar({
           ) : null}
           {onMove ? (
             <Button
-              className={cn("gap-1.5 max-sm:hidden", touchTarget)}
+              className={cn("gap-1.5 max-md:hidden", touchTarget)}
               onClick={onMove}
               size="xs-2"
               variant="ghost"
@@ -167,7 +167,7 @@ export function ReaderToolbar({
           {showChat && (
             <Button
               aria-label={t`Chat about this email`}
-              className="max-sm:hidden"
+              className="max-md:hidden"
               title={t`Chat about this email`}
               size="iconXs"
               variant="ghost"

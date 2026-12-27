@@ -314,7 +314,7 @@ function AttachmentImageThumbnail({
           src={previewUrl}
         />
       ) : failed ? (
-        <ImageIcon className="size-7 text-muted-foreground/60" />
+        <ImageIcon className="size-7 text-muted-foreground" />
       ) : (
         <div className="size-full animate-pulse bg-muted" />
       )}

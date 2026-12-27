@@ -47,7 +47,12 @@ export function useMailThreads({
   });
   return serverFolder
     ? { ...engineState, ...folderState, isSyncing: false }
-    : { ...engineState, removeRows: undefined, restoreRows: undefined };
+    : {
+        ...engineState,
+        removeRows: undefined,
+        restoreRows: undefined,
+        listProblem: undefined,
+      };
 }
 
 function getServerFolder(query: ThreadsQuery) {

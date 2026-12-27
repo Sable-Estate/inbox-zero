@@ -92,7 +92,12 @@ export function useCombinedMailThreads({
   });
   const state = serverFolder
     ? { ...engineState, ...folderState, isSyncing: false }
-    : { ...engineState, removeRows: undefined, restoreRows: undefined };
+    : {
+        ...engineState,
+        removeRows: undefined,
+        restoreRows: undefined,
+        listProblem: undefined,
+      };
   return {
     ...state,
     labelsByAccount,

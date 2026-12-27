@@ -133,14 +133,14 @@ const SHORTCUT_DEFINITIONS = [
   },
   {
     id: "nextSplit",
-    keys: ["]"],
+    keys: ["]", "shift+arrowright"],
     scope: "mail",
     group: "Navigate",
     label: msg`Next tab`,
   },
   {
     id: "previousSplit",
-    keys: ["["],
+    keys: ["[", "shift+arrowleft"],
     scope: "mail",
     group: "Navigate",
     label: msg`Previous tab`,

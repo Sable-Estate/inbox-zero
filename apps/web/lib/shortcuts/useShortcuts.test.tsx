@@ -230,6 +230,17 @@ describe("useShortcuts", () => {
     expect(previousSplit).toHaveBeenCalledOnce();
   });
 
+  it("switches splits with Shift and the arrow keys for keyboards without [ and ]", () => {
+    const nextSplit = vi.fn();
+    const previousSplit = vi.fn();
+    renderShortcuts({ nextSplit, previousSplit });
+
+    press({ key: "ArrowRight", code: "ArrowRight", shiftKey: true });
+    expect(nextSplit).toHaveBeenCalledOnce();
+    press({ key: "ArrowLeft", code: "ArrowLeft", shiftKey: true });
+    expect(previousSplit).toHaveBeenCalledOnce();
+  });
+
   it("runs the search shortcut where only the global scope is on", () => {
     const search = vi.fn();
     renderShortcuts({ search }, GLOBAL_SCOPES);
