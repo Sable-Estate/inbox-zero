@@ -2,14 +2,29 @@
 import type { Browser } from "playwright-core";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import {
+  ALLOW_NO_BROWSER,
   findChromium,
   launchChromium,
   openFrame,
   scrollsSideways,
 } from "../demo/browser.mjs";
-import { startDemo } from "../demo/serve.mjs";
+import { FRAME_SANDBOX, startDemo, VIEWER_CSP } from "../demo/serve.mjs";
 
 const available = Boolean(findChromium());
+// A machine without Chromium fails these tests; only this one setting allows a skip.
+const mayDoWithout = process.env[ALLOW_NO_BROWSER] === "1";
+
+describe.skipIf(available || mayDoWithout)(
+  "Chromium for the browser tests",
+  () => {
+    it("is found", () => {
+      expect(
+        findChromium(),
+        `No Chromium found. Install one, set CHROMIUM_PATH, or set ${ALLOW_NO_BROWSER}=1 to skip these tests on purpose.`,
+      ).toBeTruthy();
+    });
+  },
+);
 type HostLog = {
   links: string[];
   contexts: string[];
@@ -50,6 +65,23 @@ describe.skipIf(!available)("the viewer in Chromium", () => {
         calls: log.mock.state.calls.map((c) => c.name),
       };
     });
+
+  it("gets the same content policy and frame sandbox as from a real host", async () => {
+    const answer = await fetch(`${origin}/viewer.html`);
+    const policy = answer.headers.get("content-security-policy") ?? "";
+    expect(policy).toBe(VIEWER_CSP);
+    expect(policy).toContain("connect-src 'none'");
+    expect(policy).toContain("default-src 'none'");
+    const { page, context } = await openFrame(browser, origin, {
+      width: 390,
+      place: "today",
+      mode: "inline",
+    });
+    expect(await page.locator("#view").getAttribute("sandbox")).toBe(
+      FRAME_SANDBOX,
+    );
+    await context.close();
+  });
 
   it("never scrolls sideways, logs no error and asks no other address, at 320, 390 and 1280 px, light and dark", async () => {
     for (const theme of ["light", "dark"])

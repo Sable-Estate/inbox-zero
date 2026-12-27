@@ -175,13 +175,29 @@ const TEXT =
   "Harbor meeting notes\n\n- Lease terms agreed in principle\n- Dock access to be confirmed\n- Next call on Thursday\n";
 const toB64 = (text) => btoa(text);
 
+/** A short hash of the content a confirmation is bound to. */
+function hashOf(parts) {
+  let h1 = 0xde_ad_be_ef;
+  let h2 = 0x41_c6_ce_57;
+  for (const char of JSON.stringify(parts)) {
+    const code = char.codePointAt(0);
+    h1 = Math.imul(h1 ^ code, 2_654_435_761);
+    h2 = Math.imul(h2 ^ code, 1_597_334_677);
+  }
+  return `${h1 >>> 0}-${h2 >>> 0}`;
+}
+
 export function createMock({ dropConfirmedSends = 0, canSend = true } = {}) {
   const permissions = { ...basePermissions, send: canSend };
   const state = {
     calls: [],
     sends: 0,
     sentMutations: new Set(),
+    // As the server keeps them: a confirmation is bound to the content it
+    // previewed, is used once, and leaves a marker for the content it sent.
     confirmations: new Map(),
+    usedConfirmations: new Map(),
+    sentMarkers: new Map(),
     dropConfirmedSends,
     removed: new Set(),
     names: {},
@@ -249,25 +265,67 @@ export function createMock({ dropConfirmedSends = 0, canSend = true } = {}) {
       return { draftId, sent: false };
     },
     send_mail: (args) => {
-      if (!args.confirmationId) {
-        const confirmationId = `conf-${state.confirmations.size + 1}`;
-        state.confirmations.set(confirmationId, args.mutationId);
+      const binding = hashOf([
+        args.to,
+        args.cc,
+        args.subject,
+        args.body,
+        args.replyToMessageId,
+        args.draftId,
+      ]);
+      const stored = args.confirmationId
+        ? state.confirmations.get(args.confirmationId)
+        : undefined;
+      if (stored && stored.binding === binding) {
+        const earlier = state.usedConfirmations.get(args.confirmationId);
+        // A confirmation is used once; a repeat gets the send's state and starts nothing.
+        if (earlier)
+          return {
+            sent: true,
+            repeat: true,
+            status: "held",
+            confirmationId: args.confirmationId,
+          };
+        state.usedConfirmations.set(args.confirmationId, {
+          mutationId: args.mutationId,
+        });
+        state.sentMarkers.set(binding, {
+          mutationId: args.mutationId,
+          usedAt: new Date().toISOString(),
+        });
+        // One send for each mutationId, however many confirmations carry it.
+        if (!state.sentMutations.has(args.mutationId)) {
+          state.sentMutations.add(args.mutationId);
+          state.sends += 1;
+        }
+        if (state.dropConfirmedSends > 0) {
+          state.dropConfirmedSends -= 1;
+          return "__lost__"; // the mail went out; only the answer is lost
+        }
         return {
-          sent: false,
-          confirmationId,
-          preview: { to: args.to, subject: args.subject },
+          sent: true,
+          repeat: false,
+          status: "held",
+          confirmationId: args.confirmationId,
         };
       }
-      const repeat = state.sentMutations.has(args.mutationId);
-      if (!repeat) {
-        state.sentMutations.add(args.mutationId);
-        state.sends += 1;
-      }
-      if (state.dropConfirmedSends > 0) {
-        state.dropConfirmedSends -= 1;
-        return "__lost__";
-      }
-      return { sent: true, repeat, confirmationId: args.confirmationId };
+      const confirmationId = `conf-${state.confirmations.size + 1}`;
+      state.confirmations.set(confirmationId, { binding });
+      const marker = state.sentMarkers.get(binding);
+      return {
+        sent: false,
+        confirmationId,
+        preview: { to: args.to, subject: args.subject },
+        ...(marker && {
+          alreadySentAt: marker.usedAt,
+          message: `This exact email was already sent at ${marker.usedAt}.`,
+        }),
+        ...(args.confirmationId &&
+          !marker && {
+            message:
+              "Nothing was sent: the confirmation expired or the email changed.",
+          }),
+      };
     },
     viewer_today: (args) => {
       const limit = args.limit ?? 5;

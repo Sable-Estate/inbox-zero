@@ -7,16 +7,20 @@ const packageJson = JSON.parse(
   readFileSync(path.join(root, "package.json"), "utf8"),
 );
 const allowedPackages = new Set(Object.keys(packageJson.dependencies ?? {}));
+const devPackages = new Set(Object.keys(packageJson.devDependencies ?? {}));
 const CONTRACT = "apps/web/utils/mcp/mail-client-contract";
 
+const CODE = /\.(?:[cm]?[jt]sx?)$/;
+
+/** Every code file of the package: source, tests, demo and build files. */
 function sourceFiles(directory: string): string[] {
   return readdirSync(directory).flatMap((name) => {
     const full = path.join(directory, name);
     if (statSync(full).isDirectory())
-      return name === "node_modules" || name === "dist" || name === "shots"
+      return ["node_modules", "dist", "shots"].includes(name)
         ? []
         : sourceFiles(full);
-    return /\.(ts|tsx|mjs)$/.test(name) && !/\.test\./.test(name) ? [full] : [];
+    return CODE.test(name) ? [full] : [];
   });
 }
 
@@ -33,14 +37,15 @@ function importsOf(file: string) {
 }
 
 describe("the viewer is its own package", () => {
-  const files = [
-    ...sourceFiles(path.join(root, "src")),
-    ...sourceFiles(path.join(root, "demo")),
-    path.join(root, "build.mjs"),
-  ];
+  const files = sourceFiles(root);
 
-  it("has source files to check", () => {
+  it("has source files to check, tests and demo files among them", () => {
     expect(files.length).toBeGreaterThan(15);
+    const names = files.map((file) => path.relative(root, file));
+    expect(names).toContain("test/imports.test.ts");
+    expect(names).toContain("demo/mock.js");
+    expect(names).toContain("build.mjs");
+    expect(names).toContain("vitest.config.ts");
   });
 
   it("imports nothing from other packages or apps of the repository, except types of the contract", () => {
@@ -59,10 +64,13 @@ describe("the viewer is its own package", () => {
         const name = specifier.startsWith("@")
           ? specifier.split("/").slice(0, 2).join("/")
           : specifier.split("/")[0];
-        const devOnly = ["esbuild", "playwright-core"].includes(name);
-        const inDemoOrBuild = /demo|build\.mjs/.test(file);
-        if (!allowedPackages.has(name) && !(devOnly && inDemoOrBuild))
-          offences.push(`${path.relative(root, file)}: ${specifier}`);
+        // The app itself ships only `dependencies`; tests, demo and build may use the dev ones.
+        const inApp = path.relative(root, file).startsWith(`src${path.sep}`);
+        const isTest = /\.test\./.test(file);
+        const ok =
+          allowedPackages.has(name) ||
+          (devPackages.has(name) && (!inApp || isTest));
+        if (!ok) offences.push(`${path.relative(root, file)}: ${specifier}`);
       }
     }
     expect(offences).toEqual([]);

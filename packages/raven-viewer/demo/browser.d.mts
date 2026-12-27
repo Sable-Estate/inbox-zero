@@ -6,6 +6,7 @@ import type {
 } from "playwright-core";
 
 export function findChromium(): string | undefined;
+export const ALLOW_NO_BROWSER: string;
 export function launchChromium(): Promise<Browser>;
 export function openFrame(
   browser: Browser,
