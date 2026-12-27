@@ -52,6 +52,12 @@ vi.mock("@/utils/error", async (importOriginal) => ({
   captureException: vi.fn(),
 }));
 vi.mock("@/utils/email/provider", () => ({ createEmailProvider: vi.fn() }));
+vi.mock("@/utils/email/watch-manager", () => ({ unwatchEmails: vi.fn() }));
+vi.mock("@/utils/ai/choose-rule/run-rules", () => ({
+  runRules: vi.fn().mockResolvedValue([]),
+}));
+vi.mock("@/utils/mailbox-push", () => ({ notifyMailboxChanged: vi.fn() }));
+vi.mock("@/utils/posthog", () => ({ trackError: vi.fn() }));
 vi.mock("@/utils/email/rate-limit", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@/utils/email/rate-limit")>()),
   getEmailProviderRateLimitState: vi.fn().mockResolvedValue(null),
@@ -70,7 +76,10 @@ import {
 import { createEmailProvider } from "@/utils/email/provider";
 import { createRunClock } from "@/utils/engine/run-clock";
 import { captureException } from "@/utils/error";
+import { runRules } from "@/utils/ai/choose-rule/run-rules";
 import { runMailDailyCheck } from "@/utils/mail-daily-check/run";
+import { runMailWork } from "@/utils/mail-work/run";
+import { requestMailCheck } from "@/utils/mail-work/request";
 import { MIGRATION_NAME } from "@/utils/mail-daily-check/window";
 import prisma from "@/utils/prisma";
 
@@ -406,11 +415,273 @@ describe.skipIf(!process.env.RUN_DB_TESTS)("Daily mail check", () => {
     });
   });
 
+  it("does not count or save mail that came before the marks started", async () => {
+    const saved = await migrationDates();
+    await setMigrationDates({
+      old: new Date(Date.now() - 10 * DAY),
+      next: new Date(Date.now() - 4 * HOUR),
+    });
+    try {
+      inbox.push({ id: "m-old", receivedAt: new Date(Date.now() - 5 * HOUR) });
+      const result = await run();
+      expect(result.mailboxes["daily-a"].arrived).toBe(0);
+      expect(result.mailboxes["daily-a"].missed).toBe(0);
+      expect(
+        await prisma.mailWork.count({ where: { emailAccountId: "daily-a" } }),
+      ).toBe(0);
+    } finally {
+      await setMigrationDates(saved);
+    }
+  });
+
+  it("runs no rule on moved-in mail when a mail check is due", async () => {
+    state.redis.set("message-moved-in:daily-a@example.invalid:m-moved", "1");
+    inbox.push({
+      id: "m-moved",
+      receivedAt: new Date(Date.now() - 2 * HOUR),
+    });
+    await requestMailCheck({
+      emailAccountId: "daily-a",
+      from: new Date(Date.now() - 24 * HOUR),
+    });
+
+    await runMailWork(createRunClock(new Date(), undefined, 200_000));
+
+    expect(runRules).not.toHaveBeenCalled();
+    expect(
+      await prisma.mailWork.count({
+        where: { emailAccountId: "daily-a", messageId: "m-moved" },
+      }),
+    ).toBe(0);
+  });
+
+  it("saves nothing and reports it when the migration has not finished", async () => {
+    await setMigrationFinishedAt(null);
+    try {
+      inbox.push({ id: "m-1", receivedAt: new Date(Date.now() - 3 * HOUR) });
+      const result = await run();
+      expect(result.mailboxes["daily-a"].notChecked).toBe(
+        "MigrationNotFinished",
+      );
+      expect(await prisma.mailWork.count()).toBe(0);
+    } finally {
+      await setMigrationFinishedAt(new Date(Date.now() - 10 * DAY));
+    }
+  });
+
+  it("counts a mailbox with 35,000 sending actions in bounded queries", async () => {
+    const at = new Date(Date.now() - 3 * HOUR);
+    const total = 35_000;
+    const ids = Array.from({ length: total }, (_, i) => `bulk-${i}`);
+    await prisma.executedRule.createMany({
+      data: ids.map((id) => ({
+        id,
+        messageId: id,
+        threadId: "t",
+        status: ExecutedRuleStatus.APPLIED,
+        automated: true,
+        emailAccountId: "daily-a",
+      })),
+    });
+    await prisma.executedAction.createMany({
+      data: [...ids, "bulk-0"].map((id, i) => ({
+        type: ActionType.REPLY,
+        to: "someone@example.invalid",
+        executedRuleId: id,
+        executedAt: at,
+        sentMessageIds: [`sent-${i}`],
+      })),
+    });
+    for (let i = 0; i <= total; i++)
+      sent.push({ id: `sent-${i}`, receivedAt: at });
+
+    const result = await run();
+
+    expect(result.mailboxes["daily-a"]).toMatchObject({
+      sentTwice: 1,
+      sentNotFound: 0,
+      notChecked: null,
+    });
+  });
+
+  it.each([
+    "sends",
+    "twice",
+    "letters",
+  ] as const)("makes one mailbox not checked when its %s part throws", async (part) => {
+    await seedWork("daily-a");
+    await seedWork("daily-b");
+    const fail = (
+      model: "emailSendOperation" | "executedAction" | "scheduledEmail",
+    ) => {
+      const original = prisma[model].findMany.bind(prisma[model]) as (
+        args: any,
+      ) => unknown;
+      return vi.spyOn(prisma[model], "findMany" as never).mockImplementation(((
+        args: any,
+      ) => {
+        const own =
+          args?.where?.emailAccountId === "daily-a" ||
+          args?.where?.executedRule?.emailAccountId === "daily-a";
+        const hit =
+          (part === "sends" &&
+            model === "emailSendOperation" &&
+            args.where.status === EmailSendOperationStatus.SENT) ||
+          (part === "twice" &&
+            model === "executedAction" &&
+            args.select?.executedRuleId &&
+            args.select?.id) ||
+          (part === "letters" && model === "scheduledEmail");
+        if (own && hit) return Promise.reject(new Error("forced"));
+        return original(args);
+      }) as never);
+    };
+    const spies = [
+      fail("emailSendOperation"),
+      fail("executedAction"),
+      fail("scheduledEmail"),
+    ];
+    let result: Awaited<ReturnType<typeof run>>;
+    try {
+      result = await run();
+    } finally {
+      for (const spy of spies) spy.mockRestore();
+    }
+
+    const a = result.mailboxes["daily-a"];
+    expect(a.notChecked).toBe("Error");
+    expect(a.arrived).toBe(1);
+    expect(a.sent).toBe(part === "sends" ? 0 : 3);
+    expect(a.sentTwice).toBe(part === "twice" ? 0 : 1);
+    expect(a.uncertain).toBe(part === "letters" ? 0 : 1);
+    expect(result.mailboxes["daily-b"]).toMatchObject({
+      arrived: 1,
+      sent: 3,
+      sentTwice: 1,
+      uncertain: 1,
+      notChecked: null,
+    });
+    expect(captureException).toHaveBeenCalledTimes(1);
+  });
+
+  it("ends on time when a database count never answers", async () => {
+    await seedWork("daily-a");
+    await seedWork("daily-b");
+    const original = prisma.emailSendOperation.findMany.bind(
+      prisma.emailSendOperation,
+    ) as (args: any) => unknown;
+    const spy = vi
+      .spyOn(prisma.emailSendOperation, "findMany" as never)
+      .mockImplementation(((args: any) =>
+        args?.where?.emailAccountId === "daily-a" &&
+        args.where.status === EmailSendOperationStatus.SENT
+          ? new Promise(() => {})
+          : original(args)) as never);
+    const start = Date.now();
+    let result: Awaited<ReturnType<typeof run>>;
+    try {
+      const now = new Date();
+      result = await runMailDailyCheck({
+        now,
+        clock: createRunClock(now),
+        waitMs: 3000,
+      });
+    } finally {
+      spy.mockRestore();
+    }
+
+    expect(Date.now() - start).toBeLessThan(8000);
+    expect(result.mailboxes["daily-a"]).toMatchObject({
+      arrived: 1,
+      notChecked: "OutOfTime",
+    });
+    expect(result.mailboxes["daily-b"]).toMatchObject({
+      arrived: 1,
+      sent: 3,
+      sentTwice: 1,
+      notChecked: null,
+    });
+  });
+
   it("logs a clean day without raising anything", async () => {
     await run();
     expect(captureException).not.toHaveBeenCalled();
   });
 });
+
+async function seedWork(id: string) {
+  const at = new Date(Date.now() - 3 * HOUR);
+  inbox.push({ id: `arrived-${id}`, receivedAt: at });
+  await prisma.emailSendOperation.create({
+    data: {
+      emailAccountId: id,
+      clientMutationId: `${id}-op`,
+      payloadHash: "hash",
+      status: EmailSendOperationStatus.SENT,
+      processingStartedAt: at,
+      result: { messageId: `${id}-op-sent`, threadId: "t" },
+    },
+  });
+  await prisma.emailSendOperation.create({
+    data: {
+      emailAccountId: id,
+      clientMutationId: `${id}-uncertain`,
+      payloadHash: "hash",
+      status: EmailSendOperationStatus.UNCERTAIN,
+      processingStartedAt: at,
+    },
+  });
+  const executed = await prisma.executedRule.create({
+    data: {
+      messageId: `${id}-m`,
+      threadId: "t",
+      status: ExecutedRuleStatus.APPLIED,
+      automated: true,
+      emailAccountId: id,
+    },
+  });
+  for (const sentId of [`${id}-s1`, `${id}-s2`]) {
+    await prisma.executedAction.create({
+      data: {
+        type: ActionType.REPLY,
+        to: "someone@example.invalid",
+        executedRuleId: executed.id,
+        executedAt: at,
+        sentMessageIds: [sentId],
+      },
+    });
+  }
+  for (const sentId of [`${id}-op-sent`, `${id}-s1`, `${id}-s2`]) {
+    known.add(sentId);
+    sent.push({ id: sentId, receivedAt: at });
+  }
+}
+
+const MIGRATIONS = {
+  old: "20261225200000_mail_work",
+  next: "20261227120000_mail_daily_check",
+};
+
+async function migrationDates() {
+  const rows = await prisma.$queryRaw<
+    { migration_name: string; finished_at: Date | null }[]
+  >`SELECT migration_name, finished_at FROM _prisma_migrations
+    WHERE migration_name IN (${MIGRATIONS.old}, ${MIGRATIONS.next})`;
+  const at = (name: string) =>
+    rows.find((row) => row.migration_name === name)?.finished_at ?? null;
+  return { old: at(MIGRATIONS.old), next: at(MIGRATIONS.next) };
+}
+
+async function setMigrationDates(dates: {
+  old: Date | null;
+  next: Date | null;
+}) {
+  for (const key of ["old", "next"] as const) {
+    await prisma.$executeRaw`
+      UPDATE _prisma_migrations SET finished_at = ${dates[key]}
+      WHERE migration_name = ${MIGRATIONS[key]}`;
+  }
+}
 
 function run() {
   const now = new Date();
@@ -426,7 +697,9 @@ async function setMigrationFinishedAt(date: Date | null) {
 async function seedMailbox(id: string) {
   const email = `${id}@example.invalid`;
   // The sign-in address differs from the mailbox address, as for a second mailbox.
-  await prisma.user.create({ data: { id, email: `owner-${id}@example.invalid` } });
+  await prisma.user.create({
+    data: { id, email: `owner-${id}@example.invalid` },
+  });
   const account = await prisma.account.create({
     data: {
       userId: id,
