@@ -219,6 +219,14 @@ services:
           done
         ) &
         (
+          sleep 300
+          while true; do
+            echo \"[cron] Counting mail against the provider...\"
+            curl -fsS -X GET 'http://web:3000/api/cron/mail-daily-check' -H \"Authorization: Bearer $${CRON_SECRET}\" || echo \"[cron] Warning: mail-daily-check request failed\"
+            sleep 86400
+          done
+        ) &
+        (
           while true; do
             echo \"[cron] Syncing storage ledgers...\"
             curl -fsS -X GET 'http://web:3000/api/cron/storage-sync' -H \"Authorization: Bearer $${CRON_SECRET}\" || echo \"[cron] Warning: storage-sync request failed\"
