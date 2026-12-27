@@ -669,7 +669,7 @@ export class GmailProvider implements EmailProvider {
 
   async untrashMessages(
     messageIds: string[],
-    options?: { toInbox?: boolean },
+    options?: { toInbox?: boolean; folderId?: string },
   ): Promise<void> {
     const restoredIds: string[] = [];
     await mapWithConcurrency(

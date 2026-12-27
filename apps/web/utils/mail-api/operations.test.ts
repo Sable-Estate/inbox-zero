@@ -437,6 +437,84 @@ describe("createEmailProviderOperationExecutor", () => {
     expect(result.status === "confirmed").toBe(outcome === "applied");
   });
 
+  describe("restoring from Trash on Microsoft", () => {
+    async function restore(
+      change: Record<string, unknown>,
+      message: { labelIds: string[]; parentFolderId?: string },
+    ) {
+      const untrashMessages = vi.fn();
+      const full = {
+        id: "pb1",
+        threadId: "thread-put-back",
+        headers: { from: "ada@example.com", to: "me@example.com" },
+        snippet: "pb1",
+        ...message,
+      };
+      const executor = createEmailProviderOperationExecutor({
+        accountId: "acc-1",
+        provider: {
+          name: "microsoft",
+          untrashMessages,
+          getMessagesBatch: vi.fn().mockResolvedValue([full]),
+          getMessage: vi.fn().mockResolvedValue(full),
+        } as unknown as EmailProvider,
+      });
+      const targets = [{ accountId: "acc-1", messageId: "pb1" }];
+      const result = await executor.execute({
+        operation: {
+          ...metadataOperation(targets),
+          intent: {
+            kind: "metadata",
+            targets,
+            change: { kind: "restore_from_trash", ...change },
+          },
+        },
+        attemptId: "a-ms-restore",
+        signal: new AbortController().signal,
+      });
+      return { untrashMessages, result };
+    }
+
+    it("hands the folder to the provider and expects the mail there", async () => {
+      const ok = await restore(
+        { folderId: "folder-a" },
+        { labelIds: [], parentFolderId: "folder-a" },
+      );
+      expect(ok.untrashMessages).toHaveBeenCalledWith(["pb1"], {
+        toInbox: true,
+        folderId: "folder-a",
+      });
+      expect(ok.result.status).toBe("confirmed");
+      const elsewhere = await restore(
+        { folderId: "folder-a" },
+        { labelIds: [], parentFolderId: "folder-b" },
+      );
+      expect(elsewhere.result.status).not.toBe("confirmed");
+    });
+
+    it.each([
+      ["a received mail in the inbox", {}, ["INBOX"], true],
+      ["a sent mail in Sent Items", {}, ["SENT"], true],
+      ["a draft in Drafts", {}, ["DRAFT"], true],
+      ["a mail still in Deleted Items", {}, ["TRASH"], false],
+      [
+        "a received mail left in Deleted Items on request",
+        { toInbox: false },
+        ["TRASH"],
+        true,
+      ],
+      [
+        "a draft left in Deleted Items on request",
+        { toInbox: false },
+        ["TRASH", "DRAFT"],
+        false,
+      ],
+    ])("expects %s", async (_name, change, labelIds, confirmed) => {
+      const { result } = await restore(change, { labelIds });
+      expect(result.status === "confirmed").toBe(confirmed);
+    });
+  });
+
   it.each([
     [{ toInbox: false }, [], false],
     [{ toInbox: false }, ["INBOX"], false],

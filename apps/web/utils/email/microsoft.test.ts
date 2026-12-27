@@ -891,7 +891,6 @@ describe("OutlookProvider snapshot mutations", () => {
     ["archiveMessages", "archive"],
     ["trashMessages", "deleteditems"],
     ["unarchiveMessages", "inbox"],
-    ["untrashMessages", "inbox"],
   ] as const)("%s moves each unique captured message", async (method, destinationId) => {
     const post = vi.fn().mockResolvedValue({});
     const api = vi.fn(() => ({ post }));
@@ -908,6 +907,93 @@ describe("OutlookProvider snapshot mutations", () => {
     ]);
     expect(post).toHaveBeenCalledTimes(2);
     expect(post).toHaveBeenCalledWith({ destinationId });
+  });
+
+  describe("untrashMessages", () => {
+    const OWN_ADDRESS = "owner@example.com";
+
+    function providerWith(
+      messages: Record<
+        string,
+        { isDraft?: boolean; from?: string } | "missing"
+      >,
+    ) {
+      const moves: Array<[string, string]> = [];
+      const reads: string[] = [];
+      const api = vi.fn((path: string) => ({
+        select: () => ({
+          get: async () => {
+            if (path === "/me") return { mail: OWN_ADDRESS };
+            const id = path.split("/").pop() as string;
+            reads.push(id);
+            const message = messages[id];
+            if (message === "missing") {
+              throw Object.assign(new Error("gone"), { statusCode: 404 });
+            }
+            return {
+              isDraft: message.isDraft ?? false,
+              from: { emailAddress: { address: message.from } },
+            };
+          },
+        }),
+        post: async (body: { destinationId: string }) => {
+          moves.push([path.split("/")[3], body.destinationId]);
+        },
+      }));
+      const provider = new OutlookProvider(
+        { getClient: () => ({ api }) } as never,
+        createTestLogger(),
+      );
+      return { provider, moves, reads };
+    }
+
+    const mails = {
+      received: { from: "ada@example.com" },
+      sent: { from: OWN_ADDRESS.toUpperCase() },
+      draft: { isDraft: true, from: OWN_ADDRESS },
+    };
+
+    it("brings received mails to the inbox, sent mails to Sent Items and drafts to Drafts", async () => {
+      const { provider, moves } = providerWith(mails);
+      await provider.untrashMessages(["received", "sent", "draft"]);
+      expect(moves.sort()).toEqual([
+        ["draft", "drafts"],
+        ["received", "inbox"],
+        ["sent", "sentitems"],
+      ]);
+    });
+
+    it("leaves a mail whose folder is not known in Deleted Items when asked not to use the inbox", async () => {
+      const { provider, moves } = providerWith(mails);
+      await provider.untrashMessages(["received", "sent", "draft"], {
+        toInbox: false,
+      });
+      expect(moves.sort()).toEqual([
+        ["draft", "drafts"],
+        ["sent", "sentitems"],
+      ]);
+    });
+
+    it("puts every mail in the folder it is sent to without reading it", async () => {
+      const { provider, moves, reads } = providerWith(mails);
+      await provider.untrashMessages(["received", "sent"], {
+        folderId: "folder-a",
+      });
+      expect(moves.sort()).toEqual([
+        ["received", "folder-a"],
+        ["sent", "folder-a"],
+      ]);
+      expect(reads).toEqual([]);
+    });
+
+    it("skips a mail that is gone", async () => {
+      const { provider, moves } = providerWith({
+        ...mails,
+        gone: "missing",
+      });
+      await provider.untrashMessages(["gone", "received"]);
+      expect(moves).toEqual([["received", "inbox"]]);
+    });
   });
 
   it.each([

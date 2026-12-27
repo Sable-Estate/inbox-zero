@@ -176,7 +176,13 @@ async function executeMetadataPerTarget(
         const message = await provider.getMessage(target.messageId);
         const patch = parsedMessagePatch(accountId, provider.name, message);
         if (patch) observations.push(patch);
-        if (!metadataChangeSatisfied(message, operation.intent.change)) {
+        if (
+          !metadataChangeSatisfied(
+            message,
+            operation.intent.change,
+            provider.name,
+          )
+        ) {
           targets.push({
             key: target,
             outcome: "uncertain",
@@ -326,7 +332,13 @@ async function observeAppliedMetadata(
       if (message) {
         const patch = parsedMessagePatch(accountId, provider.name, message);
         if (patch) observations.push(patch);
-        if (!metadataChangeSatisfied(message, operation.intent.change)) {
+        if (
+          !metadataChangeSatisfied(
+            message,
+            operation.intent.change,
+            provider.name,
+          )
+        ) {
           targets.push({
             key: target,
             outcome: "uncertain",
@@ -378,6 +390,7 @@ async function inspectMetadataOperation(
       const satisfied = metadataChangeSatisfied(
         message,
         operation.intent.change,
+        provider.name,
       );
       targets.push({
         key: target,
@@ -499,6 +512,7 @@ async function applyChange(
     case "restore_from_trash":
       await provider.untrashMessages(messageIds, {
         toInbox: change.toInbox !== false,
+        folderId: change.folderId,
       });
       return;
     case "set_spam": {
@@ -1182,6 +1196,7 @@ function isHexChar(value: string) {
 function metadataChangeSatisfied(
   message: ParsedMessage,
   change: MetadataChange,
+  providerName: string,
 ): boolean {
   const metadata = parsedMessageMetadata(message);
   switch (change.kind) {
@@ -1195,14 +1210,29 @@ function metadataChangeSatisfied(
       return metadata.starred === change.starred;
     case "trash":
       return metadata.roles.includes("trash");
-    case "restore_from_trash":
+    case "restore_from_trash": {
+      const { roles } = metadata;
+      if (change.folderId) {
+        return (
+          !roles.includes("trash") && metadata.folderId === change.folderId
+        );
+      }
+      if (roles.includes("trash")) {
+        // Outlook leaves a received mail in Deleted Items when its folder is
+        // not known; a draft or sent mail always has its own folder to go to.
+        return (
+          change.toInbox === false &&
+          providerName === "microsoft" &&
+          !roles.includes("draft")
+        );
+      }
       return (
-        !metadata.roles.includes("trash") &&
-        (change.toInbox === false ||
-          metadata.roles.includes("inbox") ||
-          metadata.roles.includes("sent") ||
-          metadata.roles.includes("draft"))
+        change.toInbox === false ||
+        roles.includes("inbox") ||
+        roles.includes("sent") ||
+        roles.includes("draft")
       );
+    }
     case "set_spam":
       return change.spam
         ? metadata.roles.includes("spam")

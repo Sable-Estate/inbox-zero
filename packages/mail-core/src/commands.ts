@@ -17,6 +17,8 @@ export const metadataChangeSchema = z.discriminatedUnion("kind", [
     kind: z.literal("restore_from_trash"),
     /** False lifts only the Trash label; the inbox is given back separately. */
     toInbox: z.boolean().optional(),
+    /** Puts the messages in this folder instead of the inbox. */
+    folderId: z.string().min(1).max(256).optional(),
   }),
   z.object({ kind: z.literal("set_spam"), spam: z.boolean() }),
   z.object({ kind: z.literal("move"), folderId: z.string().min(1).max(256) }),

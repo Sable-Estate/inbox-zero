@@ -588,12 +588,16 @@ export interface EmailProvider {
   ): Promise<void>;
   /**
    * Restores a trashed thread, to undo `trashThread`. Gmail puts it back under
-   * its pre-trash labels; Outlook has no such record and moves it to the inbox.
+   * its pre-trash labels; Outlook puts received mails in the inbox, sent mails in
+   * Sent Items and drafts in Drafts.
    */
-  /** `toInbox: false` lifts only the Trash label; Gmail otherwise also gets the inbox back. */
+  /**
+   * `toInbox: false` lifts only the Trash label; Gmail otherwise also gets the
+   * inbox back. `folderId` puts the messages in that folder (Outlook only).
+   */
   untrashMessages(
     messageIds: string[],
-    options?: { toInbox?: boolean },
+    options?: { toInbox?: boolean; folderId?: string },
   ): Promise<void>;
   untrashThread(threadId: string): Promise<void>;
   unwatchEmails(subscriptionId?: string): Promise<void>;

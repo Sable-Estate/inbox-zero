@@ -2756,10 +2756,73 @@ export class OutlookProvider implements EmailProvider {
     await this.moveMessageSnapshots(messageIds, "deleteditems");
   }
 
-  // The folder a message was deleted from isn't known here, so a restored
-  // message always goes to the inbox.
-  async untrashMessages(messageIds: string[]): Promise<void> {
-    await this.moveMessageSnapshots(messageIds, "inbox");
+  /**
+   * Received mails go to the inbox, sent mails to Sent Items and drafts to
+   * Drafts. With `toInbox: false` a received mail stays in Deleted Items, as
+   * its folder isn't known here. A `folderId` puts every mail in that folder.
+   */
+  async untrashMessages(
+    messageIds: string[],
+    options?: { toInbox?: boolean; folderId?: string },
+  ): Promise<void> {
+    const ids = [...new Set(messageIds)];
+    if (options?.folderId) {
+      await this.moveMessageSnapshots(ids, options.folderId);
+      return;
+    }
+    const ownAddresses = await this.getOwnAddresses();
+    const destinations: Record<"inbox" | "sentitems" | "drafts", string[]> = {
+      inbox: [],
+      sentitems: [],
+      drafts: [],
+    };
+    await mapWithConcurrency(ids, 4, async (messageId) => {
+      try {
+        const message: Message = await withMicrosoftGraphRetry(
+          () =>
+            this.client
+              .getClient()
+              .api(`/me/messages/${messageId}`)
+              .select("isDraft,from")
+              .get(),
+          this.logger,
+        );
+        const sender = message.from?.emailAddress?.address?.toLowerCase();
+        if (message.isDraft) destinations.drafts.push(messageId);
+        else if (sender && ownAddresses.has(sender)) {
+          destinations.sentitems.push(messageId);
+        } else if (options?.toInbox !== false) {
+          destinations.inbox.push(messageId);
+        }
+      } catch (error) {
+        if (extractErrorInfo(error).status !== 404) throw error;
+      }
+    });
+    for (const [destination, destinationIds] of Object.entries(destinations)) {
+      if (!destinationIds.length) continue;
+      await this.moveMessageSnapshots(
+        destinationIds,
+        destination as keyof typeof destinations,
+      );
+    }
+  }
+
+  private async getOwnAddresses(): Promise<Set<string>> {
+    const profile: { mail?: string; userPrincipalName?: string } =
+      await withMicrosoftGraphRetry(
+        () =>
+          this.client
+            .getClient()
+            .api("/me")
+            .select("mail,userPrincipalName")
+            .get(),
+        this.logger,
+      );
+    return new Set(
+      [profile.mail, profile.userPrincipalName].flatMap((address) =>
+        address ? [address.toLowerCase()] : [],
+      ),
+    );
   }
 
   async markMessagesStarredState(
@@ -2803,7 +2866,7 @@ export class OutlookProvider implements EmailProvider {
 
   private async moveMessageSnapshots(
     messageIds: string[],
-    destinationId: "archive" | "deleteditems" | "inbox",
+    destinationId: string,
   ) {
     for (const batch of chunk([...new Set(messageIds)], 4)) {
       const moves = await Promise.allSettled(
