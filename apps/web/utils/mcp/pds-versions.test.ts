@@ -20,7 +20,9 @@ vi.mock("@/utils/mcp/drive-link", () => ({
 
 import prisma from "@/utils/prisma";
 import { DriveFileError } from "@/utils/mcp/drive-read";
+import { wopiFileRef } from "@/utils/collabora/token";
 import {
+  RESTORE_OPEN_MESSAGE,
   listFileVersions,
   openFileVersion,
   readDriveFileVersionForMcp,
@@ -30,6 +32,7 @@ import { MAX_READ_BYTES } from "@/utils/mcp/read-attachment";
 import { createScopedLogger } from "@/utils/logger";
 
 const base = { userId: "u" };
+const RESTORE_LOCK = "wopi-lock:drive-restore:mine:f1";
 const DOWNLOAD_URL =
   "https://files.example/signed-secret/v?Signature=topsecret";
 
@@ -103,7 +106,9 @@ function drive(files: Record<string, Revision[]>) {
 }
 
 describe("file versions", () => {
-  beforeEach(() => {
+  beforeEach(async () => {
+    const { redis } = await import("@/utils/redis");
+    (redis as unknown as { store: Map<string, string> }).store.clear();
     vi.clearAllMocks();
     vi.stubEnv("PDS_DOMAIN_ID", "gfm");
     vi.stubEnv("PDS_ACCESS_KEY_ID", "kid");
@@ -360,10 +365,10 @@ describe("file versions", () => {
     ).toHaveLength(1);
   });
 
-  it("a second instance pressing at the same time makes no second restore", async () => {
+  it("a second instance pressing at the same time makes no second restore and reads the newest again", async () => {
     const { redis } = await import("@/utils/redis");
     const { fetchFn, calls } = drive({ f1: makeRevisions("f1", 3) });
-    await redis.set("drive-version-restore:mine:f1:f1-r1", "1", { ex: 5 });
+    await redis.set(RESTORE_LOCK, "another-server", { ex: 5 });
     const result = await restoreFileVersion({
       ...base,
       fetchFn,
@@ -371,8 +376,226 @@ describe("file versions", () => {
       versionId: "f1-r1",
     });
     expect(result.restored).toBe(false);
+    expect(result.current?.id).toBe("f1-r3");
     expect(calls.some((c) => c.url.endsWith("/restore_revision"))).toBe(false);
-    await redis.del("drive-version-restore:mine:f1:f1-r1");
+    expect(await redis.get(RESTORE_LOCK)).toBe("another-server");
+    await redis.del(RESTORE_LOCK);
+  });
+
+  it("answers with the newest version as it is after the other restore", async () => {
+    const { redis } = await import("@/utils/redis");
+    const revisions = makeRevisions("f1", 3);
+    const { fetchFn } = drive({ f1: revisions });
+    await redis.set(RESTORE_LOCK, "another-server", { ex: 5 });
+    let newestReads = 0;
+    const racing = vi.fn(async (url: string, init?: RequestInit) => {
+      const body = init?.body ? JSON.parse(String(init.body)) : {};
+      if (url.endsWith("/v2/file/list_revision") && body.limit === 1) {
+        if (++newestReads === 1) {
+          for (const r of revisions) r.is_latest_version = false;
+          revisions.unshift({
+            revision_id: "other-server",
+            size: 99,
+            is_latest_version: true,
+          });
+        }
+      }
+      return fetchFn(url, init);
+    }) as unknown as typeof fetch;
+    const result = await restoreFileVersion({
+      ...base,
+      fetchFn: racing,
+      itemId: "f1",
+      versionId: "f1-r1",
+    });
+    expect(result.restored).toBe(false);
+    expect(result.current?.id).toBe("other-server");
+    await redis.del(RESTORE_LOCK);
+  });
+
+  it("takes the lock before it reads the newest version", async () => {
+    const { redis } = await import("@/utils/redis");
+    const { fetchFn } = drive({ f1: makeRevisions("f1", 3) });
+    const held: boolean[] = [];
+    const watching = vi.fn(async (url: string, init?: RequestInit) => {
+      const body = init?.body ? JSON.parse(String(init.body)) : {};
+      if (url.endsWith("/v2/file/list_revision") && body.limit === 1)
+        held.push((await redis.get(RESTORE_LOCK)) !== null);
+      return fetchFn(url, init);
+    }) as unknown as typeof fetch;
+    await restoreFileVersion({
+      ...base,
+      fetchFn: watching,
+      itemId: "f1",
+      versionId: "f1-r1",
+    });
+    expect(held.length).toBeGreaterThan(0);
+    expect(held.every(Boolean)).toBe(true);
+    expect(await redis.get(RESTORE_LOCK)).toBeNull();
+  });
+
+  it("two people restoring two versions at once make one restore", async () => {
+    const { fetchFn, calls } = drive({ f1: makeRevisions("f1", 3) });
+    const [a, b] = await Promise.all([
+      restoreFileVersion({
+        ...base,
+        fetchFn,
+        itemId: "f1",
+        versionId: "f1-r1",
+      }),
+      restoreFileVersion({
+        userId: "u-two",
+        fetchFn,
+        itemId: "f1",
+        versionId: "f1-r2",
+      }),
+    ]);
+    expect([a.restored, b.restored].sort()).toEqual([false, true]);
+    expect(
+      calls.filter((c) => c.url.endsWith("/restore_revision")),
+    ).toHaveLength(1);
+    const loser = a.restored ? b : a;
+    expect(loser.current?.id).toBeDefined();
+  });
+
+  it("gives the lock back only if it still holds it", async () => {
+    const { redis } = await import("@/utils/redis");
+    const store = (redis as unknown as { store: Map<string, string> }).store;
+    const restoreKeys = () =>
+      [...store.keys()].filter((key) => key.includes("restore"));
+    const { fetchFn } = drive({ f1: makeRevisions("f1", 3) });
+    const takenOver = vi.fn(async (url: string, init?: RequestInit) => {
+      if (url.endsWith("/v2/file/restore_revision"))
+        for (const key of restoreKeys()) store.set(key, "somebody-else");
+      return fetchFn(url, init);
+    }) as unknown as typeof fetch;
+    const result = await restoreFileVersion({
+      ...base,
+      fetchFn: takenOver,
+      itemId: "f1",
+      versionId: "f1-r1",
+    });
+    expect(result.restored).toBe(true);
+    expect(restoreKeys().length).toBeGreaterThan(0);
+    expect(restoreKeys().map((key) => store.get(key))).toEqual(
+      restoreKeys().map(() => "somebody-else"),
+    );
+    for (const key of restoreKeys()) store.delete(key);
+  });
+
+  it("answers politely and changes nothing while somebody has the file open in the editor", async () => {
+    const { redis } = await import("@/utils/redis");
+    const { fetchFn, calls } = drive({ f1: makeRevisions("f1", 3) });
+    const editorLock = `wopi-lock:${wopiFileRef("mine", "f1")}`;
+    await redis.set(editorLock, "editor-session", { ex: 60 });
+    const result = await restoreFileVersion({
+      ...base,
+      fetchFn,
+      itemId: "f1",
+      versionId: "f1-r1",
+    });
+    expect(result).toMatchObject({
+      restored: false,
+      message: RESTORE_OPEN_MESSAGE,
+    });
+    expect(calls.some((c) => c.url.endsWith("/restore_revision"))).toBe(false);
+    expect(await redis.get(editorLock)).toBe("editor-session");
+    expect(await redis.get(RESTORE_LOCK)).toBeNull();
+    await redis.del(editorLock);
+  });
+
+  it("holds the editor's lock while it restores and gives it back", async () => {
+    const { redis } = await import("@/utils/redis");
+    const { fetchFn } = drive({ f1: makeRevisions("f1", 3) });
+    const editorLock = `wopi-lock:${wopiFileRef("mine", "f1")}`;
+    let during: unknown = null;
+    const watching = vi.fn(async (url: string, init?: RequestInit) => {
+      if (url.endsWith("/v2/file/restore_revision"))
+        during = await redis.get(editorLock);
+      return fetchFn(url, init);
+    }) as unknown as typeof fetch;
+    await restoreFileVersion({
+      ...base,
+      fetchFn: watching,
+      itemId: "f1",
+      versionId: "f1-r1",
+    });
+    expect(during).not.toBeNull();
+    expect(await redis.get(editorLock)).toBeNull();
+  });
+
+  it("changes nothing when the editor's lock cannot be checked while Redis holds the restore lock", async () => {
+    const { redis } = await import("@/utils/redis");
+    const { fetchFn, calls } = drive({ f1: makeRevisions("f1", 3) });
+    const realSet = redis.set.bind(redis);
+    const spy = vi.spyOn(redis, "set").mockImplementation((async (
+      key: string,
+      ...more: unknown[]
+    ) => {
+      if (key === RESTORE_LOCK)
+        return (realSet as (...a: unknown[]) => unknown)(key, ...more);
+      throw new Error("connection reset");
+    }) as never);
+    await expect(
+      restoreFileVersion({
+        ...base,
+        fetchFn,
+        itemId: "f1",
+        versionId: "f1-r1",
+      }),
+    ).rejects.toThrow();
+    spy.mockRestore();
+    expect(calls.some((c) => c.url.endsWith("/restore_revision"))).toBe(false);
+    expect(await redis.get(RESTORE_LOCK)).toBeNull();
+  });
+
+  it("renews both locks while a slow restore runs", async () => {
+    vi.useFakeTimers({ toFake: ["setInterval", "clearInterval"] });
+    try {
+      const { redis } = await import("@/utils/redis");
+      const memory = redis as unknown as { ttls: Map<string, number> };
+      const { fetchFn } = drive({ f1: makeRevisions("f1", 3) });
+      const editorLock = `wopi-lock:${wopiFileRef("mine", "f1")}`;
+      let seen: number[] = [];
+      const slow = vi.fn(async (url: string, init?: RequestInit) => {
+        if (url.endsWith("/v2/file/restore_revision")) {
+          memory.ttls.set(RESTORE_LOCK, 1);
+          memory.ttls.set(editorLock, 1);
+          await vi.advanceTimersByTimeAsync(11_000);
+          seen = [memory.ttls.get(RESTORE_LOCK)!, memory.ttls.get(editorLock)!];
+        }
+        return fetchFn(url, init);
+      }) as unknown as typeof fetch;
+      await restoreFileVersion({
+        ...base,
+        fetchFn: slow,
+        itemId: "f1",
+        versionId: "f1-r1",
+      });
+      expect(seen[0]).toBeGreaterThan(1);
+      expect(seen[1]).toBeGreaterThan(1);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("starts a restore of its own on the same terms once the first one is done", async () => {
+    const { fetchFn, calls } = drive({ f1: makeRevisions("f1", 3) });
+    await restoreFileVersion({
+      ...base,
+      fetchFn,
+      itemId: "f1",
+      versionId: "f1-r1",
+    });
+    await restoreFileVersion({
+      ...base,
+      fetchFn,
+      itemId: "f1",
+      versionId: "f1-r2",
+    });
+    expect(
+      calls.filter((c) => c.url.endsWith("/restore_revision")),
+    ).toHaveLength(2);
   });
 
   it("still reports the restore when the follow-up read fails", async () => {
@@ -393,38 +616,6 @@ describe("file versions", () => {
     expect(result.current).toBeUndefined();
   });
 
-  it("answers restored:false with the current version when the newest changed before the lock", async () => {
-    const revisions = makeRevisions("f1", 3);
-    const { fetchFn, calls } = drive({ f1: revisions });
-    let newestReads = 0;
-    const racing = vi.fn(async (url: string, init?: RequestInit) => {
-      const response = await fetchFn(url, init);
-      const body = init?.body ? JSON.parse(String(init.body)) : {};
-      if (url.endsWith("/v2/file/list_revision") && body.limit === 1) {
-        newestReads++;
-        if (newestReads === 1) {
-          for (const r of revisions) r.is_latest_version = false;
-          revisions.unshift({
-            revision_id: "other-server",
-            size: 99,
-            is_latest_version: true,
-          });
-        }
-      }
-      return response;
-    }) as unknown as typeof fetch;
-    const result = await restoreFileVersion({
-      ...base,
-      fetchFn: racing,
-      itemId: "f1",
-      versionId: "f1-r1",
-    });
-    expect(result.restored).toBe(false);
-    expect(result.current?.id).toBe("other-server");
-    expect(result.message).not.toBe("This version is already current.");
-    expect(calls.some((c) => c.url.endsWith("/restore_revision"))).toBe(false);
-  });
-
   it("restores within the process when Redis cannot be reached", async () => {
     const { redis } = await import("@/utils/redis");
     const spy = vi
@@ -442,6 +633,46 @@ describe("file versions", () => {
     expect(
       calls.filter((c) => c.url.endsWith("/restore_revision")),
     ).toHaveLength(1);
+  });
+
+  it("keeps two versions of one file apart in the process when Redis cannot be reached", async () => {
+    const { redis } = await import("@/utils/redis");
+    const spy = vi
+      .spyOn(redis, "set")
+      .mockRejectedValue(new Error("connection refused"));
+    const { fetchFn, calls } = drive({ f1: makeRevisions("f1", 3) });
+    const [a, b] = await Promise.all([
+      restoreFileVersion({
+        ...base,
+        fetchFn,
+        itemId: "f1",
+        versionId: "f1-r1",
+      }),
+      restoreFileVersion({
+        ...base,
+        fetchFn,
+        itemId: "f1",
+        versionId: "f1-r2",
+      }),
+    ]);
+    spy.mockRestore();
+    expect([a.restored, b.restored].sort()).toEqual([false, true]);
+    expect(
+      calls.filter((c) => c.url.endsWith("/restore_revision")),
+    ).toHaveLength(1);
+  });
+
+  it("leaves out an entry without an id and marks the next one as current", async () => {
+    const { fetchFn } = drive({
+      f1: [
+        { revision_id: "", size: 1, is_latest_version: true },
+        { revision_id: "f1-r2", size: 2 },
+        { revision_id: "f1-r1", size: 3 },
+      ] as Revision[],
+    });
+    const result = await listFileVersions({ ...base, fetchFn, itemId: "f1" });
+    expect(result.versions.map((v) => v.id)).toEqual(["f1-r2", "f1-r1"]);
+    expect(result.versions[0].isLatest).toBe(true);
   });
 
   it("refuses to read a version over the read size limit", async () => {

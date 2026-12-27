@@ -162,6 +162,7 @@ describe("updateDriveFileForMcp", () => {
     });
     expect(result.updated).toBe(false);
     expect(h.calls.some((c) => c.url === "/v2/file/complete")).toBe(false);
+    expect(await getLock(wopiFileRef("drive-1", "f1"))).toBeNull();
   });
 
   it("saves new content as a new version of the same file and gives both addresses", async () => {

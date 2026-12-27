@@ -1,6 +1,8 @@
+import { randomUUID } from "node:crypto";
 import { z } from "zod";
+import { refreshLock, releaseLock, takeLock } from "@/utils/collabora/lock";
+import { wopiFileRef } from "@/utils/collabora/token";
 import prisma from "@/utils/prisma";
-import { redis } from "@/utils/redis";
 import { mcpAccountSelectorShape } from "@/utils/mcp/email-tools";
 import { pdsCall } from "@/utils/mcp/pds";
 import { resolveDriveSpace, type Base } from "@/utils/mcp/drive-folders";
@@ -11,9 +13,14 @@ const PAGE_SIZE_DEFAULT = 50;
 const PAGE_SIZE_MAX = 100;
 const MAX_SCAN_PAGES = 50;
 const DEFAULT_CHARS = 20_000;
-const RESTORE_LOCK_SECONDS = 5;
+const RESTORE_LOCK_SECONDS = 30;
+const RENEW_EVERY_MS = 10_000;
 const ALREADY_CURRENT = "This version is already current.";
 const FILE_CHANGED = "The file changed, so nothing was restored. Try again.";
+const EDITOR_LOCK_SECONDS = 60;
+
+export const RESTORE_OPEN_MESSAGE =
+  "Somebody has this file open in the editor right now, so no version was restored. Ask them to close it, or try again in a few minutes.";
 
 export const listFileVersionsInputShape = {
   ...mcpAccountSelectorShape,
@@ -73,6 +80,8 @@ type VersionBase = Omit<Base, "logger"> & {
 };
 
 const inFlightRestores = new Map<string, Promise<RestoreResult>>();
+// Holders of the restore lock while Redis cannot be reached, under the same names.
+const processLocks = new Map<string, string>();
 
 type RestoreResult = {
   restored: boolean;
@@ -208,8 +217,69 @@ async function doRestore({
   ...rest
 }: VersionBase & { versionId: string }): Promise<RestoreResult> {
   const space = await openFileSpace(rest);
-  const wanted = await findVersion(space, rest.itemId, versionId);
-  const newest = await readNewest(space, rest.itemId);
+  await findVersion(space, rest.itemId, versionId);
+
+  const restoreLock = `drive-restore:${space.driveId}:${rest.itemId}`;
+  const holder = `restore:${randomUUID()}`;
+  const kind = await takeRestoreLock(restoreLock, holder);
+  if (!kind) {
+    const current = await currentVersion(space, rest.itemId);
+    return {
+      restored: false,
+      message: FILE_CHANGED,
+      current,
+      previous: current,
+    };
+  }
+
+  const editorRef = wopiFileRef(space.driveId, rest.itemId);
+  const editorHolder = `mcp-restore:${randomUUID()}`;
+  const renew = setInterval(() => {
+    if (kind === "redis")
+      refreshLock(restoreLock, holder, RESTORE_LOCK_SECONDS).catch(
+        () => undefined,
+      );
+    refreshLock(editorRef, editorHolder, EDITOR_LOCK_SECONDS).catch(
+      () => undefined,
+    );
+  }, RENEW_EVERY_MS);
+  try {
+    // Only when Redis is away for the restore lock too can nobody have the file open.
+    const editor = await takeLock(
+      editorRef,
+      editorHolder,
+      EDITOR_LOCK_SECONDS,
+    ).catch((error) => {
+      if (kind === "redis") throw error;
+      return { ok: true as const };
+    });
+    if (!editor.ok) {
+      const current = await currentVersion(space, rest.itemId);
+      return {
+        restored: false,
+        message: RESTORE_OPEN_MESSAGE,
+        current,
+        previous: current,
+      };
+    }
+    try {
+      return await restoreNewest(space, rest.itemId, versionId);
+    } finally {
+      await releaseLock(editorRef, editorHolder).catch(() => undefined);
+    }
+  } finally {
+    clearInterval(renew);
+    await giveBackRestoreLock(restoreLock, holder);
+  }
+}
+
+async function restoreNewest(
+  space: Space,
+  itemId: string,
+  versionId: string,
+): Promise<RestoreResult> {
+  const wanted = await findVersion(space, itemId, versionId);
+  const newest = await readNewest(space, itemId);
   const previous = newest ? toVersion(newest, new Map()) : undefined;
   if (wanted.is_latest_version || newest?.revision_id === versionId)
     return {
@@ -219,54 +289,44 @@ async function doRestore({
       previous,
     };
 
-  const lockKey = `drive-version-restore:${space.driveId}:${rest.itemId}:${versionId}`;
-  // Without Redis the in-process guard in restoreFileVersion still applies.
-  const claimed = await redis
-    .set(lockKey, "1", { nx: true, ex: RESTORE_LOCK_SECONDS })
-    .catch(() => "OK");
-  if (!claimed)
-    return {
-      restored: false,
-      message: FILE_CHANGED,
-      current: previous,
-      previous,
-    };
+  await pdsCall(
+    space.driveConfig,
+    "/v2/file/restore_revision",
+    {
+      drive_id: space.driveId,
+      file_id: itemId,
+      revision_id: versionId,
+    },
+    space.fetchFn,
+    { retryable: false },
+  );
+  // The restore has happened; a failed follow-up read must not report it as failed.
+  const newestNow = await readNewest(space, itemId).catch(() => undefined);
+  return {
+    restored: true,
+    current: newestNow ? toVersion(newestNow, new Map()) : undefined,
+    previous,
+  };
+}
 
-  try {
-    // Another server may have saved a newer version while this one waited for the lock.
-    const latest = await readNewest(space, rest.itemId);
-    if (latest?.revision_id !== newest?.revision_id) {
-      const current = latest ? toVersion(latest, new Map()) : undefined;
-      return {
-        restored: false,
-        message: FILE_CHANGED,
-        current,
-        previous: current,
-      };
-    }
-    await pdsCall(
-      space.driveConfig,
-      "/v2/file/restore_revision",
-      {
-        drive_id: space.driveId,
-        file_id: rest.itemId,
-        revision_id: versionId,
-      },
-      space.fetchFn,
-      { retryable: false },
-    );
-    // The restore has happened; a failed follow-up read must not report it as failed.
-    const newestNow = await readNewest(space, rest.itemId).catch(
-      () => undefined,
-    );
-    return {
-      restored: true,
-      current: newestNow ? toVersion(newestNow, new Map()) : undefined,
-      previous,
-    };
-  } finally {
-    await redis.del(lockKey).catch(() => undefined);
-  }
+async function currentVersion(space: Space, itemId: string) {
+  const newest = await readNewest(space, itemId).catch(() => undefined);
+  return newest ? toVersion(newest, new Map()) : undefined;
+}
+
+async function takeRestoreLock(name: string, holder: string) {
+  const taken = await takeLock(name, holder, RESTORE_LOCK_SECONDS).catch(
+    () => undefined,
+  );
+  if (taken) return taken.ok ? ("redis" as const) : false;
+  if (processLocks.has(name)) return false;
+  processLocks.set(name, holder);
+  return "process" as const;
+}
+
+async function giveBackRestoreLock(name: string, holder: string) {
+  if (processLocks.get(name) === holder) processLocks.delete(name);
+  await releaseLock(name, holder).catch(() => undefined);
 }
 
 const NOT_YOUR_SPACE = "That space is not one of your team spaces.";
@@ -331,8 +391,8 @@ async function listRevisionPage(
       },
       space.fetchFn,
     );
-    const marked = (page.items ?? []).some((v) => v.is_latest_version);
     const items = (page.items ?? []).filter((item) => !!item.revision_id);
+    const marked = items.some((v) => v.is_latest_version);
     // A page without a marked newest version starts with the current one.
     if (!marker && items.length && !marked)
       items[0] = { ...items[0], is_latest_version: true };

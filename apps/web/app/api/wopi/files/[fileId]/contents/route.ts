@@ -9,9 +9,9 @@ import {
 } from "@/utils/mcp/drive-read";
 import {
   measureBody,
+  holdsContent,
   saveNewVersion,
   SaveVersionError,
-  storedContentIs,
 } from "@/utils/mcp/pds-overwrite";
 import { PDS_MAX_FILE_BYTES } from "@/utils/mcp/pds";
 
@@ -86,13 +86,19 @@ export const POST = withError("wopi/put-file", async (request, context) => {
       const sent = await measureBody(request.body);
       if (
         sent.length === size &&
-        storedContentIs(
+        (await holdsContent(
           {
+            size: before.size,
             content_hash: before.contentHash,
             content_hash_name: before.contentHashName,
           },
-          sent.sha1,
-        )
+          {
+            driveId: claims.driveId,
+            fileId: claims.fileId,
+            size,
+            sha1: sent.sha1,
+          },
+        ))
       )
         return savedAt(before.updatedAt);
       return refuse(409, { COOLStatusCode: 1010 });

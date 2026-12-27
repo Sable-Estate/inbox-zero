@@ -26,6 +26,7 @@ const h = vi.hoisted(() => ({
   stealLock: false,
   allowUnsigned: true,
   contentHash: undefined as string | undefined,
+  fileSize: 11,
   changeAfterUpload: false,
   uploaded: false,
   proofKeyAfterRefresh: null as null | {
@@ -101,7 +102,7 @@ function driveFetch() {
         file_id: "file-1",
         name: "plan.docx",
         type: "file",
-        size: 11,
+        size: h.fileSize,
         content_type: "application/x-docx",
         updated_at:
           h.uploaded && h.changeAfterUpload
@@ -154,6 +155,7 @@ beforeEach(() => {
   h.stealLock = false;
   h.allowUnsigned = true;
   h.contentHash = undefined;
+  h.fileSize = 11;
   h.changeAfterUpload = false;
   h.uploaded = false;
   h.pdsCalls = [];
@@ -440,6 +442,18 @@ describe("saving", () => {
     });
     expect(res.status).toBe(200);
     expect(await res.json()).toEqual({ LastModifiedTime: h.updatedAt });
+    expect(h.pdsCalls.some((c) => c.url === "/v2/file/create")).toBe(false);
+  });
+
+  it("answers 200 for a repeated save after a lost answer when the drive gives no SHA-1", async () => {
+    h.fileSize = 5;
+    const first = await put({ "x-cool-wopi-timestamp": h.updatedAt });
+    expect(first.status).toBe(200);
+    h.pdsCalls.length = 0;
+    const again = await put({
+      "x-cool-wopi-timestamp": "2026-12-27T09:00:00.000Z",
+    });
+    expect(again.status).toBe(200);
     expect(h.pdsCalls.some((c) => c.url === "/v2/file/create")).toBe(false);
   });
 

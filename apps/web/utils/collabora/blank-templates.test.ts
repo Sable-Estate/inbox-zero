@@ -32,14 +32,17 @@ const MAIN_PART = {
 describe("blank templates", () => {
   for (const kind of ["docx", "xlsx", "pptx"] as const) {
     describe(kind, () => {
-      const parts = unzip(Buffer.from(BLANK_TEMPLATES_BASE64[kind], "base64"));
+      const open = () =>
+        unzip(Buffer.from(BLANK_TEMPLATES_BASE64[kind], "base64"));
 
       it("holds every required part, each with the checksum its entry states", () => {
+        const parts = open();
         for (const name of REQUIRED_PARTS[kind])
           expect(parts.has(name), name).toBe(true);
       });
 
       it("has well-formed parts that open with an XML declaration", () => {
+        const parts = open();
         for (const [name, content] of parts) {
           expect(content.startsWith("<?xml"), name).toBe(true);
           expect(tagsBalance(content), name).toBe(true);
@@ -47,6 +50,7 @@ describe("blank templates", () => {
       });
 
       it("names its main part in the content types and the root relationships", () => {
+        const parts = open();
         const types = parts.get("[Content_Types].xml")!;
         const root = parts.get("_rels/.rels")!;
         expect(types).toContain(`PartName="${MAIN_PART[kind]}"`);
@@ -54,6 +58,7 @@ describe("blank templates", () => {
       });
 
       it("only points at parts that exist", () => {
+        const parts = open();
         for (const [name, content] of parts) {
           if (!name.endsWith(".rels")) continue;
           const folder = name.replace(/_rels\/[^/]*$/, "");
