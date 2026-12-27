@@ -27,6 +27,8 @@ export type FolderSyncState = {
   uidValidity: number;
   uidNext: number;
   highestModseq?: string;
+  /** How many messages the folder held at the last run, to see removals. */
+  messages?: number;
   /** UIDs known in the folder at the last run, to see removals. */
   knownUids?: number[];
 };

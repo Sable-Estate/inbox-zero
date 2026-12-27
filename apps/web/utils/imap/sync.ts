@@ -181,7 +181,10 @@ async function syncFolder({
   }
 
   // Fewer messages than the old count plus the new ones means some were removed.
-  if (current.messages < previous.messages + newCount) {
+  if (
+    previous.messages !== undefined &&
+    current.messages < previous.messages + newCount
+  ) {
     result.removedMessageIds.push(
       ...(await dropRemoved({
         source,

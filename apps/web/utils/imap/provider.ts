@@ -610,7 +610,7 @@ export class ImapProvider implements EmailProvider {
   }): Promise<{
     messages: ParsedMessage[];
     nextPageToken?: string;
-    notice?: string;
+    notice?: "bodies_not_searched";
   }> {
     const criteria = parseSearchText(options.query);
     if (options.fromEmail) criteria.from = options.fromEmail;
@@ -651,7 +651,7 @@ export class ImapProvider implements EmailProvider {
   }): Promise<{
     threads: EmailThread[];
     nextPageToken?: string;
-    notice?: string;
+    notice?: "bodies_not_searched";
   }> {
     const result = await this.searchMessages(options);
     return {
@@ -679,7 +679,7 @@ export class ImapProvider implements EmailProvider {
     );
     return {
       messages,
-      notice: "bodies_not_searched",
+      notice: "bodies_not_searched" as const,
     };
   }
 
