@@ -778,6 +778,10 @@ msgstr "{lateDays, plural, one {#일 후에도 답장 없음} other {#일 후에
 msgid "{leadingTimes} and {lastTime}"
 msgstr "{leadingTimes} 및 {lastTime}"
 
+#: app/(app)/[emailAccountId]/search/SearchScreen.tsx
+msgid "{mailCount, plural, one {# mail} other {# mails}}"
+msgstr "{mailCount, plural, one {#통의 메일} other {#통의 메일}}"
+
 #. placeholder {0}: rule._count.memberRules
 #. placeholder {1}: rule._count.memberRules
 #: app/(app)/organization/[organizationId]/rules/OrgRules.tsx
@@ -1856,10 +1860,6 @@ msgstr "AI가 이 폴더들에 파일을 정리하고 그 안에 하위 폴더�
 msgid "AI labels emails and drafts replies. Keep using Gmail or Outlook."
 msgstr "AI가 이메일에 라벨을 지정하고 답장 초안을 작성해요. Gmail이나 Outlook은 그대로 사용하세요."
 
-#: app/(app)/settings/SettingsContent.tsx
-msgid "AI Model"
-msgstr "AI 모델"
-
 #: app/(app)/config/page.tsx
 msgid "AI Model Settings"
 msgstr "AI 모델 설정"
@@ -2884,6 +2884,10 @@ msgid "Booking link"
 msgstr "예약 링크"
 
 #: app/(app)/[emailAccountId]/calendars/BookingLinksSection.tsx
+msgid "Booking link address"
+msgstr "예약 링크 주소"
+
+#: app/(app)/[emailAccountId]/calendars/BookingLinksSection.tsx
 msgid "Booking link copied"
 msgstr "예약 링크를 복사했어요"
 
@@ -2937,6 +2941,7 @@ msgstr "만드는 중…"
 
 #: app/(app)/[emailAccountId]/bulk-archive/AutoCategorizationSetup.tsx
 #: app/(app)/[emailAccountId]/bulk-archive/BulkArchive.tsx
+#: app/(app)/[emailAccountId]/bulk-archive/page.tsx
 #: app/(app)/[emailAccountId]/setup/SetupContent.tsx
 #: components/app-navigation.ts
 msgid "Bulk Archive"
@@ -2966,6 +2971,7 @@ msgstr "일괄 분류"
 msgid "Bulk Process Emails"
 msgstr "이메일 일괄 처리"
 
+#: app/(app)/[emailAccountId]/bulk-unsubscribe/page.tsx
 #: app/(app)/[emailAccountId]/setup/SetupContent.tsx
 msgid "Bulk Unsubscribe"
 msgstr "일괄 구독 취소"
@@ -3924,6 +3930,7 @@ msgstr "클릭하면 모든 보낸 사람을 표시해요"
 #: app/(app)/[emailAccountId]/calendars/ConfigureBookingLinkDialog.tsx
 #: app/(app)/[emailAccountId]/calendars/CreateBookingLinkDialog.tsx
 #: app/(app)/[emailAccountId]/mail/NewSplitDialog.tsx
+#: app/(app)/[emailAccountId]/onboarding/OnboardingContent.tsx
 #: components/ai-elements/ai-text.tsx
 #: components/email-list/AttachmentPreview.tsx
 #: components/tags/TagPicker.tsx
@@ -4337,6 +4344,7 @@ msgid "Consultant"
 msgstr "컨설턴트"
 
 #: app/(app)/[emailAccountId]/contacts/ContactList.tsx
+#: app/(app)/[emailAccountId]/contacts/page.tsx
 #: app/(app)/config/page.tsx
 #: components/app-navigation.ts
 msgid "Contacts"
@@ -5566,7 +5574,6 @@ msgid "Destination updated"
 msgstr "전달 대상을 업데이트했어요"
 
 #: app/(app)/[emailAccountId]/assistant/examples.ts
-#: app/(app)/settings/SettingsContent.tsx
 msgid "Developer"
 msgstr "개발자"
 
@@ -6394,6 +6401,10 @@ msgstr "종료일"
 #: app/(app)/[emailAccountId]/mail/snooze-command-palette.ts
 msgid "End of week"
 msgstr "주말"
+
+#: app/(app)/[emailAccountId]/calendars/WeeklyHoursEditor.tsx
+msgid "End time, {dayLabel}"
+msgstr "종료 시간, {dayLabel}"
 
 #: components/EndTrialButton.tsx
 msgid "End your free trial and pay now?"
@@ -7523,6 +7534,10 @@ msgstr "후속 조치 알림"
 #: app/(app)/[emailAccountId]/search/SearchScreen.tsx
 msgid "for “{0}”"
 msgstr "“{0}”에 대한 검색"
+
+#: app/(app)/settings/DeveloperSettings.tsx
+msgid "For developers"
+msgstr "개발자용"
 
 #: app/(app)/[emailAccountId]/assistant/AvailableActionsPanel.tsx
 msgid "For developers: trigger external integrations by sending email data to a custom URL"
@@ -9655,8 +9670,8 @@ msgid "List options"
 msgstr "목록 옵션"
 
 #: lib/shortcuts/registry.ts
-msgid "List view / split view"
-msgstr "목록 보기 / 분할 보기"
+msgid "List view / tab view"
+msgstr "목록 보기 / 탭 보기"
 
 #: components/voice/VoiceOverlay.tsx
 msgid "Listening…"
@@ -10199,6 +10214,10 @@ msgstr "중앙값 응답 시간"
 msgid "Meeting"
 msgstr "회의"
 
+#: app/(app)/[emailAccountId]/contacts/ActivityTab.tsx
+msgid "Meeting {when}"
+msgstr "회의 {when}"
+
 #: app/(app)/[emailAccountId]/channels/Channels.tsx
 #: components/app-navigation.ts
 msgid "Meeting briefs"
@@ -10456,11 +10475,6 @@ msgstr "서명 더 보기"
 #: components/tags/TagChips.tsx
 msgid "more tags"
 msgstr "태그 더 있음"
-
-#. placeholder {0}: newPick.canWait
-#: app/(app)/[emailAccountId]/today/TodayPage.tsx
-msgid "More than {0} other emails can wait. See them"
-msgstr "다른 이메일 {0}건 넘게 나중에 봐도 됩니다. 보기"
 
 #: app/(app)/[emailAccountId]/today/TodayPage.tsx
 msgid "More than five things need you today."
@@ -10798,13 +10812,13 @@ msgstr "다음 메시지"
 msgid "Next messages"
 msgstr "다음 메시지"
 
-#: lib/shortcuts/registry.ts
-msgid "Next split"
-msgstr "다음 탭"
-
 #: app/(app)/[emailAccountId]/meetings/MeetingDetail.tsx
 msgid "Next steps"
 msgstr "다음 단계"
+
+#: lib/shortcuts/registry.ts
+msgid "Next tab"
+msgstr "다음 탭"
 
 #: app/(app)/[emailAccountId]/mail/snooze-command-palette.ts
 msgid "Next week"
@@ -11084,10 +11098,6 @@ msgstr "이 메시지와 일치하는 규칙이 없어요."
 #: app/(app)/[emailAccountId]/compose/RavenDrivePickerDialog.tsx
 msgid "No matches in the files loaded so far."
 msgstr "지금까지 불러온 파일 중 일치하는 항목이 없습니다."
-
-#: components/email-list/CalendarInvitation.tsx
-msgid "No matching calendar event was verified. Your response will be emailed to the organizer."
-msgstr "일치하는 캘린더 일정이 확인되지 않았어요. 응답은 주최자에게 이메일로 전송돼요."
 
 #: app/(app)/[emailAccountId]/compose/RavenDrivePickerDialog.tsx
 msgid "No matching files in this folder."
@@ -11422,6 +11432,10 @@ msgstr "모든 사람에게 전달되지 않음"
 #: app/(app)/[emailAccountId]/today/TodayPage.tsx
 msgid "Not every email was checked."
 msgstr "일부 이메일은 확인하지 못했습니다."
+
+#: components/email-list/CalendarInvitation.tsx
+msgid "Not in your calendar yet. Your response will be emailed to the organizer."
+msgstr "아직 캘린더에 없습니다. 답장은 주최자에게 이메일로 전송됩니다."
 
 #: app/(app)/[emailAccountId]/calendars/BookingLinksSection.tsx
 msgid "not live"
@@ -11971,6 +11985,10 @@ msgstr "기타"
 msgid "Other category"
 msgstr "기타 카테고리"
 
+#: app/(app)/[emailAccountId]/today/TodayPage.tsx
+msgid "Other emails can wait. See them"
+msgstr "다른 메일은 나중에 봐도 됩니다. 보기"
+
 #: app/(app)/[emailAccountId]/cold-email-blocker/TestRules.tsx
 msgid "Our AI determined this is not a cold email!"
 msgstr "AI가 판단한 결과 콜드 이메일이 아니에요!"
@@ -12413,7 +12431,7 @@ msgid "Previous messages"
 msgstr "이전 메시지"
 
 #: lib/shortcuts/registry.ts
-msgid "Previous split"
+msgid "Previous tab"
 msgstr "이전 탭"
 
 #: app/(app)/[emailAccountId]/assistant/ResultDisplay.tsx
@@ -13464,6 +13482,7 @@ msgstr "규칙을 업데이트했어요"
 msgid "Rules"
 msgstr "규칙"
 
+#: app/(app)/[emailAccountId]/automation/page.tsx
 #: components/app-navigation.ts
 msgid "Rules and assistant"
 msgstr "Rules and assistant"
@@ -13732,6 +13751,7 @@ msgstr "{sendAt}에 예약 중…"
 
 #: app/(app)/[emailAccountId]/mail/MailSearchFilters.tsx
 #: app/(app)/[emailAccountId]/onboarding/StepHowYouHeard.tsx
+#: app/(app)/[emailAccountId]/search/page.tsx
 #: lib/shortcuts/registry.ts
 msgid "Search"
 msgstr "검색"
@@ -13802,6 +13822,10 @@ msgstr "사람 검색"
 msgid "Search results were unavailable for that request."
 msgstr "해당 요청에 대한 검색 결과를 가져올 수 없었어요."
 
+#: app/(app)/[emailAccountId]/bulk-unsubscribe/SearchBar.tsx
+msgid "Search senders"
+msgstr "보낸 사람 검색"
+
 #: components/snippets/SnippetPicker.tsx
 msgid "Search snippets"
 msgstr "스니펫 검색"
@@ -13815,8 +13839,8 @@ msgid "Search suggestions"
 msgstr "검색 추천"
 
 #: app/(app)/[emailAccountId]/search/SearchScreen.tsx
-msgid "Search your mail, messages and files. Try words like from:dana, in:work or has:file."
-msgstr "메일, 메시지, 파일을 검색합니다. from:dana, in:work, has:file 같은 단어를 사용해 보세요."
+msgid "Search your mail, messages and files. Try words like from:dana or in:work, and add has:file to a word to see only files."
+msgstr "메일, 메시지, 파일을 검색합니다. from:dana 또는 in:work 같은 단어를 입력해 보고, 단어에 has:file을 더하면 파일만 볼 수 있습니다."
 
 #: app/(app)/[emailAccountId]/bulk-unsubscribe/SearchBar.tsx
 msgid "Search..."
@@ -14400,6 +14424,10 @@ msgstr "발신자 카테고리 설정"
 msgid "Set up team space"
 msgstr "팀 공간 설정"
 
+#: app/(app)/[emailAccountId]/automation/page.tsx
+msgid "Set up with a tour"
+msgstr "둘러보기로 설정하기"
+
 #: components/app-navigation.ts
 msgid "Set up your account and preferences"
 msgstr "Set up your account and preferences"
@@ -14940,6 +14968,10 @@ msgstr "문제가 발생했어요. 다시 시도해 주세요."
 msgid "Sort email in plain words"
 msgstr "Sort email in plain words"
 
+#: lib/shortcuts/registry.ts
+msgid "Sort mail"
+msgstr "메일 정리"
+
 #: app/(app)/[emailAccountId]/bulk-archive/AutoCategorizationSetup.tsx
 msgid "Sorted automatically"
 msgstr "자동으로 분류됨"
@@ -15068,6 +15100,10 @@ msgstr "지금 유료 요금제 시작"
 #: app/(app)/[emailAccountId]/meetings/MeetingRecorderOnboarding.tsx
 msgid "Start recording my meetings"
 msgstr "내 회의 녹화 시작"
+
+#: app/(app)/[emailAccountId]/calendars/WeeklyHoursEditor.tsx
+msgid "Start time, {dayLabel}"
+msgstr "시작 시간, {dayLabel}"
 
 #: app/(app)/[emailAccountId]/workflows/WorkflowPage.tsx
 msgid "Started"
@@ -16297,6 +16333,7 @@ msgstr "받는 사람: {to}"
 
 #: app/(app)/[emailAccountId]/assistant/History.tsx
 #: app/(app)/[emailAccountId]/mail/ThreadList.tsx
+#: app/(app)/[emailAccountId]/today/page.tsx
 #: app/(app)/[emailAccountId]/today/TodayPage.tsx
 #: components/app-navigation.ts
 #: utils/date.ts
@@ -16449,10 +16486,6 @@ msgstr "휴지통으로 옮긴 이메일"
 #: components/assistant-chat/tools.tsx
 msgid "Trashing emails"
 msgstr "이메일을 휴지통으로 옮기는 중"
-
-#: lib/shortcuts/registry.ts
-msgid "Triage"
-msgstr "분류"
 
 #. placeholder {0}: TRIAL_BULK_PROCESS_EMAIL_LIMIT.toLocaleString()
 #: app/(app)/[emailAccountId]/assistant/BulkRunRules.tsx
@@ -17013,6 +17046,11 @@ msgstr "URL 슬러그"
 #: hooks/useCommandPaletteCommands.ts
 msgid "Usage"
 msgstr "사용량"
+
+#. placeholder {0}: calendar.name
+#: app/(app)/[emailAccountId]/calendars/CalendarList.tsx
+msgid "Use {0}"
+msgstr "{0} 사용"
 
 #: components/snippets/SnippetForm.tsx
 msgid "Use {FIRST_NAME_VARIABLE}, {NAME_VARIABLE}, or {EMAIL_VARIABLE} for the first recipient."
@@ -18109,6 +18147,10 @@ msgstr "Microsoft 계정은 연결되었지만 {BRAND_NAME}에 필요한 Microso
 #: app/(app)/accounts/page.tsx
 msgid "Your new account has been linked."
 msgstr "새 계정이 연결되었어요."
+
+#: app/(app)/settings/DeveloperSettings.tsx
+msgid "Your own MCP server"
+msgstr "나만의 MCP 서버"
 
 #: app/(app)/settings/RavenDriveSection.tsx
 msgid "Your own space for files."
