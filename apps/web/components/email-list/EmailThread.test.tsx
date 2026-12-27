@@ -176,6 +176,61 @@ vi.mock("@/app/(app)/[emailAccountId]/compose/ComposeEmailFormLazy", () => ({
 
 let composerMounts = 0;
 
+describe("EmailThread open at a message", () => {
+  afterEach(cleanup);
+
+  const older = createReaderMessage("older", "1000");
+  const newest = createReaderMessage("newest", "2000");
+
+  it("shows only the last message unfolded by default", () => {
+    render(
+      <EmailThread
+        messages={[older, newest]}
+        refetch={vi.fn()}
+        showReplyButton
+      />,
+    );
+    expect(
+      screen.getByRole("button", { name: "Expand all messages" }),
+    ).toBeTruthy();
+  });
+
+  it("shows the message a search result opened unfolded", () => {
+    render(
+      <EmailThread
+        messages={[older, newest]}
+        openMessageId="older"
+        refetch={vi.fn()}
+        showReplyButton
+      />,
+    );
+    expect(
+      screen.getByRole("button", { name: "Collapse all messages" }),
+    ).toBeTruthy();
+  });
+
+  it("brings the message a search result opened into view, once", () => {
+    const scrolled: (string | undefined)[] = [];
+    const original = Element.prototype.scrollIntoView;
+    Element.prototype.scrollIntoView = function (this: HTMLElement) {
+      scrolled.push(this.dataset.threadMessageId);
+    };
+    try {
+      const props = {
+        messages: [older, newest],
+        openMessageId: "older",
+        refetch: vi.fn(),
+        showReplyButton: true,
+      };
+      const view = render(<EmailThread {...props} />);
+      view.rerender(<EmailThread {...props} />);
+      expect(scrolled).toEqual(["older"]);
+    } finally {
+      Element.prototype.scrollIntoView = original;
+    }
+  });
+});
+
 describe("EmailThread reply composer", () => {
   afterEach(cleanup);
 

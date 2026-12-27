@@ -59,11 +59,14 @@ type UndoableBatch = {
 
 export function useThreadActions({
   emailAccountId,
+  onRemoved,
   onRestore,
   readerTarget,
   threads,
 }: {
   emailAccountId: string;
+  /** Conversations an action took out of the view, for lists the engine doesn't hold. */
+  onRemoved?: (threadKeys: string[]) => void;
   onRestore?: (targets: ThreadActionTarget[]) => void;
   readerTarget?: ThreadActionTarget;
   threads: ListThread[];
@@ -340,9 +343,11 @@ export function useThreadActions({
           ),
         );
       }
+      if (action.removesFromView)
+        onRemoved?.(queued.map((target) => target.key));
       return queued.map((target) => target.key);
     },
-    [enqueueTargets, i18n, resolveTargets, revertSteps, undoBatch],
+    [enqueueTargets, i18n, onRemoved, resolveTargets, revertSteps, undoBatch],
   );
 
   const runUndoable = useCallback(
@@ -489,9 +494,10 @@ export function useThreadActions({
           ),
         );
       }
+      onRemoved?.(snapshots.map((snapshot) => snapshot.key));
       return snapshots.map((snapshot) => snapshot.key);
     },
-    [enqueueTargets, i18n, resolveTargets],
+    [enqueueTargets, i18n, onRemoved, resolveTargets],
   );
 
   return {
@@ -501,6 +507,14 @@ export function useThreadActions({
     ),
     moveToInbox: useCallback(
       (threadKeys: string[]) => runUndoable(MOVE_TO_INBOX, threadKeys),
+      [runUndoable],
+    ),
+    putBack: useCallback(
+      (threadKeys: string[], folder: "trash" | "spam") =>
+        runUndoable(
+          folder === "trash" ? PUT_BACK_FROM_TRASH : PUT_BACK_FROM_SPAM,
+          threadKeys,
+        ),
       [runUndoable],
     ),
     trash: useCallback(
@@ -575,6 +589,26 @@ const MOVE_TO_INBOX: UndoableAction = {
           other: `Couldn't queue # of ${total} for moving to inbox`,
         })}`,
   removesFromView: true,
+};
+
+const PUT_BACK_FROM_TRASH: UndoableAction = {
+  ...MOVE_TO_INBOX,
+  steps: [
+    {
+      change: { kind: "restore_from_trash" },
+      compensation: { kind: "trash" },
+    },
+  ],
+};
+
+const PUT_BACK_FROM_SPAM: UndoableAction = {
+  ...MOVE_TO_INBOX,
+  steps: [
+    {
+      change: { kind: "set_spam", spam: false },
+      compensation: { kind: "set_spam", spam: true },
+    },
+  ],
 };
 
 const TRASH: UndoableAction = {

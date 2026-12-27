@@ -8,8 +8,10 @@ import {
   CodeIcon,
   CopyIcon,
   DownloadIcon,
+  ForwardIcon,
   MoreHorizontalIcon,
   PrinterIcon,
+  ReplyAllIcon,
   SparklesIcon,
 } from "lucide-react";
 import { FixWithChat } from "@/app/(app)/[emailAccountId]/assistant/FixWithChat";
@@ -27,6 +29,8 @@ import { printMessages } from "@/app/(app)/[emailAccountId]/mail/print-messages"
 import { copyMessages } from "@/app/(app)/[emailAccountId]/mail/copy-messages";
 import { toastError, toastSuccess } from "@/components/Toast";
 import { Button } from "@/components/ui/button";
+import { useMessageHeaderActions } from "@/components/email-list/message-header-actions";
+import { touchTarget } from "@/components/email-list/touch-target";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -59,6 +63,7 @@ export function MessageActionsMenu({
 }) {
   const { t, i18n } = useLingui();
   const { emailAccountId, provider } = useAccount();
+  const { onReplyAll, onForward } = useMessageHeaderActions();
   const [isSourceOpen, setIsSourceOpen] = useState(false);
   const messagePlans = plans.filter((plan) => plan.messageId === message.id);
   const subject = message.headers.subject ?? "";
@@ -94,6 +99,7 @@ export function MessageActionsMenu({
         <DropdownMenuTrigger asChild>
           <Button
             aria-label={t`More message actions`}
+            className={touchTarget}
             size="iconXs"
             variant="ghostMuted"
             onClick={(event) => event.stopPropagation()}
@@ -107,6 +113,19 @@ export function MessageActionsMenu({
           onKeyDown={(event) => event.stopPropagation()}
           onEscapeKeyDown={(event) => event.stopPropagation()}
         >
+          {/* On a phone the header keeps only Reply; the rest are here. */}
+          {onReplyAll ? (
+            <DropdownMenuItem className="sm:hidden" onSelect={onReplyAll}>
+              <ReplyAllIcon className="mr-2 size-4" />
+              <Trans>Reply all</Trans>
+            </DropdownMenuItem>
+          ) : null}
+          {onForward ? (
+            <DropdownMenuItem className="sm:hidden" onSelect={onForward}>
+              <ForwardIcon className="mr-2 size-4" />
+              <Trans>Forward</Trans>
+            </DropdownMenuItem>
+          ) : null}
           <DropdownMenuSub>
             <DropdownMenuSubTrigger>
               <SparklesIcon className="mr-2 size-4" />

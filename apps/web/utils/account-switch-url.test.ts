@@ -43,8 +43,8 @@ describe("unownedAccountRedirectUrl", () => {
   it("replaces a deleted account route with the remaining account", () => {
     expect(
       unownedAccountRedirectUrl({
-        pathname: "/deleted/mail",
-        routeAccountId: "deleted",
+        pathname: "/cdeleted0000000000000000/mail",
+        routeAccountId: "cdeleted0000000000000000",
         ownedRouteId: null,
         fallbackAccountId: "account-1",
         tab: null,
@@ -52,11 +52,25 @@ describe("unownedAccountRedirectUrl", () => {
     ).toBe("/account-1/mail");
   });
 
+  it("leaves an address that is no mailbox id alone, so it ends on Page not found", () => {
+    for (const routeAccountId of ["welcome", "nonsense", "mail-2"]) {
+      expect(
+        unownedAccountRedirectUrl({
+          pathname: `/${routeAccountId}/onboarding`,
+          routeAccountId,
+          ownedRouteId: null,
+          fallbackAccountId: "account-1",
+          tab: null,
+        }),
+      ).toBeNull();
+    }
+  });
+
   it("keeps the settings tab when leaving a deleted account route", () => {
     expect(
       unownedAccountRedirectUrl({
-        pathname: "/deleted/settings",
-        routeAccountId: "deleted",
+        pathname: "/cdeleted0000000000000000/settings",
+        routeAccountId: "cdeleted0000000000000000",
         ownedRouteId: null,
         fallbackAccountId: "account-1",
         tab: "connected-accounts",
@@ -80,7 +94,7 @@ describe("unownedAccountRedirectUrl", () => {
     expect(
       unownedAccountRedirectUrl({
         pathname: "/accounts",
-        routeAccountId: "deleted",
+        routeAccountId: "cdeleted0000000000000000",
         ownedRouteId: null,
         fallbackAccountId: "account-1",
         tab: null,
@@ -89,7 +103,7 @@ describe("unownedAccountRedirectUrl", () => {
     expect(
       unownedAccountRedirectUrl({
         pathname: "/settings",
-        routeAccountId: "deleted",
+        routeAccountId: "cdeleted0000000000000000",
         ownedRouteId: null,
         fallbackAccountId: "account-1",
         tab: null,
@@ -100,8 +114,8 @@ describe("unownedAccountRedirectUrl", () => {
   it("does not redirect before a remaining account exists", () => {
     expect(
       unownedAccountRedirectUrl({
-        pathname: "/deleted/mail",
-        routeAccountId: "deleted",
+        pathname: "/cdeleted0000000000000000/mail",
+        routeAccountId: "cdeleted0000000000000000",
         ownedRouteId: null,
         fallbackAccountId: undefined,
         tab: null,
@@ -109,7 +123,7 @@ describe("unownedAccountRedirectUrl", () => {
     ).toBeNull();
     expect(
       unownedAccountRedirectUrl({
-        pathname: "/deleted/mail",
+        pathname: "/cdeleted0000000000000000/mail",
         routeAccountId: undefined,
         ownedRouteId: null,
         fallbackAccountId: "account-1",

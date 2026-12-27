@@ -266,6 +266,22 @@ describe("ThreadRow mailbox tag and actions", () => {
   });
 });
 
+describe("ThreadRow in Trash or Spam", () => {
+  it("offers only Put back, also for a conversation with a message outside the folder", () => {
+    const onRowAction = vi.fn();
+    render(
+      row(thread([false, false], "Subject", ["INBOX"]), {
+        onRowAction,
+        putBackView: true,
+      }),
+    );
+    expect(screen.queryByRole("button", { name: "Archive" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Snooze" })).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Put back" }));
+    expect(onRowAction).toHaveBeenCalledWith("putBack", expect.anything());
+  });
+});
+
 function row(
   listThread: ListThread,
   {
@@ -275,6 +291,7 @@ function row(
     onSelectRangeTo = () => {},
     onToggleSelect,
     onRowAction,
+    putBackView,
     snoozedUntil,
     userLabels = {},
   }: {
@@ -285,6 +302,7 @@ function row(
     onSelectRangeTo?: (index: number) => void;
     onToggleSelect?: (index: number) => void;
     onRowAction?: ThreadRowProps["onRowAction"];
+    putBackView?: boolean;
     userLabels?: EmailLabels;
   } = {},
 ) {
@@ -297,6 +315,7 @@ function row(
       isSelected={false}
       layout="list"
       onOpen={onOpen}
+      putBackView={putBackView}
       onRowAction={onRowAction}
       snoozedUntil={snoozedUntil}
       onSelectRangeTo={onSelectRangeTo}

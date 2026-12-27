@@ -14,7 +14,7 @@ export function ContactsShell({ children }: { children: React.ReactNode }) {
   const showList = !isPhone || !selectedId;
   const showPage = !isPhone || Boolean(selectedId);
   return (
-    <div className="flex h-[calc(100svh-5rem)] max-[820px]:h-[calc(100svh-12rem)]">
+    <div className="flex h-[calc(100svh-5rem)] max-[820px]:h-[calc(100svh-8.5rem-env(safe-area-inset-bottom))]">
       {showList && <ContactList selectedId={selectedId} isPhone={isPhone} />}
       {showPage && (
         <div className="flex min-h-0 min-w-0 flex-1 flex-col">{children}</div>

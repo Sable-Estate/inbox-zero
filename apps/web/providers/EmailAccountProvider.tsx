@@ -1,10 +1,13 @@
 "use client";
 
 import { createContext, useContext, useEffect, useMemo, useState } from "react";
-import { useParams, useRouter } from "next/navigation";
+import { notFound, useParams, useRouter } from "next/navigation";
 import type { GetEmailAccountsResponse } from "@/app/api/user/email-accounts/route";
 import { setLastEmailAccountAction } from "@/utils/actions/email-account-cookie";
-import { unownedAccountRedirectUrl } from "@/utils/account-switch-url";
+import {
+  looksLikeEmailAccountId,
+  unownedAccountRedirectUrl,
+} from "@/utils/account-switch-url";
 import { ownedLastEmailAccountId } from "@/utils/cookies";
 import {
   fetchEmailAccounts,
@@ -112,6 +115,15 @@ export function EmailAccountProvider({
     });
     if (next) router.replace(next);
   }, [data, emailAccount?.id, emailAccountId, ownedRouteId, router]);
+
+  if (
+    data &&
+    emailAccountId &&
+    !ownedRouteId &&
+    !looksLikeEmailAccountId(emailAccountId)
+  ) {
+    notFound();
+  }
 
   const resolvedEmailAccountId =
     ownedRouteId ?? (data ? (emailAccount?.id ?? "") : (emailAccountId ?? ""));

@@ -40,8 +40,6 @@ describe("a mailbox that fails in All inboxes", () => {
     "sent",
     "draft",
     "archive",
-    "spam",
-    "trash",
   ])("is found, and named with Try again, in %s", async (folder) => {
     const snapshot = {
       status: "ready",

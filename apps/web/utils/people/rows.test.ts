@@ -123,6 +123,34 @@ describe("Everything on a person's page", () => {
   });
 });
 
+describe("Everything on a person's page: files", () => {
+  const filePlace = { ...place, shareId: "share-file" };
+  const file = (over = {}) =>
+    mail("f1", "mine", { kind: "file", source: "drive", ...over });
+
+  it("shows a file that was added to a project once, with the project's name", async () => {
+    const rows = await ask(
+      [file(), file({ shared: true })],
+      new Map([["mine|f1", filePlace]]),
+      undefined,
+      async () => new Set(["mine|f1"]),
+    );
+    expect(rows).toHaveLength(1);
+    expect(rows[0].kind).toBe("file");
+    expect(rows[0].inProject).toEqual({ id: "p1", name: "Harbor" });
+  });
+
+  it("drops the file's copy when its original is on another page of the list", async () => {
+    const rows = await ask(
+      [file({ shared: true })],
+      new Map([["mine|f1", filePlace]]),
+      undefined,
+      async () => new Set(["mine|f1"]),
+    );
+    expect(rows).toEqual([]);
+  });
+});
+
 describe("a copy whose original is gone", () => {
   it("stands alone, in its project, when the original is not in the index", async () => {
     const rows = await ask(

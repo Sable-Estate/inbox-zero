@@ -11,7 +11,10 @@ import { useTagContext } from "@/components/tags/use-tag-text";
 import { usePlaceTags, useTagMenu } from "@/components/tags/use-tags";
 import { useAccount } from "@/providers/EmailAccountProvider";
 import { MailLabelChip } from "@/app/(app)/[emailAccountId]/mail/MailLabelChip";
-import { isThreadUnread } from "@/app/(app)/[emailAccountId]/mail/read-state";
+import {
+  getThreadFolder,
+  isThreadUnread,
+} from "@/app/(app)/[emailAccountId]/mail/read-state";
 import { getListParticipantMessages } from "@/utils/mail-engine/list-thread";
 import { getThreadParticipantNames } from "@/app/(app)/[emailAccountId]/mail/thread-participants";
 import type {
@@ -64,6 +67,7 @@ export type ThreadRowProps = {
   /** Set in the Snoozed list: the row says until when and offers Back to inbox now. */
   snoozedUntil?: Date;
   onRowAction?: (action: ThreadRowAction, thread: ListThread) => void;
+  putBackView?: boolean;
   /** This tab, or another, holds an unsent reply for the thread. */
   hasLocalDraft?: boolean;
   sentMessageOpen?: {
@@ -94,6 +98,7 @@ export const ThreadRow = memo(function ThreadRow({
   onSelectRangeTo,
   rowRef,
   onRowAction,
+  putBackView = false,
   snoozedUntil,
   hasLocalDraft = false,
   sentMessageOpen,
@@ -195,6 +200,7 @@ export const ThreadRow = memo(function ThreadRow({
           <ThreadRowActions
             onAction={(action) => onRowAction(action, thread)}
             snoozed={Boolean(snoozedUntil)}
+            putBack={putBackView || Boolean(getThreadFolder(thread.messages))}
           />
         ) : undefined
       }

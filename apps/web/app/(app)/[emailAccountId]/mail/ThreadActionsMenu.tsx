@@ -11,6 +11,7 @@ import {
   FolderInputIcon,
   LanguagesIcon,
   MailXIcon,
+  MessageCircleIcon,
   MessageSquareIcon,
   MoreHorizontalIcon,
   PrinterIcon,
@@ -29,6 +30,7 @@ import { getEmailMessageCellActions } from "@/components/EmailMessageCellActions
 import { AddToProjectMenuItem } from "@/components/AddToProject";
 import { Kbd } from "@/components/Kbd";
 import { Button } from "@/components/ui/button";
+import { touchTarget } from "@/components/email-list/touch-target";
 import { Tooltip } from "@/components/Tooltip";
 import {
   DropdownMenu,
@@ -69,6 +71,8 @@ export type ThreadActionsMenuProps = {
   onCopy?: () => void;
   /** On phone, the reply bar drops Forward here instead of showing it. */
   onForward?: () => void;
+  /** On phone, the toolbar drops the chat button here instead of showing it. */
+  onChat?: () => void;
   open?: boolean;
   onOpenChange?: (open: boolean) => void;
 };
@@ -92,6 +96,7 @@ export function ThreadActionsMenu({
   onPrint,
   onCopy,
   onForward,
+  onChat,
   open,
   onOpenChange,
 }: ThreadActionsMenuProps) {
@@ -128,6 +133,7 @@ export function ThreadActionsMenu({
       {canUnsubscribe ? (
         <Tooltip hide={!showActionShortcuts} shortcuts={["unsubscribe"]}>
           <Button
+            className={touchTarget}
             disabled={isUnsubscribeDisabled}
             onClick={onUnsubscribe}
             size="xs-2"
@@ -141,7 +147,12 @@ export function ThreadActionsMenu({
 
       <DropdownMenu onOpenChange={onOpenChange} open={open}>
         <DropdownMenuTrigger asChild>
-          <Button aria-label={t`More actions`} size="iconXs" variant="ghost">
+          <Button
+            aria-label={t`More actions`}
+            className={touchTarget}
+            size="iconXs"
+            variant="ghost"
+          >
             <MoreHorizontalIcon className="size-3.5" />
           </Button>
         </DropdownMenuTrigger>
@@ -156,6 +167,13 @@ export function ThreadActionsMenu({
               <ForwardIcon className="mr-2 size-4" />
               <Trans>Forward</Trans>
               {showActionShortcuts && <MenuShortcut id="forward" />}
+            </DropdownMenuItem>
+          )}
+
+          {isMobile && onChat && (
+            <DropdownMenuItem onSelect={onChat}>
+              <MessageCircleIcon className="mr-2 size-4" />
+              <Trans>Chat about this email</Trans>
             </DropdownMenuItem>
           )}
 

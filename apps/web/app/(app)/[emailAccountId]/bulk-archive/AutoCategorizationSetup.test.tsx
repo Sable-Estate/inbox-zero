@@ -67,7 +67,7 @@ describe("AutoCategorizationSetup", () => {
     });
   });
 
-  it("prevents dismissal before setup starts", async () => {
+  it("has a close button and can be dismissed before setup starts", async () => {
     const { AutoCategorizationSetup } = await import(
       "@/app/(app)/[emailAccountId]/bulk-archive/AutoCategorizationSetup"
     );
@@ -75,16 +75,11 @@ describe("AutoCategorizationSetup", () => {
     render(<AutoCategorizationSetup open />);
 
     const setupDialogProps = mockSetupDialog.mock.calls[0]?.[0];
+    const contentProps = setupDialogProps.dialogContentProps ?? {};
 
-    expect(setupDialogProps.dialogContentProps.hideCloseButton).toBe(true);
-
-    const interactOutsideEvent = { preventDefault: vi.fn() };
-    setupDialogProps.dialogContentProps.onInteractOutside(interactOutsideEvent);
-    expect(interactOutsideEvent.preventDefault).toHaveBeenCalledTimes(1);
-
-    const escapeKeyEvent = { preventDefault: vi.fn() };
-    setupDialogProps.dialogContentProps.onEscapeKeyDown(escapeKeyEvent);
-    expect(escapeKeyEvent.preventDefault).toHaveBeenCalledTimes(1);
+    expect(contentProps.hideCloseButton).toBeUndefined();
+    expect(contentProps.onInteractOutside).toBeUndefined();
+    expect(contentProps.onEscapeKeyDown).toBeUndefined();
   });
 
   it("dismisses the setup dialog after a premium access error", async () => {

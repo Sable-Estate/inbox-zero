@@ -39,7 +39,7 @@ export type ShortcutGroup = (typeof SHORTCUT_GROUPS)[number];
 
 export const SHORTCUT_GROUP_LABELS: Record<ShortcutGroup, MessageDescriptor> = {
   Navigate: msg`Navigate`,
-  Triage: msg`Triage`,
+  Triage: msg`Sort mail`,
   View: msg`View`,
   Compose: msg`Compose`,
   "Assistant & rules": msg`Assistant & rules`,
@@ -133,17 +133,17 @@ const SHORTCUT_DEFINITIONS = [
   },
   {
     id: "nextSplit",
-    keys: ["tab"],
+    keys: ["]"],
     scope: "mail",
     group: "Navigate",
-    label: msg`Next split`,
+    label: msg`Next tab`,
   },
   {
     id: "previousSplit",
-    keys: ["shift+tab"],
+    keys: ["["],
     scope: "mail",
     group: "Navigate",
-    label: msg`Previous split`,
+    label: msg`Previous tab`,
   },
   {
     id: "switchAccount",
@@ -220,7 +220,7 @@ const SHORTCUT_DEFINITIONS = [
   {
     id: "search",
     keys: ["/"],
-    scope: "mail",
+    scope: "global",
     group: "Navigate",
     label: msg`Search`,
   },
@@ -398,7 +398,7 @@ const SHORTCUT_DEFINITIONS = [
     keys: ["shift+v"],
     scope: "mail",
     group: "View",
-    label: msg`List view / split view`,
+    label: msg`List view / tab view`,
   },
   {
     id: "togglePreview",
@@ -764,7 +764,8 @@ function formatKey(key: string): string {
 }
 
 function formatKeyToken(token: string, spelledOut = false): string {
-  if (token === "modorctrl") {
+  // `mod` is Command on a Mac and Control elsewhere.
+  if (token === "modorctrl" || token === "mod") {
     const isMac =
       typeof window === "undefined" ||
       /Mac|iPhone|iPod|iPad/.test(window.navigator.userAgent);

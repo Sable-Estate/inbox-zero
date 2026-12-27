@@ -14,6 +14,7 @@ const {
   mockClearOAuthCode,
   mockCaptureException,
   mockAuth,
+  mockEnsureEmailAccountsWatched,
 } = vi.hoisted(() => ({
   mockValidateOAuthCallback: vi.fn(),
   mockHandleAccountLinking: vi.fn(),
@@ -23,6 +24,18 @@ const {
   mockClearOAuthCode: vi.fn(),
   mockCaptureException: vi.fn(),
   mockAuth: vi.fn(),
+  mockEnsureEmailAccountsWatched: vi.fn(),
+}));
+
+vi.mock("next/server", async (importActual) => ({
+  ...(await importActual<typeof import("next/server")>()),
+  after: (task: () => unknown) => {
+    task();
+  },
+}));
+
+vi.mock("@/utils/email/watch-manager", () => ({
+  ensureEmailAccountsWatched: mockEnsureEmailAccountsWatched,
 }));
 
 vi.mock("@/env", () => ({
@@ -141,6 +154,7 @@ describe("outlook linking callback route", () => {
 
   beforeEach(() => {
     vi.clearAllMocks();
+    mockEnsureEmailAccountsWatched.mockResolvedValue([]);
     mockValidateOAuthCallback.mockReturnValue({
       success: true,
       targetUserId: "user-123",
@@ -279,6 +293,9 @@ describe("outlook linking callback route", () => {
     expect(mockSetOAuthCodeResult).toHaveBeenCalledWith("valid-auth-code", {
       success: "account_created_and_linked",
     });
+    expect(mockEnsureEmailAccountsWatched).toHaveBeenCalledWith(
+      expect.objectContaining({ userIds: [expect.any(String)] }),
+    );
   });
 
   it("redirects with admin_consent_required when Microsoft returns an AADSTS65001 callback error", async () => {

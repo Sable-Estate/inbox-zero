@@ -479,6 +479,26 @@ describe("Today page", () => {
     expect(link.getAttribute("href")).toBe("/box-a/mail?accountScope=all");
   });
 
+  it("never says 'More than N other emails' when the count is only a floor", () => {
+    hooks.fresh.mockReturnValue(
+      ok({
+        threads: [
+          ...Array.from({ length: 5 }, (_, i) => thread(`n${i}`)),
+          ...Array.from({ length: 2 }, (_, i) => thread(`w${i}`)),
+        ],
+        labelsByAccount: {},
+        nextPageToken: "more",
+        failedAccountIds: [],
+      }),
+    );
+    renderPage();
+    expect(screen.queryByText(/More than \d+ other emails/)).toBeNull();
+    const link = screen.getByRole("link", {
+      name: "Other emails can wait. See them",
+    });
+    expect(link.getAttribute("href")).toBe("/box-a/mail?accountScope=all");
+  });
+
   it("a failing mailbox with an open page token is not 'more than five'", () => {
     hooks.needs.mockReturnValue(
       ok({ ...threads(0), nextPageToken: "open", failedAccountIds: ["box-b"] }),

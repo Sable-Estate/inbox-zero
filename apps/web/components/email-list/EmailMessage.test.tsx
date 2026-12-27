@@ -10,6 +10,8 @@ import {
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { ThreadMessage } from "@/components/email-list/types";
 import { EmailMessage } from "@/components/email-list/EmailMessage";
+import { useMessageHeaderActions } from "@/components/email-list/message-header-actions";
+import { expectPhoneReadyButtons } from "@/components/email-list/touch-target.test-utils";
 import type { AssistantDraftStatus } from "@/hooks/useAssistantDraftStatus";
 import { rememberReplacedDraftMessage } from "@/utils/mail-engine/reply-drafts";
 
@@ -917,6 +919,81 @@ describe("EmailMessage forward", () => {
     expect(composer.dataset.forwardedMessageId).toBe("message-1");
     // The files travel with the forward, so the composer has to show them.
     expect(composer.dataset.forwardedAttachments).toBe("report.pdf");
+  });
+});
+
+describe("EmailMessage header on a phone", () => {
+  afterEach(cleanup);
+
+  function renderMessage(props: { expanded: boolean }) {
+    const message = createMessage("message-1");
+    message.headers.to = "user@example.com, other@example.com";
+    return render(
+      <EmailMessage
+        expanded={props.expanded}
+        menu={
+          <button
+            aria-label="More message actions"
+            className="max-sm:min-h-11 max-sm:min-w-11"
+            type="button"
+          />
+        }
+        message={message}
+        onSendSuccess={vi.fn()}
+        onToggle={vi.fn()}
+        refetch={vi.fn()}
+        showReplyButton
+      />,
+    );
+  }
+
+  it("gives each button of an open message a name and 44 px, with the rare ones under More", () => {
+    const { container } = renderMessage({ expanded: true });
+    const names = expectPhoneReadyButtons(container);
+    expect(names).toContain("Reply");
+    expect(names).toContain("More message actions");
+    expect(names).not.toContain("Reply all");
+    expect(names).not.toContain("Forward");
+  });
+
+  it.each([
+    ["menu forward", "forward"],
+    ["menu reply all", "reply"],
+  ])("hands %s to the More menu, which opens the composer", (name, mode) => {
+    function MoreMenu() {
+      const actions = useMessageHeaderActions();
+      return (
+        <>
+          <button onClick={actions.onReplyAll} type="button">
+            menu reply all
+          </button>
+          <button onClick={actions.onForward} type="button">
+            menu forward
+          </button>
+        </>
+      );
+    }
+    const message = createMessage("message-1");
+    message.headers.to = "user@example.com, other@example.com";
+    render(
+      <EmailMessage
+        expanded
+        menu={<MoreMenu />}
+        message={message}
+        onSendSuccess={vi.fn()}
+        refetch={vi.fn()}
+        showReplyButton
+      />,
+    );
+    fireEvent.click(screen.getByRole("button", { name }));
+    expect(screen.getByTestId("composer").textContent).toContain(mode);
+  });
+
+  it("shows no icon row on a closed message, so its text has room", () => {
+    const { container } = renderMessage({ expanded: false });
+    const names = expectPhoneReadyButtons(container);
+    expect(names).not.toContain("Reply");
+    expect(names).not.toContain("More message actions");
   });
 });
 

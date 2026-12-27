@@ -131,7 +131,6 @@ describe("shared app navigation", () => {
         "Channels",
         "Integrations",
         "Settings",
-        "Get the app",
         "Feedback",
         "Cold Email Blocker",
       ]),
@@ -163,11 +162,21 @@ describe("shared app navigation", () => {
     ).not.toContain("Filing rules");
   });
 
+  it("offers Feedback only where feedback is set up", () => {
+    const names = (feedback: boolean) =>
+      getMoreItems("account-1", { ...flags, feedback }).map(
+        (item) => item.name,
+      );
+    expect(names(true)).toContain("Feedback");
+    expect(names(false)).not.toContain("Feedback");
+  });
+
   it.each([
     "Premium",
     "Refer a Friend",
     "Help Center",
     "Install extension",
+    "Get the app",
   ])("does not offer %s in the main menu or More", (name) => {
     expect(
       getAppNavigation("account-1", flags).map((item) => item.name),

@@ -28,6 +28,7 @@ export function SearchBar({
       <Input
         type="text"
         placeholder={t`Search...`}
+        aria-label={t`Search senders`}
         className="pl-9"
         onChange={(e) => throttledSearch(e.target.value)}
       />

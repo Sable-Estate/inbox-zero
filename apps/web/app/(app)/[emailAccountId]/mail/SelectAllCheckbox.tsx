@@ -31,7 +31,12 @@ export function SelectAllCheckbox({
       <Checkbox
         aria-label={t`Select all conversations`}
         checked={allSelected}
-        className={cn(mailCheckboxClassName, "shrink-0")}
+        className={cn(
+          mailCheckboxClassName,
+          "shrink-0",
+          // An invisible area around the box brings it to 44 px on a phone.
+          "max-sm:relative max-sm:after:absolute max-sm:after:-inset-[15px] max-sm:after:content-['']",
+        )}
         disabled={threadCount === 0}
         onCheckedChange={(value) => {
           if (value === true) {

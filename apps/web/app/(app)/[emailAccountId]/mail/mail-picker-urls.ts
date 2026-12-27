@@ -8,7 +8,7 @@ export const MAIL_FOLDERS = [
   { type: "snoozed", name: "Snoozed" },
   { type: "archive", name: "Archive" },
   { type: "spam", name: "Spam" },
-  { type: "trash", name: "Bin" },
+  { type: "trash", name: "Trash" },
   { type: "starred", name: "Starred" },
 ] as const;
 

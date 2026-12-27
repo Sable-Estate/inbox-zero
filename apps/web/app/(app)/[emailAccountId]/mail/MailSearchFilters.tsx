@@ -142,7 +142,7 @@ export function MailSearchFiltersForm({
       {searchVariant !== "common" ? (
         <>
           <FilterField id={`${prefix}-size`} label={t`Size`}>
-            <div className="grid grid-cols-[minmax(0,1.1fr)_minmax(0,0.9fr)_auto] items-center gap-2">
+            <div className="grid grid-cols-[minmax(0,1fr)_minmax(0,1fr)_5rem] items-center gap-2 sm:grid-cols-[minmax(0,1.1fr)_minmax(0,0.9fr)_auto]">
               <Select
                 value={fields.sizeComparison}
                 onValueChange={(value) =>
@@ -188,7 +188,7 @@ export function MailSearchFiltersForm({
                 <SelectTrigger
                   type="button"
                   aria-label={t`Size unit`}
-                  className={`${mailSelectTriggerClassName} w-20`}
+                  className={`${mailSelectTriggerClassName} sm:w-20`}
                 >
                   <SelectValue />
                 </SelectTrigger>
@@ -204,7 +204,7 @@ export function MailSearchFiltersForm({
             id={dateId}
             label={isOutlook ? t`Received` : t`Date within`}
           >
-            <div className="grid grid-cols-[10rem_minmax(0,1fr)] items-center gap-2">
+            <div className="grid grid-cols-1 items-center gap-2 sm:grid-cols-[10rem_minmax(0,1fr)]">
               <Select
                 value={fields.dateWithin}
                 onValueChange={(value) => {
@@ -330,7 +330,7 @@ function FilterField({
   children: ReactNode;
 }) {
   return (
-    <div className="grid grid-cols-[7.25rem_minmax(0,1fr)] items-center gap-x-3">
+    <div className="grid items-center gap-x-3 gap-y-1 sm:grid-cols-[7.25rem_minmax(0,1fr)]">
       <Label htmlFor={id} className="font-normal text-muted-foreground text-sm">
         {label}
       </Label>
