@@ -6,6 +6,7 @@ import { env } from "@/env";
 import { auth } from "@/utils/auth";
 import { hash } from "@/utils/hash";
 import prisma from "@/utils/prisma";
+import { ensureEmailAccountsWatched } from "@/utils/email/watch-manager";
 import {
   OUTLOOK_CONSENT_ERROR_COOKIE_NAME,
   OUTLOOK_CONSENT_ERROR_MAX_AGE_SECONDS,
@@ -373,6 +374,16 @@ export const GET = withError("outlook/linking/callback", async (request) => {
           targetUserId,
           accountId: newAccount.id,
         });
+
+        after(() =>
+          ensureEmailAccountsWatched({ userIds: [targetUserId], logger }).catch(
+            (error) => {
+              logger.error("Failed to watch the new Microsoft mailbox", {
+                error,
+              });
+            },
+          ),
+        );
         logger.info("OAuth linking callback completed", {
           accountId: newAccount.id,
           outcome: "account_created_and_linked",
