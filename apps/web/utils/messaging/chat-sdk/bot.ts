@@ -95,6 +95,7 @@ import {
   type MessagingAdapters,
 } from "@/utils/messaging/chat-sdk/adapters";
 import { isDuplicateError } from "@/utils/prisma-helpers";
+import { withoutStoredCrmAnswers } from "@/utils/crm/stored-answers";
 import prisma from "@/utils/prisma";
 import {
   getOpenInMailboxLabel,
@@ -846,7 +847,9 @@ async function processMessagingAssistantMessage({
             id: assistantMessageId,
             chat: { connect: { id: chat.id } },
             role: "assistant",
-            parts: (assistantUiMessage.parts || []) as Prisma.InputJsonValue,
+            parts: withoutStoredCrmAnswers(
+              assistantUiMessage.parts || [],
+            ) as Prisma.InputJsonValue,
           },
         });
       } catch (error) {

@@ -52,6 +52,7 @@ import {
   saveLastSeenRulesRevision,
 } from "@/utils/ai/assistant/chat-seen-rules-revision";
 import { getToolFailureWarning } from "@/utils/ai/assistant/chat-response-guard";
+import { withoutStoredCrmAnswers } from "@/utils/crm/stored-answers";
 import { flushLoggerSafely } from "@/utils/logger-flush";
 import {
   claimActiveStream,
@@ -569,7 +570,14 @@ async function getChatWithCompactions(chatId: string) {
 }
 
 async function saveChatMessage(message: Prisma.ChatMessageCreateInput) {
-  return prisma.chatMessage.create({ data: message });
+  return prisma.chatMessage.create({
+    data: {
+      ...message,
+      parts: withoutStoredCrmAnswers(
+        message.parts as UIMessage["parts"],
+      ) as Prisma.InputJsonValue,
+    },
+  });
 }
 
 async function saveChatMessages(

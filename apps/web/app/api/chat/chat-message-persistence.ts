@@ -1,5 +1,6 @@
 import type { UIMessage } from "ai";
 import type { Prisma } from "@/generated/prisma/client";
+import { withoutStoredCrmAnswers } from "@/utils/crm/stored-answers";
 import { trimToNonEmptyString } from "@/utils/string";
 import type { AssistantInput } from "@/utils/actions/assistant-chat.validation";
 import type { MailViewContext } from "@/utils/ai/assistant/chat-context-validation";
@@ -98,14 +99,4 @@ function buildAssistantChatMessageMetadata(
       visibleTextProduced: assistantRun.visibleTextProduced,
     },
   };
-}
-
-// What Salesforce answered is shown live and never kept: the record would
-// otherwise outlive the five-minute cache and the person's link.
-function withoutStoredCrmAnswers(parts: UIMessage["parts"]) {
-  return parts.map((part) =>
-    part.type === "tool-findInSalesforce" && "output" in part
-      ? { ...part, output: { status: "not_stored" } }
-      : part,
-  );
 }
