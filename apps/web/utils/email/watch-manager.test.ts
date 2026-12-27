@@ -736,6 +736,29 @@ describe("first look at new mailboxes", () => {
     }
   });
 
+  it("stops a look at its limit by aborting the signal it was given", async () => {
+    vi.useFakeTimers();
+    try {
+      mockMailboxes({ watched: [], unstarted: ["m1"] });
+      vi.mocked(startRulesForMailbox).mockResolvedValue("started");
+      let given: AbortSignal | undefined;
+      vi.mocked(lookAtFirstMails).mockImplementation(async (input) => {
+        given = (input as { signal?: AbortSignal }).signal;
+        return new Promise<void>(() => {});
+      });
+
+      await ensureEmailAccountsWatched({ userIds: ["user-id"], logger });
+      const running = Promise.all(afterCallbacks.map((callback) => callback()));
+      await vi.advanceTimersByTimeAsync(61 * 1000);
+      await running;
+
+      expect(given).toBeInstanceOf(AbortSignal);
+      expect(given?.aborted).toBe(true);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it("keeps the watch result when the look fails", async () => {
     mockMailboxes({ watched: ["w1"], unstarted: ["m1"] });
     vi.mocked(createEmailProvider).mockResolvedValue({

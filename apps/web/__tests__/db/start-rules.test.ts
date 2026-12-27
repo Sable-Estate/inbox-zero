@@ -314,6 +314,70 @@ describe.skipIf(!process.env.RUN_DB_TESTS)(
       expect(await getRules(id)).toHaveLength(0);
     });
 
+    it("finishes a start that was cut off between two rules, and does not take the mailbox for one with its own rules", async () => {
+      const id = await createMailbox("b", null);
+      const controller = new AbortController();
+      const original = prisma.rule.findFirst.bind(prisma.rule);
+      let writes = 0;
+      const spy = vi
+        .spyOn(prisma.rule, "findFirst")
+        .mockImplementation(((args: { include?: unknown }) => {
+          if (args?.include && ++writes === 3) controller.abort();
+          return original(args as never);
+        }) as never);
+      try {
+        await expect(
+          startRulesForMailbox({
+            emailAccountId: id,
+            provider: "google",
+            logger,
+            signal: controller.signal,
+          }),
+        ).rejects.toThrow();
+      } finally {
+        spy.mockRestore();
+      }
+      expect(await getRules(id)).toHaveLength(2);
+
+      const status = await startRulesForMailbox({
+        emailAccountId: id,
+        provider: "google",
+        logger,
+      });
+
+      expect(status).toBe("started");
+      expect(await getRules(id)).toHaveLength(4);
+      expect((await getMailbox(id)).startRulesAt).toBeNull();
+    });
+
+    it("leaves the mailbox for the next hour when its look is cut off", async () => {
+      const id = await createMailbox("c", null);
+      await startRulesForMailbox({
+        emailAccountId: id,
+        provider: "google",
+        logger,
+      });
+      const controller = new AbortController();
+      vi.mocked(bulkProcessInboxEmails).mockImplementationOnce(async () => {
+        controller.abort();
+        throw controller.signal.reason;
+      });
+
+      await expect(
+        lookAtFirstMails({
+          emailAccountId: id,
+          provider: "google",
+          logger,
+          signal: controller.signal,
+        }),
+      ).rejects.toThrow();
+      expect((await getMailbox(id)).startRulesAt).toBeNull();
+
+      await ensure({ userIds: [userId], logger });
+      expect((await getMailbox(id)).startRulesAt).not.toBeNull();
+      expectLooks(2);
+    });
+
     it("looks with the four conversation rules only", async () => {
       const id = await createMailbox("v", null);
       await startRulesForMailbox({

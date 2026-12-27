@@ -183,7 +183,10 @@ async function runFirstLooks(
 
     try {
       const { lookAtFirstMails } = await loadStartRules();
-      await withTimeout(() => lookAtFirstMails(look), START_RULES_TIMEOUT_MS);
+      await withTimeout(
+        (signal) => lookAtFirstMails({ ...look, signal }),
+        START_RULES_TIMEOUT_MS,
+      );
     } catch (error) {
       if (error instanceof TimeoutError)
         look.logger.warn("Looking at the first mails took too long");
