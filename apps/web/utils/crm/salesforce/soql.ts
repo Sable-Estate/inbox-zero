@@ -7,9 +7,13 @@ export function escapeSoql(value: string): string {
     .replace(/"/g, '\\"')
     .replace(/\n/g, "\\n")
     .replace(/\r/g, "\\r")
-    .replace(/\t/g, "\\t")
-    .replace(/%/g, "\\%")
-    .replace(/_/g, "\\_");
+    .replace(/\t/g, "\\t");
+}
+
+// Inside LIKE, % and _ are wildcards; Salesforce accepts their escapes there
+// and nowhere else.
+export function escapeSoqlLike(value: string): string {
+  return escapeSoql(value).replace(/%/g, "\\%").replace(/_/g, "\\_");
 }
 
 // SOSL reserves these signs; they become spaces so words stay separate.
@@ -45,11 +49,11 @@ export function findByNameQuery(
   nameField = "Name",
 ) {
   if (!FIELD.test(nameField)) throw new Error("Unsafe query part");
-  return `${selectFrom(object, fields)} WHERE ${nameField} LIKE '%${escapeSoql(name)}%' LIMIT 10`;
+  return `${selectFrom(object, fields)} WHERE ${nameField} LIKE '%${escapeSoqlLike(name)}%' LIMIT 10`;
 }
 
 export function findAccountByDomainQuery(domain: string, fields = ["Id"]) {
-  return `${selectFrom("Account", fields)} WHERE Website LIKE '%${escapeSoql(domain)}%' LIMIT 5`;
+  return `${selectFrom("Account", fields)} WHERE Website LIKE '%${escapeSoqlLike(domain)}%' LIMIT 5`;
 }
 
 export function relatedQuery(

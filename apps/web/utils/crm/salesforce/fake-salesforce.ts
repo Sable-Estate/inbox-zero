@@ -15,11 +15,20 @@ export type FakePerson = {
 export const FAKE_INSTANCE = "https://made-up.my.salesforce.com";
 
 const ROWS: Record<string, Row[]> = {
+  Organization: [{ Id: "00DA", DefaultCurrencyIsoCode: "USD" }],
   Account: [
     {
       Id: "001A",
       Name: "Northwind Made-Up",
       Website: "https://northwind.example",
+      Industry: "Retail",
+      OwnerId: "005O",
+      "Owner.Name": "Olive Owner",
+    },
+    {
+      Id: "001B",
+      Name: "Contoso Made-Up",
+      Website: "https://notcontoso.example",
       Industry: "Retail",
       OwnerId: "005O",
       "Owner.Name": "Olive Owner",
@@ -98,7 +107,9 @@ export function createFakeSalesforce(people: Record<string, FakePerson>) {
   }
   const state = {
     refreshCalls: 0,
-    refuseRefresh: false,
+    refuseRefresh: false as boolean | string,
+    rotateRefresh: false,
+    alwaysUnauthorized: false,
     limit: null as null | 403 | 429,
     hang: false,
     calls: [] as { path: string; token: string; query?: string }[],
@@ -132,10 +143,25 @@ export function createFakeSalesforce(people: Record<string, FakePerson>) {
         await Promise.resolve();
         const key = refreshTokens.get(body.get("refresh_token") ?? "");
         if (state.refuseRefresh || !key) {
-          return json(400, { error: "invalid_grant" });
+          return json(400, {
+            error:
+              typeof state.refuseRefresh === "string"
+                ? state.refuseRefresh
+                : "invalid_grant",
+          });
         }
         const next = `renewed-token-${++counter}`;
         validTokens.set(next, key);
+        if (state.rotateRefresh) {
+          const rotated = `rotated-refresh-${counter}`;
+          refreshTokens.delete(body.get("refresh_token") ?? "");
+          refreshTokens.set(rotated, key);
+          return json(200, {
+            access_token: next,
+            refresh_token: rotated,
+            instance_url: FAKE_INSTANCE,
+          });
+        }
         return json(200, { access_token: next, instance_url: FAKE_INSTANCE });
       }
       if (body.get("grant_type") === "authorization_code") {
@@ -158,7 +184,7 @@ export function createFakeSalesforce(people: Record<string, FakePerson>) {
       query: url.searchParams.get("q") ?? undefined,
     });
     const key = validTokens.get(token);
-    if (!key) {
+    if (!key || state.alwaysUnauthorized) {
       return json(401, [{ errorCode: "INVALID_SESSION_ID", message: "x" }]);
     }
     const person = people[key];
@@ -306,6 +332,8 @@ function search(
 
 function applyClause(rows: Row[], clause: string, literal: string) {
   const email = clause.match(new RegExp(`^Email = '${literal}'$`));
+  // Salesforce accepts \_ and \% only inside LIKE.
+  if (email && /\\[_%]/.test(email[1])) return null;
   if (email) return rows.filter((r) => r.Email === unquote(email[1]));
   const name = clause.match(new RegExp(`^Name LIKE '%${literal}%'$`));
   if (name) {
@@ -318,6 +346,7 @@ function applyClause(rows: Row[], clause: string, literal: string) {
     return rows.filter((r) => String(r.Website ?? "").includes(v));
   }
   const account = clause.match(new RegExp(`^AccountId = '${literal}'$`));
+  if (account && /\\[_%]/.test(account[1])) return null;
   if (account) return rows.filter((r) => r.AccountId === unquote(account[1]));
   if (clause === "IsClosed = false")
     return rows.filter((r) => r.IsClosed === false);

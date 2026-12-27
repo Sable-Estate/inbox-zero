@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   escapeSoql,
+  escapeSoqlLike,
   escapeSosl,
   findByEmailQuery,
   findByNameQuery,
@@ -17,6 +18,16 @@ describe("escaping", () => {
     const out = escapeSosl(`Smith & {Sons} (2) "x" ?*:-+!^~[]|`);
     expect(out).not.toMatch(/[&|!(){}[\]^~*:+"'?-]/);
     expect(out).toContain("Smith");
+  });
+});
+
+describe("wildcards", () => {
+  it("keeps _ and % plain in an equality and escapes them inside LIKE", () => {
+    expect(findByEmailQuery("Contact", "john_doe@acme.test")).toContain(
+      "Email = 'john_doe@acme.test'",
+    );
+    expect(escapeSoqlLike("50%_off")).toBe("50\\%\\_off");
+    expect(findByNameQuery("Contact", "a_b")).toContain("LIKE '%a\\_b%'");
   });
 });
 

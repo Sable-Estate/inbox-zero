@@ -50,6 +50,8 @@ beforeEach(() => {
     ["bob", bob],
   ] as const) {
     rows.set(id, {
+      id: `link-${id}`,
+      updatedAt: new Date("2026-12-27T10:00:00Z"),
       userId: id,
       isSandbox: false,
       instanceUrl: FAKE_INSTANCE,

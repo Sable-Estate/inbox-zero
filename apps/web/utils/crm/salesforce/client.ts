@@ -3,8 +3,10 @@ import {
   SalesforceHttpError,
   salesforceGet,
   salesforceInstanceUrl,
+  salesforceLinkVersion,
 } from "@/utils/crm/salesforce/api";
 import {
+  escapeSosl,
   findAccountByDomainQuery,
   findByEmailQuery,
   findByNameQuery,
@@ -67,8 +69,32 @@ const KIND_OF_OBJECT = Object.fromEntries(
 type Row = Record<string, unknown> & { Id?: string; Owner?: { Name?: string } };
 
 export function createSalesforceClient(userId: string): CrmClient {
-  const cached = <T>(key: string, load: () => Promise<T>) =>
-    cachedForPerson(userId, key, load);
+  // The key carries the link's version, so an answer read through one link is
+  // never served after the person unlinks or links another org.
+  const cached = async <T>(key: string, load: () => Promise<T>) =>
+    cachedForPerson(
+      userId,
+      `${await salesforceLinkVersion(userId)}|${key}`,
+      load,
+    );
+
+  // Single-currency orgs leave the currency off each deal; it is the org's own.
+  const orgCurrency = () =>
+    cached("org-currency", async () => {
+      try {
+        const body = (await salesforceGet({
+          userId,
+          path: "/query",
+          params: {
+            q: "SELECT DefaultCurrencyIsoCode FROM Organization LIMIT 1",
+          },
+        })) as { records?: { DefaultCurrencyIsoCode?: string }[] };
+        return body.records?.[0]?.DefaultCurrencyIsoCode ?? null;
+      } catch (error) {
+        if (isRefusal(error) || isBadRequest(error)) return null;
+        throw error;
+      }
+    });
 
   // The fields of an object this person may see; null when the object is
   // refused to them. Salesforce's own answer decides, never a guess.
@@ -151,11 +177,18 @@ export function createSalesforceClient(userId: string): CrmClient {
       }),
 
     findAccountsByDomain: (domain) =>
-      cached(`domain:${domain.toLowerCase()}`, () =>
-        query("account", (f) =>
-          findAccountByDomainQuery(domain.toLowerCase(), f),
-        ),
-      ),
+      cached(`domain:${domain.toLowerCase()}`, async () => {
+        const wanted = domain.toLowerCase();
+        const visible = await visibleFields("account");
+        if (!visible?.has("Website")) return [];
+        const found = await query("account", (f) =>
+          findAccountByDomainQuery(wanted, f),
+        );
+        // LIKE also finds notacme.com for acme.com; only the site itself counts.
+        return found.filter((record) =>
+          websiteMatches(record.fields.Website, wanted),
+        );
+      }),
 
     findByName: (name, kinds) =>
       cached(`name:${kinds.join(",")}:${name}`, async () => {
@@ -176,11 +209,13 @@ export function createSalesforceClient(userId: string): CrmClient {
 
     search: (words, kinds) =>
       cached(`sosl:${kinds.join(",")}:${words}`, async () => {
+        if (!escapeSosl(words)) return [];
         const returning: Record<string, string[]> = {};
-        for (const kind of kinds) {
-          const fields = await selectFor(kind);
+        const selects = await Promise.all(kinds.map((kind) => selectFor(kind)));
+        kinds.forEach((kind, index) => {
+          const fields = selects[index];
           if (fields) returning[OBJECTS[kind].object] = fields;
-        }
+        });
         if (!Object.keys(returning).length) return [];
         try {
           const body = (await salesforceGet({
@@ -220,11 +255,26 @@ export function createSalesforceClient(userId: string): CrmClient {
       }),
 
     listOpenDeals: (accountId) =>
-      cached(`deals:${accountId}`, () =>
-        query("deal", (f) =>
+      cached(`deals:${accountId}`, async () => {
+        const deals = await query("deal", (f) =>
           relatedQuery("Opportunity", accountId, f, "CloseDate"),
-        ),
-      ),
+        );
+        if (
+          !deals.some(
+            (d) =>
+              typeof d.fields.Amount === "number" && !d.fields.CurrencyIsoCode,
+          )
+        ) {
+          return deals;
+        }
+        const currency = await orgCurrency();
+        if (!currency) return deals;
+        return deals.map((d) =>
+          typeof d.fields.Amount === "number" && !d.fields.CurrencyIsoCode
+            ? { ...d, fields: { ...d.fields, CurrencyIsoCode: currency } }
+            : d,
+        );
+      }),
 
     listOpenCases: (accountId) =>
       cached(`cases:${accountId}`, () =>
@@ -239,4 +289,20 @@ function isRefusal(error: unknown) {
     error instanceof SalesforceHttpError &&
     (error.status === 403 || error.status === 404)
   );
+}
+
+function isBadRequest(error: unknown) {
+  return error instanceof SalesforceHttpError && error.status === 400;
+}
+
+function websiteMatches(website: unknown, domain: string) {
+  if (typeof website !== "string") return false;
+  try {
+    const host = new URL(
+      /^[a-z]+:\/\//i.test(website) ? website : `https://${website}`,
+    ).hostname.toLowerCase();
+    return host === domain || host.endsWith(`.${domain}`);
+  } catch {
+    return false;
+  }
 }

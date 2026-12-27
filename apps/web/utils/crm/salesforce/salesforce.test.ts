@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import prisma from "@/utils/__mocks__/prisma";
-import { encryptToken } from "@/utils/encryption";
+import { decryptToken, encryptToken } from "@/utils/encryption";
 import { createSalesforceClient } from "@/utils/crm/salesforce/client";
 import {
   FAKE_INSTANCE,
@@ -32,6 +32,8 @@ vi.mock("@/env", async (importOriginal) => {
 });
 
 type Row = {
+  id: string;
+  updatedAt: Date;
   userId: string;
   isSandbox: boolean;
   instanceUrl: string;
@@ -47,6 +49,12 @@ const ada: FakePerson = {
   hiddenFields: [],
   refusedObjects: [],
 };
+const cara: FakePerson = {
+  accessToken: "tok-charlie-3333",
+  refreshToken: "ref-charlie-3333",
+  hiddenFields: ["Opportunity.CurrencyIsoCode"],
+  refusedObjects: [],
+};
 const bob: FakePerson = {
   accessToken: "tok-bravo-2222",
   refreshToken: "ref-bravo-2222",
@@ -59,6 +67,8 @@ let fake: ReturnType<typeof createFakeSalesforce>;
 
 function link(userId: string, person: FakePerson, expiresInMs = 3_600_000) {
   rows.set(userId, {
+    id: `link-${userId}`,
+    updatedAt: new Date("2026-12-27T10:00:00Z"),
     userId,
     isSandbox: false,
     instanceUrl: FAKE_INSTANCE,
@@ -71,25 +81,33 @@ function link(userId: string, person: FakePerson, expiresInMs = 3_600_000) {
 
 beforeEach(() => {
   rows = new Map();
-  fake = createFakeSalesforce({ ada, bob });
+  fake = createFakeSalesforce({ ada, bob, cara });
   vi.stubGlobal("fetch", fake.fetch);
   prisma.salesforceConnection.findUnique.mockImplementation(
     (async ({ where }: { where: { userId: string } }) =>
-      rows.get(where.userId) ?? null) as never,
+      (rows.get(where.userId) && { ...rows.get(where.userId) }) ??
+      null) as never,
   );
-  prisma.salesforceConnection.update.mockImplementation((async ({
+  prisma.salesforceConnection.updateMany.mockImplementation((async ({
     where,
     data,
   }: {
-    where: { userId: string };
+    where: { userId: string; refreshToken?: string };
     data: Partial<Row>;
   }) => {
-    const row = rows.get(where.userId) as Row;
-    Object.assign(row, data);
-    return row;
+    const row = rows.get(where.userId);
+    if (
+      !row ||
+      (where.refreshToken && row.refreshToken !== where.refreshToken)
+    ) {
+      return { count: 0 };
+    }
+    Object.assign(row, data, { updatedAt: new Date() });
+    return { count: 1 };
   }) as never);
   link("user-ada", ada);
   link("user-bob", bob);
+  link("user-cara", cara);
 });
 
 afterEach(() => {
@@ -318,5 +336,102 @@ describe("a Salesforce that hangs", () => {
     const error = await pending;
     expect(error).toBeInstanceOf(Error);
     expect((error as Error).name).toBe("CrmSlowError");
+  });
+});
+
+describe("repairs found in review", () => {
+  it("looks up an address with an underscore", async () => {
+    await expect(
+      createSalesforceClient("user-ada").findByEmail("john_doe@x.example"),
+    ).resolves.toEqual([]);
+  });
+
+  it("never serves cached data after the link is gone or made again", async () => {
+    const client = createSalesforceClient("user-ada");
+    await client.findByEmail("ada@northwind.example");
+    const row = rows.get("user-ada") as Row;
+    rows.delete("user-ada");
+    await expect(
+      client.findByEmail("ada@northwind.example"),
+    ).rejects.toBeInstanceOf(CrmNotLinkedError);
+    rows.set("user-ada", { ...row, id: "link-new" });
+    const callsBefore = fake.state.calls.length;
+    await client.findByEmail("ada@northwind.example");
+    expect(fake.state.calls.length).toBeGreaterThan(callsBefore);
+  });
+
+  it("does not overwrite a link made while a renewal was running", async () => {
+    link("user-ada", ada, -1000);
+    const newLinkToken = encryptToken("brand-new-link-token") as string;
+    vi.stubGlobal("fetch", (async (input: string | URL, init?: RequestInit) => {
+      const response = await fake.fetch(input, init);
+      if (String(input).includes("/oauth2/token")) {
+        const row = rows.get("user-ada") as Row;
+        row.accessToken = newLinkToken;
+        row.refreshToken = encryptToken("brand-new-refresh") as string;
+        row.expiresAt = new Date(Date.now() + 3_600_000);
+      }
+      return response;
+    }) as typeof fetch);
+    await createSalesforceClient("user-ada")
+      .findByEmail("ada@northwind.example")
+      .catch(() => undefined);
+    expect((rows.get("user-ada") as Row).accessToken).toBe(newLinkToken);
+  });
+
+  it("keeps a refresh token Salesforce rotated", async () => {
+    fake.state.rotateRefresh = true;
+    link("user-ada", ada, -1000);
+    const client = createSalesforceClient("user-ada");
+    await client.findByEmail("ada@northwind.example");
+    const row = rows.get("user-ada") as Row;
+    expect(decryptToken(row.refreshToken)).toBe("rotated-refresh-1");
+    // The old refresh token is dead now; a second renewal needs the new one.
+    row.expiresAt = new Date(Date.now() - 1000);
+    clearCrmCache();
+    await expect(client.findByEmail("other@x.example")).resolves.toEqual([]);
+    expect(fake.state.refreshCalls).toBe(2);
+    expect(row.needsReconnect).toBe(false);
+  });
+
+  it("does not sign anyone out when the app's own secret is wrong", async () => {
+    link("user-ada", ada, -1000);
+    fake.state.refuseRefresh = "invalid_client";
+    await expect(
+      createSalesforceClient("user-ada").findByEmail("ada@northwind.example"),
+    ).rejects.toThrow();
+    expect((rows.get("user-ada") as Row).needsReconnect).toBe(false);
+  });
+
+  it("marks the link lost when a fresh token is refused too", async () => {
+    fake.state.alwaysUnauthorized = true;
+    await expect(
+      createSalesforceClient("user-ada").findByEmail("ada@northwind.example"),
+    ).rejects.toBeInstanceOf(CrmReconnectError);
+    expect((rows.get("user-ada") as Row).needsReconnect).toBe(true);
+  });
+
+  it("matches a domain only on the site itself", async () => {
+    const client = createSalesforceClient("user-ada");
+    expect(
+      (await client.findAccountsByDomain("northwind.example")).map((a) => a.id),
+    ).toEqual(["001A"]);
+    expect(await client.findAccountsByDomain("contoso.example")).toEqual([]);
+  });
+
+  it("gives deals the org's currency when Salesforce leaves it off", async () => {
+    const deals =
+      await createSalesforceClient("user-cara").listOpenDeals("001A");
+    expect(deals[0].fields.CurrencyIsoCode).toBe("USD");
+  });
+
+  it("does not ask Salesforce to search for symbols alone", async () => {
+    const found = await createSalesforceClient("user-ada").search("& ( )", [
+      "account",
+    ]);
+    expect(found).toEqual([]);
+    expect(fake.state.calls.some((c) => c.path.endsWith("/search"))).toBe(
+      false,
+    );
   });
 });

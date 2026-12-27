@@ -44,6 +44,8 @@ const rows = new Map<string, Record<string, unknown>>();
 
 function link(userId: string, person: FakePerson, needsReconnect = false) {
   rows.set(userId, {
+    id: `link-${userId}`,
+    updatedAt: new Date("2026-12-27T10:00:00Z"),
     userId,
     isSandbox: false,
     instanceUrl: FAKE_INSTANCE,

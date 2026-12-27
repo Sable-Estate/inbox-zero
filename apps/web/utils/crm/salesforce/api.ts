@@ -17,6 +17,7 @@ const logger = createScopedLogger("salesforce");
 const REQUEST_TIMEOUT_MS = 8000;
 const EXPIRY_MARGIN_MS = 60_000;
 const ASSUMED_TOKEN_LIFE_MS = 30 * 60_000;
+const NO_BODY_STATUSES = new Set([204, 205, 304]);
 const DEFAULT_PAUSE_SECONDS = 300;
 const MAX_PAUSE_SECONDS = 900;
 
@@ -81,7 +82,10 @@ export async function salesforceGet({
       logger.warn("Salesforce asked for a pause", { userId, seconds });
       throw new CrmBusyError(seconds);
     }
-    if (response.status === 401) throw new CrmReconnectError();
+    if (response.status === 401) {
+      await markReconnect(userId);
+      throw new CrmReconnectError();
+    }
     throw new SalesforceHttpError(response.status, code);
   }
   throw new CrmReconnectError();
@@ -102,9 +106,29 @@ async function readLink(userId: string) {
     await renewOnce(userId);
     return readLink(userId);
   }
-  const accessToken = decryptToken(row.accessToken);
+  const accessToken = decryptOrNull(row.accessToken);
   if (!accessToken) throw new CrmReconnectError();
   return { instanceUrl, accessToken };
+}
+
+// Changes whenever the person links again or the token is renewed, so a cached
+// answer can never outlive the link it was read through.
+export async function salesforceLinkVersion(userId: string) {
+  const row = await prisma.salesforceConnection.findUnique({
+    where: { userId },
+    select: { id: true, updatedAt: true, needsReconnect: true },
+  });
+  if (!row) throw new CrmNotLinkedError();
+  if (row.needsReconnect) throw new CrmReconnectError();
+  return `${row.id}:${row.updatedAt.getTime()}`;
+}
+
+function decryptOrNull(value: string) {
+  try {
+    return decryptToken(value);
+  } catch {
+    return null;
+  }
 }
 
 async function renewedToken(userId: string, staleToken: string) {
@@ -113,7 +137,7 @@ async function renewedToken(userId: string, staleToken: string) {
   });
   if (!row || row.needsReconnect) throw new CrmReconnectError();
   // Another call may have renewed it while this one was waiting.
-  const current = decryptToken(row.accessToken);
+  const current = decryptOrNull(row.accessToken);
   if (current && current !== staleToken) return current;
   await renewOnce(userId);
   return (await readLink(userId)).accessToken;
@@ -133,12 +157,9 @@ async function renew(userId: string) {
     where: { userId },
   });
   if (!row) throw new CrmNotLinkedError();
-  const refreshToken = decryptToken(row.refreshToken);
-  if (
-    !refreshToken ||
-    !env.SALESFORCE_CLIENT_ID ||
-    !env.SALESFORCE_CLIENT_SECRET
-  ) {
+  const refreshToken = decryptOrNull(row.refreshToken);
+  if (!refreshToken) throw new CrmReconnectError();
+  if (!env.SALESFORCE_CLIENT_ID || !env.SALESFORCE_CLIENT_SECRET) {
     throw new CrmReconnectError();
   }
   const loginHost = row.isSandbox
@@ -155,26 +176,52 @@ async function renew(userId: string) {
     }),
   });
 
-  if (response.status === 400 || response.status === 401) {
-    await prisma.salesforceConnection.update({
-      where: { userId },
-      data: { needsReconnect: true },
-    });
-    clearCrmCache(userId);
-    logger.warn("Salesforce refused the renewal", { userId });
-    throw new CrmReconnectError();
+  if (!response.ok) {
+    const error = await oauthError(response);
+    // Only a refused refresh token means the person must sign in again; a
+    // wrong app secret is ours to fix and must not log anyone out.
+    if (error === "invalid_grant") {
+      await markReconnect(userId, row.refreshToken);
+      logger.warn("Salesforce refused the renewal", { userId });
+      throw new CrmReconnectError();
+    }
+    throw new SalesforceHttpError(response.status, error);
   }
-  if (!response.ok) throw new SalesforceHttpError(response.status, null);
 
-  const body = (await response.json()) as { access_token?: string };
+  const body = (await response.json()) as {
+    access_token?: string;
+    refresh_token?: string;
+  };
   if (!body.access_token) throw new CrmReconnectError();
-  await prisma.salesforceConnection.update({
-    where: { userId },
+  // Matched on the refresh token this renewal started from, so a link made
+  // meanwhile is never overwritten.
+  await prisma.salesforceConnection.updateMany({
+    where: { userId, refreshToken: row.refreshToken },
     data: {
       accessToken: encryptToken(body.access_token) as string,
       expiresAt: new Date(Date.now() + ASSUMED_TOKEN_LIFE_MS),
+      ...(body.refresh_token
+        ? { refreshToken: encryptToken(body.refresh_token) as string }
+        : {}),
     },
   });
+}
+
+async function markReconnect(userId: string, refreshToken?: string) {
+  await prisma.salesforceConnection.updateMany({
+    where: { userId, ...(refreshToken ? { refreshToken } : {}) },
+    data: { needsReconnect: true },
+  });
+  clearCrmCache(userId);
+}
+
+async function oauthError(response: Response): Promise<string | null> {
+  try {
+    const body = (await response.json()) as { error?: string };
+    return typeof body.error === "string" ? body.error : null;
+  } catch {
+    return null;
+  }
 }
 
 export async function timedFetch(
@@ -184,7 +231,15 @@ export async function timedFetch(
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), REQUEST_TIMEOUT_MS);
   try {
-    return await fetch(input, { ...init, signal: controller.signal });
+    const response = await fetch(input, { ...init, signal: controller.signal });
+    // The body is read inside the time limit too, so a stalled body cannot hang.
+    const body = NO_BODY_STATUSES.has(response.status)
+      ? null
+      : await response.arrayBuffer();
+    return new Response(body, {
+      status: response.status,
+      headers: response.headers,
+    });
   } catch (error) {
     if (controller.signal.aborted) throw new CrmSlowError();
     throw error;
