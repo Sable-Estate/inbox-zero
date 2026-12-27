@@ -158,7 +158,10 @@ function EmailsFull() {
       <Composer
         key={composer.key}
         seed={composer}
-        onClose={() => setComposer(null)}
+        onClose={() => {
+          stored.current = loadDraft();
+          setComposer(null);
+        }}
         onSent={() => {
           stored.current = null;
         }}

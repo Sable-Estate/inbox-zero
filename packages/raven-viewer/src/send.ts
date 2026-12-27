@@ -17,6 +17,9 @@ export type SendOutcome =
   | { phase: "failed"; message: string }
   | { phase: "unclear"; confirmationId: string | null };
 
+// A send that gets no answer in this time is treated as unclear, not as lost.
+const SEND_CALL = { timeoutMs: 15_000 };
+
 type SendAnswer = {
   sent?: boolean;
   confirmationId?: string;
@@ -40,7 +43,12 @@ export async function sendTwoCall(
 
   if (!confirmationId) {
     try {
-      const preview = await callData<SendAnswer>(host, "send_mail", payload);
+      const preview = await callData<SendAnswer>(
+        host,
+        "send_mail",
+        payload,
+        SEND_CALL,
+      );
       if (preview.sent) return { phase: "sent" };
       if (preview.alreadySentAt) return { phase: "sent", alreadySent: true };
       if (!preview.confirmationId)
@@ -55,7 +63,12 @@ export async function sendTwoCall(
   const confirmed = { ...payload, confirmationId };
   for (let attempt = 0; attempt < 2; attempt += 1) {
     try {
-      const answer = await callData<SendAnswer>(host, "send_mail", confirmed);
+      const answer = await callData<SendAnswer>(
+        host,
+        "send_mail",
+        confirmed,
+        SEND_CALL,
+      );
       if (answer.sent) return { phase: "sent" };
       return { phase: "unclear", confirmationId };
     } catch (error) {
