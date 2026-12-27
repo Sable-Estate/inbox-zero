@@ -268,6 +268,12 @@ describe("SearchScreen", () => {
             messageId: "h1",
             threadId: "thread-h1",
           },
+          {
+            emailAccountId: "account-home",
+            account: "home@example.com",
+            messageId: "h2",
+            threadId: "thread-h1",
+          },
         ],
       },
     };
@@ -280,6 +286,9 @@ describe("SearchScreen", () => {
     );
     renderScreen("q=lease");
     const other = await screen.findByRole("link", { name: "home@example.com" });
+    expect(
+      screen.getAllByRole("link", { name: "home@example.com" }),
+    ).toHaveLength(1);
     expect(other.getAttribute("href")).toContain("/account-home/mail?");
     expect(other.getAttribute("href")).toContain("thread-id=thread-h1");
   });

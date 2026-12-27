@@ -183,7 +183,7 @@ export function useServerFolderThreads({
         : undefined,
     listProblem: getListProblem(error, data, size),
     hasMore,
-    isLoadingMore: data !== undefined && size > data.length,
+    isLoadingMore: data !== undefined && size > data.length && !error,
     loadMore: () => {
       if (hasMore) setSize(size + 1);
     },

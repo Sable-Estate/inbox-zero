@@ -59,6 +59,7 @@ function Probe({
       <span>failed:{state.failedAccountIds.join(",")}</span>
       <span>error:{String(Boolean(state.error))}</span>
       <span>problem:{state.listProblem ?? "none"}</span>
+      <span>loadingMore:{String(state.isLoadingMore)}</span>
     </div>
   );
 }
@@ -183,6 +184,7 @@ describe("useServerFolderThreads", () => {
     expect(screen.getByText("rows:t1")).toBeTruthy();
     expect(screen.getByText("error:false")).toBeTruthy();
     expect(screen.getByText("problem:more")).toBeTruthy();
+    expect(screen.getByText("loadingMore:false")).toBeTruthy();
   });
 
   it("says the list could not be renewed when a refresh fails after rows were shown", async () => {

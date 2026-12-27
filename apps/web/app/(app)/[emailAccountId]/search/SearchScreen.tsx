@@ -874,9 +874,12 @@ function otherLocations(
   const shown =
     locations.find((loc) => loc.emailAccountId === activeEmailAccountId) ??
     locations[0];
-  return locations.filter(
-    (loc) => loc !== shown && loc.emailAccountId !== shown?.emailAccountId,
-  );
+  const seen = new Set([shown?.emailAccountId]);
+  return locations.filter((loc) => {
+    if (seen.has(loc.emailAccountId)) return false;
+    seen.add(loc.emailAccountId);
+    return true;
+  });
 }
 
 function placeKey(address: string) {
