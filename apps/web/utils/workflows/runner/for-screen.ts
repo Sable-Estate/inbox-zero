@@ -62,6 +62,21 @@ export async function startWorkflowByHand({
     return { problem: error.status === 403 ? "not_started" : "unreachable" };
   }
 
+  // A second window, or a press long after the first, opens the run by hand
+  // that is still open.
+  const open = await prisma.workflowRun.findFirst({
+    where: {
+      personId: person.personId,
+      workflowId,
+      byHand: true,
+      finishedAt: null,
+      engineRunId: { not: null },
+    },
+    select: { engineRunId: true },
+    orderBy: { createdAt: "desc" },
+  });
+  if (open?.engineRunId) return { runId: open.engineRunId };
+
   const runKey = `hand:${clickId}`;
   const now = new Date();
   const result = await startRun({
