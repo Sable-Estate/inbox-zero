@@ -258,7 +258,7 @@ export async function runMailDailyCheck({
       }
 
       if (entry.sends.length > 0) {
-        const { senders } = await withRateLimitRecording(recording, () =>
+        const checked = await withRateLimitRecording(recording, () =>
           checkSends({
             ctx,
             home: mailbox,
@@ -277,7 +277,7 @@ export async function runMailDailyCheck({
           if (isStop(error, providerName)) throw error;
           return null;
         });
-        for (const sender of senders?.values() ?? []) {
+        for (const sender of checked?.senders.values() ?? []) {
           if (copiesRead.has(sender.emailAccountId)) continue;
           copiesRead.add(sender.emailAccountId);
           try {
@@ -366,10 +366,7 @@ export async function runMailDailyCheck({
 
   let timer: ReturnType<typeof setTimeout> | undefined;
   const deadline = new Promise<void>((resolve) => {
-    timer = setTimeout(
-      resolve,
-      Math.max(0, waitMs - (Date.now() - startedAt)),
-    );
+    timer = setTimeout(resolve, Math.max(0, waitMs - (Date.now() - startedAt)));
   });
   const databaseRun = Promise.all(
     Array.from({ length: MAILBOXES_AT_ONCE }, databaseWorker),

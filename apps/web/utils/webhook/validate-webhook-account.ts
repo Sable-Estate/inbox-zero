@@ -222,7 +222,7 @@ export async function cleanupWebhookAccountOnRateLimitSkip(
 ) {
   if (!emailAccount) return;
 
-  const premium = getWebhookAccountPremium(emailAccount);
+  const premium = getWebhookAccountPremium(emailAccount.user);
   const userHasAiAccess = hasAiAccess(
     getUserTier(premium),
     !!emailAccount.user.aiApiKey,
@@ -430,7 +430,7 @@ function getWebhookAccountPremium(user: WebhookDecisionInput["user"]) {
         adminGrantTier: null,
       }
     : isPremiumRecord(user.premium)
-      ? user.premium
+      ? (user.premium as Parameters<typeof getUserTier>[0])
       : undefined;
 }
 

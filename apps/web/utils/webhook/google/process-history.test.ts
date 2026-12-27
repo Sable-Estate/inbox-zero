@@ -249,7 +249,7 @@ describe("processHistoryForUser - 404 Handling", () => {
       id: "account-bulk",
       email: "user@example.com",
       lastSyncedHistoryId: "1000",
-    });
+    } as any);
     vi.mocked(getWebhookEmailAccount).mockResolvedValue(emailAccount as any);
     vi.mocked(validateWebhookAccount).mockResolvedValue({
       success: true,

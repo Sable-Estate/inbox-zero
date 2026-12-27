@@ -530,7 +530,7 @@ describe.skipIf(!process.env.RUN_DB_TESTS)("Daily mail check", () => {
       const original = prisma[model].findMany.bind(prisma[model]) as (
         args: any,
       ) => unknown;
-      return vi.spyOn(prisma[model], "findMany" as never).mockImplementation(((
+      return vi.spyOn(prisma[model] as any, "findMany").mockImplementation(((
         args: any,
       ) => {
         const own =
@@ -584,7 +584,7 @@ describe.skipIf(!process.env.RUN_DB_TESTS)("Daily mail check", () => {
       prisma.emailSendOperation,
     ) as (args: any) => unknown;
     const spy = vi
-      .spyOn(prisma.emailSendOperation, "findMany" as never)
+      .spyOn(prisma.emailSendOperation as any, "findMany")
       .mockImplementation(((args: any) =>
         args?.where?.emailAccountId === "daily-a" &&
         args.where.status === EmailSendOperationStatus.SENT

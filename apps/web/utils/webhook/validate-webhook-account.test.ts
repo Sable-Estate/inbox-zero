@@ -95,6 +95,9 @@ describe("validateWebhookAccount", () => {
         premium: {
           appleExpiresAt: null,
           appleRevokedAt: null,
+          appleSubscriptionStatus: null,
+          adminGrantExpiresAt: null,
+          adminGrantTier: null,
           lemonSqueezyRenewsAt: new Date(Date.now() + 86_400_000), // Tomorrow
           stripeSubscriptionStatus: "active",
           tier: PremiumTier.PRO_MONTHLY,
@@ -107,7 +110,7 @@ describe("validateWebhookAccount", () => {
       filingPrompt: overrides.filingPrompt ?? null,
       filingConfirmationSendEmail:
         overrides.filingConfirmationSendEmail ?? true,
-    };
+    } as unknown as NonNullable<ValidatedWebhookAccountData>;
   }
 
   describe("when emailAccount is null", () => {
