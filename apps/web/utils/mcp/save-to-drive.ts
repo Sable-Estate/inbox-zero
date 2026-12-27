@@ -30,7 +30,7 @@ import {
 import type { Logger } from "@/utils/logger";
 import prisma from "@/utils/prisma";
 import {
-  assertNoUncertainDriveShare,
+  claimDriveShare,
   DriveShareUncertainError,
   recordDriveShare,
 } from "@/utils/mcp/share-recovery";
@@ -300,11 +300,13 @@ export async function saveToDriveForMcp({
     try {
       if (spaceId && !driveConfig.userId)
         throw new Error("Sharing needs your Raven Drive user to be set up.");
-      await assertNoUncertainDriveShare({
+      const claimed = await claimDriveShare({
         userId,
         driveId: file.driveId,
         itemId: file.fileId,
       });
+      if (!claimed)
+        throw new Error("A link is being made. Try again in a moment.");
       const providerLink = await createPdsShareLink({
         config: driveConfig,
         fileId: file.fileId,
