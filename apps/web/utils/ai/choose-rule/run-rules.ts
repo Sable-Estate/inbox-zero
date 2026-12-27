@@ -10,6 +10,7 @@ import {
 import type { Prisma, Rule } from "@/generated/prisma/client";
 import type { ActionItem } from "@/utils/ai/types";
 import { findMatchingRules } from "@/utils/ai/choose-rule/match-rules";
+import { hasPreviousConversationStatusRule } from "@/utils/ai/choose-rule/conversation-labels";
 import {
   getActionItemsWithAiArgs,
   type EmailAccountForDrafting,
@@ -35,7 +36,6 @@ import groupBy from "lodash/groupBy";
 import type { EmailProvider } from "@/utils/email/types";
 import type { ModelType } from "@/utils/llms/model";
 import {
-  CONVERSATION_STATUS_TYPES,
   CONVERSATION_TRACKING_INSTRUCTIONS,
   CONVERSATION_TRACKING_META_RULE_ID,
   isConversationStatusType,
@@ -344,7 +344,11 @@ export function ensureConversationRuleForAiCalendarMatch<
           reason.type === ConditionType.PRESET &&
           reason.systemType === SystemType.CALENDAR,
       ) &&
-      match.matchReasons?.some((reason) => reason.type === ConditionType.AI),
+      match.matchReasons?.some(
+        (reason) =>
+          reason.type === ConditionType.AI ||
+          reason.type === ConditionType.CONVERSATION,
+      ),
   );
 
   if (!hasAiCalendarMatch) {
@@ -788,6 +792,15 @@ function shouldAnalyzeSenderPattern({
   // No need for learned pattern analysis
   if (result.rule.systemType === SystemType.COLD_EMAIL) return false;
 
+  // A copy of an earlier label teaches nothing about the sender
+  if (
+    result.matchReasons?.some(
+      (reason) => reason.type === ConditionType.CONVERSATION,
+    )
+  ) {
+    return false;
+  }
+
   // skip if we already matched for static reasons
   // learnings only needed for rules that would run through an ai
   if (
@@ -825,29 +838,6 @@ async function isSenderPatternAlreadyAnalyzed({
 }
 
 /**
- * Checks if a conversation status rule was previously applied to any email in this thread.
- */
-async function checkPreviousConversationRuleInThread({
-  emailAccountId,
-  threadId,
-}: {
-  emailAccountId: string;
-  threadId: string;
-}): Promise<boolean> {
-  const previousConversationRule = await prisma.executedRule.findFirst({
-    where: {
-      emailAccountId,
-      threadId,
-      status: ExecutedRuleStatus.APPLIED,
-      rule: { systemType: { in: CONVERSATION_STATUS_TYPES } },
-    },
-    select: { id: true },
-  });
-
-  return !!previousConversationRule;
-}
-
-/**
  * Ensures conversation tracking continues throughout a thread.
  * If a conversation meta rule was previously applied to any email in this thread,
  * we automatically add it to matches even if the AI didn't select it.
@@ -880,7 +870,7 @@ export async function ensureConversationRuleContinuity({
   }
 
   const hadConversationRuleInThread =
-    await checkPreviousConversationRuleInThread({
+    await hasPreviousConversationStatusRule({
       emailAccountId,
       threadId,
     });
