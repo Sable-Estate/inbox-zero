@@ -11,6 +11,8 @@ Without `COLLABORA_URL` nothing changes: there is no Edit button, no New menu an
 | `COLLABORA_URL` | The address the browser uses to reach the editor, for example `https://editor.example.com`. The page may embed exactly this address (Content-Security-Policy), and `http://localhost` in development. |
 | `COLLABORA_INTERNAL_URL` | Optional. The address the app's server uses to reach the editor (for example `http://collabora:9980` inside a private network). Defaults to `COLLABORA_URL`. |
 
+`COLLABORA_URL` is also read when the app is built, because the page's security headers (the address the page may embed) are made then. Set it for the build as well as for the running app.
+
 The editor must be able to reach the app at `NEXT_PUBLIC_BASE_URL` to read and save files.
 
 ## Run the editor
