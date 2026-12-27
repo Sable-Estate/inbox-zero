@@ -4589,6 +4589,10 @@ msgstr "Dikte tamamlanamadı."
 msgid "Could not load activity."
 msgstr "Etkinlik yüklenemedi."
 
+#: app/(app)/[emailAccountId]/storage/raven-drive/FileVersions.tsx
+msgid "Could not load earlier versions."
+msgstr "Önceki sürümler yüklenemedi."
+
 #. placeholder {0}: error.error
 #: components/assistant-chat/inline-email-card.tsx
 msgid "Could not load email content: {0}"
@@ -4643,6 +4647,10 @@ msgstr "{0} kaldırılamadı."
 msgid "Could not remove the attachment."
 msgstr "Ek kaldırılamadı."
 
+#: app/(app)/[emailAccountId]/storage/raven-drive/FileVersions.tsx
+msgid "Could not restore this version."
+msgstr "Bu sürüm geri yüklenemedi."
+
 #: app/(app)/[emailAccountId]/compose/compose-error-messages.ts
 msgid "Could not save this email on the device."
 msgstr "Bu e-posta cihaza kaydedilemedi."
@@ -4678,6 +4686,10 @@ msgstr "Bağlantı başlatılamadı"
 #: components/voice/VoiceInput.tsx
 msgid "Could not start the microphone."
 msgstr "Mikrofon başlatılamadı."
+
+#: app/(app)/[emailAccountId]/storage/raven-drive/FileVersions.tsx
+msgid "Could not undo."
+msgstr "Geri alınamadı."
 
 #. placeholder {0}: item.name
 #: app/(app)/[emailAccountId]/bulk-unsubscribe/hooks.ts
@@ -5143,6 +5155,7 @@ msgstr "{accountName} için krediler ve kullanım"
 msgid "Cron expression in UTC"
 msgstr "UTC cinsinden cron ifadesi"
 
+#: app/(app)/[emailAccountId]/storage/raven-drive/FileVersions.tsx
 #: app/(app)/[emailAccountId]/workflows/WorkflowVersions.tsx
 msgid "Current"
 msgstr "Geçerli"
@@ -5814,6 +5827,7 @@ msgstr "Tamamlandı, ancak bir e-posta hâlâ gönderilebilir. Geri almak için 
 
 #: app/(app)/[emailAccountId]/mail/MessageSourceDialog.tsx
 #: app/(app)/[emailAccountId]/projects/ItemReader.tsx
+#: app/(app)/[emailAccountId]/storage/raven-drive/FileVersions.tsx
 #: app/(app)/[emailAccountId]/storage/raven-drive/RavenDriveScreen.tsx
 #: components/email-list/AttachmentPreview.tsx
 msgid "Download"
@@ -5999,6 +6013,7 @@ msgstr "Önceki girişler ve uygulamalar"
 msgid "Earlier this month"
 msgstr "Bu ayın başlarında"
 
+#: app/(app)/[emailAccountId]/storage/raven-drive/FileVersions.tsx
 #: app/(app)/[emailAccountId]/workflows/WorkflowPage.tsx
 #: app/(app)/[emailAccountId]/workflows/WorkflowVersions.tsx
 msgid "Earlier versions"
@@ -9836,6 +9851,7 @@ msgstr "Yükleniyor..."
 #: app/(app)/[emailAccountId]/projects/ItemReader.tsx
 #: app/(app)/[emailAccountId]/projects/ProjectList.tsx
 #: app/(app)/[emailAccountId]/projects/ProjectPage.tsx
+#: app/(app)/[emailAccountId]/storage/raven-drive/FileVersions.tsx
 msgid "Loading…"
 msgstr "Yükleniyor…"
 
@@ -10977,6 +10993,10 @@ msgstr "Drive dosyası bulunamadı"
 msgid "No due date"
 msgstr "Son tarih yok"
 
+#: app/(app)/[emailAccountId]/storage/raven-drive/FileVersions.tsx
+msgid "No earlier versions yet."
+msgstr "Henüz önceki sürüm yok."
+
 #: components/assistant-chat/inline-email-card.tsx
 msgid "No email content found."
 msgstr "E-posta içeriği bulunamadı."
@@ -11818,6 +11838,7 @@ msgstr "Bunları yalnızca siz görürsünüz"
 
 #: app/(app)/[emailAccountId]/setup/SetupContent.tsx
 #: app/(app)/[emailAccountId]/storage/FileDetail.tsx
+#: app/(app)/[emailAccountId]/storage/raven-drive/FileVersions.tsx
 #: app/(app)/[emailAccountId]/storage/raven-drive/RavenDriveScreen.tsx
 #: app/(app)/settings/SettingsContent.tsx
 #: components/assistant-chat/save-reply-button.tsx
@@ -13366,6 +13387,7 @@ msgid "Restart to update"
 msgstr "Güncellemek için yeniden başlatın"
 
 #: app/(app)/[emailAccountId]/mail/chats/ChatInbox.tsx
+#: app/(app)/[emailAccountId]/storage/raven-drive/FileVersions.tsx
 #: app/(app)/[emailAccountId]/storage/raven-drive/RavenDriveScreen.tsx
 msgid "Restore"
 msgstr "Geri yükle"
@@ -13377,6 +13399,10 @@ msgstr "Yazma ekranını geri yükle"
 #: app/(app)/[emailAccountId]/settings/ResetLabelColorsSection.tsx
 msgid "Restore the default colors for {BRAND_NAME} labels like To Reply and Newsletter"
 msgstr "To Reply ve Newsletter gibi {BRAND_NAME} etiketlerinin varsayılan renklerini geri yükleyin"
+
+#: app/(app)/[emailAccountId]/storage/raven-drive/FileVersions.tsx
+msgid "Restored"
+msgstr "Geri yüklendi"
 
 #: app/(app)/[emailAccountId]/bulk-unsubscribe/common.tsx
 msgid "Resubscribe"
@@ -14676,6 +14702,7 @@ msgstr "Eşleşen e-postaları özet bölümünüzde gösterin."
 #: app/(app)/[emailAccountId]/contacts/ActivityTab.tsx
 #: app/(app)/[emailAccountId]/contacts/ContactList.tsx
 #: app/(app)/[emailAccountId]/outputs/OutputsList.tsx
+#: app/(app)/[emailAccountId]/storage/raven-drive/FileVersions.tsx
 #: app/(app)/[emailAccountId]/storage/raven-drive/RavenDriveScreen.tsx
 #: app/(app)/[emailAccountId]/workflows/WorkflowPage.tsx
 #: app/(app)/settings/devices/DevicesHistory.tsx
@@ -15665,6 +15692,10 @@ msgstr "Önceki kopya projeden geri alınamadı."
 msgid "The email account has been deleted successfully."
 msgstr "E-posta hesabı başarıyla silindi."
 
+#: app/(app)/[emailAccountId]/storage/raven-drive/FileVersions.tsx
+msgid "The file changed, so nothing was restored. Try again."
+msgstr "Dosya değişti, bu yüzden hiçbir şey geri yüklenmedi. Tekrar deneyin."
+
 #: app/(app)/[emailAccountId]/workflows/WorkflowPage.tsx
 msgid "The first press is still at work. Nothing is started twice."
 msgstr "İlk basış hâlâ sürüyor. Hiçbir şey iki kez başlatılmaz."
@@ -16224,6 +16255,10 @@ msgstr "Bu etiket, filtrelenebilecekten daha fazla konuşmada var. İlk 10.000 g
 msgid "This tag is on more emails than can be filtered. Showing the first 10,000."
 msgstr "Bu etiket, filtrelenebilecekten daha fazla e-postada var. İlk 10.000 gösteriliyor."
 
+#: app/(app)/[emailAccountId]/storage/raven-drive/FileVersions.tsx
+msgid "This version is already current."
+msgstr "Bu sürüm zaten güncel."
+
 #: app/(app)/[emailAccountId]/mail/snooze-command-palette.ts
 msgid "This weekend"
 msgstr "Bu hafta sonu"
@@ -16734,6 +16769,7 @@ msgstr "Understand your email statistics"
 #: app/(app)/[emailAccountId]/assistant/group/ViewLearnedPatterns.tsx
 #: app/(app)/[emailAccountId]/clean/EmailFirehoseItem.tsx
 #: app/(app)/[emailAccountId]/mail/use-end-snooze.ts
+#: app/(app)/[emailAccountId]/storage/raven-drive/FileVersions.tsx
 #: app/(app)/[emailAccountId]/storage/raven-drive/RavenDriveScreen.tsx
 #: app/(app)/[emailAccountId]/workflows/WorkflowPage.tsx
 #: app/(app)/settings/devices/DevicesAndApps.tsx

@@ -4589,6 +4589,10 @@ msgstr "音声入力を完了できませんでした。"
 msgid "Could not load activity."
 msgstr "アクティビティを読み込めませんでした。"
 
+#: app/(app)/[emailAccountId]/storage/raven-drive/FileVersions.tsx
+msgid "Could not load earlier versions."
+msgstr "以前のバージョンを読み込めませんでした。"
+
 #. placeholder {0}: error.error
 #: components/assistant-chat/inline-email-card.tsx
 msgid "Could not load email content: {0}"
@@ -4643,6 +4647,10 @@ msgstr "{0} を削除できませんでした。"
 msgid "Could not remove the attachment."
 msgstr "添付ファイルを削除できませんでした。"
 
+#: app/(app)/[emailAccountId]/storage/raven-drive/FileVersions.tsx
+msgid "Could not restore this version."
+msgstr "このバージョンを復元できませんでした。"
+
 #: app/(app)/[emailAccountId]/compose/compose-error-messages.ts
 msgid "Could not save this email on the device."
 msgstr "このメールをデバイスに保存できませんでした。"
@@ -4678,6 +4686,10 @@ msgstr "接続を開始できませんでした"
 #: components/voice/VoiceInput.tsx
 msgid "Could not start the microphone."
 msgstr "マイクを起動できませんでした。"
+
+#: app/(app)/[emailAccountId]/storage/raven-drive/FileVersions.tsx
+msgid "Could not undo."
+msgstr "元に戻せませんでした。"
 
 #. placeholder {0}: item.name
 #: app/(app)/[emailAccountId]/bulk-unsubscribe/hooks.ts
@@ -5143,6 +5155,7 @@ msgstr "{accountName} のクレジットと使用量"
 msgid "Cron expression in UTC"
 msgstr "UTC の cron 式"
 
+#: app/(app)/[emailAccountId]/storage/raven-drive/FileVersions.tsx
 #: app/(app)/[emailAccountId]/workflows/WorkflowVersions.tsx
 msgid "Current"
 msgstr "現在"
@@ -5814,6 +5827,7 @@ msgstr "完了しましたが、メール1通がまだ送信される可能性�
 
 #: app/(app)/[emailAccountId]/mail/MessageSourceDialog.tsx
 #: app/(app)/[emailAccountId]/projects/ItemReader.tsx
+#: app/(app)/[emailAccountId]/storage/raven-drive/FileVersions.tsx
 #: app/(app)/[emailAccountId]/storage/raven-drive/RavenDriveScreen.tsx
 #: components/email-list/AttachmentPreview.tsx
 msgid "Download"
@@ -5999,6 +6013,7 @@ msgstr "過去のサインインとアプリ"
 msgid "Earlier this month"
 msgstr "今月の前半"
 
+#: app/(app)/[emailAccountId]/storage/raven-drive/FileVersions.tsx
 #: app/(app)/[emailAccountId]/workflows/WorkflowPage.tsx
 #: app/(app)/[emailAccountId]/workflows/WorkflowVersions.tsx
 msgid "Earlier versions"
@@ -9836,6 +9851,7 @@ msgstr "読み込み中..."
 #: app/(app)/[emailAccountId]/projects/ItemReader.tsx
 #: app/(app)/[emailAccountId]/projects/ProjectList.tsx
 #: app/(app)/[emailAccountId]/projects/ProjectPage.tsx
+#: app/(app)/[emailAccountId]/storage/raven-drive/FileVersions.tsx
 msgid "Loading…"
 msgstr "読み込み中…"
 
@@ -10977,6 +10993,10 @@ msgstr "Driveのファイルが見つかりません"
 msgid "No due date"
 msgstr "期限なし"
 
+#: app/(app)/[emailAccountId]/storage/raven-drive/FileVersions.tsx
+msgid "No earlier versions yet."
+msgstr "以前のバージョンはまだありません。"
+
 #: components/assistant-chat/inline-email-card.tsx
 msgid "No email content found."
 msgstr "メールの内容が見つかりません。"
@@ -11818,6 +11838,7 @@ msgstr "あなただけに表示されます"
 
 #: app/(app)/[emailAccountId]/setup/SetupContent.tsx
 #: app/(app)/[emailAccountId]/storage/FileDetail.tsx
+#: app/(app)/[emailAccountId]/storage/raven-drive/FileVersions.tsx
 #: app/(app)/[emailAccountId]/storage/raven-drive/RavenDriveScreen.tsx
 #: app/(app)/settings/SettingsContent.tsx
 #: components/assistant-chat/save-reply-button.tsx
@@ -13366,6 +13387,7 @@ msgid "Restart to update"
 msgstr "再起動して更新"
 
 #: app/(app)/[emailAccountId]/mail/chats/ChatInbox.tsx
+#: app/(app)/[emailAccountId]/storage/raven-drive/FileVersions.tsx
 #: app/(app)/[emailAccountId]/storage/raven-drive/RavenDriveScreen.tsx
 msgid "Restore"
 msgstr "復元"
@@ -13377,6 +13399,10 @@ msgstr "作成画面を復元"
 #: app/(app)/[emailAccountId]/settings/ResetLabelColorsSection.tsx
 msgid "Restore the default colors for {BRAND_NAME} labels like To Reply and Newsletter"
 msgstr "To Reply や Newsletter など、{BRAND_NAME} ラベルの色を初期設定に戻します"
+
+#: app/(app)/[emailAccountId]/storage/raven-drive/FileVersions.tsx
+msgid "Restored"
+msgstr "復元しました"
 
 #: app/(app)/[emailAccountId]/bulk-unsubscribe/common.tsx
 msgid "Resubscribe"
@@ -14676,6 +14702,7 @@ msgstr "一致したメールをダイジェストの要約に表示します。
 #: app/(app)/[emailAccountId]/contacts/ActivityTab.tsx
 #: app/(app)/[emailAccountId]/contacts/ContactList.tsx
 #: app/(app)/[emailAccountId]/outputs/OutputsList.tsx
+#: app/(app)/[emailAccountId]/storage/raven-drive/FileVersions.tsx
 #: app/(app)/[emailAccountId]/storage/raven-drive/RavenDriveScreen.tsx
 #: app/(app)/[emailAccountId]/workflows/WorkflowPage.tsx
 #: app/(app)/settings/devices/DevicesHistory.tsx
@@ -15665,6 +15692,10 @@ msgstr "以前のコピーをプロジェクトから取り下げられません
 msgid "The email account has been deleted successfully."
 msgstr "メールアカウントを削除しました。"
 
+#: app/(app)/[emailAccountId]/storage/raven-drive/FileVersions.tsx
+msgid "The file changed, so nothing was restored. Try again."
+msgstr "ファイルが変更されたため、何も復元されませんでした。もう一度お試しください。"
+
 #: app/(app)/[emailAccountId]/workflows/WorkflowPage.tsx
 msgid "The first press is still at work. Nothing is started twice."
 msgstr "最初の操作がまだ処理中です。二重に開始されることはありません。"
@@ -16224,6 +16255,10 @@ msgstr "このタグは、絞り込める件数を超える会話に付いてい
 msgid "This tag is on more emails than can be filtered. Showing the first 10,000."
 msgstr "このタグは、絞り込める件数を超えるメールに付いています。最初の10,000件を表示しています。"
 
+#: app/(app)/[emailAccountId]/storage/raven-drive/FileVersions.tsx
+msgid "This version is already current."
+msgstr "このバージョンはすでに最新です。"
+
 #: app/(app)/[emailAccountId]/mail/snooze-command-palette.ts
 msgid "This weekend"
 msgstr "今週末"
@@ -16734,6 +16769,7 @@ msgstr "Understand your email statistics"
 #: app/(app)/[emailAccountId]/assistant/group/ViewLearnedPatterns.tsx
 #: app/(app)/[emailAccountId]/clean/EmailFirehoseItem.tsx
 #: app/(app)/[emailAccountId]/mail/use-end-snooze.ts
+#: app/(app)/[emailAccountId]/storage/raven-drive/FileVersions.tsx
 #: app/(app)/[emailAccountId]/storage/raven-drive/RavenDriveScreen.tsx
 #: app/(app)/[emailAccountId]/workflows/WorkflowPage.tsx
 #: app/(app)/settings/devices/DevicesAndApps.tsx
