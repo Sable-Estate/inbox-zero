@@ -4759,6 +4759,10 @@ msgstr "Couldn't filter by tag. Try again."
 msgid "Couldn't fully reverse {0, plural, one {# conversation} other {# conversations}} that only partly changed. Check them and try again."
 msgstr "Couldn't fully reverse {0, plural, one {# conversation} other {# conversations}} that only partly changed. Check them and try again."
 
+#: app/(app)/[emailAccountId]/mail/FolderListProblemNote.tsx
+msgid "Couldn't load more of this folder"
+msgstr "Couldn't load more of this folder"
+
 #: app/(app)/[emailAccountId]/mail/SenderContextPanel.tsx
 msgid "Couldn't load public context"
 msgstr "Couldn't load public context"
@@ -4898,6 +4902,10 @@ msgstr "Couldn't read the snooze times of: {0}"
 #: app/(app)/[emailAccountId]/mail/MailShell.tsx
 msgid "Couldn't refresh search results. Showing previously loaded emails."
 msgstr "Couldn't refresh search results. Showing previously loaded emails."
+
+#: app/(app)/[emailAccountId]/mail/FolderListProblemNote.tsx
+msgid "Couldn't refresh this list, so it may be out of date"
+msgstr "Couldn't refresh this list, so it may be out of date"
 
 #: app/(app)/[emailAccountId]/mail/MailShell.tsx
 msgid "Couldn't remove label"
@@ -11841,6 +11849,11 @@ msgstr "Open external link?"
 msgid "Open file"
 msgstr "Open file"
 
+#. placeholder {0}: location.account
+#: app/(app)/[emailAccountId]/search/SearchScreen.tsx
+msgid "Open in {0}"
+msgstr "Open in {0}"
+
 #: components/assistant-chat/tools.tsx
 msgid "Open in {providerName}"
 msgstr "Open in {providerName}"
@@ -16541,6 +16554,7 @@ msgstr "Try a different filter or date range."
 #: app/(app)/[emailAccountId]/contacts/ProjectsTab.tsx
 #: app/(app)/[emailAccountId]/mail/chats/ChatInbox.tsx
 #: app/(app)/[emailAccountId]/mail/FailedMailboxesNote.tsx
+#: app/(app)/[emailAccountId]/mail/FolderListProblemNote.tsx
 #: app/(app)/[emailAccountId]/mail/MailShell.tsx
 #: app/(app)/[emailAccountId]/mail/SenderContextPanel.tsx
 #: app/(app)/[emailAccountId]/mail/ThreadReader.tsx

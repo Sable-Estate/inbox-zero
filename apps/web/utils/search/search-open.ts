@@ -75,5 +75,8 @@ function calendarEventUrl(value: string | null): string | null {
   if (url.protocol !== "https:" || !CALENDAR_HOSTS.has(url.hostname))
     return null;
   if (!url.pathname.startsWith("/calendar/")) return null;
-  return value;
+  // Google's own link can open the editor for the organizer; VIEW shows the event.
+  if (url.pathname === "/calendar/event")
+    url.searchParams.set("action", "VIEW");
+  return url.toString();
 }

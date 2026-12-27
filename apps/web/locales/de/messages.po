@@ -4759,6 +4759,10 @@ msgstr "Nach Tag filtern ist fehlgeschlagen. Versuche es erneut."
 msgid "Couldn't fully reverse {0, plural, one {# conversation} other {# conversations}} that only partly changed. Check them and try again."
 msgstr "{0, plural, one {# Unterhaltung, die nur teilweise geändert wurde, konnte} other {# Unterhaltungen, die nur teilweise geändert wurden, konnten}} nicht vollständig rückgängig gemacht werden. Prüfe sie und versuch es erneut."
 
+#: app/(app)/[emailAccountId]/mail/FolderListProblemNote.tsx
+msgid "Couldn't load more of this folder"
+msgstr "Weitere Einträge dieses Ordners konnten nicht geladen werden"
+
 #: app/(app)/[emailAccountId]/mail/SenderContextPanel.tsx
 msgid "Couldn't load public context"
 msgstr "Öffentlicher Kontext konnte nicht geladen werden"
@@ -4898,6 +4902,10 @@ msgstr "Die Schlummerzeiten konnten nicht gelesen werden von: {0}"
 #: app/(app)/[emailAccountId]/mail/MailShell.tsx
 msgid "Couldn't refresh search results. Showing previously loaded emails."
 msgstr "Die Suchergebnisse konnten nicht aktualisiert werden. Zuvor geladene E-Mails werden angezeigt."
+
+#: app/(app)/[emailAccountId]/mail/FolderListProblemNote.tsx
+msgid "Couldn't refresh this list, so it may be out of date"
+msgstr "Diese Liste konnte nicht aktualisiert werden und ist möglicherweise veraltet"
 
 #: app/(app)/[emailAccountId]/mail/MailShell.tsx
 msgid "Couldn't remove label"
@@ -11841,6 +11849,11 @@ msgstr "Externen Link öffnen?"
 msgid "Open file"
 msgstr "Datei öffnen"
 
+#. placeholder {0}: location.account
+#: app/(app)/[emailAccountId]/search/SearchScreen.tsx
+msgid "Open in {0}"
+msgstr "In {0} öffnen"
+
 #: components/assistant-chat/tools.tsx
 msgid "Open in {providerName}"
 msgstr "In {providerName} öffnen"
@@ -16541,6 +16554,7 @@ msgstr "Probier einen anderen Filter oder Zeitraum."
 #: app/(app)/[emailAccountId]/contacts/ProjectsTab.tsx
 #: app/(app)/[emailAccountId]/mail/chats/ChatInbox.tsx
 #: app/(app)/[emailAccountId]/mail/FailedMailboxesNote.tsx
+#: app/(app)/[emailAccountId]/mail/FolderListProblemNote.tsx
 #: app/(app)/[emailAccountId]/mail/MailShell.tsx
 #: app/(app)/[emailAccountId]/mail/SenderContextPanel.tsx
 #: app/(app)/[emailAccountId]/mail/ThreadReader.tsx

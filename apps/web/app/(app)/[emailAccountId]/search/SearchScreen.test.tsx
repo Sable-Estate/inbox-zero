@@ -860,7 +860,7 @@ describe("SearchScreen", () => {
     );
     const row = screen.getByRole("link", { name: /Harbor lease review/ });
     expect(row.getAttribute("href")).toBe(
-      "https://calendar.google.com/calendar/event?eid=made-up",
+      "https://calendar.google.com/calendar/event?eid=made-up&action=VIEW",
     );
     expect(row.getAttribute("target")).toBe("_blank");
     expect(row.getAttribute("rel")).toBe("noopener noreferrer");
@@ -893,6 +893,25 @@ describe("SearchScreen", () => {
       "/api/search?text=lease",
       expect.anything(),
     );
+  });
+
+  it("index on without an event source: no Events chip", async () => {
+    const email = emailItem("a1", "Harbor lease");
+    const sources = [
+      status(),
+      indexStatus([{ kind: "email", shown: 1, total: 1, more: false }]),
+    ];
+    mocks.fetch.mockResolvedValue(
+      streamResponse([
+        sourceLine(sources[0], [email]),
+        doneLine([email], sources),
+      ]),
+    );
+    renderScreen("?q=lease");
+    await waitFor(() => {
+      expect(screen.getByText("Harbor lease")).toBeTruthy();
+    });
+    expect(screen.queryByRole("button", { name: /Events/ })).toBeNull();
   });
 
   it("index off: no Events chip and no Events group", async () => {
@@ -948,7 +967,9 @@ describe("SearchScreen", () => {
       title: "No link meeting",
       url: "https://evil.example/event",
     });
-    const sources = [indexStatus()];
+    const sources = [
+      indexStatus([{ kind: "event", shown: 1, total: 1, more: false }]),
+    ];
     mocks.fetch.mockResolvedValue(
       streamResponse([
         sourceLine(sources[0], [linked, unlinked]),
@@ -972,7 +993,9 @@ describe("SearchScreen", () => {
       },
     });
     const timed = eventItem("ev-time", { title: "Timed review" });
-    const sources = [indexStatus()];
+    const sources = [
+      indexStatus([{ kind: "event", shown: 1, total: 1, more: false }]),
+    ];
     // A fresh body per render: a Response can only be read once.
     mocks.fetch.mockImplementation(() =>
       Promise.resolve(
