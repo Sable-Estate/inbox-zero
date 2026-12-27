@@ -3,7 +3,20 @@ import prisma from "@/utils/prisma";
 import { createPdsShareLink, getPdsConfig, pdsCall } from "@/utils/mcp/pds";
 import { resolveDriveSpace } from "@/utils/mcp/drive-folders";
 
+const uncertainShares = vi.hoisted(() => new Map<string, unknown>());
+
 vi.mock("@/utils/prisma");
+vi.mock("@/utils/redis", () => ({
+  redis: {
+    get: vi.fn(async (key: string) => uncertainShares.get(key) ?? null),
+    set: vi.fn(async (key: string, value: unknown) => {
+      uncertainShares.set(key, value);
+    }),
+    del: vi.fn(async (key: string) => {
+      uncertainShares.delete(key);
+    }),
+  },
+}));
 vi.mock("@/utils/mcp/pds", () => ({
   createPdsShareLink: vi.fn(),
   getPdsConfig: vi.fn(),
@@ -37,6 +50,7 @@ const teamSpace = {
 };
 
 beforeEach(() => {
+  uncertainShares.clear();
   vi.clearAllMocks();
   vi.useFakeTimers();
   vi.setSystemTime(new Date("2026-12-26T12:00:00Z"));
@@ -99,7 +113,7 @@ describe("Raven Drive sharing", () => {
   });
 
   it("cancels a provider link when its creator-owned record cannot be saved", async () => {
-    vi.mocked(prisma.ravenDriveLink.create).mockRejectedValueOnce(
+    vi.mocked(prisma.ravenDriveLink.create).mockRejectedValue(
       new Error("made-up database failure"),
     );
     await expect(
@@ -118,11 +132,10 @@ describe("Raven Drive sharing", () => {
     );
   });
 
-  it("keeps an unrecorded link visible when cancellation cannot be confirmed", async () => {
+  it("retries the record before cancelling the provider link", async () => {
     vi.mocked(prisma.ravenDriveLink.create)
       .mockRejectedValueOnce(new Error("made-up database failure"))
       .mockResolvedValueOnce({} as never);
-    vi.mocked(pdsCall).mockRejectedValue(new Error("made-up network failure"));
     await expect(
       createDriveShare({
         ...base,
@@ -130,8 +143,29 @@ describe("Raven Drive sharing", () => {
         expiresAt: "2027-01-02",
       }),
     ).resolves.toMatchObject({ shareId: "share-one" });
-    expect(pdsCall).toHaveBeenCalledTimes(2);
+    expect(pdsCall).not.toHaveBeenCalled();
     expect(prisma.ravenDriveLink.create).toHaveBeenCalledTimes(2);
+  });
+
+  it("reports an uncertain link and does not create another on retry", async () => {
+    vi.mocked(prisma.ravenDriveLink.create).mockRejectedValue(
+      new Error("made-up database failure"),
+    );
+    vi.mocked(pdsCall).mockRejectedValue(new Error("made-up network failure"));
+    const attempt = () =>
+      createDriveShare({
+        ...base,
+        itemId: "item-one",
+        expiresAt: "2027-01-02",
+      });
+    await expect(attempt()).rejects.toThrow(
+      "A share link may exist, but nobody else has received it",
+    );
+    expect(prisma.ravenDriveLink.create).toHaveBeenCalledTimes(3);
+    expect(pdsCall).toHaveBeenCalledTimes(3);
+    await expect(attempt()).rejects.toThrow("a new link will not be made");
+    expect(createPdsShareLink).toHaveBeenCalledTimes(1);
+    expect(prisma.ravenDriveLink.create).toHaveBeenCalledTimes(3);
   });
 
   it("uses the maker's drive user id in a team space and hides sharing without one", async () => {

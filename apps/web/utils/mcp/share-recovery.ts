@@ -1,6 +1,19 @@
+import { createHash } from "node:crypto";
 import prisma from "@/utils/prisma";
+import { redis } from "@/utils/redis";
 import { pdsCall, type PdsConfig } from "@/utils/mcp/pds";
 import type { Logger } from "@/utils/logger";
+
+const ATTEMPTS = 3;
+
+export class DriveShareUncertainError extends Error {
+  constructor() {
+    super(
+      "A share link may exist, but nobody else has received it. Try again with the same file; a new link will not be made while this one is uncertain.",
+    );
+    this.name = "DriveShareUncertainError";
+  }
+}
 
 export async function recordDriveShare({
   config,
@@ -28,25 +41,71 @@ export async function recordDriveShare({
     shareId,
     expiresAt: new Date(expiresAt),
   };
-  try {
-    await prisma.ravenDriveLink.create({ data });
-    return;
-  } catch {
-    for (let attempt = 0; attempt < 2; attempt++) {
-      try {
-        await pdsCall(
-          config,
-          "/v2/share_link/cancel",
-          { drive_id: driveId, share_id: shareId },
-          fetchFn,
-          { retryable: false, logger },
-        );
-        throw new Error("No share link was made. Try again.");
-      } catch (error) {
-        if (error instanceof Error && error.message.startsWith("No share link"))
-          throw error;
-      }
-    }
-    await prisma.ravenDriveLink.create({ data });
+  const key = uncertainShareKey({ userId, driveId, itemId });
+  for (let attempt = 0; attempt < ATTEMPTS; attempt++) {
+    try {
+      await prisma.ravenDriveLink.create({ data });
+      await redis.del(key);
+      return;
+    } catch {}
   }
+
+  let cancelled = false;
+  for (let attempt = 0; attempt < ATTEMPTS; attempt++) {
+    try {
+      await pdsCall(
+        config,
+        "/v2/share_link/cancel",
+        { drive_id: driveId, share_id: shareId },
+        fetchFn,
+        { retryable: false, logger },
+      );
+      cancelled = true;
+      break;
+    } catch {}
+  }
+  if (cancelled) {
+    await redis.del(key);
+    throw new Error("No share link was made. Try again.");
+  }
+
+  await redis.set(
+    key,
+    { shareId, expiresAt },
+    {
+      ex: Math.max(
+        1,
+        Math.ceil((new Date(expiresAt).getTime() - Date.now()) / 1000),
+      ),
+    },
+  );
+  throw new DriveShareUncertainError();
+}
+
+export async function assertNoUncertainDriveShare({
+  userId,
+  driveId,
+  itemId,
+}: {
+  userId: string;
+  driveId: string;
+  itemId: string;
+}) {
+  if (await redis.get(uncertainShareKey({ userId, driveId, itemId })))
+    throw new DriveShareUncertainError();
+}
+
+function uncertainShareKey({
+  userId,
+  driveId,
+  itemId,
+}: {
+  userId: string;
+  driveId: string;
+  itemId: string;
+}) {
+  const hash = createHash("sha256")
+    .update([userId, driveId, itemId].join("\0"))
+    .digest("hex");
+  return `raven-drive-uncertain-share:${hash}`;
 }

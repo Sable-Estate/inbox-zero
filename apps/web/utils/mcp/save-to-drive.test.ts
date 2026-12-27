@@ -23,6 +23,13 @@ import {
 } from "@/utils/mcp/drive-link";
 
 vi.mock("@/utils/prisma");
+vi.mock("@/utils/redis", () => ({
+  redis: {
+    get: vi.fn(async () => null),
+    set: vi.fn(async () => "OK"),
+    del: vi.fn(async () => 1),
+  },
+}));
 vi.mock("@/utils/email/provider", () => ({
   createEmailProvider: vi.fn(async () => ({ name: "google" })),
 }));
@@ -218,7 +225,7 @@ describe("saveToDriveForMcp links", () => {
 
   it("cancels an unrecorded link and never returns both a link and an error", async () => {
     mockSource(10);
-    prisma.ravenDriveLink.create.mockRejectedValueOnce(
+    prisma.ravenDriveLink.create.mockRejectedValue(
       new Error("made-up database failure"),
     );
     const result = await save({ createLink: true });
@@ -233,7 +240,7 @@ describe("saveToDriveForMcp links", () => {
     );
   });
 
-  it("records and returns a link when cancellation cannot be confirmed", async () => {
+  it("retries the record before attempting cancellation", async () => {
     mockSource(10);
     prisma.ravenDriveLink.create
       .mockRejectedValueOnce(new Error("made-up database failure"))
@@ -250,8 +257,24 @@ describe("saveToDriveForMcp links", () => {
       vi
         .mocked(pdsCall)
         .mock.calls.filter(([, path]) => path === "/v2/share_link/cancel"),
-    ).toHaveLength(2);
+    ).toHaveLength(0);
     expect(prisma.ravenDriveLink.create).toHaveBeenCalledTimes(2);
+  });
+
+  it("reports an uncertain link without saying creation failed", async () => {
+    mockSource(10);
+    prisma.ravenDriveLink.create.mockRejectedValue(
+      new Error("made-up database failure"),
+    );
+    vi.mocked(pdsCall).mockImplementation(async (_config, path) => {
+      if (path === "/v2/share_link/cancel")
+        throw new Error("made-up network failure");
+      return { items: [{ drive_id: "d1" }] } as never;
+    });
+    const result = await save({ createLink: true });
+    expect(result.linkError).toMatch(/share link may exist/i);
+    expect(result.linkError).toMatch(/nobody else has received it/i);
+    expect(result.linkError).not.toMatch(/could not be created/i);
   });
 
   it("logs only the error's name and status for a failed share link, never its message (outcome 5)", async () => {
