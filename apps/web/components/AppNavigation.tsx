@@ -1,5 +1,6 @@
 "use client";
 
+import { useFeedbackEnabled } from "@/components/FeedbackEnabledContext";
 import useSWR from "swr";
 import { usePathname } from "next/navigation";
 import { PenLineIcon } from "lucide-react";
@@ -162,7 +163,7 @@ export function useNavigationFlags(chatRead: boolean): NavigationFlags {
     meetingRecorder: Boolean(useMeetingRecorderEnabled()),
     smartFiling: env.NEXT_PUBLIC_SMART_FILING_ENABLED !== false,
     google: isGoogleProvider(provider),
-    feedback: true,
+    feedback: useFeedbackEnabled(),
     hasOrganization: Boolean(useCurrentOrganization()),
     workflows: useWorkflowsEnabled(),
     projects: useProjectsEnabled(),

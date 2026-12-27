@@ -23,9 +23,12 @@ test("creates, authorizes, lists, and revokes an API key", async ({
   await cleanupApiKeys(emailAccountId);
   await openSettings(page);
 
-  await expect(
-    page.getByRole("heading", { name: "Developer", exact: true }),
-  ).toBeVisible({ timeout: 60_000 });
+  const developerPart = page.getByRole("button", {
+    name: "For developers",
+    exact: true,
+  });
+  await expect(developerPart).toBeVisible({ timeout: 60_000 });
+  await developerPart.click();
   await page.getByRole("button", { name: "Create key" }).click();
 
   const createDialog = page.getByRole("dialog", {

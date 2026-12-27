@@ -491,9 +491,7 @@ export function TodayPage() {
         {newPick?.canWait ? (
           <SeeAll href={allInboxes}>
             {newPick.canWaitIsAtLeast ? (
-              <Trans>
-                More than {newPick.canWait} other emails can wait. See them
-              </Trans>
+              <Trans>Other emails can wait. See them</Trans>
             ) : (
               <Plural
                 one="# other email can wait. See it"

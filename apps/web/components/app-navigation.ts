@@ -408,6 +408,8 @@ export function withNavigationFlags(
     if (item.name === "Contacts") condition = flags.contacts;
     if (item.name === "Cold Email Blocker") condition = flags.google;
     if (item.name === "Feedback") condition = flags.feedback;
+    // There is no app page to open yet.
+    if (item.name === "Get the app") condition = false;
     if (item.name === "Workflows") condition = flags.workflows;
     return { ...item, condition };
   });

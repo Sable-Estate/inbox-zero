@@ -18,7 +18,9 @@ import { useHiddenDraftMessageIds } from "@/hooks/useHiddenDraftMessageIds";
 import { useChatActions } from "@/providers/ChatProvider";
 import { buildChatMailView } from "@/app/(app)/[emailAccountId]/mail/chat-mail-view";
 import type { MailScreenAction } from "@/utils/ai/assistant/mail-screen-action";
+import { useRouter } from "next/navigation";
 import { parseAsString, useQueryState, useQueryStates } from "nuqs";
+import { searchBackAddress } from "@/utils/search/search-back";
 import { Trans, useLingui } from "@lingui/react/macro";
 import type { I18n } from "@lingui/core";
 import { ChevronLeftIcon } from "lucide-react";
@@ -228,13 +230,17 @@ export function MailShell() {
     preview?.emailAccountId === emailAccountId ? preview.threadId : null;
   const setMailScreenMounted = useSetAtom(mailScreenMountedAtom);
   const client = useOptionalMailClient();
+  const router = useRouter();
 
   const [openThreadQuery, setOpenThreadQuery] = useQueryStates({
     "thread-id": parseAsString,
     "thread-account-id": parseAsString,
+    "message-id": parseAsString,
+    back: parseAsString,
   });
   const openThreadId = openThreadQuery["thread-id"];
   const openThreadAccountId = openThreadQuery["thread-account-id"];
+  const searchBack = searchBackAddress(openThreadQuery.back);
   const [activeSplitId, setActiveSplitId] = useQueryState("split");
   const [accountScope, setAccountScope] = useQueryState("accountScope");
   const [scopeType, setScopeType] = useQueryState("type");
@@ -301,7 +307,11 @@ export function MailShell() {
       const changesThread =
         threadId !== openThreadId || threadAccountId !== openThreadAccountId;
       return setOpenThreadQuery(
-        { "thread-id": threadId, "thread-account-id": threadAccountId },
+        {
+          "thread-id": threadId,
+          "thread-account-id": threadAccountId,
+          ...(changesThread ? { "message-id": null, back: null } : {}),
+        },
         { history: changesThread ? history : "replace" },
       );
     },
@@ -1955,8 +1965,13 @@ export function MailShell() {
   }, []);
 
   const closeReader = useCallback(() => {
+    // A mail opened from search goes back to those results.
+    if (searchBack) {
+      router.push(searchBack);
+      return;
+    }
     setOpenThread(null);
-  }, [setOpenThread]);
+  }, [setOpenThread, searchBack, router]);
 
   const goToInbox = useCallback(() => {
     selection.clear();
@@ -2146,7 +2161,7 @@ export function MailShell() {
         ? undefined
         : () => {
             if (selection.hasSelection) selection.clear();
-            if (layout === "list" && openThreadId) closeReader();
+            if (layout === "list" && openThreadId) setOpenThread(null);
             pendingSearchFocusRef.current = true;
             focusPendingSearch();
           },
@@ -2954,6 +2969,7 @@ export function MailShell() {
                   !isAllAccounts ||
                   openThreadSelection?.emailAccountId === emailAccountId
                 }
+                openMessageId={openThreadQuery["message-id"] ?? undefined}
                 lastMessage={openMessages.at(-1) ?? null}
                 lastReceivedMessage={lastReceivedMessage}
                 isStarred={readerStarred}

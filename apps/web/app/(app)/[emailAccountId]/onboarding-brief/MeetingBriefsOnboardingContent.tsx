@@ -7,6 +7,7 @@ import { StepSendTestBrief } from "./StepSendTestBrief";
 import { StepReady } from "./StepReady";
 import { prefixPath } from "@/utils/path";
 import { useAccount } from "@/providers/EmailAccountProvider";
+import { OnboardingCloseLink } from "@/app/(app)/[emailAccountId]/onboarding/OnboardingCloseButton";
 import { OnboardingWrapper } from "@/app/(app)/[emailAccountId]/onboarding/OnboardingWrapper";
 
 const TOTAL_STEPS = 3;
@@ -34,6 +35,7 @@ export function MeetingBriefsOnboardingContent({
 
   return (
     <OnboardingWrapper>
+      <OnboardingCloseLink href={prefixPath(emailAccountId, "/briefs")} />
       {clampedStep === 1 && <StepConnectCalendar onNext={onNext} />}
       {clampedStep === 2 && <StepSendTestBrief onNext={onNext} />}
       {clampedStep === 3 && <StepReady />}

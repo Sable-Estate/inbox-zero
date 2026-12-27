@@ -17,13 +17,6 @@ const KIND_FILTERS: readonly SearchKindFilter[] = [
   "event",
 ];
 
-const KIND_SOURCES = {
-  email: "mail",
-  chat: "chats",
-  file: "files",
-  event: "events",
-} as const;
-
 /** Text, words, kinds and mailboxes live in the address, so a link repeats the search. */
 export function readSearchPageState(params: URLSearchParams): SearchPageState {
   const kind = params.get("kind") as SearchKindFilter | null;
@@ -61,7 +54,6 @@ export type SearchApiQuery = {
 
 export function buildSearchApiQuery(
   parsed: ParsedSearchQuery,
-  kind: SearchKindFilter,
   accountIds?: string[],
 ): SearchApiQuery {
   const query: SearchApiQuery = {};
@@ -72,7 +64,6 @@ export function buildSearchApiQuery(
   if (after) query.from = after.value;
   const before = parsed.words.filter((word) => word.key === "before").at(-1);
   if (before) query.to = before.value;
-  if (kind !== "all") query.sources = [KIND_SOURCES[kind]];
   if (accountIds && accountIds.length > 0) query.emailAccountIds = accountIds;
   return query;
 }

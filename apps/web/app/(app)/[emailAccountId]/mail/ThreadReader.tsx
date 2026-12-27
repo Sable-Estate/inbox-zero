@@ -99,6 +99,8 @@ export type ThreadReaderProps = {
   autoOpenReplyForMessageId?: string;
   autoOpenReplyAllForMessageId?: string;
   autoOpenForwardForMessageId?: string;
+  /** The message to show unfolded when the thread opens. */
+  openMessageId?: string;
   /** Drive the persistent Reply/Reply all/Forward bar, same as the shortcuts. */
   onReply?: () => void;
   onReplyAll?: () => void;
@@ -139,6 +141,7 @@ export function ThreadReader({
   autoOpenReplyForMessageId,
   autoOpenReplyAllForMessageId,
   autoOpenForwardForMessageId,
+  openMessageId,
   onReply,
   onReplyAll,
   onForward,
@@ -289,6 +292,7 @@ export function ThreadReader({
           autoOpenReplyForMessageId={autoOpenReplyForMessageId}
           autoOpenReplyAllForMessageId={autoOpenReplyAllForMessageId}
           autoOpenForwardForMessageId={autoOpenForwardForMessageId}
+          openMessageId={openMessageId}
           renderReplyBar={
             onReply && onReplyAll && onForward
               ? ({ canReplyAll, assistantDraft }) => (

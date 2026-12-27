@@ -57,6 +57,7 @@ export function EmailThread({
   autoOpenReplyForMessageId,
   autoOpenReplyAllForMessageId,
   autoOpenForwardForMessageId,
+  openMessageId,
   topRightComponent,
   onSendSuccess,
   onMarkDone,
@@ -79,6 +80,8 @@ export function EmailThread({
   autoOpenReplyForMessageId?: string;
   autoOpenReplyAllForMessageId?: string;
   autoOpenForwardForMessageId?: string;
+  /** A message to show unfolded, as when a search result opens at its mail. */
+  openMessageId?: string;
   topRightComponent?: React.ReactNode;
   onSendSuccess?: (
     messageId: string,
@@ -243,13 +246,14 @@ export function EmailThread({
     Map<string, boolean>
   >(
     () =>
-      new Map(
-        organizedMessages
+      new Map([
+        ...organizedMessages
           .filter(({ message }) =>
             message.labelIds?.includes(GmailLabel.UNREAD),
           )
-          .map(({ message }) => [message.id, true]),
-      ),
+          .map(({ message }): [string, boolean] => [message.id, true]),
+        ...(openMessageId ? [[openMessageId, true] as [string, boolean]] : []),
+      ]),
   );
   const [activeCompose, setActiveCompose] = useState<{
     threadId: string;
@@ -435,13 +439,27 @@ export function EmailThread({
   const isConcealed = (sendOperationId?: string) =>
     Boolean(sendOperationId) &&
     sentReplyHandoff?.operationId === sendOperationId;
-  const [selectedMessageId, setSelectedMessageId] = useState<string>();
+  const [selectedMessageId, setSelectedMessageId] = useState<
+    string | undefined
+  >(openMessageId);
   const selectedId = organizedMessages.some(
     ({ message }) => message.id === selectedMessageId,
   )
     ? selectedMessageId
     : lastMessageId;
   const threadRef = useRef<HTMLDivElement>(null);
+  const openMessageShown = useRef(false);
+  useEffect(() => {
+    if (!openMessageId || openMessageShown.current) return;
+    const element = Array.from(
+      threadRef.current?.querySelectorAll<HTMLElement>(
+        "[data-thread-message-id]",
+      ) ?? [],
+    ).find((item) => item.dataset.threadMessageId === openMessageId);
+    if (!element) return;
+    openMessageShown.current = true;
+    element.scrollIntoView?.({ block: "start" });
+  }, [openMessageId, organizedMessages]);
   const selectRelativeMessage = (direction: -1 | 1, fromId = selectedId) => {
     const currentIndex = organizedMessages.findIndex(
       ({ message }) => message.id === fromId,

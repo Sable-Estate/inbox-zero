@@ -93,11 +93,6 @@ export function AutoCategorizationSetup({
     <SetupDialog
       open={open}
       onOpenChange={onOpenChange}
-      dialogContentProps={{
-        hideCloseButton: true,
-        onInteractOutside: (event) => event.preventDefault(),
-        onEscapeKeyDown: (event) => event.preventDefault(),
-      }}
       imageSrc="/images/illustrations/working-vacation.svg"
       imageAlt={t`Bulk Archive`}
       title={t`Bulk Archive`}

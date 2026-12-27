@@ -17,7 +17,7 @@ export function ColdEmailContent({ searchParam }: { searchParam?: string }) {
 
   return (
     <Tabs defaultValue="cold-emails" searchParam={searchParam}>
-      <TabsList>
+      <TabsList className="h-auto max-w-full flex-wrap justify-start">
         <TabsTrigger value="cold-emails">
           <Trans>Cold Emails</Trans>
         </TabsTrigger>

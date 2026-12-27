@@ -161,6 +161,7 @@ export function WeeklyHoursEditor({
                       className="flex flex-wrap items-center gap-2 sm:flex-nowrap"
                     >
                       <TimeField
+                        label={t`Start time, ${dayLabel}`}
                         value={range.start}
                         onChange={(value) =>
                           updateRange(dayIndex, rangeIndex, { start: value })
@@ -168,6 +169,7 @@ export function WeeklyHoursEditor({
                       />
                       <span className="text-sm text-muted-foreground">–</span>
                       <TimeField
+                        label={t`End time, ${dayLabel}`}
                         value={range.end}
                         onChange={(value) =>
                           updateRange(dayIndex, rangeIndex, { end: value })
@@ -213,15 +215,18 @@ export function WeeklyHoursEditor({
 }
 
 function TimeField({
+  label,
   value,
   onChange,
 }: {
+  label: string;
   value: string;
   onChange: (value: string) => void;
 }) {
   return (
     <input
       type="time"
+      aria-label={label}
       value={value}
       onChange={(event) => onChange(event.target.value)}
       className="w-[110px] rounded-md border border-input bg-background px-2.5 py-1.5 text-center text-sm tabular-nums outline-none transition-[color,box-shadow] focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50"

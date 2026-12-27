@@ -778,6 +778,10 @@ msgstr "{lateDays, plural, one {# gün sonra yanıt yok} other {# gün sonra yan
 msgid "{leadingTimes} and {lastTime}"
 msgstr "{leadingTimes} ve {lastTime}"
 
+#: app/(app)/[emailAccountId]/search/SearchScreen.tsx
+msgid "{mailCount, plural, one {# mail} other {# mails}}"
+msgstr "{mailCount, plural, one {# e-posta} other {# e-posta}}"
+
 #. placeholder {0}: rule._count.memberRules
 #. placeholder {1}: rule._count.memberRules
 #: app/(app)/organization/[organizationId]/rules/OrgRules.tsx
@@ -1856,10 +1860,6 @@ msgstr "YZ belgeleri bu klasörlere dosyalar ve içlerinde alt klasörler oluşt
 msgid "AI labels emails and drafts replies. Keep using Gmail or Outlook."
 msgstr "YZ e-postaları etiketler ve yanıt taslakları hazırlar. Gmail veya Outlook kullanmaya devam edin."
 
-#: app/(app)/settings/SettingsContent.tsx
-msgid "AI Model"
-msgstr "YZ modeli"
-
 #: app/(app)/config/page.tsx
 msgid "AI Model Settings"
 msgstr "YZ model ayarları"
@@ -2884,6 +2884,10 @@ msgid "Booking link"
 msgstr "Rezervasyon bağlantısı"
 
 #: app/(app)/[emailAccountId]/calendars/BookingLinksSection.tsx
+msgid "Booking link address"
+msgstr "Rezervasyon bağlantısı adresi"
+
+#: app/(app)/[emailAccountId]/calendars/BookingLinksSection.tsx
 msgid "Booking link copied"
 msgstr "Rezervasyon bağlantısı kopyalandı"
 
@@ -2937,6 +2941,7 @@ msgstr "Oluşturuluyor…"
 
 #: app/(app)/[emailAccountId]/bulk-archive/AutoCategorizationSetup.tsx
 #: app/(app)/[emailAccountId]/bulk-archive/BulkArchive.tsx
+#: app/(app)/[emailAccountId]/bulk-archive/page.tsx
 #: app/(app)/[emailAccountId]/setup/SetupContent.tsx
 #: components/app-navigation.ts
 msgid "Bulk Archive"
@@ -2966,6 +2971,7 @@ msgstr "Toplu kategorilere ayırma"
 msgid "Bulk Process Emails"
 msgstr "E-postaları toplu işle"
 
+#: app/(app)/[emailAccountId]/bulk-unsubscribe/page.tsx
 #: app/(app)/[emailAccountId]/setup/SetupContent.tsx
 msgid "Bulk Unsubscribe"
 msgstr "Toplu abonelik iptali"
@@ -3924,6 +3930,7 @@ msgstr "Tüm göndericileri göstermek için tıklayın"
 #: app/(app)/[emailAccountId]/calendars/ConfigureBookingLinkDialog.tsx
 #: app/(app)/[emailAccountId]/calendars/CreateBookingLinkDialog.tsx
 #: app/(app)/[emailAccountId]/mail/NewSplitDialog.tsx
+#: app/(app)/[emailAccountId]/onboarding/OnboardingCloseButton.tsx
 #: components/ai-elements/ai-text.tsx
 #: components/email-list/AttachmentPreview.tsx
 #: components/tags/TagPicker.tsx
@@ -4337,6 +4344,7 @@ msgid "Consultant"
 msgstr "Danışman"
 
 #: app/(app)/[emailAccountId]/contacts/ContactList.tsx
+#: app/(app)/[emailAccountId]/contacts/page.tsx
 #: app/(app)/config/page.tsx
 #: components/app-navigation.ts
 msgid "Contacts"
@@ -5566,7 +5574,6 @@ msgid "Destination updated"
 msgstr "Hedef güncellendi"
 
 #: app/(app)/[emailAccountId]/assistant/examples.ts
-#: app/(app)/settings/SettingsContent.tsx
 msgid "Developer"
 msgstr "Geliştirici"
 
@@ -6394,6 +6401,10 @@ msgstr "Bitiş tarihi"
 #: app/(app)/[emailAccountId]/mail/snooze-command-palette.ts
 msgid "End of week"
 msgstr "Hafta sonu"
+
+#: app/(app)/[emailAccountId]/calendars/WeeklyHoursEditor.tsx
+msgid "End time, {dayLabel}"
+msgstr "Bitiş saati, {dayLabel}"
 
 #: components/EndTrialButton.tsx
 msgid "End your free trial and pay now?"
@@ -7523,6 +7534,10 @@ msgstr "Takip hatırlatmaları"
 #: app/(app)/[emailAccountId]/search/SearchScreen.tsx
 msgid "for “{0}”"
 msgstr "“{0}” için"
+
+#: app/(app)/settings/DeveloperSettings.tsx
+msgid "For developers"
+msgstr "Geliştiriciler için"
 
 #: app/(app)/[emailAccountId]/assistant/AvailableActionsPanel.tsx
 msgid "For developers: trigger external integrations by sending email data to a custom URL"
@@ -9664,8 +9679,8 @@ msgid "List options"
 msgstr "Liste seçenekleri"
 
 #: lib/shortcuts/registry.ts
-msgid "List view / split view"
-msgstr "Liste görünümü / bölünmüş görünüm"
+msgid "List view / tab view"
+msgstr "Liste görünümü / sekme görünümü"
 
 #: components/voice/VoiceOverlay.tsx
 msgid "Listening…"
@@ -10208,6 +10223,10 @@ msgstr "Medyan yanıt süresi"
 msgid "Meeting"
 msgstr "Toplantı"
 
+#: app/(app)/[emailAccountId]/contacts/ActivityTab.tsx
+msgid "Meeting {when}"
+msgstr "Toplantı {when}"
+
 #: app/(app)/[emailAccountId]/channels/Channels.tsx
 #: components/app-navigation.ts
 msgid "Meeting briefs"
@@ -10465,11 +10484,6 @@ msgstr "Diğer imzalar"
 #: components/tags/TagChips.tsx
 msgid "more tags"
 msgstr "daha fazla etiket"
-
-#. placeholder {0}: newPick.canWait
-#: app/(app)/[emailAccountId]/today/TodayPage.tsx
-msgid "More than {0} other emails can wait. See them"
-msgstr "{0} taneden fazla diğer e-posta bekleyebilir. Görüntüle"
 
 #: app/(app)/[emailAccountId]/today/TodayPage.tsx
 msgid "More than five things need you today."
@@ -10811,13 +10825,13 @@ msgstr "Sonraki mesaj"
 msgid "Next messages"
 msgstr "Sonraki mesajlar"
 
-#: lib/shortcuts/registry.ts
-msgid "Next split"
-msgstr "Sonraki sekme"
-
 #: app/(app)/[emailAccountId]/meetings/MeetingDetail.tsx
 msgid "Next steps"
 msgstr "Sonraki adımlar"
+
+#: lib/shortcuts/registry.ts
+msgid "Next tab"
+msgstr "Sonraki sekme"
 
 #: app/(app)/[emailAccountId]/mail/snooze-command-palette.ts
 msgid "Next week"
@@ -11097,10 +11111,6 @@ msgstr "Bu mesaj için eşleşen kural yok."
 #: app/(app)/[emailAccountId]/compose/RavenDrivePickerDialog.tsx
 msgid "No matches in the files loaded so far."
 msgstr "Şimdiye kadar yüklenen dosyalarda eşleşme yok."
-
-#: components/email-list/CalendarInvitation.tsx
-msgid "No matching calendar event was verified. Your response will be emailed to the organizer."
-msgstr "Eşleşen bir takvim etkinliği doğrulanmadı. Yanıtınız organizatöre e-postayla gönderilecek."
 
 #: app/(app)/[emailAccountId]/compose/RavenDrivePickerDialog.tsx
 msgid "No matching files in this folder."
@@ -11435,6 +11445,10 @@ msgstr "Herkese teslim edilmedi"
 #: app/(app)/[emailAccountId]/today/TodayPage.tsx
 msgid "Not every email was checked."
 msgstr "Tüm e-postalar kontrol edilmedi."
+
+#: components/email-list/CalendarInvitation.tsx
+msgid "Not in your calendar yet. Your response will be emailed to the organizer."
+msgstr "Henüz takviminizde yok. Yanıtınız organizatöre e-postayla gönderilecek."
 
 #: app/(app)/[emailAccountId]/calendars/BookingLinksSection.tsx
 msgid "not live"
@@ -11989,6 +12003,10 @@ msgstr "Diğer"
 msgid "Other category"
 msgstr "Diğer kategori"
 
+#: app/(app)/[emailAccountId]/today/TodayPage.tsx
+msgid "Other emails can wait. See them"
+msgstr "Diğer e-postalar bekleyebilir. Görüntüle"
+
 #: app/(app)/[emailAccountId]/cold-email-blocker/TestRules.tsx
 msgid "Our AI determined this is not a cold email!"
 msgstr "Yapay zekamız bunun soğuk e-posta olmadığını belirledi!"
@@ -12431,7 +12449,7 @@ msgid "Previous messages"
 msgstr "Önceki mesajlar"
 
 #: lib/shortcuts/registry.ts
-msgid "Previous split"
+msgid "Previous tab"
 msgstr "Önceki sekme"
 
 #: app/(app)/[emailAccountId]/assistant/ResultDisplay.tsx
@@ -13482,6 +13500,7 @@ msgstr "Kural güncellendi"
 msgid "Rules"
 msgstr "Kurallar"
 
+#: app/(app)/[emailAccountId]/automation/page.tsx
 #: components/app-navigation.ts
 msgid "Rules and assistant"
 msgstr "Rules and assistant"
@@ -13750,6 +13769,7 @@ msgstr "Zamanlanıyor: {sendAt}…"
 
 #: app/(app)/[emailAccountId]/mail/MailSearchFilters.tsx
 #: app/(app)/[emailAccountId]/onboarding/StepHowYouHeard.tsx
+#: app/(app)/[emailAccountId]/search/page.tsx
 #: lib/shortcuts/registry.ts
 msgid "Search"
 msgstr "Arama"
@@ -13820,6 +13840,10 @@ msgstr "Kişi ara"
 msgid "Search results were unavailable for that request."
 msgstr "Bu istek için arama sonuçları kullanılamadı."
 
+#: app/(app)/[emailAccountId]/bulk-unsubscribe/SearchBar.tsx
+msgid "Search senders"
+msgstr "Gönderenleri ara"
+
 #: components/snippets/SnippetPicker.tsx
 msgid "Search snippets"
 msgstr "Parça ara"
@@ -13833,8 +13857,8 @@ msgid "Search suggestions"
 msgstr "Arama önerileri"
 
 #: app/(app)/[emailAccountId]/search/SearchScreen.tsx
-msgid "Search your mail, messages and files. Try words like from:dana, in:work or has:file."
-msgstr "Postanı, mesajlarını ve dosyalarını ara. from:dana, in:work veya has:file gibi kelimeler dene."
+msgid "Search your mail, messages and files. Try words like from:dana or in:work, and add has:file to a word to see only files."
+msgstr "E-postalarınızda, mesajlarınızda ve dosyalarınızda arayın. from:dana veya in:work gibi sözcükleri deneyin; yalnızca dosyaları görmek için bir sözcüğe has:file ekleyin."
 
 #: app/(app)/[emailAccountId]/bulk-unsubscribe/SearchBar.tsx
 msgid "Search..."
@@ -14418,6 +14442,10 @@ msgstr "Gönderen kategorilerini kur"
 msgid "Set up team space"
 msgstr "Ekip alanını kur"
 
+#: app/(app)/[emailAccountId]/automation/page.tsx
+msgid "Set up with a tour"
+msgstr "Tur ile kur"
+
 #: components/app-navigation.ts
 msgid "Set up your account and preferences"
 msgstr "Set up your account and preferences"
@@ -14958,6 +14986,10 @@ msgstr "Bir şeyler ters gitti. Tekrar deneyin."
 msgid "Sort email in plain words"
 msgstr "Sort email in plain words"
 
+#: lib/shortcuts/registry.ts
+msgid "Sort mail"
+msgstr "E-postaları sırala"
+
 #: app/(app)/[emailAccountId]/bulk-archive/AutoCategorizationSetup.tsx
 msgid "Sorted automatically"
 msgstr "Otomatik olarak sıralandı"
@@ -15086,6 +15118,10 @@ msgstr "Ücretli planı şimdi başlat"
 #: app/(app)/[emailAccountId]/meetings/MeetingRecorderOnboarding.tsx
 msgid "Start recording my meetings"
 msgstr "Toplantılarımı kaydetmeye başla"
+
+#: app/(app)/[emailAccountId]/calendars/WeeklyHoursEditor.tsx
+msgid "Start time, {dayLabel}"
+msgstr "Başlangıç saati, {dayLabel}"
 
 #: app/(app)/[emailAccountId]/workflows/WorkflowPage.tsx
 msgid "Started"
@@ -16319,6 +16355,7 @@ msgstr "Alıcı: {to}"
 
 #: app/(app)/[emailAccountId]/assistant/History.tsx
 #: app/(app)/[emailAccountId]/mail/ThreadList.tsx
+#: app/(app)/[emailAccountId]/today/page.tsx
 #: app/(app)/[emailAccountId]/today/TodayPage.tsx
 #: components/app-navigation.ts
 #: utils/date.ts
@@ -16471,10 +16508,6 @@ msgstr "Çöp kutusuna taşınan e-postalar"
 #: components/assistant-chat/tools.tsx
 msgid "Trashing emails"
 msgstr "E-postalar çöp kutusuna taşınıyor"
-
-#: lib/shortcuts/registry.ts
-msgid "Triage"
-msgstr "Ayıklama"
 
 #. placeholder {0}: TRIAL_BULK_PROCESS_EMAIL_LIMIT.toLocaleString()
 #: app/(app)/[emailAccountId]/assistant/BulkRunRules.tsx
@@ -17036,6 +17069,11 @@ msgstr "URL kısa adı"
 #: hooks/useCommandPaletteCommands.ts
 msgid "Usage"
 msgstr "Kullanım"
+
+#. placeholder {0}: calendar.name
+#: app/(app)/[emailAccountId]/calendars/CalendarList.tsx
+msgid "Use {0}"
+msgstr "{0} kullan"
 
 #: components/snippets/SnippetForm.tsx
 msgid "Use {FIRST_NAME_VARIABLE}, {NAME_VARIABLE}, or {EMAIL_VARIABLE} for the first recipient."
@@ -18132,6 +18170,10 @@ msgstr "Microsoft hesabınız bağlı ancak {BRAND_NAME} için gerekli Microsoft
 #: app/(app)/accounts/page.tsx
 msgid "Your new account has been linked."
 msgstr "Yeni hesabınız bağlandı."
+
+#: app/(app)/settings/DeveloperSettings.tsx
+msgid "Your own MCP server"
+msgstr "Kendi MCP sunucunuz"
 
 #: app/(app)/settings/RavenDriveSection.tsx
 msgid "Your own space for files."

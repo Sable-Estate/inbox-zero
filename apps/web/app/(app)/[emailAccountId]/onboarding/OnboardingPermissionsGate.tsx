@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { OnboardingCloseButton } from "@/app/(app)/[emailAccountId]/onboarding/OnboardingCloseButton";
 import { OnboardingWrapper } from "@/app/(app)/[emailAccountId]/onboarding/OnboardingWrapper";
 import { PermissionsConsent } from "@/components/PermissionsConsent";
 import { useOrgAccess } from "@/hooks/useOrgAccess";
@@ -41,6 +42,7 @@ export function OnboardingPermissionsGate({
   if (missingPermissions) {
     return (
       <OnboardingWrapper>
+        <OnboardingCloseButton signupIntent={null} />
         <PermissionsConsent />
       </OnboardingWrapper>
     );

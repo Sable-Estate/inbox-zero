@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useRef } from "react";
 import { useRouter } from "next/navigation";
+import { OnboardingCloseButton } from "@/app/(app)/[emailAccountId]/onboarding/OnboardingCloseButton";
 import { StepWho } from "@/app/(app)/[emailAccountId]/onboarding/StepWho";
 import { StepWelcome } from "@/app/(app)/[emailAccountId]/onboarding/StepWelcome";
 import { StepChat } from "@/app/(app)/[emailAccountId]/onboarding/StepChat";
@@ -225,6 +226,7 @@ export function OnboardingContent({
       {/* Start ingesting provider email stats into the database early so the
           bulk-unsubscribe step's stats query has data by the time it runs */}
       <EmailStatsPreloader />
+      <OnboardingCloseButton signupIntent={signupIntent} />
       {renderStep ? renderStep() : null}
     </>
   );
