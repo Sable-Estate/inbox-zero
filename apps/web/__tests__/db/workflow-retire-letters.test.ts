@@ -121,6 +121,24 @@ describe.skipIf(!process.env.RUN_DB_TESTS)(
       );
     });
 
+    it("counts a sending run whose state cannot be read as failed", async () => {
+      const a = await seed();
+      await prisma.workflowRun.create({
+        data: {
+          personId: a.personId,
+          userId: a.userId,
+          workflowId: "wf-unreadable",
+          runKey: `unreadable-${suffix}`,
+          state: { phase: "sending", ctx: "made-up" },
+          nextTryAt: new Date(),
+        },
+      });
+
+      await expect(cancelHeldLetters({ personId: a.personId })).resolves.toBe(
+        1,
+      );
+    });
+
     it("does not count a letter that has left", async () => {
       const a = await seed();
       await prisma.scheduledEmail.updateMany({

@@ -14,7 +14,8 @@ const MAX_OPEN_RUNS = 1000;
 // afterwards. With mailboxIds, only the letters of those mailboxes.
 // Never throws: ending the link goes on, and the runner takes back a letter
 // that was missed. Returns how many letters could not be taken back: each
-// error counts, open runs that cannot be read count as one. A letter that has
+// error counts, open runs that cannot be read count as one, and so does each
+// run whose state cannot be read. A letter that has
 // left or whose mailbox is gone does not count.
 export async function cancelHeldLetters({
   personId,
@@ -65,7 +66,15 @@ export async function cancelHeldLetters({
   let failed = 0;
   for (const run of runs) {
     const state = runStateSchema.safeParse(run.state);
-    if (!state.success || state.data.phase !== "sending") continue;
+    if (!state.success) {
+      failed++;
+      logger.warn("Could not read a run to take back its letter", {
+        personId,
+        runId: run.id,
+      });
+      continue;
+    }
+    if (state.data.phase !== "sending") continue;
     const { send } = state.data;
     const { emailAccountId } = send.letter;
     try {
