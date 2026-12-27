@@ -294,7 +294,7 @@ msgstr "{0, plural, one {Von jemandem # Mal geöffnet · Zuletzt geöffnet {last
 msgid "{0, plural, one {Reset # label to the default colors.} other {Reset # labels to the default colors.}}"
 msgstr "{0, plural, one {# Label auf Standardfarben zurückgesetzt.} other {# Labels auf Standardfarben zurückgesetzt.}}"
 
-#. placeholder {0}: restored.length
+#. placeholder {0}: restoredFully.length
 #: app/(app)/[emailAccountId]/mail/use-thread-actions.ts
 msgid "{0, plural, one {Restored} other {Restored # conversations}}"
 msgstr "{0, plural, one {Wiederhergestellt} other {# Unterhaltungen wiederhergestellt}}"
@@ -4594,6 +4594,10 @@ msgstr "Diktat konnte nicht abgeschlossen werden."
 msgid "Could not load activity."
 msgstr "Aktivität konnte nicht geladen werden."
 
+#: app/(app)/[emailAccountId]/storage/raven-drive/FileVersions.tsx
+msgid "Could not load earlier versions."
+msgstr "Frühere Versionen konnten nicht geladen werden."
+
 #. placeholder {0}: error.error
 #: components/assistant-chat/inline-email-card.tsx
 msgid "Could not load email content: {0}"
@@ -4648,6 +4652,10 @@ msgstr "{0} konnte nicht entfernt werden."
 msgid "Could not remove the attachment."
 msgstr "Der Anhang konnte nicht entfernt werden."
 
+#: app/(app)/[emailAccountId]/storage/raven-drive/FileVersions.tsx
+msgid "Could not restore this version."
+msgstr "Diese Version konnte nicht wiederhergestellt werden."
+
 #: app/(app)/[emailAccountId]/compose/compose-error-messages.ts
 msgid "Could not save this email on the device."
 msgstr "Diese E-Mail konnte nicht auf dem Gerät gespeichert werden."
@@ -4683,6 +4691,10 @@ msgstr "Verbindung konnte nicht gestartet werden"
 #: components/voice/VoiceInput.tsx
 msgid "Could not start the microphone."
 msgstr "Mikrofon konnte nicht gestartet werden."
+
+#: app/(app)/[emailAccountId]/storage/raven-drive/FileVersions.tsx
+msgid "Could not undo."
+msgstr "Rückgängig machen war nicht möglich."
 
 #. placeholder {0}: item.name
 #: app/(app)/[emailAccountId]/bulk-unsubscribe/hooks.ts
@@ -5152,6 +5164,7 @@ msgstr "Credits und Nutzung für {accountName}"
 msgid "Cron expression in UTC"
 msgstr "Cron-Ausdruck in UTC"
 
+#: app/(app)/[emailAccountId]/storage/raven-drive/FileVersions.tsx
 #: app/(app)/[emailAccountId]/workflows/WorkflowVersions.tsx
 msgid "Current"
 msgstr "Aktuell"
@@ -5823,6 +5836,7 @@ msgstr "Erledigt, aber eine E-Mail wird möglicherweise noch gesendet. Öffne zu
 
 #: app/(app)/[emailAccountId]/mail/MessageSourceDialog.tsx
 #: app/(app)/[emailAccountId]/projects/ItemReader.tsx
+#: app/(app)/[emailAccountId]/storage/raven-drive/FileVersions.tsx
 #: app/(app)/[emailAccountId]/storage/raven-drive/RavenDriveScreen.tsx
 #: components/email-list/AttachmentPreview.tsx
 msgid "Download"
@@ -6008,6 +6022,7 @@ msgstr "Frühere Anmeldungen und Apps"
 msgid "Earlier this month"
 msgstr "Anfang dieses Monats"
 
+#: app/(app)/[emailAccountId]/storage/raven-drive/FileVersions.tsx
 #: app/(app)/[emailAccountId]/workflows/WorkflowPage.tsx
 #: app/(app)/[emailAccountId]/workflows/WorkflowVersions.tsx
 msgid "Earlier versions"
@@ -9845,6 +9860,7 @@ msgstr "Wird geladen..."
 #: app/(app)/[emailAccountId]/projects/ItemReader.tsx
 #: app/(app)/[emailAccountId]/projects/ProjectList.tsx
 #: app/(app)/[emailAccountId]/projects/ProjectPage.tsx
+#: app/(app)/[emailAccountId]/storage/raven-drive/FileVersions.tsx
 msgid "Loading…"
 msgstr "Wird geladen…"
 
@@ -10986,6 +11002,10 @@ msgstr "Keine Drive-Dateien gefunden"
 msgid "No due date"
 msgstr "Kein Fälligkeitsdatum"
 
+#: app/(app)/[emailAccountId]/storage/raven-drive/FileVersions.tsx
+msgid "No earlier versions yet."
+msgstr "Noch keine früheren Versionen."
+
 #: components/assistant-chat/inline-email-card.tsx
 msgid "No email content found."
 msgstr "Kein E-Mail-Inhalt gefunden."
@@ -11827,6 +11847,7 @@ msgstr "Nur du siehst diese"
 
 #: app/(app)/[emailAccountId]/setup/SetupContent.tsx
 #: app/(app)/[emailAccountId]/storage/FileDetail.tsx
+#: app/(app)/[emailAccountId]/storage/raven-drive/FileVersions.tsx
 #: app/(app)/[emailAccountId]/storage/raven-drive/RavenDriveScreen.tsx
 #: app/(app)/settings/SettingsContent.tsx
 #: components/assistant-chat/save-reply-button.tsx
@@ -13383,6 +13404,7 @@ msgid "Restart to update"
 msgstr "Zum Aktualisieren neu starten"
 
 #: app/(app)/[emailAccountId]/mail/chats/ChatInbox.tsx
+#: app/(app)/[emailAccountId]/storage/raven-drive/FileVersions.tsx
 #: app/(app)/[emailAccountId]/storage/raven-drive/RavenDriveScreen.tsx
 msgid "Restore"
 msgstr "Wiederherstellen"
@@ -13394,6 +13416,10 @@ msgstr "Verfassen wiederherstellen"
 #: app/(app)/[emailAccountId]/settings/ResetLabelColorsSection.tsx
 msgid "Restore the default colors for {BRAND_NAME} labels like To Reply and Newsletter"
 msgstr "Stelle die Standardfarben für {BRAND_NAME}-Labels wie To Reply und Newsletter wieder her"
+
+#: app/(app)/[emailAccountId]/storage/raven-drive/FileVersions.tsx
+msgid "Restored"
+msgstr "Wiederhergestellt"
 
 #: app/(app)/[emailAccountId]/mail/use-thread-actions.ts
 msgid "Restored. Mails whose folder isn't known stayed in Deleted Items."
@@ -14697,6 +14723,7 @@ msgstr "Zeige passende E-Mails in deiner Zusammenfassung an."
 #: app/(app)/[emailAccountId]/contacts/ActivityTab.tsx
 #: app/(app)/[emailAccountId]/contacts/ContactList.tsx
 #: app/(app)/[emailAccountId]/outputs/OutputsList.tsx
+#: app/(app)/[emailAccountId]/storage/raven-drive/FileVersions.tsx
 #: app/(app)/[emailAccountId]/storage/raven-drive/RavenDriveScreen.tsx
 #: app/(app)/[emailAccountId]/workflows/WorkflowPage.tsx
 #: app/(app)/settings/devices/DevicesHistory.tsx
@@ -15686,6 +15713,10 @@ msgstr "Die frühere Kopie konnte nicht aus dem Projekt zurückgenommen werden."
 msgid "The email account has been deleted successfully."
 msgstr "Das E-Mail-Konto wurde erfolgreich gelöscht."
 
+#: app/(app)/[emailAccountId]/storage/raven-drive/FileVersions.tsx
+msgid "The file changed, so nothing was restored. Try again."
+msgstr "Die Datei hat sich geändert, daher wurde nichts wiederhergestellt. Versuche es erneut."
+
 #: app/(app)/[emailAccountId]/workflows/WorkflowPage.tsx
 msgid "The first press is still at work. Nothing is started twice."
 msgstr "Der erste Klick läuft noch. Nichts wird doppelt gestartet."
@@ -16245,6 +16276,10 @@ msgstr "Dieses Tag ist auf mehr Unterhaltungen, als gefiltert werden können. Ge
 msgid "This tag is on more emails than can be filtered. Showing the first 10,000."
 msgstr "Dieses Tag ist auf mehr E-Mails, als gefiltert werden können. Gezeigt werden die ersten 10.000."
 
+#: app/(app)/[emailAccountId]/storage/raven-drive/FileVersions.tsx
+msgid "This version is already current."
+msgstr "Diese Version ist bereits die aktuelle."
+
 #: app/(app)/[emailAccountId]/mail/snooze-command-palette.ts
 msgid "This weekend"
 msgstr "Dieses Wochenende"
@@ -16755,6 +16790,7 @@ msgstr "Understand your email statistics"
 #: app/(app)/[emailAccountId]/assistant/group/ViewLearnedPatterns.tsx
 #: app/(app)/[emailAccountId]/clean/EmailFirehoseItem.tsx
 #: app/(app)/[emailAccountId]/mail/use-end-snooze.ts
+#: app/(app)/[emailAccountId]/storage/raven-drive/FileVersions.tsx
 #: app/(app)/[emailAccountId]/storage/raven-drive/RavenDriveScreen.tsx
 #: app/(app)/[emailAccountId]/workflows/WorkflowPage.tsx
 #: app/(app)/settings/devices/DevicesAndApps.tsx
