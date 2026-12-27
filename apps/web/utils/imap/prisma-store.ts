@@ -263,6 +263,45 @@ export function createPrismaStore(emailAccountId: string): ImapStore {
       }
     },
 
+    async markRulesPending(messageIds) {
+      if (messageIds.length === 0) return;
+      await prisma.imapMessageIndex.updateMany({
+        where: { emailAccountId, messageId: { in: messageIds } },
+        data: { rulesPending: true, rulesTries: 0 },
+      });
+    },
+    async listRulesPending(limit) {
+      const rows = await prisma.imapMessageIndex.findMany({
+        where: { emailAccountId, rulesPending: true },
+        orderBy: { internalDate: "asc" },
+        take: limit,
+        select: { messageId: true, rulesTries: true },
+      });
+      return rows.map((r) => ({ messageId: r.messageId, tries: r.rulesTries }));
+    },
+    async finishRules(messageId, outcome, maxTries) {
+      const where = { emailAccountId, messageId };
+      if (outcome === "ran") {
+        await prisma.imapMessageIndex.updateMany({
+          where,
+          data: { rulesPending: false },
+        });
+        return false;
+      }
+      const row = await prisma.imapMessageIndex.findFirst({
+        where: { ...where, rulesPending: true },
+        select: { rulesTries: true },
+      });
+      if (!row) return false;
+      const tries = row.rulesTries + 1;
+      const giveUp = tries >= maxTries;
+      await prisma.imapMessageIndex.updateMany({
+        where,
+        data: { rulesTries: tries, ...(giveUp ? { rulesPending: false } : {}) },
+      });
+      return giveUp;
+    },
+
     async getSyncState() {
       const connection = await prisma.imapConnection.findUnique({
         where: { emailAccountId },

@@ -11,7 +11,9 @@ import type {
 /** The same contract as the database store, kept in memory for tests. */
 export function createMemoryStore(): ImapStore & {
   rows: Map<string, IndexRow>;
+  pending: Map<string, number>;
 } {
+  const pending = new Map<string, number>();
   const rows = new Map<string, IndexRow>();
   const labels = new Map<string, StoredLabel>();
   const links = new Set<string>();
@@ -21,6 +23,30 @@ export function createMemoryStore(): ImapStore & {
 
   return {
     rows,
+    pending,
+    async markRulesPending(ids) {
+      for (const id of ids) if (rows.has(id)) pending.set(id, 0);
+    },
+    async listRulesPending(limit) {
+      return [...pending.entries()]
+        .map(([messageId, tries]) => ({ messageId, tries }))
+        .sort(
+          (a, b) =>
+            (rows.get(a.messageId)?.internalDate.getTime() ?? 0) -
+            (rows.get(b.messageId)?.internalDate.getTime() ?? 0),
+        )
+        .slice(0, limit);
+    },
+    async finishRules(id, outcome, maxTries) {
+      const tries = pending.get(id);
+      if (tries === undefined) return false;
+      if (outcome === "ran" || tries + 1 >= maxTries) {
+        pending.delete(id);
+        return outcome === "failed";
+      }
+      pending.set(id, tries + 1);
+      return false;
+    },
     async findKnownByHeaderIds(ids) {
       const wanted = new Set(ids);
       const out: Array<ThreadHeaders & { threadId: string }> = [];
@@ -63,12 +89,16 @@ export function createMemoryStore(): ImapStore & {
       );
     },
     async deleteRows(ids) {
-      for (const id of ids) rows.delete(id);
+      for (const id of ids) {
+        rows.delete(id);
+        pending.delete(id);
+      }
     },
     async deleteFolderRows(folder, exceptUidValidity) {
       for (const [id, row] of rows) {
         if (row.folder === folder && row.uidValidity !== exceptUidValidity) {
           rows.delete(id);
+          pending.delete(id);
         }
       }
     },

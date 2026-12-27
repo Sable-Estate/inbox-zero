@@ -76,6 +76,18 @@ export type ImapStore = {
   /** A label follows the message when it moves and gets a new id. */
   renameMessageKeys(pairs: Array<{ from: string; to: string }>): Promise<void>;
 
+  /** New mail waits for the rules until `finishRules` says it ran. */
+  markRulesPending(messageIds: string[]): Promise<void>;
+  listRulesPending(
+    limit: number,
+  ): Promise<Array<{ messageId: string; tries: number }>>;
+  /** `ran`: done. Otherwise one more failed try; after `maxTries` the message is given up. Returns true when given up. */
+  finishRules(
+    messageId: string,
+    outcome: "ran" | "failed",
+    maxTries: number,
+  ): Promise<boolean>;
+
   getSyncState(): Promise<SyncState | null>;
   setSyncState(state: SyncState): Promise<void>;
 };

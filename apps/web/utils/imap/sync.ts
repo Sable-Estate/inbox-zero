@@ -8,6 +8,8 @@ import type { FolderSyncState, ImapStore, SyncState } from "@/utils/imap/store";
 /** One run at a time per mailbox: whoever holds the lease reads, the rest stand back. */
 export type SyncLease = {
   acquire(): Promise<"acquired" | "busy" | "paused">;
+  /** Pushes the end of the lease out; false when another run has taken it. */
+  renew(): Promise<boolean>;
   release(): Promise<void>;
   pause(until: Date): Promise<void>;
 };
@@ -26,6 +28,8 @@ export type SyncResult =
   | { status: "paused" };
 
 const NEW_MAIL_FOLDERS = ["inbox", "sent"] as const;
+const BATCH = 50;
+export const MAX_RULE_TRIES = 3;
 /** After UIDVALIDITY changes, this many of the newest messages are read again. */
 const REREAD_LIMIT = 200;
 
@@ -40,12 +44,19 @@ export async function syncImapMailbox({
   mailbox,
   store,
   lease,
+  processWaiting,
   logger,
 }: {
   source: ClientSource;
   mailbox: ImapMailbox;
   store: ImapStore;
   lease: SyncLease;
+  /**
+   * Runs the rules on the mail the store holds as waiting. Called first (what
+   * an earlier run left) and after each batch; it calls `keepLease` between
+   * messages and stops when that says false.
+   */
+  processWaiting?: (keepLease: () => Promise<boolean>) => Promise<void>;
   logger: Logger;
 }): Promise<SyncResult> {
   const claimed = await lease.acquire();
@@ -62,10 +73,18 @@ export async function syncImapMailbox({
       foldersReset: [] as string[],
     };
 
+    const keepLease = () => lease.renew();
+    const afterBatch = async () => {
+      await store.setSyncState(state);
+      if (processWaiting) await processWaiting(keepLease);
+    };
+    if (processWaiting) await processWaiting(keepLease);
+
     const folders = await mailbox.listFolders(true);
     for (const role of NEW_MAIL_FOLDERS) {
       const folder = folders.find((f) => f.role === role)?.path;
       if (!folder) continue;
+      if (!(await keepLease())) return { status: "busy" };
       const next = await syncFolder({
         source,
         mailbox,
@@ -73,12 +92,19 @@ export async function syncImapMailbox({
         folder,
         previous: previous?.folders[folder],
         result,
-        reportNew: role === "inbox" || role === "sent",
+        // Mail the person sent is read and indexed, but is no new mail.
+        reportNew: role === "inbox",
+        keepLease,
+        saveProgress: async (progress) => {
+          state.folders[folder] = progress;
+          await afterBatch();
+        },
         logger,
       });
+      if (!next) return { status: "busy" };
       state.folders[folder] = next;
+      await store.setSyncState(state);
     }
-    await store.setSyncState(state);
     return result;
   } catch (error) {
     if (error instanceof ImapConnectionError && error.kind === "throttled") {
@@ -99,6 +125,8 @@ async function syncFolder({
   previous,
   result,
   reportNew,
+  keepLease,
+  saveProgress,
   logger,
 }: {
   source: ClientSource;
@@ -113,8 +141,10 @@ async function syncFolder({
     foldersReset: string[];
   };
   reportNew: boolean;
+  keepLease: () => Promise<boolean>;
+  saveProgress: (progress: FolderSyncState) => Promise<void>;
   logger: Logger;
-}): Promise<FolderSyncState> {
+}): Promise<FolderSyncState | null> {
   const current = await source.use(async (client) => {
     const status = await client.status(folder, {
       uidValidity: true,
@@ -157,11 +187,29 @@ async function syncFolder({
   const newCount = Math.max(0, current.uidNext - previous.uidNext);
   if (newCount > 0) {
     const uids = await newUids(source, folder, previous.uidNext);
-    const ids = uids.map((uid) =>
-      encodeMessageId({ folder, uidValidity: current.uidValidity, uid }),
-    );
-    const read = await mailbox.readMessages(ids, "full");
-    if (reportNew) result.newMessageIds.push(...read.map((m) => m.id));
+    let reached = previous.messages ?? 0;
+    for (let at = 0; at < uids.length; at += BATCH) {
+      if (!(await keepLease())) return null;
+      const batch = uids.slice(at, at + BATCH);
+      const read = await mailbox.readMessages(
+        batch.map((uid) =>
+          encodeMessageId({ folder, uidValidity: current.uidValidity, uid }),
+        ),
+        "full",
+      );
+      const ids = read.map((m) => m.id);
+      if (reportNew) {
+        await store.markRulesPending(ids);
+        result.newMessageIds.push(...ids);
+      }
+      reached += batch.length;
+      const last = batch.at(-1) ?? previous.uidNext;
+      await saveProgress({
+        ...previous,
+        uidNext: Math.max(previous.uidNext, last + 1),
+        messages: reached,
+      });
+    }
   }
 
   if (

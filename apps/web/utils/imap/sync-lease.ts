@@ -5,9 +5,12 @@ const LEASE_MS = 5 * 60_000;
 
 /** The lease lives in the database, so runs on different servers also take turns. */
 export function createPrismaSyncLease(emailAccountId: string): SyncLease {
+  // What this run wrote into syncLeaseUntil; another run's value never matches.
+  let held: Date | null = null;
   return {
     async acquire() {
       const now = new Date();
+      const until = new Date(now.getTime() + LEASE_MS);
       const taken = await prisma.imapConnection.updateMany({
         where: {
           emailAccountId,
@@ -21,9 +24,12 @@ export function createPrismaSyncLease(emailAccountId: string): SyncLease {
             },
           ],
         },
-        data: { syncLeaseUntil: new Date(now.getTime() + LEASE_MS) },
+        data: { syncLeaseUntil: until },
       });
-      if (taken.count === 1) return "acquired";
+      if (taken.count === 1) {
+        held = until;
+        return "acquired";
+      }
       const row = await prisma.imapConnection.findUnique({
         where: { emailAccountId },
         select: { syncBackoffUntil: true },
@@ -32,11 +38,24 @@ export function createPrismaSyncLease(emailAccountId: string): SyncLease {
         ? "paused"
         : "busy";
     },
+    async renew() {
+      if (!held) return false;
+      const until = new Date(Date.now() + LEASE_MS);
+      const renewed = await prisma.imapConnection.updateMany({
+        where: { emailAccountId, syncLeaseUntil: held },
+        data: { syncLeaseUntil: until },
+      });
+      if (renewed.count !== 1) return false;
+      held = until;
+      return true;
+    },
     async release() {
+      if (!held) return;
       await prisma.imapConnection.updateMany({
-        where: { emailAccountId },
+        where: { emailAccountId, syncLeaseUntil: held },
         data: { syncLeaseUntil: null },
       });
+      held = null;
     },
     async pause(until) {
       await prisma.imapConnection.updateMany({
@@ -57,6 +76,9 @@ export function createMemoryLease(shared: {
       if (shared.held) return "busy";
       shared.held = true;
       return "acquired";
+    },
+    async renew() {
+      return shared.held;
     },
     async release() {
       shared.held = false;

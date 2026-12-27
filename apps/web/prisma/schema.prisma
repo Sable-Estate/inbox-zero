@@ -3938,11 +3938,14 @@ model ImapMessageIndex {
   toText          String
   internalDate    DateTime
   hasAttachment   Boolean      @default(false)
+  rulesPending    Boolean      @default(false) // new mail waits for the rules until this is cleared
+  rulesTries      Int          @default(0)
 
   @@unique([emailAccountId, messageId])
   @@index([emailAccountId, threadId])
   @@index([emailAccountId, headerMessageId])
   @@index([emailAccountId, folder, internalDate])
+  @@index([emailAccountId, rulesPending])
 }
 
 // One person's own Salesforce sign-in. Tokens are encrypted; nothing from

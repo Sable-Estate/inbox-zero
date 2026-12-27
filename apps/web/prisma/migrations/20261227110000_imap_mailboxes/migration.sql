@@ -58,6 +58,8 @@ CREATE TABLE "ImapMessageIndex" (
     "toText" TEXT NOT NULL,
     "internalDate" TIMESTAMP(3) NOT NULL,
     "hasAttachment" BOOLEAN NOT NULL DEFAULT false,
+    "rulesPending" BOOLEAN NOT NULL DEFAULT false,
+    "rulesTries" INTEGER NOT NULL DEFAULT 0,
 
     CONSTRAINT "ImapMessageIndex_pkey" PRIMARY KEY ("id")
 );
@@ -79,6 +81,9 @@ CREATE INDEX "ImapMessageIndex_emailAccountId_headerMessageId_idx" ON "ImapMessa
 
 -- CreateIndex
 CREATE INDEX "ImapMessageIndex_emailAccountId_folder_internalDate_idx" ON "ImapMessageIndex"("emailAccountId", "folder", "internalDate");
+
+-- CreateIndex
+CREATE INDEX "ImapMessageIndex_emailAccountId_rulesPending_idx" ON "ImapMessageIndex"("emailAccountId", "rulesPending");
 
 -- CreateIndex
 CREATE UNIQUE INDEX "ImapMessageIndex_emailAccountId_messageId_key" ON "ImapMessageIndex"("emailAccountId", "messageId");

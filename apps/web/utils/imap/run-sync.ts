@@ -4,7 +4,11 @@ import { createImapParts } from "@/utils/imap/create-provider";
 import type { ImapNetwork } from "@/utils/imap/network";
 import { ImapProvider } from "@/utils/imap/provider";
 import { createPrismaSyncLease } from "@/utils/imap/sync-lease";
-import { syncImapMailbox, type SyncResult } from "@/utils/imap/sync";
+import {
+  MAX_RULE_TRIES,
+  syncImapMailbox,
+  type SyncResult,
+} from "@/utils/imap/sync";
 import { processHistoryItem } from "@/utils/webhook/process-history-item";
 import {
   getWebhookEmailAccount,
@@ -36,11 +40,57 @@ export async function runImapSync({
   const validated = validation.data.emailAccount;
 
   const parts = await createImapParts({ emailAccountId, logger, network });
+  const provider = new ImapProvider({
+    mailbox: parts.mailbox,
+    store: parts.store,
+    settings: parts.settings,
+    network,
+    logger,
+    ownerEmail: parts.ownerEmail,
+    timeZone: parts.timeZone,
+  });
+
+  // Waiting mail is marked done only after its rules ran, so a run that ends
+  // in between is taken up by the next one.
+  const processWaiting = async (keepLease: () => Promise<boolean>) => {
+    for (const { messageId } of await parts.store.listRulesPending(
+      PENDING_LIMIT,
+    )) {
+      if (!(await keepLease())) return;
+      try {
+        const message = await provider.getMessage(messageId);
+        await processHistoryItem(
+          { messageId, message, threadId: message.threadId },
+          {
+            provider,
+            isNewMessage: true,
+            emailAccount: { ...validated, account: { provider: "imap" } },
+            hasAutomationRules,
+            hasAiAccess,
+            matchingOnly,
+            rules: validated.rules,
+            logger,
+          },
+        );
+        await parts.store.finishRules(messageId, "ran", MAX_RULE_TRIES);
+      } catch (error) {
+        const gaveUp = await parts.store.finishRules(
+          messageId,
+          "failed",
+          MAX_RULE_TRIES,
+        );
+        if (gaveUp) logger.warn("Gave up running rules on an IMAP message");
+        else logger.error("Failed to process new IMAP message", { error });
+      }
+    }
+  };
+
   const result = await syncImapMailbox({
     source: parts.source,
     mailbox: parts.mailbox,
     store: parts.store,
     lease: createPrismaSyncLease(emailAccountId),
+    processWaiting,
     logger,
   });
   if (result.status !== "synced") return result;
@@ -52,44 +102,18 @@ export async function runImapSync({
   ) {
     await notifyMailboxChanged({ emailAccountId, logger });
   }
-
-  const provider = new ImapProvider({
-    mailbox: parts.mailbox,
-    store: parts.store,
-    settings: parts.settings,
-    network,
-    logger,
-    ownerEmail: parts.ownerEmail,
-    timeZone: parts.timeZone,
-  });
-
-  for (const messageId of result.newMessageIds) {
-    try {
-      const message = await provider.getMessage(messageId);
-      await processHistoryItem(
-        { messageId, message, threadId: message.threadId },
-        {
-          provider,
-          isNewMessage: true,
-          emailAccount: { ...validated, account: { provider: "imap" } },
-          hasAutomationRules,
-          hasAiAccess,
-          matchingOnly,
-          rules: validated.rules,
-          logger,
-        },
-      );
-    } catch (error) {
-      logger.error("Failed to process new IMAP message", { error });
-    }
-  }
   return result;
 }
+
+const PENDING_LIMIT = 100;
 
 /** Mailboxes the cron job reads: every linked IMAP mailbox, oldest read first. */
 export async function listImapMailboxesToSync(limit = 200) {
   const rows = await prisma.imapConnection.findMany({
-    where: { password: { not: null } },
+    where: {
+      password: { not: null },
+      emailAccount: { account: { disconnectedAt: null } },
+    },
     orderBy: { lastSyncAt: { sort: "asc", nulls: "first" } },
     take: limit,
     select: { emailAccountId: true },
