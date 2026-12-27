@@ -62,6 +62,46 @@ export async function saveUploadLedgerEntry(
   await redis.set(key, entry, { ex: TTL_SECONDS });
 }
 
+export async function addCompletedUploadPart(
+  key: string,
+  partNumber: number,
+): Promise<UploadLedgerEntry | null> {
+  const result = await redis.eval<string, string | null>(
+    `local value = redis.call("GET", KEYS[1])
+if not value then return nil end
+local entry = cjson.decode(value)
+if entry["status"] == "creating" then return nil end
+local part = tonumber(ARGV[1])
+for _, completed in ipairs(entry["completedParts"]) do
+  if completed == part then return cjson.encode(entry) end
+end
+table.insert(entry["completedParts"], part)
+table.sort(entry["completedParts"])
+redis.call("SET", KEYS[1], cjson.encode(entry), "EX", ARGV[2])
+return cjson.encode(entry)`,
+    [key],
+    [String(partNumber), String(TTL_SECONDS)],
+  );
+  return result ? JSON.parse(result) : null;
+}
+
+export async function markUploadUploaded(
+  key: string,
+): Promise<UploadLedgerEntry | null> {
+  const result = await redis.eval<string, string | null>(
+    `local value = redis.call("GET", KEYS[1])
+if not value then return nil end
+local entry = cjson.decode(value)
+if entry["status"] == "creating" then return nil end
+entry["status"] = "uploaded"
+redis.call("SET", KEYS[1], cjson.encode(entry), "EX", ARGV[1])
+return cjson.encode(entry)`,
+    [key],
+    [String(TTL_SECONDS)],
+  );
+  return result ? JSON.parse(result) : null;
+}
+
 /** Reserves the key for a fresh create; false when someone else already holds it. */
 export async function reserveUploadSlot(key: string): Promise<boolean> {
   const result = await redis.set(

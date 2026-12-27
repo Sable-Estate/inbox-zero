@@ -30,12 +30,32 @@ vi.mock("@/utils/redis", () => ({
     del: vi.fn(async (key: string) => {
       redisStore.delete(key);
     }),
-    eval: vi.fn(async (_script: string, keys: string[], args: string[]) => {
-      const current = redisStore.get(keys[0]) as
-        | { status?: string }
+    eval: vi.fn(async (script: string, keys: string[], args: string[]) => {
+      const key = keys[0];
+      const current = redisStore.get(key) as
+        | {
+            status?: string;
+            completedParts?: number[];
+          }
         | undefined;
-      if (current?.status !== "uploaded") return 0;
-      redisStore.set(keys[0], JSON.parse(args[0]));
+      if (!current || current.status === "creating") return null;
+      if (script.includes('entry["completedParts"]')) {
+        const partNumber = Number(args[0]);
+        if (!current.completedParts?.includes(partNumber))
+          current.completedParts = [
+            ...(current.completedParts || []),
+            partNumber,
+          ].sort((a, b) => a - b);
+        redisStore.set(key, current);
+        return JSON.stringify(current);
+      }
+      if (script.includes('entry["status"] = "uploaded"')) {
+        current.status = "uploaded";
+        redisStore.set(key, current);
+        return JSON.stringify(current);
+      }
+      if (current.status !== "uploaded") return 0;
+      redisStore.set(key, JSON.parse(args[0]));
       return 1;
     }),
   },
@@ -162,6 +182,53 @@ describe("browser uploads", () => {
     );
     const resumed = await createBrowserUpload(input);
     expect(resumed.completedParts).toEqual([1, 2]);
+  });
+
+  it("keeps completion and parts when a late part finishes after completion", async () => {
+    const twoParts = {
+      ...input,
+      size: testParts[0].length + testParts[4].length,
+      partHashes: [testHashes[0], testHashes[4]],
+    };
+    const created = await createBrowserUpload(twoParts);
+    await uploadBrowserPart({
+      ...twoParts,
+      uploadId: created.uploadId,
+      partNumber: 1,
+      content: testParts[0],
+      partHash: testHashes[0],
+    });
+    let releasePart!: () => void;
+    const partBlocked = new Promise<void>((resolve) => {
+      releasePart = resolve;
+    });
+    putPart.mockImplementationOnce(async () => {
+      await partBlocked;
+      return new Response(null, { status: 200 });
+    });
+    const latePart = uploadBrowserPart({
+      ...twoParts,
+      uploadId: created.uploadId,
+      partNumber: 2,
+      content: testParts[4],
+      partHash: testHashes[4],
+    });
+    await vi.waitFor(() => expect(putPart).toHaveBeenCalledTimes(2));
+
+    const record = redisStore.get(`pds-browser-upload:${created.uploadId}`) as {
+      ledgerKey: string;
+    };
+    const ledger = redisStore.get(record.ledgerKey) as {
+      completedParts: number[];
+      status: string;
+    };
+    ledger.completedParts = [1, 2];
+    await completeBrowserUpload({ ...twoParts, uploadId: created.uploadId });
+    releasePart();
+    await latePart;
+
+    expect(ledger.status).toBe("uploaded");
+    expect(ledger.completedParts).toEqual([1, 2]);
   });
 
   it("checks ownership and space again for every request", async () => {

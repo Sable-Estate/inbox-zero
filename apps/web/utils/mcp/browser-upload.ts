@@ -8,8 +8,10 @@ import {
   renewPartUploadUrl,
 } from "@/utils/mcp/pds";
 import {
+  addCompletedUploadPart,
   clearUploadLedgerEntry,
   getUploadLedgerEntry,
+  markUploadUploaded,
   replaceUploadedWithReservation,
   reserveUploadSlot,
   saveUploadLedgerEntry,
@@ -213,19 +215,16 @@ export async function uploadBrowserPart(
     sleepFn: (ms) => new Promise((resolve) => setTimeout(resolve, ms)),
   });
   if (!response.ok) throw new Error("Raven Drive refused this file part.");
-  const latest = await getUploadLedgerEntry(record.ledgerKey);
-  if (!latest || latest.status === "creating")
-    throw new Error("Upload not found.");
-  entry.completedParts = [
-    ...new Set([...latest.completedParts, input.partNumber]),
-  ].sort((a, b) => a - b);
-  entry.status = latest.status;
-  await saveUploadLedgerEntry(record.ledgerKey, entry);
+  const updated = await addCompletedUploadPart(
+    record.ledgerKey,
+    input.partNumber,
+  );
+  if (!updated) throw new Error("Upload not found.");
   input.logger.info("Uploaded browser drive part", {
-    completed: entry.completedParts.length,
+    completed: updated.completedParts.length,
     total: record.partHashes.length,
   });
-  return { completedParts: entry.completedParts };
+  return { completedParts: updated.completedParts };
 }
 
 export async function completeBrowserUpload(
@@ -258,8 +257,9 @@ export async function completeBrowserUpload(
       });
       if (!existing) throw error;
     }
-    entry.status = "uploaded";
-    await saveUploadLedgerEntry(record.ledgerKey, entry);
+    const updated = await markUploadUploaded(record.ledgerKey);
+    if (!updated) throw new Error("Upload not found.");
+    entry.status = updated.status;
   }
   input.logger.info("Completed browser drive upload", { size: record.size });
   return { fileId: entry.fileId, spaceId: space.driveId };
