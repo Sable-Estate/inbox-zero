@@ -7616,6 +7616,11 @@ msgstr "İletiyi yönlendirir"
 msgid "Found {0, plural, one {# signature} other {# signatures}}"
 msgstr "{0, plural, one {# imza bulundu} other {# imza bulundu}}"
 
+#. placeholder {0}: step.found
+#: app/(app)/[emailAccountId]/workflows/workflow-words.ts
+msgid "Found {0}"
+msgstr "{0} bulundu"
+
 #: components/assistant-chat/message-part.tsx
 msgid "Found {categoryCount, plural, one {# category} other {# categories}}"
 msgstr "{categoryCount, plural, one {# kategori bulundu} other {# kategori bulundu}}"
@@ -7647,6 +7652,10 @@ msgstr "İçerikte bulundu"
 #: components/assistant-chat/message-part.tsx
 msgid "Found matching memories"
 msgstr "Eşleşen hafıza kayıtları bulundu"
+
+#: app/(app)/[emailAccountId]/workflows/workflow-words.ts
+msgid "Found nothing"
+msgstr "Hiçbir şey bulunamadı"
 
 #: app/(app)/[emailAccountId]/assistant/examples.ts
 #: app/(app)/[emailAccountId]/onboarding/StepWho.tsx
@@ -10652,6 +10661,10 @@ msgstr "Dikkat gerekiyor"
 msgid "Needs to be linked again"
 msgstr "Yeniden bağlanması gerekiyor"
 
+#: app/(app)/[emailAccountId]/workflows/workflow-words.ts
+msgid "Needs your OK"
+msgstr "Onayınız gerekiyor"
+
 #: app/(app)/[emailAccountId]/workflows/WorkflowPage.tsx
 #: app/(app)/[emailAccountId]/workflows/WorkflowsList.tsx
 msgid "Needs your OK again"
@@ -11540,6 +11553,10 @@ msgstr "Zamanlanmış bir şey yok. Daha sonra göndermek üzere yazdığınız 
 msgid "Nothing selected"
 msgstr "Hiçbir şey seçilmedi"
 
+#: app/(app)/[emailAccountId]/workflows/workflow-words.ts
+msgid "Nothing to do"
+msgstr "Yapılacak bir şey yok"
+
 #: app/(app)/[emailAccountId]/contacts/ActivityTab.tsx
 msgid "Nothing with this person yet."
 msgstr "Bu kişiyle henüz bir şey yok."
@@ -11623,6 +11640,7 @@ msgstr "Seçilen dönemde çalıştırılan kural sayısına göre kullanıcı s
 
 #: app/(app)/[emailAccountId]/assistant/RuleForm.tsx
 #: app/(app)/[emailAccountId]/assistant/settings/SensitiveDataPolicySetting.tsx
+#: app/(app)/[emailAccountId]/workflows/WorkflowPage.tsx
 msgid "Off"
 msgstr "Kapalı"
 
@@ -15762,6 +15780,10 @@ msgid "Then"
 msgstr "Ardından"
 
 #: app/(app)/[emailAccountId]/workflows/workflow-words.ts
+msgid "There is a draft for it already"
+msgstr "Bunun için zaten bir taslak var"
+
+#: app/(app)/[emailAccountId]/workflows/workflow-words.ts
 msgid "There is no AI access"
 msgstr "Yapay zekâ erişimi yok"
 
@@ -16675,6 +16697,7 @@ msgid "Undoing..."
 msgstr "Geri alınıyor..."
 
 #: app/(app)/[emailAccountId]/clean/EmailFirehoseItem.tsx
+#: app/(app)/[emailAccountId]/workflows/workflow-words.ts
 msgid "Undone"
 msgstr "Geri alındı"
 

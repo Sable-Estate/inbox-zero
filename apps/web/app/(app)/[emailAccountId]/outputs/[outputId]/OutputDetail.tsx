@@ -25,10 +25,11 @@ import {
 import { getActionErrorMessage } from "@/utils/error";
 import { savedOutputSourceOpenTarget } from "@/utils/outputs/source-open-target";
 import { prefixPath } from "@/utils/path";
+import { formatTime } from "../../workflows/workflow-words";
 import { OUTPUTS_LIST_KEY } from "../outputs-list-key";
 
 export function OutputDetail({ outputId }: { outputId: string }) {
-  const { t } = useLingui();
+  const { t, i18n } = useLingui();
   const { emailAccountId } = useAccount();
   const router = useRouter();
   const workflowsEnabled = useWorkflowsEnabled();
@@ -104,7 +105,7 @@ export function OutputDetail({ outputId }: { outputId: string }) {
                   <Trans>From the assistant</Trans>
                 )}
                 {" · "}
-                {new Date(data.madeAt).toLocaleString()}
+                {formatTime(i18n, data.madeAt)}
               </PageSubHeading>
             </div>
 
@@ -147,20 +148,22 @@ export function OutputDetail({ outputId }: { outputId: string }) {
               </Button>
             </div>
 
-            <div>
-              <SectionHeader>
-                <Trans>Sources</Trans>
-              </SectionHeader>
-              <div className="mt-2 space-y-1">
-                {data.sources.map((source, index) => (
-                  <SourceRow
-                    key={source.available ? source.id : `gone-${index}`}
-                    source={source}
-                    emailAccountId={emailAccountId}
-                  />
-                ))}
+            {data.sources.length > 0 && (
+              <div>
+                <SectionHeader>
+                  <Trans>Sources</Trans>
+                </SectionHeader>
+                <div className="mt-2 space-y-1">
+                  {data.sources.map((source, index) => (
+                    <SourceRow
+                      key={source.available ? source.id : `gone-${index}`}
+                      source={source}
+                      emailAccountId={emailAccountId}
+                    />
+                  ))}
+                </div>
               </div>
-            </div>
+            )}
           </div>
         )}
       </LoadingContent>

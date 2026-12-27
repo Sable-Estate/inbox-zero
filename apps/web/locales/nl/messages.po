@@ -7616,6 +7616,11 @@ msgstr "Stuurt het bericht door"
 msgid "Found {0, plural, one {# signature} other {# signatures}}"
 msgstr "{0, plural, one {# handtekening gevonden} other {# handtekeningen gevonden}}"
 
+#. placeholder {0}: step.found
+#: app/(app)/[emailAccountId]/workflows/workflow-words.ts
+msgid "Found {0}"
+msgstr "{0} gevonden"
+
 #: components/assistant-chat/message-part.tsx
 msgid "Found {categoryCount, plural, one {# category} other {# categories}}"
 msgstr "{categoryCount, plural, one {# categorie gevonden} other {# categorieën gevonden}}"
@@ -7647,6 +7652,10 @@ msgstr "Gevonden in inhoud"
 #: components/assistant-chat/message-part.tsx
 msgid "Found matching memories"
 msgstr "Overeenkomende herinneringen gevonden"
+
+#: app/(app)/[emailAccountId]/workflows/workflow-words.ts
+msgid "Found nothing"
+msgstr "Niets gevonden"
 
 #: app/(app)/[emailAccountId]/assistant/examples.ts
 #: app/(app)/[emailAccountId]/onboarding/StepWho.tsx
@@ -10652,6 +10661,10 @@ msgstr "Aandacht nodig"
 msgid "Needs to be linked again"
 msgstr "Moet opnieuw worden gekoppeld"
 
+#: app/(app)/[emailAccountId]/workflows/workflow-words.ts
+msgid "Needs your OK"
+msgstr "Wacht op je akkoord"
+
 #: app/(app)/[emailAccountId]/workflows/WorkflowPage.tsx
 #: app/(app)/[emailAccountId]/workflows/WorkflowsList.tsx
 msgid "Needs your OK again"
@@ -11540,6 +11553,10 @@ msgstr "Niets gepland. E-mails die je later verstuurt, staan hier totdat ze onde
 msgid "Nothing selected"
 msgstr "Niets geselecteerd"
 
+#: app/(app)/[emailAccountId]/workflows/workflow-words.ts
+msgid "Nothing to do"
+msgstr "Niets te doen"
+
 #: app/(app)/[emailAccountId]/contacts/ActivityTab.tsx
 msgid "Nothing with this person yet."
 msgstr "Nog niets met deze persoon."
@@ -11623,6 +11640,7 @@ msgstr "Aantal gebruikers op basis van uitgevoerde regels in de geselecteerde pe
 
 #: app/(app)/[emailAccountId]/assistant/RuleForm.tsx
 #: app/(app)/[emailAccountId]/assistant/settings/SensitiveDataPolicySetting.tsx
+#: app/(app)/[emailAccountId]/workflows/WorkflowPage.tsx
 msgid "Off"
 msgstr "Uit"
 
@@ -15762,6 +15780,10 @@ msgid "Then"
 msgstr "Dan"
 
 #: app/(app)/[emailAccountId]/workflows/workflow-words.ts
+msgid "There is a draft for it already"
+msgstr "Daar is al een concept van"
+
+#: app/(app)/[emailAccountId]/workflows/workflow-words.ts
 msgid "There is no AI access"
 msgstr "Er is geen toegang tot AI"
 
@@ -16675,6 +16697,7 @@ msgid "Undoing..."
 msgstr "Ongedaan maken..."
 
 #: app/(app)/[emailAccountId]/clean/EmailFirehoseItem.tsx
+#: app/(app)/[emailAccountId]/workflows/workflow-words.ts
 msgid "Undone"
 msgstr "Ongedaan gemaakt"
 

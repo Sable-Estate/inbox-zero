@@ -242,6 +242,43 @@ describe("run state", () => {
     ]);
   });
 
+  it("keeps the text that was sent as an earlier text for a step after it", () => {
+    const withDraft = transition(
+      transition(running(), {
+        type: "step_done",
+        outcome: {
+          report: { status: "done" },
+          patch: { draft: { subject: "S", text: "Written" } },
+        },
+      }),
+      { type: "send_saved", send: { stepId: "s2", id: "id2", letter } },
+    );
+    const s = transition(withDraft, {
+      type: "send_settled",
+      report: { status: "done" },
+      ends: false,
+      notice: null,
+    });
+    if (s.phase !== "running") throw new Error("not running");
+    expect(s.ctx.draft).toBeNull();
+    expect(Object.values(s.ctx.texts)).toContain("Written");
+  });
+
+  it("puts the code on the step it names, the others are not reached", () => {
+    const s = transition(running(), {
+      type: "end",
+      code: "needs_confirmation",
+      stepId: "s2",
+      notice: null,
+    });
+    if (s.phase !== "ending") throw new Error("not ending");
+    expect(s.ctx.reports.map((r) => [r.id, r.code])).toEqual([
+      ["s2", "needs_confirmation"],
+      ["s1", "not_reached"],
+      ["s3", "not_reached"],
+    ]);
+  });
+
   it("ends without a code: every step left is not_reached", () => {
     const s = transition(running(), { type: "end", code: null, notice: "n" });
     if (s.phase !== "ending") throw new Error("not ending");

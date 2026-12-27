@@ -34,6 +34,7 @@ const CODES = [
   "gave_up",
   "daily_limit",
   "no_ai_access",
+  "draft_exists",
 ];
 
 describe("run words", () => {
@@ -82,5 +83,38 @@ describe("run words", () => {
         time_zone: "UTC",
       }),
     ).toBe("Every Sunday and Monday at 08:00");
+  });
+});
+
+describe("the words of a run", () => {
+  it("says what a run needs, found nothing on or did", () => {
+    const at = "2026-12-20T08:00:00.000Z";
+    expect(runSummaryWords(i18n, { state: "needs_ok", at })).toBe(
+      "Needs your OK",
+    );
+    expect(runSummaryWords(i18n, { state: "nothing", at })).toBe(
+      "Nothing to do",
+    );
+    expect(runSummaryWords(i18n, { state: "done", at })).toBe("Done");
+  });
+
+  it("says how many a Find step found", () => {
+    const find = (found: number) =>
+      stepStateWords(i18n, { status: "done", code: null, found });
+    expect(find(0)).toBe("Found nothing");
+    expect(find(1)).toBe("Found 1");
+    expect(find(3)).toBe("Found 3");
+  });
+
+  it("says Undone for a step that was taken back before a reload too", () => {
+    expect(stepStateWords(i18n, { status: "skipped", code: "undone" })).toBe(
+      "Undone",
+    );
+  });
+
+  it("says Undone for a step that was taken back", () => {
+    expect(stepStateWords(i18n, { status: "undone", code: null })).toBe(
+      "Undone",
+    );
   });
 });

@@ -41,7 +41,11 @@ vi.mock("@/components/Toast", () => ({
   toastUndo: vi.fn(),
 }));
 
-import { startRunAction, undoSendAction } from "@/utils/actions/workflows";
+import {
+  confirmWorkflowAction,
+  startRunAction,
+  undoSendAction,
+} from "@/utils/actions/workflows";
 import { WorkflowPage } from "./WorkflowPage";
 import { workflowKey } from "./workflow-operations";
 
@@ -67,11 +71,20 @@ const heldRun = {
   createdAt: "2026-12-20T08:00:00.000Z",
   byHand: false,
   finished: false,
-  steps: [{ id: "s1", do: "send", status: "claimed" }],
+  summary: { state: "running" },
+  steps: [{ id: "s1", do: "send", status: "claimed", code: null, found: null }],
 };
 
-function mount(canRun: boolean) {
+function mount(
+  canRun: boolean,
+  options: {
+    wf?: Record<string, unknown>;
+    runs?: () => unknown[];
+  } = {},
+) {
   const runsUrl = "/api/user/workflows/wf-1/runs";
+  const shown = { ...workflow, ...options.wf };
+  const runsNow = options.runs ?? (() => [heldRun]);
   render(
     <SWRConfig
       value={{
@@ -79,10 +92,10 @@ function mount(canRun: boolean) {
         dedupingInterval: 0,
         fetcher: async (key: string) =>
           key === runsUrl
-            ? { ok: true, value: { runs: [heldRun], before: null } }
+            ? { ok: true, value: { runs: runsNow(), before: null } }
             : {
                 ok: true,
-                value: { workflow, canShare: false, canRun },
+                value: { workflow: shown, canShare: false, canRun },
               },
       }}
     >
@@ -242,5 +255,125 @@ describe("workflow page with the runner", () => {
         description: "Raven Elite did not start it, so nothing was started.",
       }),
     );
+  });
+
+  it("loads the runs at once after a press and asks again until the new run is finished", async () => {
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout", "Date"] });
+    try {
+      let list: unknown[] = [];
+      const newRun = (finished: boolean) => ({
+        ...heldRun,
+        id: "r2",
+        byHand: true,
+        createdAt: new Date().toISOString(),
+        finished,
+        summary: finished
+          ? { state: "done", at: "2026-12-20T08:00:00.000Z" }
+          : { state: "running" },
+        steps: [
+          {
+            id: "s1",
+            do: "find",
+            status: finished ? "done" : "claimed",
+            code: null,
+            found: finished ? 2 : null,
+          },
+        ],
+      });
+      vi.mocked(startRunAction).mockImplementation((async () => {
+        list = [newRun(false)];
+        return { data: { ok: true, value: { runId: "r2" } } };
+      }) as never);
+      mount(true, { runs: () => list });
+      await vi.advanceTimersByTimeAsync(50);
+      const button = screen.getByRole("button", { name: "Run now" });
+      fireEvent.click(button);
+      await vi.advanceTimersByTimeAsync(50);
+      // The new run is on the screen without any other press.
+      expect(screen.getByText("1. Find: Running")).toBeTruthy();
+      // While it runs a second press starts nothing.
+      const again = screen.getByRole("button", { name: "Run now" });
+      expect((again as HTMLButtonElement).disabled).toBe(true);
+      fireEvent.click(again);
+      expect(startRunAction).toHaveBeenCalledTimes(1);
+
+      list = [newRun(true)];
+      await vi.advanceTimersByTimeAsync(5100);
+      expect(screen.getByText("1. Find: Found 2")).toBeTruthy();
+      expect(screen.getByText("Done")).toBeTruthy();
+      expect(
+        (screen.getByRole("button", { name: "Run now" }) as HTMLButtonElement)
+          .disabled,
+      ).toBe(false);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it.each([
+    "needs_confirmation",
+    "off",
+  ])("asks the one confirmation at the press when sending is not allowed yet and the workflow is %s", async (state) => {
+    vi.mocked(confirmWorkflowAction).mockResolvedValueOnce({
+      data: { ok: true, value: { ...workflow, confirmed: true } },
+    } as never);
+    vi.mocked(startRunAction).mockResolvedValue({
+      data: { ok: true, value: { runId: "r1" } },
+    } as never);
+    mount(true, {
+      wf: {
+        outgoing: true,
+        outgoing_hash: "h1",
+        confirmed: false,
+        state,
+        steps: [{ id: "s1", do: "send", instruction: "Mail it", to: ["me"] }],
+        outgoingLines: [
+          {
+            stepId: "s1",
+            do: "send",
+            to: ["me"],
+            mailbox: { state: "none" },
+            text: "Mail it",
+          },
+        ],
+      },
+    });
+    fireEvent.click(await screen.findByRole("button", { name: "Run now" }));
+    await screen.findByText("Allow this workflow to send?");
+    expect(startRunAction).not.toHaveBeenCalled();
+    const allow = screen
+      .getAllByRole("button", { name: "Allow sending" })
+      .at(-1) as HTMLElement;
+    fireEvent.click(allow);
+    await waitFor(() => expect(startRunAction).toHaveBeenCalledTimes(1));
+    expect(confirmWorkflowAction).toHaveBeenCalledTimes(1);
+  });
+
+  it("does not ask at all when sending is allowed", async () => {
+    vi.mocked(startRunAction).mockResolvedValue({
+      data: { ok: true, value: { runId: "r1" } },
+    } as never);
+    mount(true, {
+      wf: { outgoing: true, outgoing_hash: "h1", confirmed: true },
+    });
+    fireEvent.click(await screen.findByRole("button", { name: "Run now" }));
+    await waitFor(() => expect(startRunAction).toHaveBeenCalledTimes(1));
+    expect(screen.queryByText("Allow this workflow to send?")).toBeNull();
+  });
+
+  it("says Off on the switch when the workflow is off", async () => {
+    mount(true, { wf: { state: "off" } });
+    await screen.findByRole("button", { name: "Run now" });
+    expect(screen.getByText("Off")).toBeTruthy();
+    expect(screen.queryByText("On")).toBeNull();
+  });
+
+  it("says Undone on the step at once after Undo", async () => {
+    vi.mocked(undoSendAction).mockResolvedValueOnce({
+      data: "cancelled",
+    } as never);
+    mount(true);
+    fireEvent.click(await screen.findByRole("button", { name: "Undo" }));
+    await screen.findByText("1. Send: Undone");
   });
 });

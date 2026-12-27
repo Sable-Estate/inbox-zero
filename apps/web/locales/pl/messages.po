@@ -7616,6 +7616,11 @@ msgstr "Przekazuje wiadomość"
 msgid "Found {0, plural, one {# signature} other {# signatures}}"
 msgstr "{0, plural, one {Znaleziono # podpis} few {Znaleziono # podpisy} many {Znaleziono # podpisów} other {Znaleziono # podpisu}}"
 
+#. placeholder {0}: step.found
+#: app/(app)/[emailAccountId]/workflows/workflow-words.ts
+msgid "Found {0}"
+msgstr "Znaleziono: {0}"
+
 #: components/assistant-chat/message-part.tsx
 msgid "Found {categoryCount, plural, one {# category} other {# categories}}"
 msgstr "{categoryCount, plural, one {Znaleziono # kategorię} few {Znaleziono # kategorie} many {Znaleziono # kategorii} other {Znaleziono # kategorii}}"
@@ -7647,6 +7652,10 @@ msgstr "Znaleziono w treści"
 #: components/assistant-chat/message-part.tsx
 msgid "Found matching memories"
 msgstr "Znaleziono pasujące wspomnienia"
+
+#: app/(app)/[emailAccountId]/workflows/workflow-words.ts
+msgid "Found nothing"
+msgstr "Nic nie znaleziono"
 
 #: app/(app)/[emailAccountId]/assistant/examples.ts
 #: app/(app)/[emailAccountId]/onboarding/StepWho.tsx
@@ -10652,6 +10661,10 @@ msgstr "Wymaga uwagi"
 msgid "Needs to be linked again"
 msgstr "Wymaga ponownego połączenia"
 
+#: app/(app)/[emailAccountId]/workflows/workflow-words.ts
+msgid "Needs your OK"
+msgstr "Czeka na Twoją zgodę"
+
 #: app/(app)/[emailAccountId]/workflows/WorkflowPage.tsx
 #: app/(app)/[emailAccountId]/workflows/WorkflowsList.tsx
 msgid "Needs your OK again"
@@ -11540,6 +11553,10 @@ msgstr "Nic nie zaplanowano. E-maile wysyłane później pojawią się tutaj, a�
 msgid "Nothing selected"
 msgstr "Nic nie zaznaczono"
 
+#: app/(app)/[emailAccountId]/workflows/workflow-words.ts
+msgid "Nothing to do"
+msgstr "Nic do zrobienia"
+
 #: app/(app)/[emailAccountId]/contacts/ActivityTab.tsx
 msgid "Nothing with this person yet."
 msgstr "Na razie nic z tą osobą."
@@ -11623,6 +11640,7 @@ msgstr "Liczba użytkowników według wykonanych reguł w wybranym okresie"
 
 #: app/(app)/[emailAccountId]/assistant/RuleForm.tsx
 #: app/(app)/[emailAccountId]/assistant/settings/SensitiveDataPolicySetting.tsx
+#: app/(app)/[emailAccountId]/workflows/WorkflowPage.tsx
 msgid "Off"
 msgstr "Wył."
 
@@ -15762,6 +15780,10 @@ msgid "Then"
 msgstr "Wtedy"
 
 #: app/(app)/[emailAccountId]/workflows/workflow-words.ts
+msgid "There is a draft for it already"
+msgstr "Jest już na to szkic"
+
+#: app/(app)/[emailAccountId]/workflows/workflow-words.ts
 msgid "There is no AI access"
 msgstr "Brak dostępu do AI"
 
@@ -16675,6 +16697,7 @@ msgid "Undoing..."
 msgstr "Cofanie..."
 
 #: app/(app)/[emailAccountId]/clean/EmailFirehoseItem.tsx
+#: app/(app)/[emailAccountId]/workflows/workflow-words.ts
 msgid "Undone"
 msgstr "Cofnięto"
 
