@@ -186,26 +186,36 @@ export function gmailAdapter(
     // is sent again.
     async bulkPage() {
       await pass.keepLease();
-      const { data } = await withLocalMailSyncBudget(
-        {
-          emailAccountId,
-          provider: "google",
-          priority: "backfill",
-          cost: gmailMailSyncCosts.list,
-        },
-        (signal) =>
-          gmail.users.messages.list(
-            {
-              userId: "me",
-              // Sent mail is never marked, so it is not read for it.
-              q: `after:${Math.floor(state.after.getTime() / 1000) - 1} -in:sent`,
-              maxResults: PAGE,
-              pageToken: state.bulkCursor ?? undefined,
-              fields: "nextPageToken,messages/id",
-            },
-            { signal, retry: false, timeout: 30_000 },
-          ),
-      );
+      let data: gmail_v1.Schema$ListMessagesResponse;
+      try {
+        ({ data } = await withLocalMailSyncBudget(
+          {
+            emailAccountId,
+            provider: "google",
+            priority: "backfill",
+            cost: gmailMailSyncCosts.list,
+          },
+          (signal) =>
+            gmail.users.messages.list(
+              {
+                userId: "me",
+                // Sent mail is never marked, so it is not read for it.
+                q: `after:${Math.floor(state.after.getTime() / 1000) - 1} -in:sent`,
+                maxResults: PAGE,
+                pageToken: state.bulkCursor ?? undefined,
+                fields: "nextPageToken,messages/id",
+              },
+              { signal, retry: false, timeout: 30_000 },
+            ),
+        ));
+      } catch (error) {
+        if (!state.bulkCursor || extractErrorInfo(error).status !== 400)
+          throw error;
+        // The list goes again from the start; known rows are no work twice.
+        await pass.commit({ reader: { bulkCursor: null } });
+        state.bulkCursor = null;
+        return;
+      }
       const bulkCursor = data.nextPageToken ?? null;
       const reader = { bulkCursor, bulkDone: !bulkCursor };
       await pass.commit({

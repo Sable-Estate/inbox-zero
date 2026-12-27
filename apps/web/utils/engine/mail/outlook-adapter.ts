@@ -76,6 +76,7 @@ export function outlookAdapter(
     catchup: {} as { link?: string },
     changes: {} as { link?: string },
     check: {} as { link?: string },
+    bulk: {} as { link?: string },
   };
   const graph = (p: Priority): GraphContext => ({
     client,
@@ -299,45 +300,42 @@ export function outlookAdapter(
       Object.assign(state, reader);
     },
 
-    // Stored mail in the window is read once more; only what gets the bulk mark
-    // is sent again.
+    // The mailbox is listed again, with the headers, like the catch-up; a
+    // message is sent again only when its mark changes.
     async bulkPage() {
       priority = "backfill";
-      await pass.keepLease();
-      const link = state.bulkCursor;
-      if (link && !isAllowedMessagesLink(link)) {
-        await pass.commit({ reader: { bulkCursor: null } });
-        state.bulkCursor = null;
-        return;
-      }
-      const page = await graphGet<{
-        value?: { id?: string }[];
-        "@odata.nextLink"?: string;
-      }>(
-        graph("backfill"),
-        link
-          ? { link, top: PAGE }
-          : {
-              path: "/me/messages",
-              select: "id",
-              filter: `receivedDateTime ge ${isoSeconds(state.after.getTime())}`,
-              orderby: "receivedDateTime desc",
-              top: PAGE,
-            },
-      );
-      const next = page["@odata.nextLink"];
-      const bulkCursor = next && isAllowedMessagesLink(next) ? next : null;
-      const reader = { bulkCursor, bulkDone: !bulkCursor };
-      await pass.commit({
-        reader,
-        due: [
-          {
-            ids: (page.value ?? []).flatMap((m) => (m.id ? [m.id] : [])),
-            due: DUE.again,
-            idleOnly: true,
-          },
-        ],
+      const position = state.bulkCursor
+        ? (JSON.parse(state.bulkCursor) as Position)
+        : { t: state.before.getTime() - 1000, skip: 0 };
+      const page = await listPage(graph("backfill"), walks.bulk, position, {
+        prop: "receivedDateTime",
+        direction: "desc",
+        lowest: state.after.getTime(),
+        size: PAGE,
+        select: listSelect(pass),
+        expand: LIST_EXPAND,
+        priority: "backfill",
       });
+      const bulkCursor = page.end ? null : JSON.stringify(page.next);
+      const reader = { bulkCursor, bulkDone: page.end };
+      if (page.idsOnly) {
+        await pass.commit({
+          reader,
+          due: [
+            {
+              ids: page.items.map((m) => m.id as string),
+              due: DUE.again,
+              idleOnly: true,
+            },
+          ],
+        });
+      } else {
+        await pass.applyMessages(
+          adapter,
+          page.items.map((m) => ({ id: m.id as string, message: m })),
+          { reader },
+        );
+      }
       Object.assign(state, reader);
     },
 

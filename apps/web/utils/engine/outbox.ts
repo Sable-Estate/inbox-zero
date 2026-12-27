@@ -194,6 +194,20 @@ async function sendRow(row: EngineOutbox, now: Date) {
       return true;
     case "park": {
       const { part, rest } = nextPart(row);
+      if (part.length === 0) {
+        // A refused list of own addresses: the reader sends it again.
+        logger.error("Engine refused the own addresses", {
+          code: answer.code,
+          status: error?.status,
+        });
+        await prisma.engineOutbox.deleteMany({ where: sentRow });
+        if (row.connectionId)
+          await prisma.engineMailReader.updateMany({
+            where: { connectionId: row.connectionId },
+            data: { ownAddresses: null },
+          });
+        return true;
+      }
       if (part.length > 1) {
         logger.warn("Engine refused a batch; sending it in parts", {
           code: answer.code,

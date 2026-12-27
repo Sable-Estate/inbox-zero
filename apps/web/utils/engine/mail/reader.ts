@@ -1,7 +1,13 @@
 import type { Prisma } from "@/generated/prisma/client";
 import type { EngineMailItem } from "@/generated/prisma/client";
 import prisma from "@/utils/prisma";
-import { addressBookSupport } from "@/utils/engine/address-books/support";
+import {
+  addressBookSupport,
+  contactFieldsRefusedRecently,
+  rememberContactFieldsRefused,
+} from "@/utils/engine/address-books/support";
+import { EngineHttpError, ingest } from "@/utils/engine/client";
+import { randomUUID } from "node:crypto";
 import { createScopedLogger } from "@/utils/logger";
 import { LocalMailSyncPausedError } from "@/utils/email/local-mail-sync-budget";
 import {
@@ -127,15 +133,6 @@ export async function runMailReader(connectionId: string, clock: RunClock) {
         });
       }
     }
-    if (bcc && !reader.bulkSince) {
-      // Mail read from now on carries the mark; only older mail needs the round.
-      const bulkSince = clock.now();
-      await prisma.engineMailReader.updateMany({
-        where: { connectionId, leaseUntil: lease.until },
-        data: { bulkSince },
-      });
-      reader.bulkSince = bulkSince;
-    }
     const outcome = await new Pass({
       connectionId,
       emailAccountId: connection.sourceRowId,
@@ -215,16 +212,17 @@ class Pass implements PassTools {
   get bcc() {
     return this.c.bcc;
   }
-  // The engine that takes the Bcc also takes the bulk mark and own addresses.
+  // Set once the engine took a batch with the contact fields; an engine that
+  // answers 400 to it does not know them.
   get bulk() {
-    return this.c.bcc;
+    return this.c.bcc && this.c.state.bulkSince !== null;
   }
 
   async run(): Promise<Outcome> {
     const { clock } = this.c;
     const adapter = await openAdapter(this.c.source, this);
     const waits = () => adapter.waitsForOutbox && this.outboxFull();
-    if (this.bulk) await this.syncOwnAddresses(adapter);
+    if (this.c.bcc) await this.syncOwnAddresses(adapter);
     if (!(await waits())) await adapter.changes();
     for (;;) {
       if (clock.expired()) return "more";
@@ -269,30 +267,29 @@ class Pass implements PassTools {
   }
 
   // Queued at the start and when the list changes. When the look-up fails, the
-  // list that stands is kept and the next run tries again.
+  // list that stands is kept and the next run tries again. The first list goes
+  // straight to the engine: that also tells whether it knows the contact fields.
   private async syncOwnAddresses(adapter: MailAdapter<unknown>) {
-    const sent = this.c.state.ownAddresses;
-    const checked = ownAddressesChecked.get(this.c.connectionId);
-    if (sent !== null) {
+    const { c } = this;
+    const probing = c.state.bulkSince === null;
+    const now = c.clock.now().getTime();
+    const sent = c.state.ownAddresses;
+    if (probing) {
+      if (contactFieldsRefusedRecently(c.link.personId, now)) return;
+    } else if (sent !== null) {
       // Only the mailbox's own address is known for this provider.
       if (!adapter.ownAddresses) return;
-      if (
-        checked !== undefined &&
-        this.c.clock.now().getTime() - checked < OWN_ADDRESSES_EVERY_MS
-      )
+      const checked = ownAddressesChecked.get(c.connectionId);
+      if (checked !== undefined && now - checked < OWN_ADDRESSES_EVERY_MS)
         return;
     }
     const account = await prisma.emailAccount.findUnique({
-      where: { id: this.c.emailAccountId },
+      where: { id: c.emailAccountId },
       select: { email: true },
     });
     if (!account) return;
     const others = (await adapter.ownAddresses?.()) ?? null;
-    if (others !== null)
-      ownAddressesChecked.set(
-        this.c.connectionId,
-        this.c.clock.now().getTime(),
-      );
+    if (others !== null) ownAddressesChecked.set(c.connectionId, now);
     if (others === null && sent !== null) return;
     const list = [
       ...new Set(
@@ -302,8 +299,41 @@ class Pass implements PassTools {
       ),
     ].sort();
     if (JSON.stringify(list) === sent) return;
+    if (probing) return await this.probeContactFields(list);
     await this.commit({ ownAddresses: list });
-    this.c.state.ownAddresses = JSON.stringify(list);
+    c.state.ownAddresses = JSON.stringify(list);
+  }
+
+  private async probeContactFields(list: string[]) {
+    const { c } = this;
+    try {
+      await ingest({
+        person_id: c.link.personId,
+        org_id: c.link.orgId,
+        connection_id: c.connectionId,
+        source: c.link.source,
+        epoch: c.link.epoch,
+        batch_id: randomUUID(),
+        items: [],
+        own_addresses: list,
+      });
+    } catch (error) {
+      // Only a plain refusal is an engine without the fields; no answer, a
+      // 5xx or a pause is not known yet and is asked again at the next run.
+      if (error instanceof EngineHttpError && error.status === 400)
+        rememberContactFieldsRefused(c.link.personId, c.clock.now().getTime());
+      return;
+    }
+    const bulkSince = c.clock.now();
+    await this.keepLease();
+    await prisma.engineMailReader.updateMany({
+      where: { connectionId: c.connectionId },
+      data: { bulkSince, ownAddresses: JSON.stringify(list) },
+    });
+    Object.assign(c.state, {
+      bulkSince,
+      ownAddresses: JSON.stringify(list),
+    });
   }
 
   private async readRows(

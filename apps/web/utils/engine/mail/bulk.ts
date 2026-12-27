@@ -6,7 +6,7 @@ export function isBulkMail(
 ) {
   if (sent) return false;
   // A discussion group: a real person writes there.
-  if (/@|mailto:/i.test(header("list-post") ?? "")) return false;
+  if (/@|mailto:|https?:/i.test(header("list-post") ?? "")) return false;
   if (present(header("list-unsubscribe")) || present(header("list-id")))
     return true;
   const precedence = header("precedence")?.trim().toLowerCase();

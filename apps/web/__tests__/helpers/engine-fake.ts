@@ -220,6 +220,9 @@ export class FakeEngine {
   down: number | null = null;
   // Process the next ingest, then lose the answer.
   loseNextAnswer = false;
+  // 400 to a batch that carries own_addresses or a bulk item, like an engine
+  // from before those fields.
+  noContactFields = false;
   forced: {
     status: number;
     code: string;
@@ -498,6 +501,12 @@ export class FakeEngine {
   }
 
   private ingest(b: any) {
+    if (
+      this.noContactFields &&
+      (b.own_addresses !== undefined ||
+        (b.items as Item[]).some((i) => "bulk" in i))
+    )
+      return error(400, "invalid_ingest");
     if (this.removedPeople.has(b.person_id))
       return error(409, "person_removed");
     let c = this.connections.get(b.connection_id);

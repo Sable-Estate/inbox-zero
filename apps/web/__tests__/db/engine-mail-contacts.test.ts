@@ -194,20 +194,23 @@ describe.skipIf(!process.env.RUN_DB_TESTS)("Engine mail: contacts", () => {
     expect(ownLists()).toHaveLength(2);
   });
 
-  it("an older engine gets neither the mark nor the own addresses; the round starts once it knows them", async () => {
-    engine.books.absent = true;
+  it("an older engine refuses the first list once and gets no bulk mark; the round starts once it knows the fields", async () => {
+    engine.noContactFields = true;
     a.add({
       id: "news",
       headers: { "List-Unsubscribe": "<mailto:u@n.invalid>" },
     });
     a.add({ id: "plain" });
     for (let i = 0; i < 3; i++) await step();
-    const text = JSON.stringify(engine.requests);
-    expect(text).not.toContain('"bulk"');
-    expect(text).not.toContain("own_addresses");
-    expect((await readerOf()).bulkDone).toBe(false);
+    expect(JSON.stringify(engine.requests)).not.toContain('"bulk"');
+    // A refused question is not asked again for five minutes: two in nine.
+    expect(
+      engine.requests.filter((r) => r.body?.own_addresses !== undefined),
+    ).toHaveLength(2);
+    expect((await readerOf()).bulkSince).toBeNull();
+    expect(engine.visibleItems(await connectionId())).toHaveLength(2);
 
-    engine.books.absent = false;
+    engine.noContactFields = false;
     forgetAddressBookSupport();
     for (let i = 0; i < 4; i++) await step();
     const stored = engine.visibleItems(await connectionId());
@@ -215,15 +218,28 @@ describe.skipIf(!process.env.RUN_DB_TESTS)("Engine mail: contacts", () => {
     expect(stored.find((i) => i.item_id === "plain")).not.toHaveProperty(
       "bulk",
     );
-    expect(ownLists()).toHaveLength(1);
+    expect(engine.connections.get(await connectionId())?.ownAddresses).toEqual([
+      "engine-a@example.invalid",
+    ]);
     expect((await readerOf()).bulkDone).toBe(true);
+  });
+
+  it("an engine with address books but without the contact fields keeps indexing marked mail", async () => {
+    engine.noContactFields = true;
+    for (let i = 0; i < 5; i++)
+      a.add({ id: `n${i}`, headers: { "List-Id": "<l.invalid>" } });
+    for (let i = 0; i < 3; i++) await step();
+    expect(engine.visibleItems(await connectionId())).toHaveLength(5);
+    expect(
+      await prisma.engineOutbox.count({ where: { parkedCode: { not: null } } }),
+    ).toBe(0);
   });
 
   it.each([
     ["without a stop", 1_000_000],
     ["stopped after each step", 25],
   ])("250 stored mails, %s: only the marked ones are sent again, once", async (_name, budget) => {
-    engine.books.absent = true;
+    engine.noContactFields = true;
     fill(a, 250);
     await settle(1_000_000);
     const connection = await connectionId();
@@ -234,7 +250,7 @@ describe.skipIf(!process.env.RUN_DB_TESTS)("Engine mail: contacts", () => {
       a.calls.filter((c) => c.name === "get" && c.params.id === id).length;
     expect(reads("m001")).toBe(1);
 
-    engine.books.absent = false;
+    engine.noContactFields = false;
     forgetAddressBookSupport();
     await settle(budget);
     const marked = (i: number) => i % 5 === 0;
