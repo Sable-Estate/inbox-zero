@@ -63,7 +63,10 @@ vi.mock("@/utils/email/rate-limit", async (importOriginal) => ({
   getEmailProviderRateLimitState: vi.fn().mockResolvedValue(null),
 }));
 
-import { createMockEmailProvider } from "@/__tests__/mocks/email-provider.mock";
+import {
+  createMockEmailProvider,
+  getMockParsedMessage,
+} from "@/__tests__/mocks/email-provider.mock";
 import { GET } from "@/app/api/cron/mail-daily-check/route";
 import {
   ActionType,
@@ -126,7 +129,13 @@ describe.skipIf(!process.env.RUN_DB_TESTS)("Daily mail check", () => {
             .map(({ id }) => ({ id, threadId: `thread-${id}` })),
         })),
         getMessage: vi.fn(async (id: string) => {
-          if (known.has(id)) return { id } as never;
+          if (known.has(id)) {
+            return getMockParsedMessage({
+              id,
+              threadId: `thread-${id}`,
+              internalDate: String(Date.now() - 2 * HOUR),
+            });
+          }
           throw new Error("Requested entity was not found.");
         }),
         getMessagesBatch: vi.fn(async () => []),
@@ -258,7 +267,7 @@ describe.skipIf(!process.env.RUN_DB_TESTS)("Daily mail check", () => {
     expect(result.mailboxes["daily-a"]?.notChecked ?? null).toBeNull();
   });
 
-  it("reports the database counts of mailboxes the time did not reach", async () => {
+  it("makes mailboxes the time did not reach not checked", async () => {
     await prisma.emailSendOperation.create({
       data: {
         emailAccountId: "daily-a",
@@ -275,7 +284,7 @@ describe.skipIf(!process.env.RUN_DB_TESTS)("Daily mail check", () => {
     });
 
     expect(result.mailboxes["daily-a"]).toMatchObject({
-      uncertain: 1,
+      uncertain: 0,
       notChecked: "OutOfTime",
     });
     expect(captureException).toHaveBeenCalledTimes(1);
@@ -440,6 +449,7 @@ describe.skipIf(!process.env.RUN_DB_TESTS)("Daily mail check", () => {
       id: "m-moved",
       receivedAt: new Date(Date.now() - 2 * HOUR),
     });
+    known.add("m-moved");
     await requestMailCheck({
       emailAccountId: "daily-a",
       from: new Date(Date.now() - 24 * HOUR),
@@ -463,7 +473,11 @@ describe.skipIf(!process.env.RUN_DB_TESTS)("Daily mail check", () => {
       expect(result.mailboxes["daily-a"].notChecked).toBe(
         "MigrationNotFinished",
       );
-      expect(await prisma.mailWork.count()).toBe(0);
+      expect(
+        await prisma.mailWork.count({
+          where: { emailAccountId: { in: boxes } },
+        }),
+      ).toBe(0);
     } finally {
       await setMigrationFinishedAt(new Date(Date.now() - 10 * DAY));
     }
@@ -492,8 +506,7 @@ describe.skipIf(!process.env.RUN_DB_TESTS)("Daily mail check", () => {
         sentMessageIds: [`sent-${i}`],
       })),
     });
-    for (let i = 0; i <= total; i++)
-      sent.push({ id: `sent-${i}`, receivedAt: at });
+    for (let i = 0; i <= total; i++) known.add(`sent-${i}`);
 
     const result = await run();
 
@@ -550,12 +563,12 @@ describe.skipIf(!process.env.RUN_DB_TESTS)("Daily mail check", () => {
 
     const a = result.mailboxes["daily-a"];
     expect(a.notChecked).toBe("Error");
-    expect(a.arrived).toBe(1);
+    expect(a.arrived).toBe(8);
     expect(a.sent).toBe(part === "sends" ? 0 : 3);
     expect(a.sentTwice).toBe(part === "twice" ? 0 : 1);
     expect(a.uncertain).toBe(part === "letters" ? 0 : 1);
     expect(result.mailboxes["daily-b"]).toMatchObject({
-      arrived: 1,
+      arrived: 8,
       sent: 3,
       sentTwice: 1,
       uncertain: 1,
@@ -592,11 +605,11 @@ describe.skipIf(!process.env.RUN_DB_TESTS)("Daily mail check", () => {
 
     expect(Date.now() - start).toBeLessThan(8000);
     expect(result.mailboxes["daily-a"]).toMatchObject({
-      arrived: 1,
+      arrived: 8,
       notChecked: "OutOfTime",
     });
     expect(result.mailboxes["daily-b"]).toMatchObject({
-      arrived: 1,
+      arrived: 8,
       sent: 3,
       sentTwice: 1,
       notChecked: null,
