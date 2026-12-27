@@ -180,6 +180,8 @@ export type RunEvent =
   | { type: "skip_all"; code: string }
   // The engine has taken every report so far; they are not sent again.
   | { type: "reports_sent" }
+  // The text nobody took was saved as the result, or could not be.
+  | { type: "result_settled"; stepId: string; saved: boolean }
   | { type: "reports_delivered" };
 
 // The only place a run changes state. A move that does not fit throws.
@@ -241,7 +243,28 @@ function move(state: RunState, event: RunEvent): RunState {
       };
       return ctx.cursor >= ctx.steps.length
         ? { phase: "ending", ctx, notice: null }
-        : { phase: "running", ctx };
+        : {
+            phase: "running",
+            ctx: outcome.report?.output_ids?.length
+              ? withoutUnneededText(ctx)
+              : ctx,
+          };
+    }
+    case "result_settled": {
+      if (state.phase !== "ending") break;
+      const reports =
+        event.saved || state.ctx.pending?.stepId !== event.stepId
+          ? state.ctx.reports
+          : [
+              ...state.ctx.reports.filter((r) => r.id !== event.stepId),
+              {
+                id: event.stepId,
+                status: "failed" as const,
+                code: "result_not_saved",
+                delivered: false,
+              },
+            ];
+      return { ...state, ctx: { ...state.ctx, pending: null, reports } };
     }
     case "send_saved": {
       if (state.phase !== "running") break;
@@ -404,6 +427,25 @@ function skipRest(ctx: RunContext, ends: boolean): RunContext {
     cursor: ctx.steps.length,
     reports: [...ctx.reports, ...rest],
   };
+}
+
+// Steps that read the texts of the steps before them.
+const TEXT_READERS = new Set([
+  "ask",
+  "draft",
+  "save_output",
+  "notify_me",
+  "create_event",
+  "send",
+  "reply",
+  "forward",
+]);
+
+function withoutUnneededText(ctx: RunContext): RunContext {
+  const needed = ctx.steps
+    .slice(ctx.cursor)
+    .some((s) => TEXT_READERS.has(s.do));
+  return needed ? ctx : { ...ctx, texts: {}, draft: null };
 }
 
 const TEXT_TAKERS = new Set(["save_output", "notify_me", "create_event"]);

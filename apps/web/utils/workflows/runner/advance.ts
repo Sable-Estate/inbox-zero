@@ -159,14 +159,32 @@ export async function advanceRun({
         // A text nobody took is the result of the run; the key makes a repeat
         // after a crash save it once.
         if (state.ctx.pending) {
-          await saveResult({
-            person,
-            engineRunId,
-            stepId: state.ctx.pending.stepId,
-            text: state.ctx.pending.text,
-            subject: state.ctx.pending.subject,
-            items: state.ctx.items,
-          });
+          const { pending } = state.ctx;
+          let saved = true;
+          try {
+            await saveResult({
+              person,
+              engineRunId,
+              stepId: pending.stepId,
+              text: pending.text,
+              subject: pending.subject,
+              items: state.ctx.items,
+            });
+          } catch (error) {
+            // The error text may carry the content, so only its name is logged.
+            saved = false;
+            log.error("Could not save the result of a step", {
+              stepId: pending.stepId,
+              errorName: error instanceof Error ? error.name : "unknown",
+            });
+          }
+          await persist(
+            transition(state, {
+              type: "result_settled",
+              stepId: pending.stepId,
+              saved,
+            }),
+          );
         }
         const delivered = await deliver({
           state,
