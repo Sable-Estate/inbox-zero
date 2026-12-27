@@ -39,7 +39,9 @@ describe("fake mail server", () => {
         { uid: true, flags: true, source: true, bodyStructure: true },
         { uid: true },
       );
-      expect(message?.source?.toString()).toContain("Subject: one");
+      expect((message ? message.source : undefined)?.toString()).toContain(
+        "Subject: one",
+      );
     } finally {
       lock.release();
     }

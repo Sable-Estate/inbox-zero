@@ -468,7 +468,7 @@ class ImapSession {
       args = args.slice(1);
     }
     // Never record login arguments: the password must not reach this log.
-    this.server.commands.push(command);
+    this.server.commands.push(byUid ? `UID ${command}` : command);
     this.server.wire.push(
       command === "LOGIN" || command === "AUTHENTICATE"
         ? `C: ${command} <redacted>`
@@ -843,10 +843,20 @@ class ImapSession {
           );
         else if (item.startsWith("BODY[") || item.startsWith("BODY.PEEK[")) {
           const section = item.slice(item.indexOf("[") + 1, item.indexOf("]"));
-          const data = sectionData(message.source, section);
+          const partial = /<(\d+)\.(\d+)>$/.exec(item);
+          let data = sectionData(message.source, section);
+          if (partial) {
+            data = data.subarray(
+              Number(partial[1]),
+              Number(partial[1]) + Number(partial[2]),
+            );
+          }
           parts.push(
             Buffer.concat([
-              Buffer.from(`BODY[${section}] {${data.length}}\r\n`, "binary"),
+              Buffer.from(
+                `BODY[${section}]${partial ? `<${partial[1]}>` : ""} {${data.length}}\r\n`,
+                "binary",
+              ),
               data,
             ]),
           );
