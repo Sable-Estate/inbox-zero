@@ -44,7 +44,6 @@ try {
             problems.foreign.length;
           if (bad) {
             failures += 1;
-            // biome-ignore lint/suspicious/noConsole: reports the check
             console.log(`FAIL ${name}`, { sideways, ...problems });
           }
           await context.close();
@@ -53,7 +52,6 @@ try {
   await browser.close();
   server.close();
 }
-// biome-ignore lint/suspicious/noConsole: reports the check
 console.log(
   failures
     ? `${failures} pictures had a problem`

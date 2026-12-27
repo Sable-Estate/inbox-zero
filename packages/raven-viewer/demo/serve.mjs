@@ -36,6 +36,5 @@ export async function startDemo(port = 0) {
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
   const { origin } = await startDemo(Number(process.env.PORT ?? 4173));
-  // biome-ignore lint/suspicious/noConsole: tells where the demo runs
   console.log(`Raven Elite viewer demo: ${origin}`);
 }
