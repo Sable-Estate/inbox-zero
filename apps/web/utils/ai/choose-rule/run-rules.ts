@@ -765,7 +765,8 @@ async function analyzeSenderPatternIfAiMatch({
   }
 }
 
-function shouldAnalyzeSenderPattern({
+/** @internal Exported for testing */
+export function shouldAnalyzeSenderPattern({
   isTest,
   result,
   emailAccount,

@@ -5,6 +5,7 @@ import {
   ensureConversationRuleForAiCalendarMatch,
   limitDraftEmailActions,
   runRules,
+  shouldAnalyzeSenderPattern,
 } from "./run-rules";
 import {
   ActionType,
@@ -406,6 +407,51 @@ describe("ensureConversationRuleForAiCalendarMatch", () => {
     });
 
     expect(result).toEqual(matches);
+  });
+});
+
+describe("ensureConversationRuleForAiCalendarMatch - carried labels", () => {
+  it("a carried Calendar rule brings in the status check", () => {
+    const calendarRule = createRule("calendar-rule", SystemType.CALENDAR);
+    const result = ensureConversationRuleForAiCalendarMatch({
+      conversationRules: [toReplyRule],
+      regularRules: [calendarRule, conversationMetaRule],
+      matches: [
+        { rule: calendarRule, matchReasons: [{ type: ConditionType.CONVERSATION }] },
+      ],
+      logger,
+    });
+
+    expect(result.map((match) => match.rule.id)).toEqual([
+      "calendar-rule",
+      CONVERSATION_TRACKING_META_RULE_ID,
+    ]);
+  });
+});
+
+describe("shouldAnalyzeSenderPattern - copies", () => {
+  const emailAccount = getEmailAccount() as any;
+  const analyze = (matchReasons: { type: ConditionType }[]) =>
+    shouldAnalyzeSenderPattern({
+      isTest: false,
+      result: { rule: regularRule, matchReasons: matchReasons as any },
+      emailAccount,
+      modelType: "default",
+    });
+
+  beforeEach(() => {
+    vi.mocked(shouldLearnAiSenderPatterns).mockReturnValue(true);
+  });
+
+  it("learns from an AI pick, not from a copy, also when the AI agreed", () => {
+    expect(analyze([{ type: ConditionType.AI }])).toBe(true);
+    expect(analyze([{ type: ConditionType.CONVERSATION }])).toBe(false);
+    expect(
+      analyze([
+        { type: ConditionType.CONVERSATION },
+        { type: ConditionType.AI },
+      ]),
+    ).toBe(false);
   });
 });
 
