@@ -97,14 +97,14 @@ beforeEach(() => {
   const realSet = globalThis.setTimeout;
   const realClear = globalThis.clearTimeout;
   vi.spyOn(globalThis, "setTimeout").mockImplementation(((
-    callback: () => void,
+    callback: (...callbackArgs: unknown[]) => void,
     ms?: number,
     ...args: unknown[]
   ) => {
     const id: number = realSet(
       () => {
         pendingTimers.delete(id);
-        callback();
+        callback(...args);
       },
       ms,
       ...args,
@@ -132,14 +132,15 @@ afterEach(async () => {
   cleanup();
   // The message box takes a moment to let go of a closed notice; nothing of it
   // is left to fire into a later test.
-  await vi.waitFor(() => expect(pendingTimers.size).toBe(0), {
-    timeout: 2000,
-  });
-  const left = pendingTimers.size;
-  vi.restoreAllMocks();
-  vi.clearAllMocks();
-  vi.useRealTimers();
-  expect(left).toBe(0);
+  try {
+    await vi.waitFor(() => expect(pendingTimers.size).toBe(0), {
+      timeout: 2000,
+    });
+  } finally {
+    vi.restoreAllMocks();
+    vi.clearAllMocks();
+    vi.useRealTimers();
+  }
 });
 
 async function deleteIt(workflow = view()) {

@@ -501,7 +501,7 @@ describe("useThreadActions", () => {
       }
     });
 
-    it("keeps the places read before Delete when a later page already shows the delete", async () => {
+    describe("when a later page already shows the delete", () => {
       const first = Array.from({ length: 100 }, (_, i) => ({
         id: `m${i + 1}`,
         roles: ["inbox"],
@@ -514,25 +514,41 @@ describe("useThreadActions", () => {
         id: `m${i + 201}`,
         roles: ["inbox"],
       }));
-      await deleteAndUndo((_key, page) => {
+      const longConversation = (
+        _key: unknown,
+        page: { after: string | null },
+      ) => {
         if (page.after === "page-3") return conversationHandle(third);
         if (page.after) {
           return conversationHandle(second, { nextPage: "page-3" });
         }
         return conversationHandle(first, { nextPage: "page-2" });
+      };
+      const unarchived = () =>
+        mail.client.submitMetadata.mock.calls
+          .map(([command]) => command)
+          .find((command) => command.change.kind === "unarchive")?.targets;
+
+      it("keeps the places read before Delete and brings the other mails to the inbox", async () => {
+        await deleteAndUndo(longConversation);
+        expect(mail.client.submitConversations).toHaveBeenCalledWith(
+          expect.objectContaining({
+            change: { kind: "restore_from_trash", toInbox: false },
+          }),
+        );
+        expect(unarchived()).toHaveLength(250);
       });
-      expect(mail.client.submitConversations).toHaveBeenCalledWith(
-        expect.objectContaining({
-          change: { kind: "restore_from_trash", toInbox: false },
-        }),
-      );
-      const unarchive = mail.client.submitMetadata.mock.calls.find(
-        ([command]) => command.change.kind === "unarchive",
-      );
-      expect(unarchive?.[0].targets).toHaveLength(150);
-      expect(unarchive?.[0].targets).not.toContainEqual({
-        accountId: "account",
-        messageId: "m101",
+
+      it("on Outlook leaves those mails in Deleted Items and says so", async () => {
+        mail.client.cancelOperation.mockResolvedValue({ status: "too_late" });
+        mail.client.observeConversation.mockImplementation(longConversation);
+        const { result } = renderActions({ provider: "microsoft" });
+        await act(() => result.current.trash(["thread"]));
+        await act(() => result.current.undo());
+        expect(unarchived()).toHaveLength(150);
+        expect(notifications.success).toHaveBeenCalledWith(
+          "Restored. Mails whose folder isn't known stayed in Deleted Items.",
+        );
       });
     });
 

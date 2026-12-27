@@ -14,6 +14,8 @@ export type Placement = {
   folders: Array<{ folderId: string; messageIds: string[] }>;
   /** Received messages outside the inbox of which no folder is known. */
   unplacedCount: number;
+  /** Received messages already shown in Trash when their page was read. */
+  unknownMessageIds: string[];
 };
 
 type Page = {
@@ -131,12 +133,16 @@ function toPlacement(
   const inboxMessageIds: string[] = [];
   const folders = new Map<string, string[]>();
   let unplacedCount = 0;
+  const unknownMessageIds: string[] = [];
   for (const [index, { key, metadata }] of messages.entries()) {
     const { roles, folderId } = metadata;
     const own = roles.includes("sent") || roles.includes("draft");
     if (roles.includes("trash")) {
       // Read after Delete: the folder it sat in is not known for this mail.
-      if (index >= firstPageSize && !own) unplacedCount++;
+      if (index >= firstPageSize && !own) {
+        unplacedCount++;
+        unknownMessageIds.push(key.messageId);
+      }
       continue;
     }
     if (roles.includes("inbox") && !own) inboxMessageIds.push(key.messageId);
@@ -151,6 +157,7 @@ function toPlacement(
       messageIds,
     })),
     unplacedCount,
+    unknownMessageIds,
   };
 }
 

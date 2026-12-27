@@ -108,6 +108,8 @@ export function outlookAdapter(
           where: {
             connectionId: pass.connectionId,
             messageId: { in: headerless.map((m) => m.id as string) },
+            // A row made only to read the mail alone later holds no answer yet.
+            version: { not: null },
           },
           select: { messageId: true },
         })

@@ -271,9 +271,14 @@ export function useThreadActions({
           outcome.failed.push(...knownSnapshots);
           return outcome;
         }
-        const inboxMessageIds = known.flatMap(
-          ({ placement }) => placement?.inboxMessageIds ?? [],
-        );
+        // Outlook leaves a mail of unknown place in Deleted Items and says so;
+        // elsewhere it comes back to the inbox.
+        const inboxMessageIds = known.flatMap(({ placement }) => [
+          ...(placement?.inboxMessageIds ?? []),
+          ...(isMicrosoftProvider(provider)
+            ? []
+            : (placement?.unknownMessageIds ?? [])),
+        ]);
         const folders = new Map<string, string[]>();
         for (const { placement } of known) {
           for (const { folderId, messageIds } of placement?.folders ?? []) {
