@@ -4,6 +4,7 @@ import { createClientSource } from "@/utils/imap/client-source";
 import type { ImapAccountSettings } from "@/utils/imap/connection";
 import type { FakeMailServer } from "@/utils/imap/fake-mail-server";
 import { ImapMailbox } from "@/utils/imap/mailbox";
+import { ImapProvider } from "@/utils/imap/provider";
 import { createMemoryStore } from "@/utils/imap/memory-store";
 import type { ImapNetwork } from "@/utils/imap/network";
 
@@ -108,4 +109,20 @@ export function gb18030Message(options: {
       "",
     ].join("\r\n"),
   );
+}
+
+export function createTestProvider(
+  server: FakeMailServer,
+  options: { ownerEmail?: string } = {},
+) {
+  const parts = createTestMailbox(server);
+  const provider = new ImapProvider({
+    mailbox: parts.mailbox,
+    store: parts.store,
+    settings: settingsFor(server),
+    network: networkFor(server),
+    logger: parts.logger,
+    ownerEmail: options.ownerEmail ?? server.user,
+  });
+  return { provider, ...parts };
 }

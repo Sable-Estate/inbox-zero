@@ -185,7 +185,7 @@ describe("changing messages", () => {
     return { ...ctx, id, mine, other };
   }
 
-  it.each([
+  it.each<[string, NonNullable<Parameters<typeof startFakeMailServer>[0]>]>([
     ["with MOVE", {}],
     ["by COPY and UID EXPUNGE", { switches: { noMove: true } }],
     [

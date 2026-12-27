@@ -85,6 +85,21 @@ export class ImapMailbox {
     return name;
   }
 
+  async createFolder(path: string) {
+    await this.source.use((client) => client.mailboxCreate(path));
+    await this.listFolders(true);
+  }
+
+  async renameFolder(path: string, name: string) {
+    await this.source.use((client) => client.mailboxRename(path, name));
+    await this.listFolders(true);
+  }
+
+  async deleteFolder(path: string) {
+    await this.source.use((client) => client.mailboxDelete(path));
+    await this.listFolders(true);
+  }
+
   async maybeRoleFolder(role: FolderRole): Promise<string | null> {
     return (
       (await this.listFolders()).find((f) => f.role === role)?.path ?? null
