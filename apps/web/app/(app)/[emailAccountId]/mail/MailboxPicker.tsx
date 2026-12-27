@@ -1,5 +1,6 @@
 "use client";
 
+import { touchTarget } from "@/components/email-list/touch-target";
 import { useState } from "react";
 import { Trans, useLingui } from "@lingui/react/macro";
 import { CheckIcon, ChevronDownIcon } from "lucide-react";
@@ -70,7 +71,11 @@ export function MailboxPicker({
     <>
       <DropdownMenu onOpenChange={setOpen} open={open}>
         <DropdownMenuTrigger asChild>
-          <Button className="gap-1.5" size="xs-2" variant="ghost">
+          <Button
+            className={`gap-1.5 ${touchTarget}`}
+            size="xs-2"
+            variant="ghost"
+          >
             {isAllAccounts || !active ? (
               <Trans>All mailboxes</Trans>
             ) : (

@@ -7,6 +7,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { ShortcutsProvider } from "@/lib/shortcuts/ShortcutsProvider";
 import { MAIL_SHORTCUT_SCOPES } from "@/lib/shortcuts/registry";
 import type { Command } from "@/lib/commands/types";
+import { expectPhoneReadyButtons } from "@/components/email-list/touch-target.test-utils";
 import { SearchEverythingBox } from "./SearchEverythingBox";
 
 const mocks = vi.hoisted(() => ({
@@ -225,6 +226,15 @@ describe("SearchEverythingBox", () => {
   it("the search page address puts its words back in the box", () => {
     renderPageBox("?q=lease");
     expect((boxInput() as HTMLInputElement).value).toBe("lease");
+  });
+
+  it("gives its buttons a name and 44 px on a phone", () => {
+    renderMailBox(vi.fn());
+    fireEvent.change(boxInput(), { target: { value: "lease" } });
+    const names = expectPhoneReadyButtons(
+      screen.getByRole("search").parentElement as HTMLElement,
+    );
+    expect(names).toEqual(["Clear search", "Show search options"]);
   });
 
   it("takes a row of its own on a phone in Emails, so there is room to type", () => {

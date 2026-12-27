@@ -8,6 +8,7 @@ import type { TagPlace } from "@/utils/engine/tags/place-types";
 import { BufferedThreadReader } from "@/app/(app)/[emailAccountId]/mail/BufferedThreadReader";
 import { MailPanelErrorBoundary } from "@/app/(app)/[emailAccountId]/mail/MailPanelErrorBoundary";
 import { MessageActionsMenu } from "@/app/(app)/[emailAccountId]/mail/MessageActionsMenu";
+import { useSidebar } from "@/components/ui/sidebar";
 import { ThreadActionsMenu } from "@/app/(app)/[emailAccountId]/mail/ThreadActionsMenu";
 import {
   ThreadReader,
@@ -84,6 +85,7 @@ export const MailReaderPane = memo(function MailReaderPane({
   onMenuOpenChange: (open: boolean) => void;
 }) {
   const { t } = useLingui();
+  const { toggleSidebar } = useSidebar();
   const planKey = planSelection
     ? `${planSelection.emailAccountId}:${planSelection.threadId}`
     : null;
@@ -168,6 +170,11 @@ export const MailReaderPane = memo(function MailReaderPane({
                   onPrint={onPrint}
                   onCopy={onCopy}
                   onForward={onForward}
+                  onChat={
+                    showFixWithChat
+                      ? () => toggleSidebar(["chat-sidebar"])
+                      : undefined
+                  }
                   open={isMenuOpen}
                   onOpenChange={onMenuOpenChange}
                 />

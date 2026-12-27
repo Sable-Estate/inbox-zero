@@ -3,6 +3,7 @@
 import React from "react";
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { expectPhoneReadyButtons } from "@/components/email-list/touch-target.test-utils";
 import { ReaderToolbar } from "./ReaderToolbar";
 
 (globalThis as { React?: typeof React }).React = React;
@@ -97,5 +98,21 @@ describe("ReaderToolbar put back", () => {
     expect(screen.queryByRole("button", { name: "Snooze" })).toBeNull();
     fireEvent.click(screen.getByRole("button", { name: "Put back" }));
     expect(onPutBack).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe("ReaderToolbar touch areas", () => {
+  it("gives every button a name and 44 px on a phone, rare ones left to the menu", () => {
+    const { container } = render(
+      bar({
+        onDelete: () => {},
+        onMove: () => {},
+        position: { index: 0, total: 3, onNext: () => {} },
+      }),
+    );
+    const names = expectPhoneReadyButtons(container);
+    expect(names).not.toContain("Delete");
+    expect(names).not.toContain("Move");
+    expect(names).not.toContain("Chat about this email");
   });
 });

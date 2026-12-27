@@ -3,6 +3,7 @@
 import React from "react";
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { expectPhoneReadyButtons } from "@/components/email-list/touch-target.test-utils";
 import { ListToolbar, type ListToolbarProps } from "./ListToolbar";
 
 (globalThis as { React?: typeof React }).React = React;
@@ -71,5 +72,27 @@ describe("ListToolbar on a phone", () => {
     expect(container.querySelector(".mail-list-toolbar")?.className).toContain(
       "max-sm:flex-wrap",
     );
+  });
+});
+
+describe("ListToolbar touch areas", () => {
+  it("gives every button a name and 44 px on a phone, with nothing selected", () => {
+    const { container } = render(toolbar({ selectedCount: 0 }));
+    expectPhoneReadyButtons(container);
+  });
+
+  it("does the same for a selection, with the rare actions under one More button", () => {
+    const { container } = render(
+      toolbar({
+        onAddToSplitSelected: () => {},
+        onLabelSelected: () => {},
+        onTagsSelected: () => {},
+      }),
+    );
+    const names = expectPhoneReadyButtons(container);
+    expect(names).toContain("More selection actions");
+    for (const rare of ["Star", "Label", "Tags"]) {
+      expect(names).not.toContain(rare);
+    }
   });
 });

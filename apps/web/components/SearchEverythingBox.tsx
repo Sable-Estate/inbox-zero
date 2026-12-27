@@ -30,6 +30,7 @@ import {
   rememberRecentSearch,
 } from "@/store/mail-search-history";
 import { prefixPath } from "@/utils/path";
+import { touchTarget } from "@/components/email-list/touch-target";
 import { cn } from "@/utils";
 
 export type SearchEverythingBoxProps =
@@ -171,6 +172,7 @@ export function SearchEverythingBox(props: SearchEverythingBoxProps) {
   const surface = (
     <MailSearchSurface
       active={filtersOpen}
+      className={mail ? "max-sm:h-11" : undefined}
       searchIcon={<SearchIcon className="size-3.5 shrink-0" />}
       onSubmit={(event) => {
         event.preventDefault();
@@ -185,6 +187,7 @@ export function SearchEverythingBox(props: SearchEverythingBoxProps) {
               aria-expanded={filtersOpen}
               className={cn(
                 "flex h-full w-7 shrink-0 items-center justify-center rounded-r-lg text-muted-foreground transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+                touchTarget,
                 filtersOpen && "text-foreground",
               )}
             >
@@ -304,7 +307,10 @@ export function SearchEverythingBox(props: SearchEverythingBoxProps) {
           type="button"
           aria-label={t`Clear search`}
           onClick={() => mail.onSearch("")}
-          className="shrink-0 rounded p-0.5 transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+          className={cn(
+            "flex shrink-0 items-center justify-center rounded p-0.5 transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+            touchTarget,
+          )}
         >
           <XIcon className="size-3.5" />
         </button>

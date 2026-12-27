@@ -29,6 +29,8 @@ import { SnoozeButton } from "@/app/(app)/[emailAccountId]/mail/SnoozeButton";
 import { Tooltip } from "@/components/Tooltip";
 import { useSidebar } from "@/components/ui/sidebar";
 import { Button } from "@/components/ui/button";
+import { touchTarget } from "@/components/email-list/touch-target";
+import { cn } from "@/utils";
 
 type ReaderToolbarProps = {
   subject: string;
@@ -129,7 +131,7 @@ export function ReaderToolbar({
         <>
           {onEndSnooze ? (
             <Button
-              className="gap-1.5"
+              className={cn("gap-1.5", touchTarget)}
               onClick={onEndSnooze}
               size="xs-2"
               variant="ghost"
@@ -142,7 +144,7 @@ export function ReaderToolbar({
           )}
           {onDelete ? (
             <Button
-              className="gap-1.5"
+              className={cn("gap-1.5 max-sm:hidden", touchTarget)}
               onClick={onDelete}
               size="xs-2"
               variant="ghost"
@@ -153,7 +155,7 @@ export function ReaderToolbar({
           ) : null}
           {onMove ? (
             <Button
-              className="gap-1.5"
+              className={cn("gap-1.5 max-sm:hidden", touchTarget)}
               onClick={onMove}
               size="xs-2"
               variant="ghost"
@@ -165,6 +167,7 @@ export function ReaderToolbar({
           {showChat && (
             <Button
               aria-label={t`Chat about this email`}
+              className="max-sm:hidden"
               title={t`Chat about this email`}
               size="iconXs"
               variant="ghost"
@@ -179,6 +182,7 @@ export function ReaderToolbar({
               <span className="tabular-nums">{t`${current} of ${total}`}</span>
               <Button
                 aria-label={t`Previous email`}
+                className={touchTarget}
                 disabled={!position.onPrevious}
                 onClick={position.onPrevious}
                 size="iconXs"
@@ -188,6 +192,7 @@ export function ReaderToolbar({
               </Button>
               <Button
                 aria-label={t`Next email`}
+                className={touchTarget}
                 disabled={!position.onNext}
                 onClick={position.onNext}
                 size="iconXs"
@@ -245,7 +250,7 @@ function renderButton(
   return (
     <Button
       aria-label={label}
-      className={showsWord ? "gap-1.5" : undefined}
+      className={cn(showsWord && "gap-1.5", touchTarget)}
       onClick={button.onClick}
       size={showsWord ? "xs-2" : "iconXs"}
       title={button.title ? label : undefined}
