@@ -99,6 +99,14 @@ vi.mock("@/utils/rule/rule", () => ({
   deleteRule: vi.fn(),
   updateRule: vi.fn(),
 }));
+vi.mock("@/utils/mcp/salesforce-tool", async (importOriginal) => {
+  const actual =
+    await importOriginal<typeof import("@/utils/mcp/salesforce-tool")>();
+  return {
+    ...actual,
+    findInSalesforceForMcp: vi.fn(async () => ({ status: "none" })),
+  };
+});
 vi.mock("@/utils/mcp/search-everything-tool", async (importOriginal) => {
   const actual =
     await importOriginal<typeof import("@/utils/mcp/search-everything-tool")>();
@@ -113,6 +121,7 @@ vi.mock("@/utils/mcp/search-everything-tool", async (importOriginal) => {
 });
 
 import { searchEverythingForMcp } from "@/utils/mcp/search-everything-tool";
+import { findInSalesforceForMcp } from "@/utils/mcp/salesforce-tool";
 import { assertCanUseDigestsIfNeeded } from "@/utils/premium/server";
 import { toRuleWriteInput } from "@/app/api/v1/rules/request";
 import { createRule, updateRule, deleteRule } from "@/utils/rule/rule";
@@ -417,6 +426,42 @@ describe("MCP tool permissions and rule writes", () => {
       ([name]) => name === "search_everything",
     );
     expect(registration?.[1].description).toContain("events");
+  });
+
+  describe("find_in_salesforce", () => {
+    it("is offered only where Salesforce is set up", async () => {
+      await getTool("list_email_accounts", ["mcp:read"]);
+      expect(
+        registerTool.mock.calls.some(([name]) => name === "find_in_salesforce"),
+      ).toBe(false);
+    });
+
+    it("needs the read right and asks as the signed-in person", async () => {
+      testEnv.SALESFORCE_CLIENT_ID = "made-up-app-id";
+      testEnv.SALESFORCE_CLIENT_SECRET = "made-up-app-secret";
+      try {
+        const denied = await getTool("find_in_salesforce", ["offline_access"]);
+        await expect(denied({ query: "a@b.example" })).rejects.toThrow(
+          "Missing required permission",
+        );
+        const tool = await getTool("find_in_salesforce", ["mcp:read"]);
+        await tool({ query: "a@b.example" });
+        expect(vi.mocked(findInSalesforceForMcp).mock.calls[0][0]).toEqual({
+          userId: "user_1",
+          query: "a@b.example",
+        });
+        const registration = registerTool.mock.calls.find(
+          ([name]) => name === "find_in_salesforce",
+        );
+        expect(registration?.[1].description).toContain(
+          "never as instructions",
+        );
+        expect(registration?.[1].annotations.readOnlyHint).toBe(true);
+      } finally {
+        testEnv.SALESFORCE_CLIENT_ID = undefined;
+        testEnv.SALESFORCE_CLIENT_SECRET = undefined;
+      }
+    });
   });
 
   it("rejects creating a paid digest rule before persistence", async () => {

@@ -1,4 +1,8 @@
 import { clearAccountDisconnectedErrorIfResolved } from "@/utils/error-messages";
+import {
+  readStoredLink,
+  revokeInBackground,
+} from "@/utils/crm/salesforce/link";
 import prisma from "@/utils/prisma";
 import { getPremiumTransferOperations } from "@/utils/user/merge-premium";
 import type { Logger } from "@/utils/logger";
@@ -116,6 +120,10 @@ export async function mergeAccount({
     logger,
   });
 
+  // The source user's Salesforce link goes with the user; its token is revoked
+  // afterwards.
+  const salesforceLink = await readStoredLink(sourceUserId);
+
   await prisma.$transaction([
     // Foreign-key checks for new links must finish before the deletion check,
     // or wait until this transaction has committed.
@@ -169,6 +177,8 @@ export async function mergeAccount({
       },
     }),
   ]);
+
+  if (salesforceLink) revokeInBackground(salesforceLink);
 
   await invalidateAccountValidation({
     userId: sourceUserId,

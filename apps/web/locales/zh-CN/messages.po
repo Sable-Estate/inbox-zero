@@ -1127,6 +1127,7 @@ msgid "> 7 days"
 msgstr "> 7 天"
 
 #: app/(app)/[emailAccountId]/integrations/IntegrationRow.tsx
+#: app/(app)/[emailAccountId]/integrations/SalesforceRow.tsx
 msgid "✓ Connected"
 msgstr "✓ 已连接"
 
@@ -1345,6 +1346,7 @@ msgstr "访问密钥"
 msgid "Access key: {name}"
 msgstr "访问密钥：{name}"
 
+#: app/(app)/[emailAccountId]/search/SalesforceSearchGroup.tsx
 #: app/(app)/settings/SettingsContent.tsx
 msgid "Account"
 msgstr "账号"
@@ -2482,6 +2484,10 @@ msgstr "确定要删除规则“{0}”吗？"
 msgid "Are you sure you want to delete this rule?"
 msgstr "确定要删除此规则吗？"
 
+#: app/(app)/[emailAccountId]/integrations/SalesforceRow.tsx
+msgid "Are you sure you want to disconnect Salesforce?"
+msgstr "确定要断开 Salesforce 吗？"
+
 #: app/(app)/[emailAccountId]/calendars/CalendarConnectionCard.tsx
 msgid "Are you sure you want to disconnect this calendar? This will remove all associated calendars."
 msgstr "确定要断开此日历的连接吗？这会移除所有相关日历。"
@@ -3161,6 +3167,10 @@ msgstr "正在取消"
 #: app/(app)/[emailAccountId]/meetings/MeetingRecorderSettingsDialog.tsx
 msgid "Cancels every call it is booked to join."
 msgstr "取消它被预订加入的每一场通话。"
+
+#: app/(app)/[emailAccountId]/search/SalesforceSearchGroup.tsx
+msgid "Case"
+msgstr "案例"
 
 #: utils/terminology-messages.ts
 msgid "categories"
@@ -4137,6 +4147,7 @@ msgstr "确认保存"
 #: app/(app)/[emailAccountId]/channels/Channels.tsx
 #: app/(app)/[emailAccountId]/drive/ConnectDrive.tsx
 #: app/(app)/[emailAccountId]/integrations/IntegrationRow.tsx
+#: app/(app)/[emailAccountId]/integrations/SalesforceRow.tsx
 #: app/(app)/[emailAccountId]/settings/McpSection.tsx
 #: app/(app)/[emailAccountId]/setup/SetupContent.tsx
 #: components/assistant-chat/messaging-channel-hint.tsx
@@ -4317,6 +4328,7 @@ msgstr "已连接。{toolsCount, plural, other {有 # 个工具可用。}}"
 #: app/(app)/[emailAccountId]/calendars/ConnectCalendar.tsx
 #: app/(app)/[emailAccountId]/drive/ConnectDrive.tsx
 #: app/(app)/[emailAccountId]/integrations/IntegrationRow.tsx
+#: app/(app)/[emailAccountId]/integrations/SalesforceRow.tsx
 #: app/(app)/[emailAccountId]/settings/ConnectedAppsSection.tsx
 #: components/assistant-chat/messaging-channel-hint.tsx
 msgid "Connecting..."
@@ -4345,6 +4357,10 @@ msgstr "连接选项"
 #: app/(app)/[emailAccountId]/onboarding/StepWho.tsx
 msgid "Consultant"
 msgstr "顾问"
+
+#: app/(app)/[emailAccountId]/search/SalesforceSearchGroup.tsx
+msgid "Contact"
+msgstr "联系人"
 
 #: app/(app)/[emailAccountId]/contacts/ContactList.tsx
 #: app/(app)/[emailAccountId]/contacts/page.tsx
@@ -5265,6 +5281,10 @@ msgstr "天"
 msgid "Days"
 msgstr "天数"
 
+#: app/(app)/[emailAccountId]/search/SalesforceSearchGroup.tsx
+msgid "Deal"
+msgstr "商机"
+
 #: app/(app)/[emailAccountId]/meetings/MeetingDetail.tsx
 msgid "Decisions"
 msgstr "决策"
@@ -5694,6 +5714,7 @@ msgstr "放弃草稿"
 #: app/(app)/[emailAccountId]/calendars/CalendarConnectionCard.tsx
 #: app/(app)/[emailAccountId]/drive/DriveConnectionCard.tsx
 #: app/(app)/[emailAccountId]/integrations/IntegrationRow.tsx
+#: app/(app)/[emailAccountId]/integrations/SalesforceRow.tsx
 #: app/(app)/[emailAccountId]/settings/ConnectedAppsSection.tsx
 #: app/(app)/[emailAccountId]/settings/McpSection.tsx
 #: app/(app)/settings/devices/DevicesAndApps.tsx
@@ -5728,6 +5749,7 @@ msgid "Disconnected from {0}"
 msgstr "已断开与 {0} 的连接"
 
 #: app/(app)/[emailAccountId]/integrations/IntegrationRow.tsx
+#: app/(app)/[emailAccountId]/integrations/SalesforceRow.tsx
 msgid "Disconnected successfully"
 msgstr "已成功断开连接"
 
@@ -6517,6 +6539,7 @@ msgstr "检查是否为冷邮件时出错。"
 
 #. placeholder {0}: integration.displayName
 #: app/(app)/[emailAccountId]/integrations/IntegrationRow.tsx
+#: app/(app)/[emailAccountId]/integrations/SalesforceRow.tsx
 msgid "Error connecting to {0}"
 msgstr "连接 {0} 时出错"
 
@@ -6586,6 +6609,7 @@ msgid "Error deleting team"
 msgstr "删除团队时出错"
 
 #: app/(app)/[emailAccountId]/integrations/IntegrationRow.tsx
+#: app/(app)/[emailAccountId]/integrations/SalesforceRow.tsx
 msgid "Error disconnecting"
 msgstr "断开连接时出错"
 
@@ -8748,6 +8772,7 @@ msgid "Instructions:"
 msgstr "说明："
 
 #: app/(app)/[emailAccountId]/integrations/IntegrationRow.tsx
+#: app/(app)/[emailAccountId]/integrations/SalesforceRow.tsx
 msgid "Integration actions"
 msgstr "集成操作"
 
@@ -9521,6 +9546,7 @@ msgstr "去年"
 msgid "Layout, tabs and bundles"
 msgstr "布局、标签页和合集"
 
+#: app/(app)/[emailAccountId]/search/SalesforceSearchGroup.tsx
 #: app/(app)/organization/[organizationId]/teams/[teamId]/TeamDetail.tsx
 msgid "Lead"
 msgstr "负责人"
@@ -9665,6 +9691,10 @@ msgstr "链接已复制"
 #: app/(app)/[emailAccountId]/bulk-unsubscribe/UnsubscribeCelebrationDialog.tsx
 msgid "Link copied to clipboard!"
 msgstr "链接已复制到剪贴板！"
+
+#: components/SalesforcePart.tsx
+msgid "Link Salesforce to see this"
+msgstr "关联 Salesforce 即可查看"
 
 #. placeholder {0}: existingWorkspace.teamName
 #: app/(app)/[emailAccountId]/settings/ConnectedAppsSection.tsx
@@ -11520,6 +11550,10 @@ msgstr "尚未运行"
 msgid "Not set up"
 msgstr "未设置"
 
+#: app/(app)/[emailAccountId]/integrations/SalesforceRow.tsx
+msgid "Not set up yet"
+msgstr "尚未设置"
+
 #: components/team-comments/CommentComposer.tsx
 msgid "Not shared yet"
 msgstr "尚未分享"
@@ -11866,9 +11900,17 @@ msgstr "在云盘中打开 {filename}"
 msgid "Open booking link"
 msgstr "打开预约链接"
 
+#: components/SalesforcePart.tsx
+msgid "Open cases"
+msgstr "未结案例"
+
 #: components/email-list/EmailDetails.tsx
 msgid "Open contact"
 msgstr "打开联系人"
+
+#: components/SalesforcePart.tsx
+msgid "Open deals"
+msgstr "进行中的商机"
 
 #: app/(app)/[emailAccountId]/drive/DriveSetup.tsx
 #: components/assistant-chat/inline-email-card.tsx
@@ -11910,6 +11952,10 @@ msgstr "在邮件中打开"
 #: app/(app)/[emailAccountId]/mail/MailPreviewOverlay.tsx
 msgid "Open in reader"
 msgstr "在阅读器中打开"
+
+#: components/SalesforcePart.tsx
+msgid "Open in Salesforce"
+msgstr "在 Salesforce 中打开"
 
 #: app/(app)/[emailAccountId]/mail/chats/ChatInbox.tsx
 msgid "Open in Slack"
@@ -12092,6 +12138,7 @@ msgstr "外联"
 
 #: app/(app)/[emailAccountId]/projects/PeopleTab.tsx
 #: app/(app)/organization/[organizationId]/Members.tsx
+#: components/SalesforcePart.tsx
 msgid "Owner"
 msgstr "所有者"
 
@@ -12354,6 +12401,7 @@ msgstr "请重试或联系支持团队"
 
 #: app/(app)/[emailAccountId]/integrations/AddCustomMcpServerDialog.tsx
 #: app/(app)/[emailAccountId]/integrations/IntegrationRow.tsx
+#: app/(app)/[emailAccountId]/integrations/SalesforceRow.tsx
 msgid "Please try again or contact support if the issue persists."
 msgstr "请重试，如果问题仍然存在，请联系支持团队。"
 
@@ -12949,6 +12997,9 @@ msgstr "收件人"
 
 #: app/(app)/[emailAccountId]/compose/ComposeContactRecipientField.tsx
 #: app/(app)/[emailAccountId]/integrations/IntegrationRow.tsx
+#: app/(app)/[emailAccountId]/integrations/SalesforceRow.tsx
+#: app/(app)/[emailAccountId]/search/SalesforceSearchGroup.tsx
+#: components/SalesforcePart.tsx
 msgid "Reconnect"
 msgstr "重新连接"
 
@@ -13666,6 +13717,32 @@ msgstr "可安全归档"
 #: app/(app)/[emailAccountId]/onboarding/StepWho.tsx
 msgid "Sales"
 msgstr "销售"
+
+#: app/(app)/[emailAccountId]/search/SalesforceSearchGroup.tsx
+#: components/SalesforcePart.tsx
+msgid "Salesforce"
+msgstr "Salesforce"
+
+#: components/SalesforcePart.tsx
+msgid "Salesforce asked for a pause."
+msgstr "Salesforce 请求暂停。"
+
+#: components/SalesforcePauseNote.tsx
+msgid "Salesforce asked for a pause. Try again in {minutes} min."
+msgstr "Salesforce 要求暂停。请在 {minutes} 分钟后重试。"
+
+#: app/(app)/[emailAccountId]/search/SalesforceSearchGroup.tsx
+#: components/SalesforcePart.tsx
+msgid "Salesforce didn't answer."
+msgstr "Salesforce 没有响应。"
+
+#: components/SalesforcePart.tsx
+msgid "Same company"
+msgstr "同一家公司"
+
+#: app/(app)/[emailAccountId]/integrations/SalesforceRow.tsx
+msgid "Sandbox org"
+msgstr "沙盒组织"
 
 #: app/(app)/[emailAccountId]/calendars/availability-schedule.ts
 #: app/(app)/[emailAccountId]/settings/DigestSettingsForm.tsx
@@ -15769,6 +15846,11 @@ msgstr "这封邮件可能仍会发出。"
 msgid "The limit for today was reached"
 msgstr "已达到今天的上限"
 
+#: app/(app)/[emailAccountId]/search/SalesforceSearchGroup.tsx
+#: components/SalesforcePart.tsx
+msgid "The link to Salesforce was lost."
+msgstr "与 Salesforce 的关联已断开。"
+
 #: app/(app)/[emailAccountId]/compose/useComposeDraft.ts
 msgid "The local draft will be discarded. A mailbox draft may still exist; check Drafts in Gmail or Outlook."
 msgstr "本地草稿将被丢弃。邮箱中可能仍存在草稿；请在 Gmail 或 Outlook 的草稿箱中查看。"
@@ -16633,6 +16715,7 @@ msgstr "试试其他筛选条件或日期范围。"
 #: app/(app)/[emailAccountId]/projects/ItemRow.tsx
 #: app/(app)/[emailAccountId]/projects/ProjectList.tsx
 #: app/(app)/[emailAccountId]/projects/ProjectPage.tsx
+#: app/(app)/[emailAccountId]/search/SalesforceSearchGroup.tsx
 #: app/(app)/[emailAccountId]/storage/FilesScreen.tsx
 #: app/(app)/[emailAccountId]/storage/RavenDriveUploadPanel.tsx
 #: app/(app)/[emailAccountId]/today/TodayBlock.tsx
@@ -16643,6 +16726,7 @@ msgstr "试试其他筛选条件或日期范围。"
 #: app/(app)/[emailAccountId]/workflows/WorkflowsList.tsx
 #: app/(app)/[emailAccountId]/workflows/WorkflowVersions.tsx
 #: components/AddToProject.tsx
+#: components/SalesforcePart.tsx
 msgid "Try again"
 msgstr "重试"
 

@@ -1,5 +1,9 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import { cleanupOrphanedAccount } from "./orphaned-account";
+import {
+  readStoredLink,
+  revokeInBackground,
+} from "@/utils/crm/salesforce/link";
 import prisma from "@/utils/__mocks__/prisma";
 import {
   getMockAccountWithEmailAccount,
@@ -9,6 +13,10 @@ import {
 const logger = createTestLogger();
 
 vi.mock("@/utils/prisma");
+vi.mock("@/utils/crm/salesforce/link", () => ({
+  readStoredLink: vi.fn(async () => null),
+  revokeInBackground: vi.fn(),
+}));
 
 describe("cleanupOrphanedAccount", () => {
   beforeEach(() => {
@@ -60,6 +68,27 @@ describe("cleanupOrphanedAccount", () => {
       expect.anything(), // account delete
       expect.anything(), // user delete
     ]);
+  });
+
+  it("revokes the Salesforce link of the user it deletes", async () => {
+    prisma.account.findUnique.mockResolvedValue(
+      getMockAccountWithEmailAccount({
+        id: "account-id",
+        userId: "user-id",
+        emailAccount: null,
+      }) as any,
+    );
+    prisma.emailAccount.count.mockResolvedValue(0);
+    prisma.account.delete.mockResolvedValue({} as any);
+    prisma.user.delete.mockResolvedValue({} as any);
+    prisma.$transaction.mockImplementation((ops) => Promise.resolve(ops));
+    const stored = { isSandbox: false, token: "made-up-refresh" };
+    vi.mocked(readStoredLink).mockResolvedValueOnce(stored);
+
+    await cleanupOrphanedAccount("account-id", logger);
+
+    expect(readStoredLink).toHaveBeenCalledWith("user-id");
+    expect(revokeInBackground).toHaveBeenCalledWith(stored);
   });
 
   it("should delete only account when user has other email accounts", async () => {

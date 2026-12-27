@@ -9,6 +9,7 @@ import { Trans, useLingui } from "@lingui/react/macro";
 import { ChevronLeftIcon } from "lucide-react";
 import type { GetPersonResponse } from "@/app/api/user/people/[contactId]/route";
 import { ContactLinkedin } from "@/components/email-list/ContactLinkedin";
+import { SalesforcePart } from "@/components/SalesforcePart";
 import { Button } from "@/components/ui/button";
 import { useAccount } from "@/providers/EmailAccountProvider";
 import { cn } from "@/utils";
@@ -180,6 +181,11 @@ export function ContactPage({ contactId }: { contactId: string }) {
           />
         )}
       </div>
+
+      <SalesforcePart
+        endpoint={`/api/user/people/${encodeURIComponent(person.id)}/salesforce`}
+        asksToLink={false}
+      />
 
       <div
         className="flex overflow-x-auto border-b border-border px-2 min-[430px]:gap-1 min-[430px]:px-3"

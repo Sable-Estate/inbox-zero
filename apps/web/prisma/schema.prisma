@@ -101,6 +101,7 @@ model SignInLog {
 
 model User {
   id               String            @id @default(cuid())
+  salesforceConnection SalesforceConnection?
   sentFileLinks    SentFileLink[]
   createdAt        DateTime          @default(now())
   updatedAt        DateTime          @updatedAt
@@ -3867,4 +3868,22 @@ model WorkflowRun {
   @@index([userId])
   @@index([finishedAt, nextTryAt])
   @@index([engineRunId])
+}
+
+// One person's own Salesforce sign-in. Tokens are encrypted; nothing from
+// Salesforce itself is stored.
+model SalesforceConnection {
+  id        String   @id @default(cuid())
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  userId String @unique
+  user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  isSandbox      Boolean  @default(false)
+  instanceUrl    String
+  accessToken    String
+  refreshToken   String
+  expiresAt      DateTime
+  needsReconnect Boolean  @default(false)
 }

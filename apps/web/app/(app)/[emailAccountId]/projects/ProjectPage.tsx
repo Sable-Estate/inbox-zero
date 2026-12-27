@@ -15,6 +15,7 @@ import {
   MoreHorizontalIcon,
   UserPlusIcon,
 } from "lucide-react";
+import { SalesforcePart } from "@/components/SalesforcePart";
 import { Button } from "@/components/ui/button";
 import {
   DropdownMenu,
@@ -381,6 +382,11 @@ export function ProjectPage({ projectId }: { projectId: string }) {
           </DropdownMenu>
         </div>
       </div>
+
+      <SalesforcePart
+        endpoint={`/api/user/projects/${projectId}/salesforce`}
+        asksToLink
+      />
 
       <div
         className="flex gap-1 overflow-x-auto border-b border-border px-3"

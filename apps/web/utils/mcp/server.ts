@@ -17,6 +17,11 @@ import { apiRuleSelect, serializeRule } from "@/app/api/v1/rules/serializers";
 import { ruleRequestBodySchema } from "@/app/api/v1/rules/validation";
 import { env } from "@/env";
 import { CONTENT_OF_OTHERS_NOTICE } from "@/utils/mcp/content-notice";
+import { isSalesforceConfigured } from "@/utils/crm/salesforce/api";
+import {
+  findInSalesforceForMcp,
+  findInSalesforceInputShape,
+} from "@/utils/mcp/salesforce-tool";
 import { readableData, TOOL_HTML_KEYS } from "@/utils/ai/content-sanitizer";
 import { BRAND_NAME } from "@/utils/branding";
 import {
@@ -318,6 +323,24 @@ export async function handleMcpServerRequest(
             typeof args.emailAddress === "string"
               ? args.emailAddress
               : undefined,
+        }),
+      ),
+    );
+  }
+
+  if (isSalesforceConfigured()) {
+    server.registerTool(
+      "find_in_salesforce",
+      {
+        title: "Find in Salesforce",
+        description: `Look something up in the signed-in person's own Salesforce, live and with that person's own access: fields or records they may not see in Salesforce are missing. Give an email address, a company domain, or a name or words. Returns matching records (contact, lead, account, open deals, open cases, accounts, deals) with a link to open each in Salesforce, or a status saying Salesforce is not linked, needs to be reconnected, is paused, or did not answer. Read-only: it cannot create, change or delete anything. ${CONTENT_OF_OTHERS_NOTICE}`,
+        inputSchema: findInSalesforceInputShape,
+        annotations: { ...mailboxReadAnnotations, title: "Find in Salesforce" },
+      },
+      runTool("find_in_salesforce", "mcp:read", async (args) =>
+        findInSalesforceForMcp({
+          userId,
+          query: typeof args.query === "string" ? args.query : "",
         }),
       ),
     );
