@@ -205,20 +205,35 @@ function EmailsFull() {
         action: act,
       });
     };
-    const snapshot = threads;
+    const same = (item: ViewerInboxThread) =>
+      item.id === thread.id && item.emailAccountId === thread.accountId;
+    const before = threads.find(same);
     setThreads((current) => applyLocal(current, thread, action));
     if (action === "archive") viewer.go({ itemId: null });
+    // Only this conversation is put back, and in its place by date; other
+    // changes made since stay as they are.
+    const putBack = (undoneAs: ThreadAction) =>
+      setThreads((current) => {
+        if (!before) return current;
+        if (undoneAs === "unarchive")
+          return current.some(same)
+            ? current
+            : [...current, before].sort((a, b) => b.date.localeCompare(a.date));
+        return current.map((item) =>
+          same(item) ? { ...item, unread: before.unread } : item,
+        );
+      });
     apply(action).then(
       () =>
         viewer.undo.offer({
           label: t(labelOf(action)),
           revert: async () => {
             await apply(undoAction);
-            setThreads(snapshot);
+            putBack(undoAction);
           },
         }),
       () => {
-        setThreads(snapshot);
+        putBack(action === "archive" ? "unarchive" : "read");
         setNotice(t("loadError"));
       },
     );
