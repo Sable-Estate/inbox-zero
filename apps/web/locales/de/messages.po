@@ -7616,6 +7616,11 @@ msgstr "Leitet die Nachricht weiter"
 msgid "Found {0, plural, one {# signature} other {# signatures}}"
 msgstr "{0, plural, one {# Signatur} other {# Signaturen}} gefunden"
 
+#. placeholder {0}: step.found
+#: app/(app)/[emailAccountId]/workflows/workflow-words.ts
+msgid "Found {0}"
+msgstr "{0} gefunden"
+
 #: components/assistant-chat/message-part.tsx
 msgid "Found {categoryCount, plural, one {# category} other {# categories}}"
 msgstr "{categoryCount, plural, one {# Kategorie} other {# Kategorien}} gefunden"
@@ -7647,6 +7652,10 @@ msgstr "Im Inhalt gefunden"
 #: components/assistant-chat/message-part.tsx
 msgid "Found matching memories"
 msgstr "Passende Erinnerungen gefunden"
+
+#: app/(app)/[emailAccountId]/workflows/workflow-words.ts
+msgid "Found nothing"
+msgstr "Nichts gefunden"
 
 #: app/(app)/[emailAccountId]/assistant/examples.ts
 #: app/(app)/[emailAccountId]/onboarding/StepWho.tsx
@@ -10652,6 +10661,10 @@ msgstr "Erfordert Aufmerksamkeit"
 msgid "Needs to be linked again"
 msgstr "Muss erneut verknüpft werden"
 
+#: app/(app)/[emailAccountId]/workflows/workflow-words.ts
+msgid "Needs your OK"
+msgstr "Braucht dein OK"
+
 #: app/(app)/[emailAccountId]/workflows/WorkflowPage.tsx
 #: app/(app)/[emailAccountId]/workflows/WorkflowsList.tsx
 msgid "Needs your OK again"
@@ -11540,6 +11553,10 @@ msgstr "Nichts geplant. E-Mails, die du später sendest, erscheinen hier, bis si
 msgid "Nothing selected"
 msgstr "Nichts ausgewählt"
 
+#: app/(app)/[emailAccountId]/workflows/workflow-words.ts
+msgid "Nothing to do"
+msgstr "Nichts zu tun"
+
 #: app/(app)/[emailAccountId]/contacts/ActivityTab.tsx
 msgid "Nothing with this person yet."
 msgstr "Noch nichts mit dieser Person."
@@ -11623,6 +11640,7 @@ msgstr "Anzahl der Nutzer nach ausgeführten Regeln im ausgewählten Zeitraum"
 
 #: app/(app)/[emailAccountId]/assistant/RuleForm.tsx
 #: app/(app)/[emailAccountId]/assistant/settings/SensitiveDataPolicySetting.tsx
+#: app/(app)/[emailAccountId]/workflows/WorkflowPage.tsx
 msgid "Off"
 msgstr "Aus"
 
@@ -15762,6 +15780,10 @@ msgid "Then"
 msgstr "Dann"
 
 #: app/(app)/[emailAccountId]/workflows/workflow-words.ts
+msgid "There is a draft for it already"
+msgstr "Dafür gibt es schon einen Entwurf"
+
+#: app/(app)/[emailAccountId]/workflows/workflow-words.ts
 msgid "There is no AI access"
 msgstr "Es gibt keinen KI-Zugriff"
 
@@ -16675,6 +16697,7 @@ msgid "Undoing..."
 msgstr "Wird rückgängig gemacht..."
 
 #: app/(app)/[emailAccountId]/clean/EmailFirehoseItem.tsx
+#: app/(app)/[emailAccountId]/workflows/workflow-words.ts
 msgid "Undone"
 msgstr "Rückgängig gemacht"
 

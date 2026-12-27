@@ -302,6 +302,8 @@ function applyStepResult(state: RunState, result: StepResult): RunState {
 
 type Stop = {
   code: string;
+  // The step the code belongs to, when it is not the one the run is at.
+  stepId?: string;
   deleted: boolean;
   notice?: { kind: NoticeKind; key: string };
 };
@@ -320,8 +322,13 @@ function stopReason(
     ? isAllowed(workflow, env)
     : workflow.state !== "off" || byHand;
   if (allowed) return null;
+  // The OK is for sending, so it is the first sending step that waits for it.
+  const sending = state.ctx.steps
+    .slice(state.ctx.cursor)
+    .find((s) => OUTGOING_STEPS.has(s.do));
   return {
     code: outgoing ? refusedCode(workflow, env) : "switched_off",
+    stepId: outgoing ? sending?.id : undefined,
     deleted: false,
     notice: noticeFor(workflow, env),
   };
@@ -410,7 +417,12 @@ async function stopRun({
     return "finished";
   }
   await persist(
-    transition(state, { type: "end", code: stop.code, notice: null }),
+    transition(state, {
+      type: "end",
+      code: stop.code,
+      stepId: stop.stepId,
+      notice: null,
+    }),
   );
   return "continue";
 }

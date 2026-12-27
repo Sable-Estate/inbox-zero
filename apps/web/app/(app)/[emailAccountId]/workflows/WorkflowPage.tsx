@@ -29,6 +29,7 @@ import { AllowSendingDialog } from "./AllowSendingDialog";
 import { run, useWorkflowOperations, workflowKey } from "./workflow-operations";
 import {
   formatTime,
+  runStatusWords,
   STEP_LABELS,
   stepStateWords,
   triggerWords,
@@ -37,6 +38,10 @@ import {
 const SHOWN_AT_FIRST = 5;
 const POLL_MS = 5000;
 const POLL_LIMIT_MS = 3 * 60_000;
+// A run by hand that is still open after this is not waited for any more.
+const OPEN_RUN_MS = 10 * 60_000;
+
+type StartedRun = { runId: string; until: number };
 
 export function WorkflowPage({ workflowId }: { workflowId: string }) {
   const { emailAccountId } = useAccount();
@@ -128,7 +133,13 @@ function Loaded({
   const mine = workflow.mine === true;
   const missing = workflow.missing_mailboxes.length > 0;
   const copyRequest = useRef(crypto.randomUUID());
-  const [pollUntil, setPollUntil] = useState(0);
+  const [started, setStarted] = useState<StartedRun | null>(null);
+  const runsUrl = `/api/user/workflows/${encodeURIComponent(workflow.id)}/runs`;
+  const runs = useSWR<GetWorkflowRunsResponse>(runsUrl, {
+    refreshInterval: (latest) =>
+      waitingFor(started, latest) || hasOpenRunByHand(latest) ? POLL_MS : 0,
+  });
+  const runBusy = waitingFor(started, runs.data) || hasOpenRunByHand(runs.data);
 
   const makeCopy = async () => {
     const copy = await ops.copyOne(workflow, copyRequest.current);
@@ -202,7 +213,7 @@ function Loaded({
         className="flex cursor-pointer items-center justify-between gap-3 rounded-lg border p-3 max-[820px]:min-h-11"
       >
         <span className="text-sm">
-          <Trans>On</Trans>
+          {workflow.state === "off" ? <Trans>Off</Trans> : <Trans>On</Trans>}
         </span>
         <Switch
           id="workflow-switch"
@@ -255,8 +266,12 @@ function Loaded({
         )}
         {canRun && (
           <RunNowButton
-            workflowId={workflow.id}
-            onStarted={() => setPollUntil(Date.now() + POLL_LIMIT_MS)}
+            workflow={workflow}
+            busy={runBusy}
+            onStarted={async (runId) => {
+              setStarted({ runId, until: Date.now() + POLL_LIMIT_MS });
+              await runs.mutate();
+            }}
           />
         )}
         {mine && (
@@ -315,7 +330,12 @@ function Loaded({
         </p>
       )}
 
-      <Runs workflowId={workflow.id} canUndo={canRun} pollUntil={pollUntil} />
+      <Runs
+        url={runsUrl}
+        runs={runs.data}
+        mutate={runs.mutate}
+        canUndo={canRun}
+      />
 
       {asking && (
         <AllowSendingDialog
@@ -329,17 +349,20 @@ function Loaded({
 }
 
 function RunNowButton({
-  workflowId,
+  workflow,
+  busy: runBusy,
   onStarted,
 }: {
-  workflowId: string;
-  onStarted: () => void;
+  workflow: WorkflowView;
+  busy: boolean;
+  onStarted: (runId: string) => Promise<void>;
 }) {
   const { emailAccountId } = useAccount();
   const { t } = useLingui();
   // One id for each press, kept when the press is repeated after no answer.
   const clickId = useRef(crypto.randomUUID());
   const [busy, setBusy] = useState(false);
+  const [asking, setAsking] = useState(false);
   const startProblemText = (problem: string) => {
     switch (problem) {
       case "off":
@@ -352,48 +375,69 @@ function RunNowButton({
         return t`Couldn't reach Raven Elite, so nothing was started. Try again.`;
     }
   };
+  const start = async () => {
+    setBusy(true);
+    const result = await run(() =>
+      startRunAction(emailAccountId, {
+        id: workflow.id,
+        clickId: clickId.current,
+      }),
+    );
+    setBusy(false);
+    if (result.ok) {
+      clickId.current = crypto.randomUUID();
+      toastSuccess({ description: t`Started` });
+      await onStarted(result.value.runId);
+    } else if (result.problem === "starting") {
+      toastInfo({
+        title: t`It's starting`,
+        description: t`The first press is still at work. Nothing is started twice.`,
+      });
+    } else {
+      toastError({ description: startProblemText(result.problem) });
+    }
+  };
+  // The OK for sending is asked now, once, also when the workflow is off.
+  const needsOk =
+    workflow.outgoing &&
+    !workflow.confirmed &&
+    workflow.missing_mailboxes.length === 0;
   return (
-    <Button
-      variant="outline"
-      size="lg"
-      loading={busy}
-      className="max-[820px]:min-h-11 max-[820px]:w-full"
-      onClick={async () => {
-        setBusy(true);
-        const result = await run(() =>
-          startRunAction(emailAccountId, {
-            id: workflowId,
-            clickId: clickId.current,
-          }),
-        );
-        setBusy(false);
-        if (result.ok) {
-          clickId.current = crypto.randomUUID();
-          onStarted();
-          toastSuccess({ description: t`Started` });
-        } else if (result.problem === "starting") {
-          toastInfo({
-            title: t`It's starting`,
-            description: t`The first press is still at work. Nothing is started twice.`,
-          });
-        } else {
-          toastError({ description: startProblemText(result.problem) });
-        }
-      }}
-    >
-      <Trans>Run now</Trans>
-    </Button>
+    <>
+      <Button
+        variant="outline"
+        size="lg"
+        loading={busy}
+        disabled={runBusy}
+        className="max-[820px]:min-h-11 max-[820px]:w-full"
+        onClick={() => (needsOk ? setAsking(true) : start())}
+      >
+        <Trans>Run now</Trans>
+      </Button>
+      {asking && (
+        <AllowSendingDialog
+          workflow={workflow}
+          onDone={() => {
+            setAsking(false);
+            start();
+          }}
+          onNotNow={() => setAsking(false)}
+        />
+      )}
+    </>
   );
 }
 
 function Runs({
-  workflowId,
+  url,
+  runs: data,
+  mutate,
   canUndo,
-  pollUntil,
 }: {
-  workflowId: string;
+  url: string;
+  runs: GetWorkflowRunsResponse | undefined;
+  mutate: () => Promise<unknown>;
   canUndo: boolean;
-  pollUntil: number;
 }) {
   const { i18n, t } = useLingui();
   const { emailAccountId } = useAccount();
@@ -401,16 +445,6 @@ function Runs({
   const [more, setMore] = useState<RunView[]>([]);
   const [undone, setUndone] = useState<Set<string>>(new Set());
   const [before, setBefore] = useState<string | null | undefined>(undefined);
-  const url = `/api/user/workflows/${encodeURIComponent(workflowId)}/runs`;
-  const { data, mutate } = useSWR<GetWorkflowRunsResponse>(url, {
-    refreshInterval: (latest) =>
-      Date.now() < pollUntil &&
-      latest?.ok &&
-      latest.value.runs[0]?.finished === false
-        ? POLL_MS
-        : 0,
-  });
-
   if (!data) return null;
   if (!data.ok)
     return (
@@ -481,6 +515,9 @@ function Runs({
                   </>
                 )}
               </p>
+              <p className="mt-1 font-medium">
+                {runStatusWords(i18n, r.summary)}
+              </p>
               <ol className="mt-1 space-y-1">
                 {r.steps.map((step, index) => (
                   <li
@@ -489,7 +526,12 @@ function Runs({
                   >
                     <span>
                       {index + 1}. {i18n._(STEP_LABELS[step.do])}:{" "}
-                      {stepStateWords(i18n, step)}
+                      {stepStateWords(
+                        i18n,
+                        undone.has(`${r.id}:${step.id}`)
+                          ? { ...step, status: "undone" }
+                          : step,
+                      )}
                     </span>
                     {canUndo &&
                       !undone.has(`${r.id}:${step.id}`) &&
@@ -521,5 +563,26 @@ function Runs({
         </Button>
       )}
     </section>
+  );
+}
+
+// Asked again until the run that was started is there and finished.
+function waitingFor(
+  started: StartedRun | null,
+  latest: GetWorkflowRunsResponse | undefined,
+) {
+  if (!started || Date.now() >= started.until) return false;
+  if (!latest?.ok) return true;
+  return !latest.value.runs.some((r) => r.id === started.runId && r.finished);
+}
+
+function hasOpenRunByHand(latest: GetWorkflowRunsResponse | undefined) {
+  if (!latest?.ok) return false;
+  const newest = latest.value.runs[0];
+  return (
+    !!newest &&
+    newest.byHand &&
+    !newest.finished &&
+    Date.now() - Date.parse(newest.createdAt) < OPEN_RUN_MS
   );
 }

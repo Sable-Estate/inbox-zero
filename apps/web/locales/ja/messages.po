@@ -7616,6 +7616,11 @@ msgstr "メッセージを転送します"
 msgid "Found {0, plural, one {# signature} other {# signatures}}"
 msgstr "{0, plural, other {# 件の署名}}が見つかりました"
 
+#. placeholder {0}: step.found
+#: app/(app)/[emailAccountId]/workflows/workflow-words.ts
+msgid "Found {0}"
+msgstr "{0}件見つかりました"
+
 #: components/assistant-chat/message-part.tsx
 msgid "Found {categoryCount, plural, one {# category} other {# categories}}"
 msgstr "{categoryCount, plural, other {# 件のカテゴリ}}が見つかりました"
@@ -7647,6 +7652,10 @@ msgstr "本文内で一致"
 #: components/assistant-chat/message-part.tsx
 msgid "Found matching memories"
 msgstr "一致するメモリが見つかりました"
+
+#: app/(app)/[emailAccountId]/workflows/workflow-words.ts
+msgid "Found nothing"
+msgstr "何も見つかりませんでした"
 
 #: app/(app)/[emailAccountId]/assistant/examples.ts
 #: app/(app)/[emailAccountId]/onboarding/StepWho.tsx
@@ -10652,6 +10661,10 @@ msgstr "要対応"
 msgid "Needs to be linked again"
 msgstr "再リンクが必要です"
 
+#: app/(app)/[emailAccountId]/workflows/workflow-words.ts
+msgid "Needs your OK"
+msgstr "OKが必要です"
+
 #: app/(app)/[emailAccountId]/workflows/WorkflowPage.tsx
 #: app/(app)/[emailAccountId]/workflows/WorkflowsList.tsx
 msgid "Needs your OK again"
@@ -11540,6 +11553,10 @@ msgstr "予定はありません。後で送信するメールは、送信され
 msgid "Nothing selected"
 msgstr "何も選択されていません"
 
+#: app/(app)/[emailAccountId]/workflows/workflow-words.ts
+msgid "Nothing to do"
+msgstr "やることはありません"
+
 #: app/(app)/[emailAccountId]/contacts/ActivityTab.tsx
 msgid "Nothing with this person yet."
 msgstr "この人とのやり取りはまだありません。"
@@ -11623,6 +11640,7 @@ msgstr "選択期間に実行されたルール数別のユーザー数"
 
 #: app/(app)/[emailAccountId]/assistant/RuleForm.tsx
 #: app/(app)/[emailAccountId]/assistant/settings/SensitiveDataPolicySetting.tsx
+#: app/(app)/[emailAccountId]/workflows/WorkflowPage.tsx
 msgid "Off"
 msgstr "オフ"
 
@@ -15762,6 +15780,10 @@ msgid "Then"
 msgstr "その後"
 
 #: app/(app)/[emailAccountId]/workflows/workflow-words.ts
+msgid "There is a draft for it already"
+msgstr "すでに下書きがあります"
+
+#: app/(app)/[emailAccountId]/workflows/workflow-words.ts
 msgid "There is no AI access"
 msgstr "AIにアクセスできません"
 
@@ -16675,6 +16697,7 @@ msgid "Undoing..."
 msgstr "元に戻しています..."
 
 #: app/(app)/[emailAccountId]/clean/EmailFirehoseItem.tsx
+#: app/(app)/[emailAccountId]/workflows/workflow-words.ts
 msgid "Undone"
 msgstr "元に戻しました"
 

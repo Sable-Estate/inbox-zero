@@ -137,6 +137,8 @@ async function draft(args: Args, source: Source): Promise<DraftResult> {
       options,
       context,
     });
+    // An answer without steps would leave the person's words out.
+    if (!answer.steps.length) throw new Error("no steps");
     return { draft: buildDraft(answer, context), fallback: false, fromRule };
   } catch (error) {
     logger.warn("Workflow draft fell back to the person's words", {

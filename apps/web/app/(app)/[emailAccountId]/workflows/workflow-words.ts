@@ -53,6 +53,7 @@ const RUN_CODE_WORDS: Record<string, MessageDescriptor> = {
   gave_up: msg`It was tried several times and given up`,
   daily_limit: msg`The limit for today was reached`,
   no_ai_access: msg`There is no AI access`,
+  draft_exists: msg`There is a draft for it already`,
 };
 
 const UNKNOWN_PROBLEM = msg`This step didn't work`;
@@ -64,11 +65,18 @@ export function runCodeWords(i18n: I18n, code: string | null | undefined) {
 
 export function stepStateWords(
   i18n: I18n,
-  step: { status: string; code: string | null },
+  step: { status: string; code: string | null; found?: number | null },
 ) {
+  if (step.code === "undone") return i18n._(msg`Undone`);
   switch (step.status) {
+    case "undone":
+      return i18n._(msg`Undone`);
     case "done":
-      return i18n._(msg`Done`);
+      if (step.found === null || step.found === undefined)
+        return i18n._(msg`Done`);
+      return step.found === 0
+        ? i18n._(msg`Found nothing`)
+        : i18n._(msg`Found ${step.found}`);
     case "pending":
       return i18n._(msg`Waiting`);
     case "claimed":
@@ -82,15 +90,23 @@ export function stepStateWords(
   }
 }
 
-export function runSummaryWords(i18n: I18n, summary: RunSummary | null) {
+// What became of a run, without the time.
+export function runStatusWords(i18n: I18n, summary: RunSummary | null) {
   if (!summary || summary.state === "none") return i18n._(msg`Not run yet`);
   if (summary.state === "running") return i18n._(msg`Running`);
   if (summary.state === "done") return i18n._(msg`Done`);
-  const time = formatTime(i18n, summary.at);
-  const what = summary.uncertain
+  if (summary.state === "needs_ok") return i18n._(msg`Needs your OK`);
+  if (summary.state === "nothing") return i18n._(msg`Nothing to do`);
+  return summary.uncertain
     ? i18n._(NOT_SURE_SENT)
     : runCodeWords(i18n, summary.code);
-  return `${what} · ${time}`;
+}
+
+export function runSummaryWords(i18n: I18n, summary: RunSummary | null) {
+  const what = runStatusWords(i18n, summary);
+  return summary?.state === "problem"
+    ? `${what} · ${formatTime(i18n, summary.at)}`
+    : what;
 }
 
 export function triggerWords(i18n: I18n, trigger: WorkflowTrigger) {
@@ -109,7 +125,7 @@ export function weekdayName(i18n: I18n, day: number, width: "long" | "short") {
   }).format(new Date(Date.UTC(2023, 0, 1 + day)));
 }
 
-export function formatTime(i18n: I18n, iso: string) {
+export function formatTime(i18n: I18n, iso: string | Date) {
   return new Intl.DateTimeFormat(i18n.locale, {
     dateStyle: "medium",
     timeStyle: "short",

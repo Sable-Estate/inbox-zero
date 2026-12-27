@@ -157,7 +157,13 @@ export type RunEvent =
       ends: boolean;
       notice: string | null;
     }
-  | { type: "end"; code: string | null; notice: string | null }
+  // The code goes on the step named, else on the step the run is at.
+  | {
+      type: "end";
+      code: string | null;
+      stepId?: string;
+      notice: string | null;
+    }
   | { type: "skip_all"; code: string }
   // The engine has taken every report so far; they are not sent again.
   | { type: "reports_sent" }
@@ -242,6 +248,10 @@ function move(state: RunState, event: RunEvent): RunState {
       if (state.phase !== "sending") break;
       const ctx: RunContext = {
         ...countLetter(state.ctx, state.send, event.report),
+        // The text that was sent stays for a step after it, as an earlier text.
+        texts: state.ctx.draft
+          ? { ...state.ctx.texts, [state.send.stepId]: state.ctx.draft.text }
+          : state.ctx.texts,
         cursor: state.ctx.cursor + 1,
         reports: event.report
           ? [
@@ -272,7 +282,7 @@ function move(state: RunState, event: RunEvent): RunState {
             reports: [
               ...state.ctx.reports,
               {
-                id: state.ctx.steps[state.ctx.cursor]?.id ?? "",
+                id: event.stepId ?? state.ctx.steps[state.ctx.cursor]?.id ?? "",
                 status: "skipped" as const,
                 code: event.code,
                 delivered: false,

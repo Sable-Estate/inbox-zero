@@ -226,6 +226,27 @@ describe("from words", () => {
     expect(r.draft.trigger).toEqual({ type: "hand" });
   });
 
+  it("uses the same fallback when the model answers without steps", async () => {
+    generate.mockResolvedValueOnce({ object: answer({ steps: [] }) });
+    const r = await draftFromWords({ ...args, words: "Mail the list" });
+    expect(r.fallback).toBe(true);
+    expect(r.draft.steps).toEqual([
+      { id: "s1", do: "draft", instruction: "Mail the list" },
+    ]);
+  });
+
+  it("uses the same fallback for a saved output answered without steps", async () => {
+    vi.mocked(getSavedOutput).mockResolvedValueOnce({
+      title: "Notes",
+      text: "Call Anna",
+    } as never);
+    generate.mockResolvedValueOnce({ object: answer({ steps: [] }) });
+    const r = await draftFromOutput({ ...args, outputId: "o1" });
+    expect(r?.fallback).toBe(true);
+    expect(r?.draft.steps).toHaveLength(1);
+    expect(r?.draft.steps[0]).toMatchObject({ do: "draft" });
+  });
+
   it("cuts a long text at 2,000 characters", async () => {
     generate.mockResolvedValueOnce({
       object: answer({

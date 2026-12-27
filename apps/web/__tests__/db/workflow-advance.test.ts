@@ -476,6 +476,30 @@ describe.skipIf(!process.env.RUN_DB_TESTS)(
         expect(h.pushes).toHaveLength(0);
       });
 
+      it("puts the wait for the OK on the sending step, not on the step before it", async () => {
+        const f = await setup();
+        await begin(f);
+        const w = f.engine.workflow(f.personId, "wf1");
+        if (w) {
+          w.confirmed = false;
+          w.state = "needs_confirmation";
+        }
+        await untilDone(f);
+        expect(h.sends).toBe(0);
+        expect(h.archived).toBe(0);
+        const { reports } = f.engine.runsOf(f.personId)[0];
+        expect(reports).toContainEqual({
+          id: "s1",
+          status: "skipped",
+          code: "needs_confirmation",
+        });
+        expect(reports).toContainEqual({
+          id: "s0",
+          status: "skipped",
+          code: "not_reached",
+        });
+      });
+
       it("ends the run when the workflow is deleted, with no letter", async () => {
         const f = await setup();
         await begin(f);

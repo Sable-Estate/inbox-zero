@@ -7616,6 +7616,11 @@ msgstr "转发该邮件"
 msgid "Found {0, plural, one {# signature} other {# signatures}}"
 msgstr "找到 {0, plural, other {# 个签名}}"
 
+#. placeholder {0}: step.found
+#: app/(app)/[emailAccountId]/workflows/workflow-words.ts
+msgid "Found {0}"
+msgstr "找到 {0} 项"
+
 #: components/assistant-chat/message-part.tsx
 msgid "Found {categoryCount, plural, one {# category} other {# categories}}"
 msgstr "找到 {categoryCount, plural, other {# 个类别}}"
@@ -7647,6 +7652,10 @@ msgstr "在内容中找到"
 #: components/assistant-chat/message-part.tsx
 msgid "Found matching memories"
 msgstr "找到匹配的记忆"
+
+#: app/(app)/[emailAccountId]/workflows/workflow-words.ts
+msgid "Found nothing"
+msgstr "没有找到任何内容"
 
 #: app/(app)/[emailAccountId]/assistant/examples.ts
 #: app/(app)/[emailAccountId]/onboarding/StepWho.tsx
@@ -10652,6 +10661,10 @@ msgstr "需要关注"
 msgid "Needs to be linked again"
 msgstr "需要重新关联"
 
+#: app/(app)/[emailAccountId]/workflows/workflow-words.ts
+msgid "Needs your OK"
+msgstr "需要你的确认"
+
 #: app/(app)/[emailAccountId]/workflows/WorkflowPage.tsx
 #: app/(app)/[emailAccountId]/workflows/WorkflowsList.tsx
 msgid "Needs your OK again"
@@ -11540,6 +11553,10 @@ msgstr "没有已安排的内容。你稍后发送的邮件会显示在这里，
 msgid "Nothing selected"
 msgstr "未选择任何内容"
 
+#: app/(app)/[emailAccountId]/workflows/workflow-words.ts
+msgid "Nothing to do"
+msgstr "无事可做"
+
 #: app/(app)/[emailAccountId]/contacts/ActivityTab.tsx
 msgid "Nothing with this person yet."
 msgstr "与此人暂无往来。"
@@ -11623,6 +11640,7 @@ msgstr "所选时段内按执行规则数量统计的用户数"
 
 #: app/(app)/[emailAccountId]/assistant/RuleForm.tsx
 #: app/(app)/[emailAccountId]/assistant/settings/SensitiveDataPolicySetting.tsx
+#: app/(app)/[emailAccountId]/workflows/WorkflowPage.tsx
 msgid "Off"
 msgstr "关闭"
 
@@ -15762,6 +15780,10 @@ msgid "Then"
 msgstr "然后"
 
 #: app/(app)/[emailAccountId]/workflows/workflow-words.ts
+msgid "There is a draft for it already"
+msgstr "已经有草稿了"
+
+#: app/(app)/[emailAccountId]/workflows/workflow-words.ts
 msgid "There is no AI access"
 msgstr "无法访问 AI"
 
@@ -16675,6 +16697,7 @@ msgid "Undoing..."
 msgstr "正在撤销..."
 
 #: app/(app)/[emailAccountId]/clean/EmailFirehoseItem.tsx
+#: app/(app)/[emailAccountId]/workflows/workflow-words.ts
 msgid "Undone"
 msgstr "已撤销"
 

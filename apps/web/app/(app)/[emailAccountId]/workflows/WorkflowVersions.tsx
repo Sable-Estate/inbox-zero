@@ -13,7 +13,7 @@ import { Button } from "@/components/ui/button";
 import { useAccount } from "@/providers/EmailAccountProvider";
 import { prefixPath } from "@/utils/path";
 import { useWorkflowOperations, workflowKey } from "./workflow-operations";
-import { STEP_LABELS, triggerWords } from "./workflow-words";
+import { formatTime, STEP_LABELS, triggerWords } from "./workflow-words";
 
 // Earlier versions, newest first; with `version` one of them opens to read.
 export function WorkflowVersions({
@@ -98,6 +98,7 @@ export function WorkflowVersions({
                     )}
                     <span className="block text-muted-foreground">
                       {v.name}
+                      {v.created_at && ` · ${formatTime(i18n, v.created_at)}`}
                     </span>
                   </Link>
                 </li>
@@ -117,6 +118,7 @@ export function WorkflowVersions({
             </PageHeading>
             <p className="text-muted-foreground text-sm">
               {open.name} · {triggerWords(i18n, open.trigger)}
+              {open.created_at && ` · ${formatTime(i18n, open.created_at)}`}
             </p>
             <ol className="space-y-2">
               {open.steps.map((step, index) => (
