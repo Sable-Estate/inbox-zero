@@ -1,10 +1,12 @@
 import { createHash, createHmac } from "node:crypto";
 import { PDS_PART_BYTES } from "@/utils/mcp/pds-browser";
 import {
+  addCompletedUploadPart,
   clearUploadLedgerEntry,
   contentHashOf,
   getUploadLedgerEntry,
   markCreating,
+  markUploadUploaded,
   reserveUploadSlot,
   saveUploadLedgerEntry,
   uploadLedgerKey,
@@ -310,6 +312,7 @@ export async function uploadToPds({
   // The part source, created fresh from a Buffer or lazily read from the
   // PdsUploadSource. Local only: never written to the ledger (outcome 6/M3).
   const partUrls: Record<number, string> = {};
+  let initialSaveNeeded = false;
 
   if (!entry) {
     let created: CreateFileResponse;
@@ -348,7 +351,9 @@ export async function uploadToPds({
       completedParts: [],
       status: "uploading",
     };
-    await saveUploadLedgerEntry(key, entry).catch(() => undefined);
+    await saveUploadLedgerEntry(key, entry).catch(() => {
+      initialSaveNeeded = true;
+    });
   }
 
   await uploadRemainingParts({
@@ -359,6 +364,7 @@ export async function uploadToPds({
     entry,
     key,
     partUrls,
+    initialSaveNeeded,
     fetchFn,
     logger,
     sleepFn,
@@ -394,9 +400,7 @@ export async function uploadToPds({
     name: completed.name ?? name,
     size: completed.size ?? size,
   };
-  await saveUploadLedgerEntry(key, { ...entry, status: "uploaded" }).catch(
-    () => undefined,
-  );
+  await markUploadUploaded(key).catch(() => undefined);
   return result;
 }
 
@@ -879,6 +883,7 @@ async function uploadRemainingParts({
   entry,
   key,
   partUrls,
+  initialSaveNeeded,
   fetchFn,
   logger,
   sleepFn,
@@ -890,12 +895,15 @@ async function uploadRemainingParts({
   entry: UploadLedgerEntry;
   key: string;
   partUrls: Record<number, string>;
+  initialSaveNeeded: boolean;
   fetchFn: FetchLike;
   logger?: Logger;
   sleepFn: (ms: number) => Promise<void>;
 }) {
   const total = partCount(size);
   const done = new Set(entry.completedParts);
+  if (initialSaveNeeded)
+    await saveUploadLedgerEntry(key, entry).catch(() => undefined);
   let partNumber = 0;
   let uploadedBytes = 0;
   for await (const chunk of parts) {
@@ -908,9 +916,6 @@ async function uploadRemainingParts({
       );
     }
 
-    // outcome 3: refresh the reservation before each part, in case the
-    // once-off save right after create was lost to a Redis blip.
-    await saveUploadLedgerEntry(key, entry).catch(() => undefined);
     if (done.has(partNumber)) continue;
 
     let uploadUrl =
@@ -961,7 +966,7 @@ async function uploadRemainingParts({
 
     done.add(partNumber);
     entry.completedParts = [...done];
-    await saveUploadLedgerEntry(key, entry).catch(() => undefined);
+    await addCompletedUploadPart(key, partNumber).catch(() => undefined);
   }
   if (partNumber !== total || uploadedBytes !== size) {
     await clearUploadLedgerEntry(key).catch(() => undefined);
