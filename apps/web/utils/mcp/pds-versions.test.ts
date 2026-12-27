@@ -23,8 +23,11 @@ import { DriveFileError } from "@/utils/mcp/drive-read";
 import {
   listFileVersions,
   openFileVersion,
+  readDriveFileVersionForMcp,
   restoreFileVersion,
 } from "@/utils/mcp/pds-versions";
+import { MAX_READ_BYTES } from "@/utils/mcp/read-attachment";
+import { createScopedLogger } from "@/utils/logger";
 
 const base = { userId: "u" };
 const DOWNLOAD_URL =
@@ -132,11 +135,18 @@ describe("file versions", () => {
     expect(result.versions[1].createdBy).toBeUndefined();
   });
 
-  it("tolerates missing fields", async () => {
-    const { fetchFn } = drive({ f1: [{ revision_id: "a" } as Revision] });
+  it("tolerates missing fields: the first item is the current one, an item without an id is left out", async () => {
+    const { fetchFn } = drive({
+      f1: [
+        { revision_id: "a" },
+        {} as Revision,
+        { revision_id: "b" },
+      ] as Revision[],
+    });
     const result = await listFileVersions({ ...base, fetchFn, itemId: "f1" });
     expect(result.versions).toEqual([
-      expect.objectContaining({ id: "a", isLatest: false }),
+      expect.objectContaining({ id: "a", isLatest: true }),
+      expect.objectContaining({ id: "b", isLatest: false }),
     ]);
   });
 
@@ -366,7 +376,7 @@ describe("file versions", () => {
     const { fetchFn } = drive({ f1: makeRevisions("f1", 3) });
     let listCalls = 0;
     const flaky = vi.fn(async (url: string, init?: RequestInit) => {
-      if (url.endsWith("/v2/file/list_revision") && ++listCalls > 2)
+      if (url.endsWith("/v2/file/list_revision") && ++listCalls > 3)
         return new Response("boom", { status: 400 });
       return fetchFn(url, init);
     }) as unknown as typeof fetch;
@@ -378,5 +388,78 @@ describe("file versions", () => {
     });
     expect(result.restored).toBe(true);
     expect(result.current).toBeUndefined();
+  });
+
+  it("answers restored:false with the current version when the newest changed before the lock", async () => {
+    const revisions = makeRevisions("f1", 3);
+    const { fetchFn, calls } = drive({ f1: revisions });
+    let newestReads = 0;
+    const racing = vi.fn(async (url: string, init?: RequestInit) => {
+      const response = await fetchFn(url, init);
+      const body = init?.body ? JSON.parse(String(init.body)) : {};
+      if (url.endsWith("/v2/file/list_revision") && body.limit === 1) {
+        newestReads++;
+        if (newestReads === 1) {
+          for (const r of revisions) r.is_latest_version = false;
+          revisions.unshift({
+            revision_id: "other-server",
+            size: 99,
+            is_latest_version: true,
+          });
+        }
+      }
+      return response;
+    }) as unknown as typeof fetch;
+    const result = await restoreFileVersion({
+      ...base,
+      fetchFn: racing,
+      itemId: "f1",
+      versionId: "f1-r1",
+    });
+    expect(result.restored).toBe(false);
+    expect(result.current?.id).toBe("other-server");
+    expect(calls.some((c) => c.url.endsWith("/restore_revision"))).toBe(false);
+  });
+
+  it("restores within the process when Redis cannot be reached", async () => {
+    const { redis } = await import("@/utils/redis");
+    const spy = vi
+      .spyOn(redis, "set")
+      .mockRejectedValue(new Error("connection refused"));
+    const { fetchFn, calls } = drive({ f1: makeRevisions("f1", 3) });
+    const args = { ...base, fetchFn, itemId: "f1", versionId: "f1-r1" };
+    const [a, b] = await Promise.all([
+      restoreFileVersion(args),
+      restoreFileVersion(args),
+    ]);
+    spy.mockRestore();
+    expect(a.restored).toBe(true);
+    expect(b).toEqual(a);
+    expect(
+      calls.filter((c) => c.url.endsWith("/restore_revision")),
+    ).toHaveLength(1);
+  });
+
+  it("refuses to read a version over the read size limit", async () => {
+    const revisions = makeRevisions("f1", 2);
+    revisions[1].size = MAX_READ_BYTES + 1;
+    const big = drive({ f1: revisions });
+    await expect(
+      readDriveFileVersionForMcp({
+        ...base,
+        fetchFn: big.fetchFn,
+        itemId: "f1",
+        versionId: "f1-r1",
+        logger: createScopedLogger("test"),
+      }),
+    ).rejects.toMatchObject({ code: "too_large" });
+    const ok = await readDriveFileVersionForMcp({
+      ...base,
+      fetchFn: drive({ f1: makeRevisions("f1", 2) }).fetchFn,
+      itemId: "f1",
+      versionId: "f1-r1",
+      logger: createScopedLogger("test"),
+    });
+    expect(ok.file.size).toBe(8);
   });
 });

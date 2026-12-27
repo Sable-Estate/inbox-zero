@@ -206,20 +206,25 @@ async function doRestore({
 }: VersionBase & { versionId: string }): Promise<RestoreResult> {
   const space = await openFileSpace(rest);
   const wanted = await findVersion(space, rest.itemId, versionId);
-  const newest = (await listRevisionPage(space, rest.itemId, undefined, 1))
-    .items[0];
+  const newest = await readNewest(space, rest.itemId);
   const previous = newest ? toVersion(newest, new Map()) : undefined;
   if (wanted.is_latest_version || newest?.revision_id === versionId)
     return { restored: false, current: previous, previous };
 
   const lockKey = `drive-version-restore:${space.driveId}:${rest.itemId}:${versionId}`;
-  const claimed = await redis.set(lockKey, "1", {
-    nx: true,
-    ex: RESTORE_LOCK_SECONDS,
-  });
+  // Without Redis the in-process guard in restoreFileVersion still applies.
+  const claimed = await redis
+    .set(lockKey, "1", { nx: true, ex: RESTORE_LOCK_SECONDS })
+    .catch(() => "OK");
   if (!claimed) return { restored: false, current: previous, previous };
 
   try {
+    // Another server may have saved a newer version while this one waited for the lock.
+    const latest = await readNewest(space, rest.itemId);
+    if (latest?.revision_id !== newest?.revision_id) {
+      const current = latest ? toVersion(latest, new Map()) : undefined;
+      return { restored: false, current, previous: current };
+    }
     await pdsCall(
       space.driveConfig,
       "/v2/file/restore_revision",
@@ -232,13 +237,9 @@ async function doRestore({
       { retryable: false },
     );
     // The restore has happened; a failed follow-up read must not report it as failed.
-    const after = await listRevisionPage(
-      space,
-      rest.itemId,
-      undefined,
-      1,
-    ).catch(() => null);
-    const newestNow = after?.items[0];
+    const newestNow = await readNewest(space, rest.itemId).catch(
+      () => undefined,
+    );
     return {
       restored: true,
       current: newestNow ? toVersion(newestNow, new Map()) : undefined,
@@ -311,11 +312,19 @@ async function listRevisionPage(
       },
       space.fetchFn,
     );
-    return { items: page.items ?? [], next_marker: page.next_marker };
+    const items = (page.items ?? []).filter((item) => !!item.revision_id);
+    // A page without a marked newest version starts with the current one.
+    if (!marker && items.length && !items.some((v) => v.is_latest_version))
+      items[0] = { ...items[0], is_latest_version: true };
+    return { items, next_marker: page.next_marker };
   } catch (error) {
     if ((error as { status?: number }).status === 404) throw notFound();
     throw error;
   }
+}
+
+async function readNewest(space: Space, itemId: string) {
+  return (await listRevisionPage(space, itemId, undefined, 1)).items[0];
 }
 
 /** A version id only counts when this file's own list holds it. */
