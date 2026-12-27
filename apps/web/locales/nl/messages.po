@@ -18423,12 +18423,3 @@ msgstr "Jouw stem"
 #: app/(app)/[emailAccountId]/calendars/CreateBookingLinkDialog.tsx
 msgid "your-name"
 msgstr "jouw-naam"
-
-#~ msgid "Move to the top of {0}, or enter a folder ID."
-#~ msgstr "Verplaats naar de bovenste map van {0} of voer een map-ID in."
-
-#~ msgid "Only a part was saved. It may be suggested again."
-#~ msgstr "Slechts een deel is opgeslagen. Het kan opnieuw worden voorgesteld."
-
-#~ msgid "Only a part was undone."
-#~ msgstr "Slechts een deel is ongedaan gemaakt."

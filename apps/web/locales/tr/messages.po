@@ -18423,12 +18423,3 @@ msgstr "Sizin üslubunuz"
 #: app/(app)/[emailAccountId]/calendars/CreateBookingLinkDialog.tsx
 msgid "your-name"
 msgstr "adiniz"
-
-#~ msgid "Move to the top of {0}, or enter a folder ID."
-#~ msgstr "{0} köküne taşıyın veya klasör kimliği girin."
-
-#~ msgid "Only a part was saved. It may be suggested again."
-#~ msgstr "Yalnızca bir kısmı kaydedildi. Tekrar önerilebilir."
-
-#~ msgid "Only a part was undone."
-#~ msgstr "Yalnızca bir kısmı geri alındı."
