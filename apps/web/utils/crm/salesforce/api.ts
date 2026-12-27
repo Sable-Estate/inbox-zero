@@ -152,7 +152,7 @@ function renewOnce(userId: string) {
   return started;
 }
 
-async function renew(userId: string) {
+async function renew(userId: string, retried = false): Promise<void> {
   const row = await prisma.salesforceConnection.findUnique({
     where: { userId },
   });
@@ -181,6 +181,20 @@ async function renew(userId: string) {
     // Only a refused refresh token means the person must sign in again; a
     // wrong app secret is ours to fix and must not log anyone out.
     if (error === "invalid_grant") {
+      // Another server may have renewed first, which retires this refresh
+      // token; the stored link then holds the new one.
+      const latest = await prisma.salesforceConnection.findUnique({
+        where: { userId },
+      });
+      if (
+        !retried &&
+        latest &&
+        !latest.needsReconnect &&
+        latest.refreshToken !== row.refreshToken
+      ) {
+        if (latest.expiresAt.getTime() - EXPIRY_MARGIN_MS > Date.now()) return;
+        return renew(userId, true);
+      }
       await markReconnect(userId, row.refreshToken);
       logger.warn("Salesforce refused the renewal", { userId });
       throw new CrmReconnectError();
@@ -231,7 +245,12 @@ export async function timedFetch(
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), REQUEST_TIMEOUT_MS);
   try {
-    const response = await fetch(input, { ...init, signal: controller.signal });
+    // A redirect is never followed: the request carries a token or a secret.
+    const response = await fetch(input, {
+      ...init,
+      redirect: "manual",
+      signal: controller.signal,
+    });
     // The body is read inside the time limit too, so a stalled body cannot hang.
     const body = NO_BODY_STATUSES.has(response.status)
       ? null

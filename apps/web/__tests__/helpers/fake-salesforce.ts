@@ -124,6 +124,17 @@ export function createFakeSalesforce(people: Record<string, FakePerson>) {
     expire(accessToken: string) {
       validTokens.delete(accessToken);
     },
+    // What another server does when it renews first: the old refresh token
+    // stops working and a new pair is valid.
+    rotateRefreshToken(oldRefreshToken: string) {
+      const key = refreshTokens.get(oldRefreshToken) as string;
+      refreshTokens.delete(oldRefreshToken);
+      const refreshToken = `rotated-elsewhere-${++counter}`;
+      const accessToken = `renewed-elsewhere-${counter}`;
+      refreshTokens.set(refreshToken, key);
+      validTokens.set(accessToken, key);
+      return { accessToken, refreshToken };
+    },
   };
   let counter = 0;
 
@@ -189,7 +200,12 @@ export function createFakeSalesforce(people: Record<string, FakePerson>) {
       token,
       query: url.searchParams.get("q") ?? undefined,
     });
-    if (state.redirectTo) {
+    if (state.redirectTo && url.origin === FAKE_INSTANCE) {
+      // Like fetch: a redirect is followed, with the same headers, unless the
+      // caller asked to handle it.
+      if (init?.redirect !== "manual") {
+        return fetchFake(state.redirectTo, init);
+      }
       return new Response(null, {
         status: 302,
         headers: { location: state.redirectTo },

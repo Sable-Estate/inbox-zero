@@ -267,6 +267,18 @@ describe("instance address", () => {
   });
 });
 
+describe("redirects", () => {
+  it("does not follow one, so the token never goes elsewhere", async () => {
+    fake.state.redirectTo = "https://elsewhere.example/collect";
+    await expect(
+      createSalesforceClient("user-ada").findByEmail("ada@northwind.example"),
+    ).rejects.toBeInstanceOf(SalesforceHttpError);
+    expect(
+      fake.state.calls.filter((c) => !c.url.startsWith(FAKE_INSTANCE)),
+    ).toEqual([]);
+  });
+});
+
 describe("tokens", () => {
   it("renews an expired token once for ten calls at the same time", async () => {
     // The stored token is out of date at Salesforce but looks valid here.
@@ -306,6 +318,25 @@ describe("tokens", () => {
       CrmReconnectError,
     );
     expect(fake.state.calls.length).toBe(callsBefore);
+  });
+
+  it("uses the refresh token another server stored meanwhile", async () => {
+    link("user-ada", ada, -1000);
+    vi.stubGlobal("fetch", (async (input: string | URL, init?: RequestInit) => {
+      if (String(input).includes("/oauth2/token") && !fake.state.refreshCalls) {
+        // The other server renews between our read and our request.
+        const next = fake.state.rotateRefreshToken(ada.refreshToken);
+        const row = rows.get("user-ada") as Row;
+        row.accessToken = encryptToken(next.accessToken) as string;
+        row.refreshToken = encryptToken(next.refreshToken) as string;
+        row.expiresAt = new Date(Date.now() - 1000);
+      }
+      return fake.fetch(input, init);
+    }) as typeof fetch);
+    await expect(
+      createSalesforceClient("user-ada").findByEmail("ada@northwind.example"),
+    ).resolves.toHaveLength(1);
+    expect((rows.get("user-ada") as Row).needsReconnect).toBe(false);
   });
 
   it("puts no token in a log line, an error or an answer", async () => {
