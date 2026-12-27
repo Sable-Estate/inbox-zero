@@ -2837,19 +2837,25 @@ export class OutlookProvider implements EmailProvider {
   }
 
   private async getOwnAddresses(): Promise<Set<string>> {
-    const profile: { mail?: string; userPrincipalName?: string } =
-      await withMicrosoftGraphRetry(
-        () =>
-          this.client
-            .getClient()
-            .api("/me")
-            .select("mail,userPrincipalName")
-            .get(),
-        this.logger,
-      );
+    const profile: {
+      mail?: string;
+      userPrincipalName?: string;
+      proxyAddresses?: string[];
+    } = await withMicrosoftGraphRetry(
+      () =>
+        this.client
+          .getClient()
+          .api("/me")
+          .select("mail,userPrincipalName,proxyAddresses")
+          .get(),
+      this.logger,
+    );
+    const aliases = (profile.proxyAddresses ?? []).flatMap((address) =>
+      /^smtp:/i.test(address) ? [address.slice(5)] : [],
+    );
     return new Set(
-      [profile.mail, profile.userPrincipalName].flatMap((address) =>
-        address ? [address.toLowerCase()] : [],
+      [profile.mail, profile.userPrincipalName, ...aliases].flatMap(
+        (address) => (address ? [address.toLowerCase()] : []),
       ),
     );
   }
