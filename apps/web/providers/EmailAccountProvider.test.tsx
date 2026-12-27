@@ -159,7 +159,16 @@ describe("EmailAccountProvider", () => {
         .fn()
         .mockResolvedValueOnce({
           ok: true,
-          json: async () => accountResponse("caccounttwo0000000000000"),
+          json: async () => ({
+            emailAccounts: [
+              accountResponse(null).emailAccounts[0],
+              {
+                ...accountResponse(null).emailAccounts[1],
+                id: "caccounttwo0000000000000",
+              },
+            ],
+            lastEmailAccountId: null,
+          }),
         })
         .mockResolvedValueOnce({
           ok: true,
