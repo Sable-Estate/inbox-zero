@@ -1,5 +1,6 @@
 "use client";
 
+import { ImapLinkDialog } from "@/app/(app)/accounts/ImapLinkDialog";
 import { Trans, useLingui } from "@lingui/react/macro";
 import { useState } from "react";
 import Image from "next/image";
@@ -14,11 +15,21 @@ import { redirectToSafeUrl } from "@/utils/redirect";
 
 export function PermissionsConsent() {
   const { t } = useLingui();
-  const { emailAccountId, provider, isLoading: accountLoading } = useAccount();
+  const {
+    emailAccountId,
+    emailAccount,
+    provider,
+    isLoading: accountLoading,
+  } = useAccount();
   const [isReconnecting, setIsReconnecting] = useState(false);
+  const [imapOpen, setImapOpen] = useState(false);
   const isMicrosoft = provider === "microsoft";
 
   const handleReconnect = async () => {
+    if (provider === "imap") {
+      setImapOpen(true);
+      return;
+    }
     setIsReconnecting(true);
 
     try {
@@ -77,6 +88,14 @@ export function PermissionsConsent() {
       >
         <Trans>Reconnect account</Trans>
       </Button>
+
+      {provider === "imap" && emailAccount ? (
+        <ImapLinkDialog
+          open={imapOpen}
+          onOpenChange={setImapOpen}
+          reconnect={{ emailAccountId, email: emailAccount.email }}
+        />
+      ) : null}
 
       <p className="mt-8 text-center text-muted-foreground">
         <Trans>
