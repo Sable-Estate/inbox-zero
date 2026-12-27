@@ -197,4 +197,29 @@ describe("two-call send", () => {
     });
     expect(host.count("send_mail")).toBe(1);
   });
+
+  it("counts every error of the confirming call that is not a clear refusal as unclear", async () => {
+    for (const failure of [
+      new HostError("rpc", "Gateway error"),
+      new HostError("closed", "channel closed"),
+    ]) {
+      const host = fakeHost({
+        send_mail: (args) =>
+          args.confirmationId
+            ? failure
+            : ok({ sent: false, confirmationId: "c" }),
+      });
+      expect(await sendTwoCall(host, payload)).toEqual({
+        phase: "unclear",
+        confirmationId: "c",
+      });
+    }
+    const unreadable = fakeHost({
+      send_mail: (args) =>
+        args.confirmationId
+          ? { content: [{ type: "text", text: "<html>bad gateway" }] }
+          : ok({ sent: false, confirmationId: "c" }),
+    });
+    expect((await sendTwoCall(unreadable, payload)).phase).toBe("unclear");
+  });
 });

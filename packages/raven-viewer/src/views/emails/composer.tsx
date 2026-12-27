@@ -12,6 +12,7 @@ import {
   loadAttempt,
   loadFinished,
   loadKeptDraft,
+  removeMailboxDraft,
   settleAttempt,
   updateAttempt,
   type SendAttempt,
@@ -266,13 +267,7 @@ export function Composer({
     onClose();
     // The mailbox copy the viewer saved goes too, after any save still running.
     await queue.current;
-    const { emailAccountId, draftId } = latest.current;
-    if (!draftId) return;
-    try {
-      await callData(host, "delete_draft", { emailAccountId, draftId });
-    } catch {
-      // The draft stays in the mailbox's Drafts, where it can be removed.
-    }
+    await removeMailboxDraft(host, latest.current);
   };
 
   return (

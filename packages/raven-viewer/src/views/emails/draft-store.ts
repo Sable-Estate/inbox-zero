@@ -1,3 +1,5 @@
+import { callData } from "../../api";
+import type { Host } from "../../host";
 import type { ComposeSeed } from "./compose-seed";
 
 const KEY = "raven-viewer.drafts.v3";
@@ -184,4 +186,20 @@ export function settleAttempt(key: string, mutationId: string) {
 
 export function hasContent(seed: ComposeSeed) {
   return Boolean(seed.to.trim() || seed.subject.trim() || seed.body.trim());
+}
+
+/** Removes the draft the viewer saved in the mailbox; one that cannot be removed stays in Drafts. */
+export async function removeMailboxDraft(
+  host: Host,
+  seed: Pick<ComposeSeed, "emailAccountId" | "draftId">,
+) {
+  if (!seed.draftId) return;
+  try {
+    await callData(host, "delete_draft", {
+      emailAccountId: seed.emailAccountId,
+      draftId: seed.draftId,
+    });
+  } catch {
+    // The mailbox's Drafts keeps it, where the person can remove it.
+  }
 }
