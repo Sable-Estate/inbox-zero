@@ -209,7 +209,7 @@ export function useThreadActions({
                 conversationId: snapshot.threadId,
               })),
               change: inboxKnown
-                ? { ...step.compensation, toInbox: false }
+                ? ({ kind: "restore_from_trash", toInbox: false } as const)
                 : step.compensation,
               observedRevision: diagnostics.revision,
             });
