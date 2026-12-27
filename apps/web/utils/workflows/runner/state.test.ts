@@ -657,3 +657,44 @@ describe("a result that could not be saved", () => {
     ]);
   });
 });
+
+describe("the text a Send step wrote itself", () => {
+  it("stays as an earlier text for the next Send step, so that one is not left out", () => {
+    const base = transition(
+      { phase: "starting", skip: null },
+      {
+        type: "started",
+        ctx: {
+          steps: [
+            { id: "s0", do: "draft" as const, instruction: "write" },
+            { id: "s1", do: "send" as const, instruction: "first" },
+            { id: "s2", do: "send" as const, instruction: "second" },
+          ],
+          outgoingHash: null,
+          trigger,
+        },
+      },
+    );
+    const afterDraft = transition(base, {
+      type: "step_done",
+      outcome: { report: { status: "skipped", code: "nothing_to_do" } },
+    });
+    const saved = transition(afterDraft, {
+      type: "send_saved",
+      send: {
+        stepId: "s1",
+        id: "id1",
+        letter,
+        written: { subject: "Hello", text: "Dear Anna." },
+      },
+    });
+    const settled = transition(saved, {
+      type: "send_settled",
+      report: { status: "done" },
+      ends: false,
+      notice: null,
+    });
+    if (settled.phase !== "running") throw new Error("not running");
+    expect(settled.ctx.texts).toEqual({ s1: "Dear Anna." });
+  });
+});

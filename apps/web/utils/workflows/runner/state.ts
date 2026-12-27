@@ -283,6 +283,7 @@ function move(state: RunState, event: RunEvent): RunState {
     }
     case "send_settled": {
       if (state.phase !== "sending") break;
+      const sentText = state.ctx.draft?.text ?? state.send.written?.text;
       const ctx: RunContext = {
         ...countLetter(state.ctx, state.send, event.report),
         pending: letterLeft(event.report)
@@ -291,8 +292,8 @@ function move(state: RunState, event: RunEvent): RunState {
             ? { stepId: state.send.stepId, ...state.send.written }
             : state.ctx.pending,
         // The text that was sent stays for a step after it, as an earlier text.
-        texts: state.ctx.draft
-          ? { ...state.ctx.texts, [state.send.stepId]: state.ctx.draft.text }
+        texts: sentText
+          ? { ...state.ctx.texts, [state.send.stepId]: sentText }
           : state.ctx.texts,
         cursor: state.ctx.cursor + 1,
         reports: event.report
