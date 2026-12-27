@@ -19,7 +19,26 @@ const sources = new Map<string, { signature: string; source: ClientSource }>();
  * so the limit of connections per mailbox holds across requests. A changed
  * password or server replaces the source.
  */
-export async function createImapProvider({
+export async function createImapProvider(args: {
+  emailAccountId: string;
+  logger: Logger;
+  network?: ImapNetwork;
+}): Promise<EmailProvider> {
+  const { mailbox, store, settings, ownerEmail, timeZone } =
+    await createImapParts(args);
+  return new ImapProvider({
+    mailbox,
+    store,
+    settings,
+    network: args.network,
+    logger: args.logger,
+    ownerEmail,
+    timeZone,
+  });
+}
+
+/** The pieces a provider is made of; the sync job reads through the same shared source. */
+export async function createImapParts({
   emailAccountId,
   logger,
   network,
@@ -27,7 +46,7 @@ export async function createImapProvider({
   emailAccountId: string;
   logger: Logger;
   network?: ImapNetwork;
-}): Promise<EmailProvider> {
+}) {
   const account = await loadImapAccount(emailAccountId);
   if (!account) throw new Error("This mailbox has no IMAP connection");
   const { settings } = account;
@@ -66,15 +85,14 @@ export async function createImapProvider({
   }
 
   const store = createPrismaStore(emailAccountId);
-  return new ImapProvider({
+  return {
+    source: entry.source,
     mailbox: new ImapMailbox({ source: entry.source, store, logger }),
     store,
     settings,
-    network,
-    logger,
     ownerEmail: account.ownerEmail,
     timeZone: account.timeZone,
-  });
+  };
 }
 
 export async function closeImapSource(emailAccountId: string) {

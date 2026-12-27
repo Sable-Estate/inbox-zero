@@ -1,6 +1,6 @@
 "use server";
 
-import { actionClientUser } from "@/utils/actions/safe-action";
+import { actionClient, actionClientUser } from "@/utils/actions/safe-action";
 import {
   discoverImapBody,
   linkImapMailboxBody,
@@ -14,6 +14,7 @@ import {
   updateImapConnection,
 } from "@/utils/imap/connection-store";
 import { discoverMailServers } from "@/utils/imap/discovery";
+import { runImapSync } from "@/utils/imap/run-sync";
 import { testAndResolveMailbox } from "@/utils/imap/link-mailbox";
 import { updateAccountSeats } from "@/utils/premium/seats";
 
@@ -115,3 +116,10 @@ export const reconnectImapMailboxAction = actionClientUser
       return { ok: true as const, emailAccountId };
     },
   );
+
+export const syncImapMailboxNowAction = actionClient
+  .metadata({ name: "syncImapMailboxNow" })
+  .action(async ({ ctx: { emailAccountId, logger } }) => {
+    const result = await runImapSync({ emailAccountId, logger });
+    return { status: result.status };
+  });
