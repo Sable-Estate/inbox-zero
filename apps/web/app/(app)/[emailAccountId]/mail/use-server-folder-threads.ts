@@ -38,7 +38,7 @@ export function useServerFolderThreads({
   const { t } = useLingui();
   const { fetcher } = useSWRConfig();
   const accountsKey = accountIds.join(",");
-  const { data, error, isLoading, isValidating, size, setSize, mutate } =
+  const { data, error, isLoading, size, setSize, mutate } =
     useSWRInfinite<FolderPage>(
       (index, previous: FolderPage | null) => {
         if (!enabled || !fetcher || !accountIds.length) return null;
@@ -136,7 +136,7 @@ export function useServerFolderThreads({
         }
       : undefined,
     hasMore,
-    isLoadingMore: Boolean(data) && size > data.length,
+    isLoadingMore: data !== undefined && size > data.length,
     loadMore: () => {
       if (hasMore) setSize(size + 1);
     },

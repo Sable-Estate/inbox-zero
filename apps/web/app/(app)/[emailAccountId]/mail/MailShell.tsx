@@ -1491,13 +1491,10 @@ export function MailShell() {
   const targetsFolder = actionTargets.length
     ? getSharedFolder(actionTargets.map((target) => target.messages))
     : undefined;
-  const putBackTargets = useCallback(
-    () =>
-      targetsFolder
-        ? runOn((ids) => putBack(ids, targetsFolder), true, true)
-        : undefined,
-    [putBack, runOn, targetsFolder],
-  );
+  const putBackTargets = useCallback(async () => {
+    if (targetsFolder)
+      await runOn((ids) => putBack(ids, targetsFolder), true, true);
+  }, [putBack, runOn, targetsFolder]);
   const trashTargets = useCallback(
     () => runOn(trash, true, true),
     [runOn, trash],
@@ -1783,7 +1780,7 @@ export function MailShell() {
   const mailCommandContext = useMemo(
     () => ({
       actions: {
-        archive: targetsFolder ? undefined : archiveTargets,
+        archive: archiveTargets,
         moveToInbox: targetsFolder
           ? putBackTargets
           : targetsArchived

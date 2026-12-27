@@ -56,7 +56,13 @@ function Probe({
   );
 }
 
-function renderProbe(fetcher: ReturnType<typeof vi.fn>, props = {}) {
+type Fetcher = (key: [string, string]) => Promise<unknown>;
+
+function firstKey(fetcher: ReturnType<typeof vi.fn<Fetcher>>) {
+  return fetcher.mock.calls.at(0)?.at(0) as [string, string] | undefined;
+}
+
+function renderProbe(fetcher: ReturnType<typeof vi.fn<Fetcher>>, props = {}) {
   return render(
     <SWRConfig
       value={{ provider: () => new Map(), fetcher, dedupingInterval: 0 }}
@@ -73,8 +79,8 @@ describe("useServerFolderThreads", () => {
     renderProbe(fetcher);
     expect(screen.getByText("loading:true")).toBeTruthy();
     expect(screen.getByText("rows:")).toBeTruthy();
-    expect(String(fetcher.mock.calls[0][0][0])).toContain("type=trash");
-    expect(fetcher.mock.calls[0][0][1]).toBe("acc1");
+    expect(firstKey(fetcher)?.[0]).toContain("type=trash");
+    expect(firstKey(fetcher)?.[1]).toBe("acc1");
 
     answer({ threads: [row("t1", "1000")], nextPageToken: "next" });
     await waitFor(() => screen.getByText("loading:false"));
@@ -83,16 +89,16 @@ describe("useServerFolderThreads", () => {
   });
 
   it("asks for spam when the folder is spam and not at all when disabled", () => {
-    const fetcher = vi.fn(() => new Promise(() => {}));
+    const fetcher = vi.fn<Fetcher>(() => new Promise(() => {}));
     renderProbe(fetcher, { enabled: false });
     expect(fetcher).not.toHaveBeenCalled();
     cleanup();
     renderProbe(fetcher, { folder: "spam" });
-    expect(String(fetcher.mock.calls[0][0][0])).toContain("type=spam");
+    expect(firstKey(fetcher)?.[0]).toContain("type=spam");
   });
 
   it("shows the mailboxes that answered and names the one that didn't", async () => {
-    const fetcher = vi.fn(async ([, accountId]: [string, string]) => {
+    const fetcher = vi.fn<Fetcher>(async ([, accountId]) => {
       if (accountId === "bad") throw new Error("down");
       return { threads: [row("t1", "1000")] };
     });
@@ -104,7 +110,7 @@ describe("useServerFolderThreads", () => {
   });
 
   it("is an error when no mailbox answered", async () => {
-    const fetcher = vi.fn(async () => {
+    const fetcher = vi.fn<Fetcher>(async () => {
       throw new Error("down");
     });
     renderProbe(fetcher, { accountIds: ["acc1", "bad"] });
