@@ -452,6 +452,41 @@ describe.skipIf(!process.env.RUN_DB_TESTS)(
       expect(stored().find((i) => i.item_id === "n1")?.bulk).toBe(true);
     });
 
+    it("bulk mark: a whole page that never has headers is passed after a few rounds", async () => {
+      engine.noContactFields = true;
+      a.add({
+        id: "n1",
+        headers: { "List-Unsubscribe": "<mailto:u@n.invalid>" },
+      });
+      a.add({ id: "p1" });
+      await step();
+      await step();
+      engine.noContactFields = false;
+      forgetAddressBookSupport();
+      a.withholdHeaders = true;
+      for (let i = 0; i < 12; i++) await step();
+      expect((await readerOf("engine-a")).bulkDone).toBe(true);
+      expect(JSON.stringify(engine.requests)).not.toContain('"bulk"');
+    });
+
+    it("bulk mark: mail without headers on a first listing that has some is read alone", async () => {
+      a.withheld.add("n1");
+      a.add({
+        id: "n1",
+        headers: { "List-Unsubscribe": "<mailto:u@n.invalid>" },
+      });
+      a.add({
+        id: "n2",
+        headers: { "List-Unsubscribe": "<mailto:u@n.invalid>" },
+      });
+      for (let i = 0; i < 4; i++) await step();
+      expect(a.count("/me/messages/n1")).toBeGreaterThan(0);
+      expect(a.count("/me/messages/n2")).toBe(0);
+      const stored = engine.visibleItems((await link()).id);
+      expect(stored.map((i) => i.item_id).sort()).toEqual(["n1", "n2"]);
+      expect(stored.find((i) => i.item_id === "n2")?.bulk).toBe(true);
+    });
+
     it("bulk mark: a page of drafts only does not stop the round", async () => {
       engine.noContactFields = true;
       a.add({ id: "d1", isDraft: true });

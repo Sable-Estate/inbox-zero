@@ -47,6 +47,9 @@ import {
 const logger = createScopedLogger("engine-mail-outlook");
 // One line per mailbox until a page comes with headers again.
 const headerlessLogged = new Set<string>();
+// How many rounds in a row a whole page came without headers, per mailbox.
+const headerlessTries = new Map<string, number>();
+const HEADERLESS_TRIES = 5;
 
 const CHANGES_OVERLAP_MS = 2 * MINUTE_MS;
 const CHECK_EVERY_MS = 6 * HOUR_MS;
@@ -89,6 +92,26 @@ export function outlookAdapter(
     emailAccountId,
     priority: p,
   });
+  // While the bulk mark is taken along, mail without headers on a page that
+  // has some is left out and read alone, where its own answer decides.
+  const leaveOutHeaderless = (items: GraphMessage[]) => {
+    const headerless = items.filter(lacksHeaders);
+    const mixed =
+      pass.bulk &&
+      headerless.length > 0 &&
+      headerless.length < items.filter((m) => !m.isDraft).length;
+    if (!mixed) return { kept: items, due: [] };
+    return {
+      kept: items.filter((m) => !headerless.includes(m)),
+      due: [
+        {
+          ids: headerless.map((m) => m.id as string),
+          due: DUE.again,
+          force: true,
+        },
+      ],
+    };
+  };
   const adapter: MailAdapter<GraphMessage> = {
     source: "microsoft_mail",
     waitsForOutbox: true,
@@ -207,14 +230,15 @@ export function outlookAdapter(
             ],
           });
         } else {
+          const { kept, due } = leaveOutHeaderless(page.items);
           await pass.applyMessages(
             adapter,
-            page.items.map((m) => ({
+            kept.map((m) => ({
               id: m.id as string,
               message: m,
               modifiedAt: validTime(m, "lastModifiedDateTime") ?? undefined,
             })),
-            save,
+            { ...save, due },
           );
         }
         state.changeCursor = save.reader.changeCursor;
@@ -257,10 +281,11 @@ export function outlookAdapter(
           ],
         });
       } else {
+        const { kept, due } = leaveOutHeaderless(page.items);
         await pass.applyMessages(
           adapter,
-          page.items.map((m) => ({ id: m.id as string, message: m })),
-          { reader },
+          kept.map((m) => ({ id: m.id as string, message: m })),
+          { reader, due },
         );
       }
       Object.assign(state, { catchupCursor, catchupDone: page.end });
@@ -326,20 +351,27 @@ export function outlookAdapter(
         priority: "backfill",
       });
       const headerless = page.idsOnly ? [] : page.items.filter(lacksHeaders);
-      if (
-        !page.idsOnly &&
-        // Drafts come without headers; they say nothing about the page.
+      // Drafts come without headers; they say nothing about the page.
+      const wholePage =
         headerless.length > 0 &&
-        headerless.length === page.items.filter((m) => !m.isDraft).length
-      ) {
+        headerless.length === page.items.filter((m) => !m.isDraft).length;
+      if (wholePage) {
         // Graph sent no headers: the page is not marked as seen, the next
-        // round reads it again.
-        if (!headerlessLogged.has(pass.connectionId)) {
-          headerlessLogged.add(pass.connectionId);
-          logger.warn("A page of mail came without headers; tried again later");
+        // round reads it again, a few times; then it is left out like the
+        // mail without headers on a page that has some.
+        const tries = (headerlessTries.get(pass.connectionId) ?? 0) + 1;
+        if (tries < HEADERLESS_TRIES) {
+          headerlessTries.set(pass.connectionId, tries);
+          if (!headerlessLogged.has(pass.connectionId)) {
+            headerlessLogged.add(pass.connectionId);
+            logger.warn(
+              "A page of mail came without headers; tried again later",
+            );
+          }
+          return false;
         }
-        return false;
       }
+      headerlessTries.delete(pass.connectionId);
       headerlessLogged.delete(pass.connectionId);
       const bulkCursor = page.end ? null : JSON.stringify(page.next);
       const reader = { bulkCursor, bulkDone: page.end };
