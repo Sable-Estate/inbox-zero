@@ -20,8 +20,9 @@ const logger = createScopedLogger("workflow-for-screen");
 // Runs of one workflow that are not finished: a person has a handful at most.
 const MAX_OPEN_RUNS = 200;
 
-// A second press waits for the first at most 200 × 100 ms: longer than the
-// engine's own time limit, so the first press has answered or given up.
+// A second press looks at the run up to 200 times, 100 ms apart; each look
+// also takes the time of its own database calls, so the wait is counted in
+// looks and is not a fixed number of seconds.
 const WAIT_LOOKS = 200;
 const WAIT_STEP_MS = 100;
 
@@ -124,14 +125,15 @@ export async function startWorkflowByHand({
   // still at work: take it over when nobody holds it, then wait for whoever
   // does.
   for (let look = 0; look < WAIT_LOOKS; look++) {
-    const lease = await takeRunLease(open.id, now);
+    const lookAt = new Date();
+    const lease = await takeRunLease(open.id, lookAt);
     if (lease) {
       try {
         const again = await finishStart({
           rowId: open.id,
           lease,
           person,
-          now,
+          now: lookAt,
           logger,
         });
         if (again === "not_started") return { problem: "not_started" };
