@@ -7,7 +7,7 @@ import {
   FAKE_INSTANCE,
   type FakePerson,
   createFakeSalesforce,
-} from "@/utils/crm/salesforce/fake-salesforce";
+} from "@/__tests__/helpers/fake-salesforce";
 import { readContactPart, readProjectPart } from "@/utils/crm/part";
 
 vi.mock("server-only", () => ({}));
@@ -144,6 +144,21 @@ describe("the Salesforce part of a contact page", () => {
     const pending = readContactPart("ada", ["b@northwind.example"]);
     await vi.advanceTimersByTimeAsync(30_000);
     expect((await pending).status).toBe("slow");
+  });
+});
+
+describe("Salesforce failing for the whole org", () => {
+  it.each([
+    "API_DISABLED_FOR_ORG",
+    "LOGIN_DURING_RESTRICTED_TIME",
+  ])("shows the failure for %s, not nothing found", async (errorCode) => {
+    fake.state.fail = { status: 403, errorCode };
+    expect(
+      (await readContactPart("ada", ["ada@northwind.example"])).status,
+    ).toBe("error");
+    expect(
+      (await readProjectPart("ada", ["ada@northwind.example"])).status,
+    ).toBe("error");
   });
 });
 

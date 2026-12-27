@@ -91,7 +91,7 @@ export function createSalesforceClient(userId: string): CrmClient {
         })) as { records?: { DefaultCurrencyIsoCode?: string }[] };
         return body.records?.[0]?.DefaultCurrencyIsoCode ?? null;
       } catch (error) {
-        if (isRefusal(error) || isBadRequest(error)) return null;
+        if (isRefusal(error, "object") || isInvalidField(error)) return null;
         throw error;
       }
     });
@@ -107,7 +107,7 @@ export function createSalesforceClient(userId: string): CrmClient {
         })) as { fields?: { name: string }[] };
         return new Set((body.fields ?? []).map((f) => f.name));
       } catch (error) {
-        if (isRefusal(error)) return null;
+        if (isRefusal(error, "object")) return null;
         throw error;
       }
     });
@@ -157,7 +157,7 @@ export function createSalesforceClient(userId: string): CrmClient {
       })) as { records?: Row[] };
       return Promise.all((body.records ?? []).map((r) => toRecord(kind, r)));
     } catch (error) {
-      if (isRefusal(error)) return [];
+      if (isRefusal(error, "object")) return [];
       throw error;
     }
   };
@@ -232,7 +232,7 @@ export function createSalesforceClient(userId: string): CrmClient {
           }
           return records;
         } catch (error) {
-          if (isRefusal(error)) return [];
+          if (isRefusal(error, "object")) return [];
           throw error;
         }
       }),
@@ -249,7 +249,7 @@ export function createSalesforceClient(userId: string): CrmClient {
           })) as Row;
           return toRecord(kind, { ...row, Id: id });
         } catch (error) {
-          if (isRefusal(error)) return null;
+          if (isRefusal(error, "record")) return null;
           throw error;
         }
       }),
@@ -283,16 +283,26 @@ export function createSalesforceClient(userId: string): CrmClient {
   };
 }
 
-// Salesforce says "not allowed" or "not there" for what a person may not see.
-function isRefusal(error: unknown) {
-  return (
-    error instanceof SalesforceHttpError &&
-    (error.status === 403 || error.status === 404)
-  );
+// Salesforce's documented error codes for a person who may not see something.
+// Anything else (API access switched off, address or hours restrictions, a
+// malformed query) is a failure and must be shown as one, never as "nothing
+// found". A missing record is only "not there" when one record was asked for.
+const NO_RIGHT_CODES = new Set([
+  "INSUFFICIENT_ACCESS",
+  "INSUFFICIENT_ACCESS_OR_READONLY",
+  "INSUFFICIENT_ACCESS_ON_CROSS_REFERENCE_ENTITY",
+]);
+
+function isRefusal(error: unknown, scope: "object" | "record") {
+  if (!(error instanceof SalesforceHttpError)) return false;
+  if (error.code === "INVALID_TYPE") return true;
+  if (error.code && NO_RIGHT_CODES.has(error.code)) return true;
+  return scope === "record" && error.code === "NOT_FOUND";
 }
 
-function isBadRequest(error: unknown) {
-  return error instanceof SalesforceHttpError && error.status === 400;
+// Orgs with one currency have no currency field on the organization.
+function isInvalidField(error: unknown) {
+  return error instanceof SalesforceHttpError && error.code === "INVALID_FIELD";
 }
 
 function websiteMatches(website: unknown, domain: string) {

@@ -9,7 +9,7 @@ import {
   getLinkStatus,
   unlinkSalesforce,
 } from "@/utils/crm/salesforce/link";
-import { createFakeSalesforce } from "@/utils/crm/salesforce/fake-salesforce";
+import { createFakeSalesforce } from "@/__tests__/helpers/fake-salesforce";
 
 vi.mock("server-only", () => ({}));
 vi.mock("@/utils/prisma");

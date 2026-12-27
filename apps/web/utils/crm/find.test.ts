@@ -8,7 +8,7 @@ import {
   FAKE_INSTANCE,
   type FakePerson,
   createFakeSalesforce,
-} from "@/utils/crm/salesforce/fake-salesforce";
+} from "@/__tests__/helpers/fake-salesforce";
 
 vi.mock("server-only", () => ({}));
 vi.mock("@/utils/prisma");

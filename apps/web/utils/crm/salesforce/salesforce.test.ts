@@ -6,9 +6,12 @@ import {
   FAKE_INSTANCE,
   type FakePerson,
   createFakeSalesforce,
-} from "@/utils/crm/salesforce/fake-salesforce";
+} from "@/__tests__/helpers/fake-salesforce";
 import { clearCrmCache } from "@/utils/crm/cache";
-import { resetSalesforceSessions } from "@/utils/crm/salesforce/api";
+import {
+  SalesforceHttpError,
+  resetSalesforceSessions,
+} from "@/utils/crm/salesforce/api";
 import {
   CrmBusyError,
   CrmReconnectError,
@@ -174,6 +177,46 @@ describe("rights inside Salesforce", () => {
       "account",
     ]);
     expect(found).toEqual([]);
+  });
+});
+
+describe("Salesforce's error codes", () => {
+  it.each([
+    [403, "API_DISABLED_FOR_ORG"],
+    [403, "LOGIN_DURING_RESTRICTED_TIME"],
+    [403, "IP_RESTRICTED"],
+    [404, "NOT_FOUND"],
+    [400, "MALFORMED_QUERY"],
+  ])("does not read %s %s as nothing found", async (status, errorCode) => {
+    fake.state.fail = { status, errorCode };
+    const client = createSalesforceClient("user-ada");
+    const error = await client
+      .findByEmail("ada@northwind.example")
+      .catch((e) => e);
+    expect(error).toBeInstanceOf(SalesforceHttpError);
+    expect((error as SalesforceHttpError).code).toBe(errorCode);
+  });
+
+  it("does not read an unlisted code on one record as not there", async () => {
+    fake.state.fail = { status: 403, errorCode: "API_DISABLED_FOR_ORG" };
+    await expect(
+      createSalesforceClient("user-ada").read("contact", "003A"),
+    ).rejects.toBeInstanceOf(SalesforceHttpError);
+  });
+
+  it("leaves out an object the person has no right to, as INVALID_TYPE", async () => {
+    expect(
+      await createSalesforceClient("user-bob").listOpenCases("001A"),
+    ).toEqual([]);
+    const sent = fake.state.calls.some((c) => c.query?.includes("FROM Case"));
+    expect(sent).toBe(false);
+  });
+
+  it("tells a missing right for an object from a failing one", async () => {
+    fake.state.fail = { status: 403, errorCode: "INSUFFICIENT_ACCESS" };
+    expect(
+      await createSalesforceClient("user-ada").listOpenCases("001A"),
+    ).toEqual([]);
   });
 });
 

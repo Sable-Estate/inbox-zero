@@ -1,5 +1,8 @@
-// A made-up Salesforce org for tests: one org, two people with different
-// rights. It answers the few REST calls the client makes.
+// A made-up Salesforce org for tests: one org, people with different rights.
+// It answers the few REST calls the client makes in the shapes Salesforce
+// documents: error bodies are arrays of {message, errorCode}, OAuth errors are
+// {error, error_description}, query answers carry done and nextRecordsUrl, and
+// text that is not escaped is refused.
 import { SALESFORCE_API_VERSION } from "@/utils/crm/salesforce/api-version";
 
 type Row = Record<string, string | number | boolean | null>;
@@ -112,7 +115,12 @@ export function createFakeSalesforce(people: Record<string, FakePerson>) {
     alwaysUnauthorized: false,
     limit: null as null | 403 | 429,
     hang: false,
-    calls: [] as { path: string; token: string; query?: string }[],
+    // An answer every API call gets, whatever it asks.
+    fail: null as null | { status: number; errorCode: string },
+    // Records per page; more than this makes done false with nextRecordsUrl.
+    pageSize: null as number | null,
+    redirectTo: null as string | null,
+    calls: [] as { url: string; path: string; token: string; query?: string }[],
     expire(accessToken: string) {
       validTokens.delete(accessToken);
     },
@@ -143,12 +151,11 @@ export function createFakeSalesforce(people: Record<string, FakePerson>) {
         await Promise.resolve();
         const key = refreshTokens.get(body.get("refresh_token") ?? "");
         if (state.refuseRefresh || !key) {
-          return json(400, {
-            error:
-              typeof state.refuseRefresh === "string"
-                ? state.refuseRefresh
-                : "invalid_grant",
-          });
+          const error =
+            typeof state.refuseRefresh === "string"
+              ? state.refuseRefresh
+              : "invalid_grant";
+          return json(400, { error, error_description: "made-up reason" });
         }
         const next = `renewed-token-${++counter}`;
         validTokens.set(next, key);
@@ -157,18 +164,16 @@ export function createFakeSalesforce(people: Record<string, FakePerson>) {
           refreshTokens.delete(body.get("refresh_token") ?? "");
           refreshTokens.set(rotated, key);
           return json(200, {
-            access_token: next,
+            ...tokenAnswer(next),
             refresh_token: rotated,
-            instance_url: FAKE_INSTANCE,
           });
         }
-        return json(200, { access_token: next, instance_url: FAKE_INSTANCE });
+        return json(200, tokenAnswer(next));
       }
       if (body.get("grant_type") === "authorization_code") {
         return json(200, {
-          access_token: "code-access-token",
+          ...tokenAnswer("code-access-token"),
           refresh_token: "code-refresh-token",
-          instance_url: FAKE_INSTANCE,
         });
       }
     }
@@ -179,15 +184,27 @@ export function createFakeSalesforce(people: Record<string, FakePerson>) {
     const auth = new Headers(init?.headers).get("authorization") ?? "";
     const token = auth.replace(/^Bearer /, "");
     state.calls.push({
+      url: url.toString(),
       path: url.pathname,
       token,
       query: url.searchParams.get("q") ?? undefined,
     });
+    if (state.redirectTo) {
+      return new Response(null, {
+        status: 302,
+        headers: { location: state.redirectTo },
+      });
+    }
     const key = validTokens.get(token);
     if (!key || state.alwaysUnauthorized) {
       return json(401, [{ errorCode: "INVALID_SESSION_ID", message: "x" }]);
     }
     const person = people[key];
+    if (state.fail) {
+      return json(state.fail.status, [
+        { message: "made-up refusal", errorCode: state.fail.errorCode },
+      ]);
+    }
     if (state.limit === 429) return json(429, [], { "retry-after": "120" });
     if (state.limit === 403) {
       return json(403, [{ errorCode: "REQUEST_LIMIT_EXCEEDED", message: "x" }]);
@@ -208,7 +225,16 @@ export function createFakeSalesforce(people: Record<string, FakePerson>) {
     }
 
     if (url.pathname === `${prefix}/query`) {
-      return query(person, url.searchParams.get("q") ?? "", json);
+      return query(
+        person,
+        url.searchParams.get("q") ?? "",
+        json,
+        state.pageSize,
+        prefix,
+      );
+    }
+    if (url.pathname.startsWith(`${prefix}/query/`)) {
+      return json(200, { totalSize: 0, done: true, records: [] });
     }
     if (url.pathname === `${prefix}/search`) {
       return search(person, url.searchParams.get("q") ?? "", json);
@@ -229,6 +255,18 @@ export function createFakeSalesforce(people: Record<string, FakePerson>) {
   };
 
   return { fetch: fetchFake, state, rows: ROWS };
+}
+
+function tokenAnswer(accessToken: string) {
+  return {
+    access_token: accessToken,
+    scope: "api refresh_token",
+    instance_url: FAKE_INSTANCE,
+    id: "https://login.salesforce.com/id/00DMADEUP/005MADEUP",
+    token_type: "Bearer",
+    issued_at: "1798362000000",
+    signature: "made-up-signature",
+  };
 }
 
 function allFields(object: string): string[] {
@@ -271,6 +309,8 @@ function query(
   person: FakePerson,
   soql: string,
   json: (status: number, body: unknown) => Response,
+  pageSize: number | null,
+  prefix: string,
 ) {
   const match = soql.match(
     /^SELECT (.+?) FROM (\w+)(?: WHERE (.*?))?(?: ORDER BY .*?)?(?: LIMIT \d+)?$/,
@@ -279,7 +319,12 @@ function query(
     return json(400, [{ errorCode: "MALFORMED_QUERY", message: "x" }]);
   const [, fieldList, object, where] = match;
   if (person.refusedObjects.includes(object)) {
-    return json(403, [{ errorCode: "INSUFFICIENT_ACCESS", message: "x" }]);
+    return json(400, [
+      {
+        message: `\nFROM ${object}\n     ^\nERROR at Row:1:Column:1\nsObject type '${object}' is not supported.`,
+        errorCode: "INVALID_TYPE",
+      },
+    ]);
   }
   const fields = fieldList.split(", ");
   const visible = visibleFields(person, object);
@@ -298,7 +343,16 @@ function query(
     }
     rows = next;
   }
-  const records = rows.map((r) => shapeRow(person, object, r, fields));
+  const all = rows.map((r) => shapeRow(person, object, r, fields));
+  const records = pageSize ? all.slice(0, pageSize) : all;
+  if (pageSize && all.length > pageSize) {
+    return json(200, {
+      totalSize: all.length,
+      done: false,
+      nextRecordsUrl: `${prefix}/query/01gMADEUP-${pageSize}`,
+      records,
+    });
+  }
   return json(200, { totalSize: records.length, done: true, records });
 }
 
@@ -310,8 +364,10 @@ function search(
   const m = sosl.match(
     /^FIND \{([^{}]*)\} IN ALL FIELDS RETURNING (.+) LIMIT \d+$/,
   );
-  if (!m) return json(400, [{ errorCode: "MALFORMED_SEARCH", message: "x" }]);
-  const words = m[1].toLowerCase();
+  if (!m || !soslTermsAreValid(m[1])) {
+    return json(400, [{ errorCode: "MALFORMED_SEARCH", message: "x" }]);
+  }
+  const words = m[1].replace(/"/g, "").toLowerCase();
   const searchRecords: Row[] = [];
   for (const part of m[2].split(/\), /)) {
     const [object, fieldList] = part.replace(/\)$/, "").split("(");
@@ -328,6 +384,19 @@ function search(
     }
   }
   return json(200, { searchRecords });
+}
+
+// Reserved signs must be escaped, and AND, OR and NOT are operators unless
+// quoted: one at either end, or two in a row, is a malformed search.
+function soslTermsAreValid(text: string) {
+  const unquoted = text.replace(/"[^"]*"/g, "q");
+  if (/[\\&|!(){}[\]^~*:+"'?-]/.test(unquoted)) return false;
+  const tokens = unquoted.split(/\s+/).filter(Boolean);
+  const isOperator = (t: string) => t === "AND" || t === "OR" || t === "NOT";
+  if (!tokens.length) return false;
+  if (isOperator(tokens[0]) && tokens[0] !== "NOT") return false;
+  if (isOperator(tokens[tokens.length - 1])) return false;
+  return tokens.every((t, i) => !(isOperator(t) && isOperator(tokens[i + 1])));
 }
 
 function applyClause(rows: Row[], clause: string, literal: string) {
