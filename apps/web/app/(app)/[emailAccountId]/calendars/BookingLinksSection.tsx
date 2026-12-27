@@ -252,6 +252,7 @@ function CalendarBookingLinkForm({
   isExecuting: boolean;
   onSubmit: SubmitHandler<z.infer<typeof updateBookingLinkBody>>;
 }) {
+  const { t } = useLingui();
   const {
     register,
     handleSubmit,
@@ -271,7 +272,10 @@ function CalendarBookingLinkForm({
           type="url"
           name="bookingLink"
           placeholder="https://cal.com/your-link"
-          registerProps={register("bookingLink")}
+          registerProps={{
+            ...register("bookingLink"),
+            "aria-label": t`Booking link address`,
+          }}
           error={errors.bookingLink}
         />
       </div>
