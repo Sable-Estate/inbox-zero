@@ -33,7 +33,7 @@ docker run -d --name collabora --restart unless-stopped \
   -e "server_name=editor.example.com" \
   -e "extra_params=--o:ssl.enable=false --o:ssl.termination=true --o:welcome.onboarding.enable=false" \
   --memory 2g --cap-add MKNOD \
-  -e "EDITOR_PROOF_KEY=$(awk '{printf "%s\\n", $0}' proof_key)" \
+  -e "EDITOR_PROOF_KEY=$(awk '{printf "%s\\n", $0}' proof_key.pem)" \
   raven-editor
 ```
 
@@ -68,13 +68,13 @@ The `collabora/code` image is the free edition for trials and small teams. It li
 
 ## Proof key
 
-The key is an RSA private key in PEM form. Make one (no passphrase) and keep the file private:
+The key is an RSA private key in PEM form. Make one (no passphrase), keep the file private and out of any repository:
 
 ```bash
-openssl genpkey -algorithm RSA -pkeyopt rsa_keygen_bits:2048 -out proof_key
+openssl genpkey -algorithm RSA -pkeyopt rsa_keygen_bits:2048 -out proof_key.pem
 ```
 
-Set `EDITOR_PROOF_KEY` to its text. Line breaks may be real or written as `\n`, so a one-line setting works. The start step in `docker/editor/start.sh` checks the shape, writes `/etc/coolwsd/proof_key` (readable only by the server's user, which is also the user the image runs as) and starts the server with the image's own command. If the setting is missing or is not a PEM private key the container stops at once with one plain line and never prints the key. The key is not in any image layer; the image holds only an empty file for it. The base image has no shell, so the image carries a static busybox for the start step. Rotating the key means setting a new value and restarting; the editor also publishes the previous key it knew.
+Set `EDITOR_PROOF_KEY` to its text. Line breaks may be real or written as `\n`, so a one-line setting works. The start step in `docker/editor/start.sh` checks the shape, writes `/etc/coolwsd/proof_key` (readable only by the server's user, which is also the user the image runs as) and starts the server with the image's own command. If the setting is missing or is not a PEM private key the container stops at once with one plain line and never prints the key. The key is not in any image layer; the image holds only an empty file for it. The base image has no shell, so the image carries a static busybox for the start step. Rotating the key means setting a new value and restarting; the app fetches the editor's key again when a signature does not match.
 
 ## Welcome window and tour
 

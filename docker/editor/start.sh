@@ -21,8 +21,14 @@ case "$key" in
     "-----BEGIN PRIVATE KEY-----$nl"*"$nl-----END PRIVATE KEY-----") ;;
   *) fail "EDITOR_PROOF_KEY is not a PEM private key" ;;
 esac
+body="${key#*"$nl"}"
+body="${body%"$nl"*}"
+case "$body" in
+  *[!A-Za-z0-9+/="$nl"]*) fail "EDITOR_PROOF_KEY is not a PEM private key" ;;
+esac
+[ "${#body}" -ge 500 ] || fail "EDITOR_PROOF_KEY is not a complete PEM private key"
 
 umask 077
-printf '%s\n' "$key" >"$target" || fail "cannot write the proof key"
+{ printf '%s\n' "$key" >"$target"; } 2>/dev/null || fail "cannot write the proof key"
 unset EDITOR_PROOF_KEY key
 exec "$@"

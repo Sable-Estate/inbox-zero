@@ -49,15 +49,21 @@ describe("editor start step", () => {
     expect(readFileSync(file, "utf8")).toBe(`${pem.trim()}\n`);
   });
 
+  const header = "-----BEGIN RSA PRIVATE KEY-----";
+  const footer = "-----END RSA PRIVATE KEY-----";
+
   it.each([
     undefined,
     "",
     "not a key",
+    `${header}\nSECRETMARKER!!\n${footer}`,
+    `${header}\nSECRETMARKER\n${footer}`,
   ])("stops with one plain line and never prints the key (%s)", (key) => {
     const { result } = start(key);
     expect(result.status).toBe(1);
     expect(result.stdout).toBe("");
     expect(result.stderr.trim().split("\n")).toHaveLength(1);
-    expect(result.stderr).not.toContain("not a key\n\n");
+    expect(result.stderr).not.toContain("SECRETMARKER");
+    expect(result.stderr).not.toContain("not a key");
   });
 });
