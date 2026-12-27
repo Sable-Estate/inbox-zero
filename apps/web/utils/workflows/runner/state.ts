@@ -78,6 +78,16 @@ const context = z.object({
       draftId: z.string().optional(),
     })
     .nullable(),
+  // The last text that no step has taken yet. When the run ends with it still
+  // here, it is saved as the result of the run.
+  pending: z
+    .object({
+      stepId: z.string(),
+      subject: z.string().optional(),
+      text: z.string(),
+    })
+    .nullable()
+    .optional(),
   cursor: z.number().int().min(0),
   reports: z.array(reportSchema),
   started: z.array(z.string()),
@@ -216,6 +226,7 @@ function move(state: RunState, event: RunEvent): RunState {
         ...state.ctx,
         ...outcome.patch,
         texts: { ...state.ctx.texts, ...outcome.addTexts },
+        pending: pendingAfter(state.ctx, step, outcome),
         cursor: state.ctx.cursor + 1,
         modelCalls: state.ctx.modelCalls + (outcome.modelCalls ?? 0),
         reports: outcome.report
@@ -248,6 +259,7 @@ function move(state: RunState, event: RunEvent): RunState {
       if (state.phase !== "sending") break;
       const ctx: RunContext = {
         ...countLetter(state.ctx, state.send, event.report),
+        pending: letterLeft(event.report) ? null : state.ctx.pending,
         // The text that was sent stays for a step after it, as an earlier text.
         texts: state.ctx.draft
           ? { ...state.ctx.texts, [state.send.stepId]: state.ctx.draft.text }
@@ -385,4 +397,25 @@ function skipRest(ctx: RunContext, ends: boolean): RunContext {
     cursor: ctx.steps.length,
     reports: [...ctx.reports, ...rest],
   };
+}
+
+const TEXT_TAKERS = new Set(["save_output", "notify_me"]);
+
+function pendingAfter(
+  ctx: RunContext,
+  step: RunContext["steps"][number],
+  outcome: StepOutcome,
+): RunContext["pending"] {
+  if (TEXT_TAKERS.has(step.do) && outcome.report?.status === "done") {
+    return null;
+  }
+  const draft = outcome.patch?.draft;
+  if (draft) {
+    const placed = draft.draftId || outcome.report?.output_ids?.length;
+    return placed
+      ? ctx.pending
+      : { stepId: step.id, subject: draft.subject, text: draft.text };
+  }
+  const asked = Object.values(outcome.addTexts ?? {}).at(-1);
+  return asked ? { stepId: step.id, text: asked } : ctx.pending;
 }

@@ -1,4 +1,5 @@
 import prisma from "@/utils/prisma";
+import { saveResult } from "@/utils/workflows/runner/saved-result";
 import { createScopedLogger, type Logger } from "@/utils/logger";
 import {
   EngineHttpError,
@@ -155,6 +156,18 @@ export async function advanceRun({
       };
 
       if (state.phase === "ending") {
+        // A text nobody took is the result of the run; the key makes a repeat
+        // after a crash save it once.
+        if (state.ctx.pending) {
+          await saveResult({
+            person,
+            engineRunId,
+            stepId: state.ctx.pending.stepId,
+            text: state.ctx.pending.text,
+            subject: state.ctx.pending.subject,
+            items: state.ctx.items,
+          });
+        }
         const delivered = await deliver({
           state,
           person,

@@ -125,6 +125,10 @@ vi.mock("@/utils/mobile-push", () => ({
     },
   ),
 }));
+vi.mock("@/utils/premium", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@/utils/premium")>()),
+  hasAiAccess: vi.fn(() => true),
+}));
 vi.mock("@/utils/workflows/runner/steps", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@/utils/workflows/runner/steps")>()),
   itemBlocks: vi.fn(async () => []),
@@ -649,6 +653,34 @@ describe.skipIf(!process.env.RUN_DB_TESTS)(
           status: "skipped",
           code: "undone",
         });
+      });
+
+      it("keeps the written text as the run's result when the letter is undone", async () => {
+        const f = await setup([
+          { id: "s0", do: "draft", instruction: "write" },
+          { id: "s1", do: "reply", instruction: "send", to: ["sender"] },
+        ]);
+        await begin(f);
+        runnerHooks.after = async (p) => {
+          if (p === "hold") {
+            const state = readState(
+              await prisma.workflowRun.findFirstOrThrow({
+                where: { personId: f.personId },
+              }),
+            );
+            if (state.phase === "sending") {
+              await cancelHeldEmail(f.emailAccountId, state.send.id);
+            }
+          }
+        };
+        await untilDone(f);
+        expect(h.sends).toBe(0);
+        const saved = await prisma.savedOutput.findMany({
+          where: { userId: f.user.id },
+        });
+        expect(saved).toHaveLength(1);
+        expect(saved[0].text).toBe("Thanks.");
+        expect(JSON.stringify((await rowOf(f)).state)).not.toContain("Thanks.");
       });
 
       it("lets a run by hand that is unconfirmed run, but never send", async () => {
