@@ -129,3 +129,118 @@ describe("mail screen tool results", () => {
     );
   });
 });
+
+describe("mail screen as the viewer", () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    Object.assign(env, {
+      NEXT_PUBLIC_MAIL_APP_ENABLED: true,
+      MCP_MAILBOX_TOOLS_ENABLED: true,
+    });
+    vi.mocked(resolveMcpEmailAccount).mockResolvedValue({
+      id: "account",
+      email: "owner@example.com",
+      name: null,
+      provider: "google",
+    });
+  });
+
+  function register() {
+    const tools = new Map<string, (args: unknown) => Promise<unknown>>();
+    let readResource: () => Promise<{
+      contents: { _meta: { ui: Record<string, unknown> } }[];
+    }> = async () => {
+      throw new Error("no resource");
+    };
+    registerMailClient(
+      {
+        registerResource: (
+          _n: string,
+          _u: string,
+          _m: unknown,
+          read: never,
+        ) => {
+          readResource = read;
+        },
+        registerTool: (name: string, _config: unknown, handler: never) =>
+          tools.set(name, handler),
+      } as never,
+      { userId: "user", scopes: ["mcp:read"] },
+      createTestLogger(),
+    );
+    return { tools, readResource: () => readResource() };
+  }
+
+  it("allows no outside address on the resource", async () => {
+    const ui = (await register().readResource()).contents[0]._meta.ui;
+    expect(ui.csp).toEqual({ connectDomains: [], resourceDomains: [] });
+  });
+
+  it("opens Emails for open_mail", async () => {
+    const result = (await register().tools.get("open_mail")?.({})) as {
+      structuredContent: { place: string };
+    };
+    expect(result.structuredContent.place).toBe("emails");
+  });
+
+  it("lists the attachments of a conversation for the viewer", async () => {
+    vi.mocked(createEmailProvider).mockResolvedValue({
+      getThread: vi.fn().mockResolvedValue({
+        messages: [
+          {
+            ...getMockMessage({
+              id: "m",
+              threadId: "t",
+              textHtml: "<p>Hi</p>",
+            }),
+            attachments: [
+              {
+                attachmentId: "a1",
+                filename: "plan.pdf",
+                mimeType: "application/pdf",
+                size: 1200,
+                headers: {},
+              },
+            ],
+            inline: [],
+          },
+        ],
+      }),
+    } as never);
+    const result = (await register().tools.get("read_mail")?.({
+      emailAccountId: "account",
+      threadId: "t",
+    })) as { structuredContent: { messages: { attachments: unknown[] }[] } };
+    expect(result.structuredContent.messages[0].attachments).toEqual([
+      {
+        attachmentId: "a1",
+        filename: "plan.pdf",
+        mimeType: "application/pdf",
+        size: 1200,
+        inline: false,
+      },
+    ]);
+  });
+
+  it("answers in under 100,000 characters for a very long mail", async () => {
+    vi.mocked(createEmailProvider).mockResolvedValue({
+      getThread: vi.fn().mockResolvedValue({
+        messages: [
+          getMockMessage({
+            id: "m",
+            threadId: "t",
+            textHtml: `<p>${"word ".repeat(80_000)}</p>`,
+          }),
+        ],
+      }),
+    } as never);
+    const result = (await register().tools.get("read_mail")?.({
+      emailAccountId: "account",
+      threadId: "t",
+    })) as { content: { text: string }[]; structuredContent: unknown };
+    expect(JSON.stringify(result.structuredContent).length).toBeLessThan(
+      100_000,
+    );
+    expect(result.content[0].text.length).toBeLessThan(100_000);
+  });
+});

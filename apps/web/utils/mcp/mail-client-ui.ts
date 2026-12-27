@@ -26,11 +26,13 @@ import {
   readMailClientHtml,
 } from "@/utils/mcp/mail-client-bundle";
 import { BRAND_NAME } from "@/utils/branding";
+import { fitToLimit, MAX_ANSWER_CHARS } from "@/utils/mcp/viewer-size";
 
 export function registerMailClient(
   server: McpServer,
   session: { userId: string; scopes: string[] },
   logger: Logger,
+  options: { domain?: string } = {},
 ) {
   const resourceUri = getMailClientResourceUri();
   if (
@@ -56,6 +58,7 @@ export function registerMailClient(
               ui: {
                 prefersBorder: false,
                 csp: { connectDomains: [], resourceDomains: [] },
+                ...(options.domain && { domain: options.domain }),
               },
             },
           },
@@ -100,7 +103,7 @@ export function registerMailClient(
           userId: session.userId,
           emailAccountId: args.emailAccountId,
         });
-      return result(args, session.scopes);
+      return result({ ...args, place: "emails" }, session.scopes);
     },
   );
 
@@ -114,6 +117,7 @@ export function registerMailClient(
     appOnly: true,
     destructiveHint: false,
     resource: false,
+    othersContent: true,
   });
   register({
     name: "read_mail",
@@ -126,6 +130,7 @@ export function registerMailClient(
     appOnly: true,
     destructiveHint: false,
     resource: false,
+    othersContent: true,
   });
   register({
     name: "save_mail_draft",
@@ -177,6 +182,7 @@ export function registerMailClient(
     appOnly,
     destructiveHint,
     resource,
+    othersContent = false,
   }: {
     name: string;
     title: string;
@@ -192,6 +198,8 @@ export function registerMailClient(
     appOnly: boolean;
     destructiveHint: boolean;
     resource: boolean;
+    /** The answer holds text other people wrote. */
+    othersContent?: boolean;
   }) {
     server.registerTool(
       name,
@@ -219,6 +227,7 @@ export function registerMailClient(
           return result(
             await handler(session.userId, schema.parse(args), logger),
             session.scopes,
+            othersContent,
           );
         } catch (error) {
           logger.warn("MCP tool failed", {
@@ -246,18 +255,30 @@ const readMailOutputSchema = z.object({
   permissions: z.unknown(),
 });
 
-function result(data: Record<string, unknown>, scopes: string[]) {
-  const payload = {
-    ...data,
-    permissions: getMailPermissions(scopes),
-  };
+function result(
+  data: Record<string, unknown>,
+  scopes: string[],
+  othersContent = false,
+) {
   // The screen reads the full payload; the text an AI reads has no html.
-  const readable = readableData(payload, {
-    dropKeys: ["html"],
-    htmlKeys: ["description"],
-  });
+  const readableOf = (value: Record<string, unknown>) =>
+    readableData(value, { dropKeys: ["html"], htmlKeys: ["description"] });
+  // Data and text together stay under the limit; a cut is said in the answer.
+  const { value, truncated } = fitToLimit(
+    { ...data, permissions: getMailPermissions(scopes) },
+    MAX_ANSWER_CHARS,
+    (candidate) =>
+      JSON.stringify(candidate).length +
+      JSON.stringify(readableOf(candidate)).length,
+  );
+  const payload = truncated ? { ...value, truncated: true } : value;
   return {
-    content: [{ type: "text" as const, text: JSON.stringify(readable) }],
+    content: [
+      { type: "text" as const, text: JSON.stringify(readableOf(payload)) },
+      ...(othersContent
+        ? [{ type: "text" as const, text: CONTENT_OF_OTHERS_NOTICE }]
+        : []),
+    ],
     structuredContent: payload,
   };
 }

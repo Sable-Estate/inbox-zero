@@ -1,0 +1,73 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width,initial-scale=1">
+    <title>Host frame</title>
+    <link rel="icon" href="data:,">
+    <style>
+    html,
+    body {
+      height: 100%;
+      margin: 0;
+      font-family: system-ui, sans-serif;
+      background: #e9e7df;
+    }
+    body[data-theme="dark"] {
+      background: #1c1c1b;
+    }
+    .page {
+      box-sizing: border-box;
+      display: flex;
+      flex-direction: column;
+      height: 100%;
+      padding: 0;
+    }
+    .chat {
+      padding: 12px;
+      font-size: 14px;
+      color: #555;
+    }
+    body[data-theme="dark"] .chat {
+      color: #aaa;
+    }
+    iframe {
+      display: block;
+      width: 100%;
+      background: transparent;
+      border: 0;
+    }
+    iframe[data-mode="fullscreen"] {
+      flex: 1;
+    }
+    </style>
+  </head>
+  <body>
+    <div class="page">
+      <div class="chat" id="chat">Show me my emails</div>
+      <iframe id="view" src="/viewer.html" title="Raven Elite" sandbox="allow-scripts allow-same-origin allow-forms"></iframe>
+    </div>
+    <script type="module">
+    import { startHost } from "/demo/host.js";
+    const q = new URLSearchParams(location.search);
+    document.body.dataset.theme = q.get("theme") ?? "light";
+    const host = startHost(document.getElementById("view"), {
+      mode: q.get("mode") ?? "inline",
+      theme: q.get("theme") ?? "light",
+      place: q.get("place") ?? "today",
+      launch: {
+        itemId: q.get("item"),
+        query: q.get("query"),
+        emailAccountId: q.get("account"),
+      },
+      canFullscreen: q.get("fullscreen") !== "no",
+      dropConfirmedSends: Number(q.get("drop") ?? 0),
+      canSend: q.get("send") !== "no",
+      safeArea: q.get("safe")
+        ? { top: 24, right: 8, bottom: 34, left: 8 }
+        : undefined,
+    });
+    window.__host = host;
+    </script>
+  </body>
+</html>

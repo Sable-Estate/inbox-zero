@@ -42,10 +42,8 @@ import {
   searchChatsInputShape,
 } from "@/utils/mcp/chat-tools";
 import { isChatReadEnabled } from "@/utils/messaging/chat-read/config";
-import {
-  registerMailClient,
-  getMailPermissions,
-} from "@/utils/mcp/mail-client-ui";
+import { getMailPermissions } from "@/utils/mcp/mail-client-ui";
+import { registerViewer } from "@/utils/mcp/viewer";
 import {
   createDraftForMcp,
   createDraftInputShape,
@@ -1861,7 +1859,7 @@ export async function handleMcpServerRequest(
     }),
   );
 
-  registerMailClient(server, session, toolLogger);
+  registerViewer(server, session, toolLogger, request);
 
   const transport = new WebStandardStreamableHTTPServerTransport({
     sessionIdGenerator: undefined,

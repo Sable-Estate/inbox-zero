@@ -408,6 +408,8 @@ const parsedEnv = createEnv({
     OAUTH_PROXY_URL: z.string().url().optional(),
     MCP_SERVER_ENABLED: booleanString.optional().default(false),
     MCP_MAILBOX_TOOLS_ENABLED: booleanString.optional().default(true),
+    // Comma-separated extra public addresses the MCP server answers on, besides NEXT_PUBLIC_BASE_URL
+    MCP_PUBLIC_ADDRESSES: z.string().optional(),
     // Optional provider:model for structured decisions, e.g. openrouter:typesafe/jev-1.13
     DEFAULT_DECISION_MODEL: z
       .string()
