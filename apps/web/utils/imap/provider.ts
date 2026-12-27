@@ -1278,33 +1278,7 @@ export class ImapProvider implements EmailProvider {
       bcc?: string;
     },
   ): Promise<void> {
-    const id = await this.resolveDraft(draftId);
-    if (!id) throw new SafeError("This draft is no longer available.");
-    const current = await this.mailbox.readMessage(id);
-    const mail = await composeMail({
-      from: params.from ?? current.headers.from,
-      to: params.to ?? current.headers.to,
-      cc: params.cc ?? current.headers.cc,
-      bcc: params.bcc ?? current.headers.bcc,
-      subject: params.subject ?? current.headers.subject,
-      messageHtml: params.messageHtml ?? current.textHtml ?? "",
-      messageId: current.headers["message-id"],
-      inReplyTo: current.headers["in-reply-to"]
-        ? {
-            headerMessageId: current.headers["in-reply-to"],
-            references: current.headers.references,
-          }
-        : undefined,
-      isDraft: true,
-    });
-    const drafts = await this.mailbox.roleFolder("drafts", { create: true });
-    await this.mailbox.append(
-      drafts,
-      mail.forStoring,
-      ["\\Draft", "\\Seen"],
-      mail.messageId,
-    );
-    await this.mailbox.deleteForever([id]);
+    await this.rewriteDraft(draftId, { params });
   }
 
   async deleteDraft(draftId: string): Promise<boolean> {
@@ -1384,44 +1358,13 @@ export class ImapProvider implements EmailProvider {
     draftId: string,
     attachment: { filename: string; mimeType?: string; content: Buffer },
   ): Promise<DraftAttachmentsResult & { attachmentId: string }> {
-    const id = await this.resolveDraft(draftId);
-    if (!id) throw new SafeError("This draft is no longer available.");
-    const current = await this.mailbox.readMessage(id);
-    const existing: MailAttachment[] = [];
-    for (const file of current.attachments ?? []) {
-      const stored = await this.getAttachment(id, file.attachmentId);
-      existing.push({
-        filename: file.filename,
-        content: Buffer.from(stored.data, "base64"),
-        contentType: file.mimeType,
-      });
-    }
-    const mail = await composeMail({
-      from: current.headers.from,
-      to: current.headers.to,
-      cc: current.headers.cc,
-      bcc: current.headers.bcc,
-      subject: current.headers.subject,
-      messageHtml: current.textHtml ?? "",
-      messageId: current.headers["message-id"],
-      attachments: [
-        ...existing,
-        {
-          filename: attachment.filename,
-          content: attachment.content,
-          contentType: attachment.mimeType,
-        },
-      ],
-      isDraft: true,
+    await this.rewriteDraft(draftId, {
+      addAttachment: {
+        filename: attachment.filename,
+        content: attachment.content,
+        contentType: attachment.mimeType,
+      },
     });
-    const drafts = await this.mailbox.roleFolder("drafts", { create: true });
-    await this.mailbox.append(
-      drafts,
-      mail.forStoring,
-      ["\\Draft", "\\Seen"],
-      mail.messageId,
-    );
-    await this.mailbox.deleteForever([id]);
     const attachments = (await this.getDraftAttachments(draftId)) ?? {
       messageId: "",
       attachments: [],
@@ -1434,38 +1377,7 @@ export class ImapProvider implements EmailProvider {
     draftId: string,
     attachmentId: string,
   ): Promise<DraftAttachmentsResult> {
-    const id = await this.resolveDraft(draftId);
-    if (!id) throw new SafeError("This draft is no longer available.");
-    const current = await this.mailbox.readMessage(id);
-    const kept: MailAttachment[] = [];
-    for (const file of current.attachments ?? []) {
-      if (file.attachmentId === attachmentId) continue;
-      const stored = await this.getAttachment(id, file.attachmentId);
-      kept.push({
-        filename: file.filename,
-        content: Buffer.from(stored.data, "base64"),
-        contentType: file.mimeType,
-      });
-    }
-    const mail = await composeMail({
-      from: current.headers.from,
-      to: current.headers.to,
-      cc: current.headers.cc,
-      bcc: current.headers.bcc,
-      subject: current.headers.subject,
-      messageHtml: current.textHtml ?? "",
-      messageId: current.headers["message-id"],
-      attachments: kept,
-      isDraft: true,
-    });
-    const drafts = await this.mailbox.roleFolder("drafts", { create: true });
-    await this.mailbox.append(
-      drafts,
-      mail.forStoring,
-      ["\\Draft", "\\Seen"],
-      mail.messageId,
-    );
-    await this.mailbox.deleteForever([id]);
+    await this.rewriteDraft(draftId, { removeAttachmentId: attachmentId });
     return (
       (await this.getDraftAttachments(draftId)) ?? {
         messageId: "",
@@ -1601,6 +1513,66 @@ export class ImapProvider implements EmailProvider {
       .sort((a, b) => Number(a.internalDate) - Number(b.internalDate));
   }
 
+  // A draft is stored again as a new message with the same Message-ID, so
+  // everything the edit does not touch (reply headers, attachments, a
+  // plain-text body) is carried over from the stored one.
+  private async rewriteDraft(
+    draftId: string,
+    edit: {
+      params?: {
+        messageHtml?: string;
+        subject?: string;
+        to?: string;
+        from?: string;
+        cc?: string;
+        bcc?: string;
+      };
+      addAttachment?: MailAttachment;
+      removeAttachmentId?: string;
+    },
+  ) {
+    const id = await this.resolveDraft(draftId);
+    if (!id) throw new SafeError("This draft is no longer available.");
+    const current = await this.mailbox.readMessage(id);
+    const attachments: MailAttachment[] = [];
+    for (const file of current.attachments ?? []) {
+      if (file.attachmentId === edit.removeAttachmentId) continue;
+      const stored = await this.getAttachment(id, file.attachmentId);
+      attachments.push({
+        filename: file.filename,
+        content: Buffer.from(stored.data, "base64"),
+        contentType: file.mimeType,
+      });
+    }
+    if (edit.addAttachment) attachments.push(edit.addAttachment);
+    const params = edit.params ?? {};
+    const keepsText = params.messageHtml === undefined && !current.textHtml;
+    const mail = await composeMail({
+      from: params.from ?? current.headers.from,
+      to: params.to ?? current.headers.to,
+      cc: params.cc ?? current.headers.cc,
+      bcc: params.bcc ?? current.headers.bcc,
+      subject: params.subject ?? current.headers.subject,
+      messageHtml:
+        params.messageHtml ??
+        current.textHtml ??
+        `<html><body>${escapeHtml(current.textPlain ?? "").replace(/\n/g, "<br>")}</body></html>`,
+      messageText: keepsText ? (current.textPlain ?? "") : undefined,
+      messageId: current.headers["message-id"],
+      attachments,
+      inReplyTo: parentOf(current),
+      isDraft: true,
+    });
+    const drafts = await this.mailbox.roleFolder("drafts", { create: true });
+    await this.mailbox.append(
+      drafts,
+      mail.forStoring,
+      ["\\Draft", "\\Seen"],
+      mail.messageId,
+    );
+    await this.mailbox.deleteForever([id]);
+  }
+
   private async threadMessageIds(threadId: string) {
     return (await this.store.getRowsByThread(threadId)).map((r) => r.messageId);
   }
@@ -1677,6 +1649,18 @@ export class ImapProvider implements EmailProvider {
     if (!(headerMessageId && drafts)) return null;
     return this.mailbox.findByHeaderMessageId(drafts, headerMessageId);
   }
+}
+
+// composeMail adds the parent to References itself, so the stored list is
+// handed back without it.
+function parentOf(message: ParsedMessage) {
+  const parent = message.headers["in-reply-to"];
+  if (!parent) return;
+  const earlier = (message.headers.references ?? "")
+    .split(/\s+/)
+    .filter(Boolean);
+  if (earlier.at(-1) === parent) earlier.pop();
+  return { headerMessageId: parent, references: earlier.join(" ") };
 }
 
 function encodeDraftId(headerMessageId: string) {
