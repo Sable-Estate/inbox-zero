@@ -5,7 +5,7 @@ import {
   addressBookSupport,
   contactFieldsRefusedRecently,
   rememberContactFieldsRefused,
-  UNKNOWN_FIELD_CODES,
+  refusesContactFields,
 } from "@/utils/engine/address-books/support";
 import { EngineHttpError, ingest } from "@/utils/engine/client";
 import { randomUUID } from "node:crypto";
@@ -15,7 +15,12 @@ import {
   ensureEngineConnection,
   type EngineLink,
 } from "@/utils/engine/identity";
-import { batchRows, ownAddressesRow } from "@/utils/engine/outbox";
+import {
+  batchRows,
+  claimLane,
+  ownAddressesRow,
+  releaseLane,
+} from "@/utils/engine/outbox";
 import { messagesWantedByProjects } from "@/utils/projects/wanted";
 import type { RunClock } from "@/utils/engine/run-clock";
 import { openAdapter } from "@/utils/engine/mail/adapters";
@@ -312,7 +317,23 @@ class Pass implements PassTools {
     c.state.ownAddresses = JSON.stringify(list);
   }
 
+  // The probe holds the outbox lane while it removes the waiting lists and
+  // sends its own, so that no older list is sent after it. When another run
+  // holds the lane, the probe is asked again at the next run.
   private async probeContactFields(list: string[]) {
+    const { c } = this;
+    const lane = await claimLane(c.connectionId, c.clock.now());
+    if (!lane) return;
+    try {
+      if (!(await this.sendProbe(list))) return;
+    } finally {
+      await releaseLane(lane);
+    }
+    await this.startBulkRound(list);
+  }
+
+  // false: the engine did not take the list.
+  private async sendProbe(list: string[]) {
     const { c } = this;
     // A list still waiting in the outbox is older than this one and would
     // replace it once sent.
@@ -342,7 +363,7 @@ class Pass implements PassTools {
       // Only a plain refusal is an engine without the fields; no answer, a
       // 5xx or a pause is not known yet and is asked again at the next run.
       if (error instanceof EngineHttpError && error.status === 400) {
-        if (UNKNOWN_FIELD_CODES.has(error.code))
+        if (refusesContactFields(error, { byCode: false }))
           rememberContactFieldsRefused(
             c.link.personId,
             c.clock.now().getTime(),
@@ -353,8 +374,13 @@ class Pass implements PassTools {
             code: error.code,
           });
       }
-      return;
+      return false;
     }
+    return true;
+  }
+
+  private async startBulkRound(list: string[]) {
+    const { c } = this;
     const bulkSince = c.clock.now();
     await this.keepLease();
     await prisma.engineMailReader.updateMany({
@@ -512,7 +538,7 @@ class Pass implements PassTools {
           this.remove(out, row, version);
           continue;
         }
-        const mark = adapter.mark(read.message);
+        const mark = adapter.mark(read.message, row.mark);
         const sentAt = adapter.sentAt(read.message);
         if (row.version !== null && row.mark === mark) {
           if (row.due !== DUE.none)
@@ -524,7 +550,7 @@ class Pass implements PassTools {
         ) {
           out.removed.push(read.id);
         } else {
-          const mapped = adapter.map(read.message, version);
+          const mapped = adapter.map(read.message, version, row.mark);
           out.items.push(...mapped.items);
           out.sent.push({
             id: read.id,
