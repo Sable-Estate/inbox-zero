@@ -13,6 +13,7 @@ export async function generateMetadata(): Promise<Metadata> {
 export default async function SearchPage(props: {
   params: Promise<{ emailAccountId: string }>;
 }) {
+  await initLingui();
   const { emailAccountId } = await props.params;
   return (
     <Suspense>

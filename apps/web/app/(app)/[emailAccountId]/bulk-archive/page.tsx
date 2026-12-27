@@ -10,7 +10,8 @@ export async function generateMetadata(): Promise<Metadata> {
   return { title: getBrandTitle(t(i18n)`Bulk Archive`) };
 }
 
-export default function BulkArchivePage() {
+export default async function BulkArchivePage() {
+  await initLingui();
   return (
     <>
       <PermissionsCheck />

@@ -43,7 +43,7 @@ describe("searchItemOpenTarget", () => {
     });
     expect(searchItemOpenTarget(item, "account-work")).toEqual({
       type: "internal",
-      href: "/account-work/mail?thread-id=t1&message-id=m1",
+      href: "/account-work/mail?thread-id=t1",
     });
   });
 
@@ -57,7 +57,7 @@ describe("searchItemOpenTarget", () => {
     });
     expect(searchItemOpenTarget(item, "account-home")).toEqual({
       type: "internal",
-      href: "/account-home/mail?thread-id=t1&message-id=m1-home",
+      href: "/account-home/mail?thread-id=t1",
     });
   });
 
@@ -71,7 +71,7 @@ describe("searchItemOpenTarget", () => {
     });
     expect(searchItemOpenTarget(item, "account-other")).toEqual({
       type: "internal",
-      href: "/account-work/mail?thread-id=t1&message-id=m1",
+      href: "/account-work/mail?thread-id=t1",
     });
   });
 

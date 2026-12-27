@@ -23,11 +23,12 @@ export function searchItemOpenTarget(
         (candidate) => candidate.emailAccountId === activeEmailAccountId,
       ) ?? open.locations[0];
     if (!location) return { type: "none", folder: null };
-    const params = new URLSearchParams({
-      "thread-id": location.threadId,
-      "message-id": location.messageId,
-    });
-    if (backTo) params.set("back", backTo);
+    const params = new URLSearchParams({ "thread-id": location.threadId });
+    // Only a search opens at the matching mail and can be returned to.
+    if (backTo) {
+      params.set("message-id", location.messageId);
+      params.set("back", backTo);
+    }
     return {
       type: "internal",
       href: prefixPath(location.emailAccountId, `/mail?${params.toString()}`),

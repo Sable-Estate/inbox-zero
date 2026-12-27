@@ -9,6 +9,7 @@ export async function generateMetadata(): Promise<Metadata> {
   return { title: getBrandTitle(t(i18n)`Today`) };
 }
 
-export default function Page() {
+export default async function Page() {
+  await initLingui();
   return <TodayPage />;
 }
