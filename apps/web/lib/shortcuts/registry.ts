@@ -133,14 +133,14 @@ const SHORTCUT_DEFINITIONS = [
   },
   {
     id: "nextSplit",
-    keys: ["tab"],
+    keys: ["]"],
     scope: "mail",
     group: "Navigate",
     label: msg`Next split`,
   },
   {
     id: "previousSplit",
-    keys: ["shift+tab"],
+    keys: ["["],
     scope: "mail",
     group: "Navigate",
     label: msg`Previous split`,
@@ -220,7 +220,7 @@ const SHORTCUT_DEFINITIONS = [
   {
     id: "search",
     keys: ["/"],
-    scope: "mail",
+    scope: "global",
     group: "Navigate",
     label: msg`Search`,
   },
@@ -764,7 +764,8 @@ function formatKey(key: string): string {
 }
 
 function formatKeyToken(token: string, spelledOut = false): string {
-  if (token === "modorctrl") {
+  // `mod` is Command on a Mac and Control elsewhere.
+  if (token === "modorctrl" || token === "mod") {
     const isMac =
       typeof window === "undefined" ||
       /Mac|iPhone|iPod|iPad/.test(window.navigator.userAgent);

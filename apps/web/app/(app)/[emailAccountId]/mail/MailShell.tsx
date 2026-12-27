@@ -2779,7 +2779,7 @@ export function MailShell() {
                   />
                 </div>
               ) : null}
-              <div data-split-cycle-zone className="contents">
+              <div className="contents">
                 {showSplitTabs && (
                   <MailSplitTabs
                     leading={selectAllCheckbox}
