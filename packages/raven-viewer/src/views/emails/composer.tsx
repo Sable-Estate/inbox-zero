@@ -31,10 +31,13 @@ const AUTOSAVE_MS = 1500;
 
 export function Composer({
   seed,
+  from,
   onClose,
   onSent,
 }: {
   seed: ComposeSeed;
+  /** The address of the mailbox the mail leaves from. */
+  from?: string;
   onClose: () => void;
   onSent: () => void;
 }) {
@@ -285,6 +288,11 @@ export function Composer({
         </Button>
       </div>
       {fields.note ? <Notice>{t(fields.note)}</Notice> : null}
+      {from ? (
+        <p className="field-from">
+          <span>{t("fromMailbox")}</span> <strong>{from}</strong>
+        </p>
+      ) : null}
       <label className="field">
         <span>{t("to")}</span>
         <input

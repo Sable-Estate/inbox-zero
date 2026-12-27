@@ -1,3 +1,4 @@
+import { webAddress } from "../../links";
 import { useEffect } from "react";
 import { useViewer, useLoad } from "../../state";
 import { callData } from "../../api";
@@ -36,6 +37,10 @@ function openRow(
   row: ViewerTodayRow,
   inline: boolean,
 ) {
+  if (row.kind === "chat" && row.link)
+    return viewer.openLink(
+      webAddress(row.link) ?? viewer.ravenUrl(row.emailAccountId, row.link),
+    );
   const patch =
     row.threadId && row.kind !== "chat"
       ? {

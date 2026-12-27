@@ -17,13 +17,18 @@
   --r-md: var(--border-radius-md, 8px);
   --r-lg: var(--border-radius-lg, 10px);
   --font: var(--font-sans, system-ui, -apple-system, "Segoe UI", sans-serif);
-  --fs-sm: var(--font-text-sm-size, 14px);
-  --fs-md: var(--font-text-md-size, 16px);
+  --fs-sm: max(13px, var(--font-text-sm-size, 14px));
+  --fs-md: max(16px, var(--font-text-md-size, 16px));
   --fs-lg: var(--font-heading-md-size, 16px);
-  --sa-top: 0px;
-  --sa-right: 0px;
-  --sa-bottom: 0px;
-  --sa-left: 0px;
+  /* The host's insets (set from its context), or the browser's own, whichever is larger. */
+  --host-sa-top: 0px;
+  --host-sa-right: 0px;
+  --host-sa-bottom: 0px;
+  --host-sa-left: 0px;
+  --sa-top: max(var(--host-sa-top), env(safe-area-inset-top, 0px));
+  --sa-right: max(var(--host-sa-right), env(safe-area-inset-right, 0px));
+  --sa-bottom: max(var(--host-sa-bottom), env(safe-area-inset-bottom, 0px));
+  --sa-left: max(var(--host-sa-left), env(safe-area-inset-left, 0px));
   color-scheme: light dark;
 }
 :root[data-theme="dark"] {
@@ -77,6 +82,11 @@ input,
 textarea {
   font: inherit;
   color: inherit;
+}
+/* A phone zooms into an input whose text is under 16 px. */
+input,
+textarea {
+  font-size: max(16px, var(--fs-md));
 }
 :focus-visible {
   outline: 2px solid var(--c-ring);
@@ -196,11 +206,11 @@ textarea {
 }
 .row-preview,
 .row-meta {
-  font-size: var(--font-text-xs-size, 12px);
+  font-size: max(13px, var(--font-text-xs-size, 13px));
   color: var(--c-muted);
 }
 .row-late {
-  font-size: var(--font-text-xs-size, 12px);
+  font-size: max(13px, var(--font-text-xs-size, 13px));
   color: var(--c-danger);
 }
 .row-meta {
@@ -226,7 +236,7 @@ textarea {
   margin-top: 2px;
   overflow: hidden;
   text-overflow: ellipsis;
-  font-size: var(--font-text-xs-size, 12px);
+  font-size: max(13px, var(--font-text-xs-size, 13px));
   color: var(--c-text2);
   white-space: nowrap;
   background: var(--c-bg2);
@@ -308,7 +318,7 @@ textarea {
   min-width: 44px;
   min-height: 56px;
   padding: 4px 2px;
-  font-size: var(--font-text-xs-size, 12px);
+  font-size: max(13px, var(--font-text-xs-size, 13px));
   color: var(--c-muted);
   cursor: pointer;
   background: transparent;
@@ -527,6 +537,11 @@ textarea {
 }
 .field textarea {
   resize: vertical;
+}
+.field-from {
+  margin: 8px 0;
+  font-size: var(--fs-sm);
+  color: var(--c-muted);
 }
 .share,
 .rename {

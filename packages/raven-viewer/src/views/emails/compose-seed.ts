@@ -58,16 +58,19 @@ export function replySeed(
   all: boolean,
 ): ComposeSeed {
   const mine = own.email.toLowerCase();
+  const fromMe = bare(message.from) === mine;
   const sender = message.replyTo || message.from;
   const others = (list: string) =>
     splitAddresses(list).filter((address) => bare(address) !== mine);
-  const to = all
-    ? [sender, ...others(message.to)].filter(
-        (address, index, array) =>
-          bare(address) !== mine &&
-          array.findIndex((other) => bare(other) === bare(address)) === index,
-      )
-    : [sender];
+  // A reply to one's own mail goes to the people it was sent to.
+  let recipients = [sender];
+  if (fromMe) recipients = splitAddresses(message.to);
+  else if (all) recipients = [sender, ...others(message.to)];
+  const to = recipients.filter(
+    (address, index, array) =>
+      bare(address) !== mine &&
+      array.findIndex((other) => bare(other) === bare(address)) === index,
+  );
   const cc = all
     ? others(message.cc).filter(
         (address) => !to.some((target) => bare(target) === bare(address)),

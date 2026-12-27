@@ -250,6 +250,10 @@ function EmailsFull() {
       <Composer
         key={composer.key}
         seed={composer}
+        from={
+          accounts.find((account) => account.id === composer.emailAccountId)
+            ?.email
+        }
         onClose={() => {
           stored.current = loadDraft();
           setComposer(null);

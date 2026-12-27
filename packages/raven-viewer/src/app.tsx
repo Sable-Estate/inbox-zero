@@ -291,10 +291,10 @@ function useAppearance(context: HostContext) {
     for (const [name, value] of Object.entries(context.styles?.variables ?? {}))
       if (value) root.style.setProperty(name, value);
     const inset = context.safeAreaInsets;
-    root.style.setProperty("--sa-top", `${inset?.top ?? 0}px`);
-    root.style.setProperty("--sa-right", `${inset?.right ?? 0}px`);
-    root.style.setProperty("--sa-bottom", `${inset?.bottom ?? 0}px`);
-    root.style.setProperty("--sa-left", `${inset?.left ?? 0}px`);
+    root.style.setProperty("--host-sa-top", `${inset?.top ?? 0}px`);
+    root.style.setProperty("--host-sa-right", `${inset?.right ?? 0}px`);
+    root.style.setProperty("--host-sa-bottom", `${inset?.bottom ?? 0}px`);
+    root.style.setProperty("--host-sa-left", `${inset?.left ?? 0}px`);
     root.dataset.mode = context.displayMode ?? "inline";
     root.lang = context.locale ?? "en";
   }, [context]);

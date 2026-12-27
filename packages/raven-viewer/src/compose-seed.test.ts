@@ -47,6 +47,21 @@ describe("compose seeds", () => {
     expect(seed.cc).toBe("Ana <ana@example.test>");
   });
 
+  it("replies to one's own last mail to the people it was sent to", () => {
+    const mine: MailMessage = {
+      ...message,
+      from: "Me <me@example.test>",
+      to: "Sam <sam@example.test>, Kim <kim@example.test>",
+      cc: "Ana <ana@example.test>",
+    };
+    const reply = replySeed(mine, own, false);
+    expect(reply.to).toBe("Sam <sam@example.test>, Kim <kim@example.test>");
+    expect(reply.cc).toBe("");
+    const all = replySeed(mine, own, true);
+    expect(all.to).toBe("Sam <sam@example.test>, Kim <kim@example.test>");
+    expect(all.cc).toBe("Ana <ana@example.test>");
+  });
+
   it("does not repeat Re: and forwards without a recipient or thread", () => {
     expect(
       replySeed({ ...message, subject: "RE: Plan" }, own, false).subject,
