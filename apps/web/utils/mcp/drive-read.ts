@@ -1,7 +1,7 @@
 import { z } from "zod";
 import { mcpAccountSelectorShape } from "@/utils/mcp/email-tools";
 import { pdsCall } from "@/utils/mcp/pds";
-import { ownDrive, type Base } from "@/utils/mcp/drive-folders";
+import { resolveDriveSpace, type Base } from "@/utils/mcp/drive-folders";
 import { MAX_READ_BYTES, readContent } from "@/utils/mcp/read-attachment";
 
 const DEFAULT_CHARS = 20_000;
@@ -9,6 +9,15 @@ const MAX_CHARS = 50_000;
 
 export const readDriveFileInputShape = {
   ...mcpAccountSelectorShape,
+  spaceId: z
+    .string()
+    .trim()
+    .min(1)
+    .max(128)
+    .optional()
+    .describe(
+      "Team space or enterprise space ID from list_drive_spaces. Leave out for your own drive space.",
+    ),
   itemId: z
     .string()
     .trim()
@@ -40,19 +49,26 @@ type FileMeta = {
   content_type?: string;
 };
 
-/** Opens a file in the caller's own drive space and reads what it says. */
+/** Opens a file in the caller's own drive space, or a team space they may use, and reads it. */
 export async function readDriveFileForMcp({
   itemId,
   entryPath,
   maxChars = DEFAULT_CHARS,
+  spaceId,
   logger,
   ...rest
-}: Base & { itemId: string; entryPath?: string; maxChars?: number }) {
+}: Base & {
+  itemId: string;
+  entryPath?: string;
+  maxChars?: number;
+  spaceId?: string;
+}) {
   if (itemId === "root")
     throw new Error(
       "Pick a file; use list_drive_files to see what is in a folder.",
     );
-  const { emailAccount, driveConfig, driveId, fetchFn } = await ownDrive(rest);
+  const { emailAccount, driveConfig, driveId, fetchFn } =
+    await resolveDriveSpace({ ...rest, spaceId });
   const meta = await pdsCall<FileMeta>(
     driveConfig,
     "/v2/file/get",

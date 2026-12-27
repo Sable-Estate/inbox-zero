@@ -7,17 +7,32 @@ import {
   resolvePdsDriveId,
   type PdsConfig,
 } from "@/utils/mcp/pds";
-import { resolveUserDriveConfig } from "@/utils/mcp/save-to-drive";
+import {
+  canUseSharedDriveKey,
+  resolveUserDriveConfig,
+} from "@/utils/mcp/save-to-drive";
 import type { Logger } from "@/utils/logger";
 
 /**
- * Folder tools for a person's OWN drive space only. Every call is pinned to the
- * drive resolved from the caller's mailbox, so another person's space, and the
- * team or enterprise spaces, can never be reached. Delete only moves an item
- * to the drive's recycle bin (restorable); nothing is erased for good.
+ * Folder tools for a person's own drive space and, only where it is turned on,
+ * the team spaces and enterprise space that same person belongs to.
+ *
+ * Without spaceId every call is pinned to the drive resolved from the caller's
+ * mailbox. A spaceId is accepted only when the mailbox is listed in
+ * PDS_TEAM_SPACE_EMAILS (default empty, so off) and may use the shared drive
+ * key (PDS_API_KEY_OWNER_EMAILS), and only when the drive itself lists that
+ * space for the key's user (list_my_group_drive). Another person's personal
+ * space can never be reached. Delete only moves an item to the drive's recycle
+ * bin (restorable); nothing is erased for good. No tool here shares a file or
+ * changes who can open a space.
  */
 
 const idShape = z.string().trim().min(1).max(128);
+const spaceIdShape = idShape
+  .optional()
+  .describe(
+    "Team space or enterprise space ID from list_drive_spaces. Leave out for your own drive space.",
+  );
 const nameShape = z
   .string()
   .trim()
@@ -29,6 +44,7 @@ const nameShape = z
 
 export const listDriveFilesInputShape = {
   ...mcpAccountSelectorShape,
+  spaceId: spaceIdShape,
   folderId: idShape
     .optional()
     .describe("Folder to list. Defaults to the top of your own drive space."),
@@ -43,6 +59,7 @@ export const listDriveFilesInputShape = {
 
 export const createDriveFolderInputShape = {
   ...mcpAccountSelectorShape,
+  spaceId: spaceIdShape,
   name: nameShape.describe("Name of the new folder."),
   parentFolderId: idShape
     .optional()
@@ -51,20 +68,32 @@ export const createDriveFolderInputShape = {
 
 export const renameDriveItemInputShape = {
   ...mcpAccountSelectorShape,
+  spaceId: spaceIdShape,
   itemId: idShape.describe("File or folder ID (from list_drive_files)."),
   newName: nameShape,
 };
 
 export const moveDriveItemInputShape = {
   ...mcpAccountSelectorShape,
+  spaceId: spaceIdShape,
   itemId: idShape.describe("File or folder ID (from list_drive_files)."),
   toFolderId: idShape.describe(
-    'Destination folder ID, or "root" for the top of your space.',
+    'Destination folder ID, or "root" for the top of the destination space.',
   ),
+  toSpaceId: idShape
+    .optional()
+    .describe(
+      "Destination team space or enterprise space ID from list_drive_spaces. Leave out to stay in the same space; pass your own space ID to move back into it.",
+    ),
+};
+
+export const listDriveSpacesInputShape = {
+  ...mcpAccountSelectorShape,
 };
 
 export const deleteDriveItemInputShape = {
   ...mcpAccountSelectorShape,
+  spaceId: spaceIdShape,
   itemId: idShape.describe(
     "File or folder ID (from list_drive_files). It goes to the recycle bin and can be restored there.",
   ),
@@ -128,14 +157,100 @@ export type Base = {
   fetchFn?: typeof fetch;
 };
 
+type SpaceKind = "own" | "team" | "enterprise";
+
+type GroupDrive = {
+  drive_id?: string;
+  drive_name?: string;
+  total_size?: number;
+  used_size?: number;
+};
+
+export function canUseTeamSpaces(
+  email: string | undefined,
+  env: Record<string, string | undefined> = process.env,
+) {
+  if (!email || !canUseSharedDriveKey(email, env)) return false;
+  const allowed = (env.PDS_TEAM_SPACE_EMAILS ?? "")
+    .split(",")
+    .map((value) => value.trim().toLowerCase())
+    .filter(Boolean);
+  return allowed.includes(email.trim().toLowerCase());
+}
+
+/**
+ * The drive one call works on: the caller's own space, or a team or enterprise
+ * space that the drive lists for the caller, never any other space.
+ */
+export async function resolveDriveSpace({
+  spaceId,
+  ...rest
+}: {
+  userId: string;
+  emailAccountId?: string;
+  emailAddress?: string;
+  fetchFn?: typeof fetch;
+  spaceId?: string;
+}) {
+  const own = await ownDrive(rest);
+  if (!spaceId || spaceId === own.driveId)
+    return { ...own, spaceKind: "own" as SpaceKind };
+  if (!canUseTeamSpaces(own.emailAccount.email) || !own.driveConfig.apiKey)
+    throw new Error(
+      "Team spaces are not turned on for this mailbox, so only your own drive space can be used.",
+    );
+  const spaces = await listGroupDrives(own.driveConfig, own.fetchFn);
+  const match = spaces.find((space) => space.id === spaceId);
+  if (!match)
+    throw new Error(
+      "That space is not one of your team spaces. Use list_drive_spaces to see the spaces you can use.",
+    );
+  return {
+    ...own,
+    driveId: match.id,
+    driveConfig: { ...own.driveConfig, driveId: match.id },
+    spaceKind: match.kind,
+  };
+}
+
+export async function listDriveSpacesForMcp({ logger, ...rest }: Base) {
+  const own = await ownDrive(rest);
+  const spaces: {
+    id: string;
+    name: string;
+    kind: SpaceKind;
+    usedBytes?: number;
+    totalBytes?: number;
+  }[] = [{ id: own.driveId, name: "Your own drive space", kind: "own" }];
+  const teamSpacesOn =
+    canUseTeamSpaces(own.emailAccount.email) && !!own.driveConfig.apiKey;
+  if (teamSpacesOn)
+    spaces.push(...(await listGroupDrives(own.driveConfig, own.fetchFn)));
+  logger.info("Listed drive spaces", { count: spaces.length });
+  return {
+    emailAccount: own.emailAccount,
+    spaces,
+    note: teamSpacesOn
+      ? undefined
+      : "Team spaces are not turned on for this mailbox, so only your own drive space is listed.",
+  };
+}
+
 export async function listDriveFilesForMcp({
   folderId,
   limit = 50,
   marker,
+  spaceId,
   logger,
   ...rest
-}: Base & { folderId?: string; limit?: number; marker?: string }) {
-  const { emailAccount, driveConfig, driveId, fetchFn } = await ownDrive(rest);
+}: Base & {
+  folderId?: string;
+  limit?: number;
+  marker?: string;
+  spaceId?: string;
+}) {
+  const { emailAccount, driveConfig, driveId, fetchFn } =
+    await resolveDriveSpace({ ...rest, spaceId });
   const result = await pdsCall<{ items?: DriveItem[]; next_marker?: string }>(
     driveConfig,
     "/v2/file/list",
@@ -162,10 +277,12 @@ export async function listDriveFilesForMcp({
 export async function createDriveFolderForMcp({
   name,
   parentFolderId,
+  spaceId,
   logger,
   ...rest
-}: Base & { name: string; parentFolderId?: string }) {
-  const { emailAccount, driveConfig, driveId, fetchFn } = await ownDrive(rest);
+}: Base & { name: string; parentFolderId?: string; spaceId?: string }) {
+  const { emailAccount, driveConfig, driveId, fetchFn } =
+    await resolveDriveSpace({ ...rest, spaceId });
   const created = await pdsCall<DriveItem>(
     driveConfig,
     "/v2/file/create",
@@ -199,11 +316,13 @@ function assertNotRoot(itemId: string) {
 export async function renameDriveItemForMcp({
   itemId,
   newName,
+  spaceId,
   logger,
   ...rest
-}: Base & { itemId: string; newName: string }) {
+}: Base & { itemId: string; newName: string; spaceId?: string }) {
   assertNotRoot(itemId);
-  const { emailAccount, driveConfig, driveId, fetchFn } = await ownDrive(rest);
+  const { emailAccount, driveConfig, driveId, fetchFn } =
+    await resolveDriveSpace({ ...rest, spaceId });
   const updated = await pdsCall<DriveItem>(
     driveConfig,
     "/v2/file/update",
@@ -225,38 +344,56 @@ export async function renameDriveItemForMcp({
 export async function moveDriveItemForMcp({
   itemId,
   toFolderId,
+  spaceId,
+  toSpaceId,
   logger,
   ...rest
-}: Base & { itemId: string; toFolderId: string }) {
+}: Base & {
+  itemId: string;
+  toFolderId: string;
+  spaceId?: string;
+  toSpaceId?: string;
+}) {
   assertNotRoot(itemId);
-  const { emailAccount, driveConfig, driveId, fetchFn } = await ownDrive(rest);
-  // Same drive on both sides: nothing can be moved in or out of another space.
+  const from = await resolveDriveSpace({ ...rest, spaceId });
+  // Both ends are checked the same way: only the caller's own space or a
+  // team space the drive lists for them.
+  const to =
+    toSpaceId && toSpaceId !== from.driveId
+      ? await resolveDriveSpace({ ...rest, spaceId: toSpaceId })
+      : from;
   const moved = await pdsCall<DriveItem>(
-    driveConfig,
+    from.driveConfig,
     "/v2/file/move",
     {
-      drive_id: driveId,
+      drive_id: from.driveId,
       file_id: itemId,
-      to_drive_id: driveId,
+      to_drive_id: to.driveId,
       to_parent_file_id: toFolderId,
       check_name_mode: "refuse",
     },
-    fetchFn,
+    from.fetchFn,
   );
-  logger.info("Moved drive item");
+  logger.info("Moved drive item", { acrossSpaces: to !== from });
   return {
-    emailAccount,
-    item: { id: moved.file_id ?? itemId, movedTo: toFolderId },
+    emailAccount: from.emailAccount,
+    item: {
+      id: moved.file_id ?? itemId,
+      movedTo: toFolderId,
+      spaceId: to.driveId,
+    },
   };
 }
 
 export async function deleteDriveItemForMcp({
   itemId,
+  spaceId,
   logger,
   ...rest
-}: Base & { itemId: string }) {
+}: Base & { itemId: string; spaceId?: string }) {
   assertNotRoot(itemId);
-  const { emailAccount, driveConfig, driveId, fetchFn } = await ownDrive(rest);
+  const { emailAccount, driveConfig, driveId, fetchFn } =
+    await resolveDriveSpace({ ...rest, spaceId });
   // Recycle bin only: restorable, never a permanent erase.
   const result = await pdsCall<{ async_task_id?: string }>(
     driveConfig,
@@ -275,6 +412,7 @@ export async function deleteDriveItemForMcp({
 
 export const listRecycleBinInputShape = {
   ...mcpAccountSelectorShape,
+  spaceId: spaceIdShape,
   limit: z.number().int().min(1).max(100).optional(),
   marker: z
     .string()
@@ -286,6 +424,7 @@ export const listRecycleBinInputShape = {
 
 export const restoreDriveItemInputShape = {
   ...mcpAccountSelectorShape,
+  spaceId: spaceIdShape,
   itemId: idShape.describe(
     "File or folder ID from list_recycle_bin (or from the delete result).",
   ),
@@ -294,10 +433,12 @@ export const restoreDriveItemInputShape = {
 export async function listRecycleBinForMcp({
   limit = 50,
   marker,
+  spaceId,
   logger,
   ...rest
-}: Base & { limit?: number; marker?: string }) {
-  const { emailAccount, driveConfig, driveId, fetchFn } = await ownDrive(rest);
+}: Base & { limit?: number; marker?: string; spaceId?: string }) {
+  const { emailAccount, driveConfig, driveId, fetchFn } =
+    await resolveDriveSpace({ ...rest, spaceId });
   const result = await pdsCall<{ items?: DriveItem[]; next_marker?: string }>(
     driveConfig,
     "/v2/recyclebin/list",
@@ -314,12 +455,14 @@ export async function listRecycleBinForMcp({
 
 export async function restoreDriveItemForMcp({
   itemId,
+  spaceId,
   logger,
   ...rest
-}: Base & { itemId: string }) {
+}: Base & { itemId: string; spaceId?: string }) {
   assertNotRoot(itemId);
-  const { emailAccount, driveConfig, driveId, fetchFn } = await ownDrive(rest);
-  // Same drive as the caller's own space: nothing outside it can be restored.
+  const { emailAccount, driveConfig, driveId, fetchFn } =
+    await resolveDriveSpace({ ...rest, spaceId });
+  // Same drive as the space it was deleted from: nothing else can be restored.
   const result = await pdsCall<{ async_task_id?: string }>(
     driveConfig,
     "/v2/recyclebin/restore",
@@ -332,4 +475,33 @@ export async function restoreDriveItemForMcp({
     item: { id: itemId, status: "restored" },
     completed: !result.async_task_id,
   };
+}
+
+async function listGroupDrives(config: PdsConfig, fetchFn: typeof fetch) {
+  const result = await pdsCall<{
+    items?: GroupDrive[];
+    root_group_drive?: GroupDrive;
+  }>(config, "/v2/drive/list_my_group_drive", {}, fetchFn);
+  const spaces: {
+    id: string;
+    name: string;
+    kind: SpaceKind;
+    usedBytes?: number;
+    totalBytes?: number;
+  }[] = [];
+  const add = (drive: GroupDrive | undefined, kind: SpaceKind) => {
+    if (!drive?.drive_id) return;
+    spaces.push({
+      id: drive.drive_id,
+      name:
+        drive.drive_name ||
+        (kind === "enterprise" ? "Enterprise space" : "Team space"),
+      kind,
+      usedBytes: drive.used_size,
+      totalBytes: drive.total_size,
+    });
+  };
+  add(result.root_group_drive, "enterprise");
+  for (const drive of result.items ?? []) add(drive, "team");
+  return spaces;
 }

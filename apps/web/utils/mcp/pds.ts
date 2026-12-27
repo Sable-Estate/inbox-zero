@@ -16,6 +16,10 @@ import { createHash, createHmac } from "node:crypto";
  *   PDS_PARENT_FILE_ID (optional folder id, default "root")
  *   PDS_ENDPOINT (optional, default https://<domain>.api.aliyunpds.com)
  *   PDS_SHARE_BASE_URL (optional, default https://drive.gfmwy.com/s/)
+ *   PDS_TEAM_SPACE_EMAILS (optional, default empty = off: mailboxes, comma
+ *     separated, that may also use the team spaces and enterprise space the
+ *     drive lists for the PDS_API_KEY user; each must also be listed in
+ *     PDS_API_KEY_OWNER_EMAILS)
  */
 export type PdsConfig = {
   domainId: string;
