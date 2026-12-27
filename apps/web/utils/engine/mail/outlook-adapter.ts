@@ -23,6 +23,7 @@ import {
   type FolderInfo,
 } from "@/utils/engine/mail/outlook-folders";
 import {
+  lacksHeaders,
   mapOutlookMessage,
   outlookMark,
   outlookSentAt,
@@ -91,11 +92,12 @@ export function outlookAdapter(
   const adapter: MailAdapter<GraphMessage> = {
     source: "microsoft_mail",
     waitsForOutbox: true,
-    mark: (message) =>
+    mark: (message, stored) =>
       outlookMark(message, {
         bcc: pass.bcc,
         bulk: pass.bulk,
         sent: folderOf.get(message)?.folder === "sent",
+        stored,
       }),
     sentAt: outlookSentAt,
     async keptOut(message) {
@@ -104,13 +106,14 @@ export function outlookAdapter(
       folderOf.set(message, info);
       return info.keptOut;
     },
-    map: (message, version) =>
+    map: (message, version, stored) =>
       mapOutlookMessage({
         message,
         folder: folderOf.get(message) as FolderInfo,
         version,
         bcc: pass.bcc,
         bulk: pass.bulk,
+        stored,
       }),
 
     async read(rows, p) {
@@ -322,11 +325,12 @@ export function outlookAdapter(
         expand: LIST_EXPAND,
         priority: "backfill",
       });
+      const headerless = page.idsOnly ? [] : page.items.filter(lacksHeaders);
       if (
         !page.idsOnly &&
         // Drafts come without headers; they say nothing about the page.
-        page.items.some((m) => !m.isDraft) &&
-        !page.items.some((m) => !m.isDraft && m.internetMessageHeaders?.length)
+        headerless.length > 0 &&
+        headerless.length === page.items.filter((m) => !m.isDraft).length
       ) {
         // Graph sent no headers: the page is not marked as seen, the next
         // round reads it again.
@@ -351,10 +355,22 @@ export function outlookAdapter(
           ],
         });
       } else {
+        // Mail without headers on a page that has some is left out; it is read
+        // alone once, where its own answer decides, and not listed again.
+        const left = new Set(headerless);
+        const ids = headerless.map((m) => m.id as string);
         await pass.applyMessages(
           adapter,
-          page.items.map((m) => ({ id: m.id as string, message: m })),
-          { reader },
+          page.items
+            .filter((m) => !left.has(m))
+            .map((m) => ({ id: m.id as string, message: m })),
+          {
+            reader,
+            due: [
+              { ids, due: DUE.again },
+              { ids, due: DUE.again, idleOnly: true },
+            ],
+          },
         );
       }
       Object.assign(state, reader);

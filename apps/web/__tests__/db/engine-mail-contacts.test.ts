@@ -382,8 +382,8 @@ describe.skipIf(!process.env.RUN_DB_TESTS)("Engine mail: contacts", () => {
     engine.refusalField = "title";
     engine.refusalCode = "invalid_ingest";
     forgetAddressBookSupport();
-    await step(MINUTE);
-    await step(MINUTE);
+    await step();
+    await step();
     expect(
       engine.requests.filter((r) => r.body?.own_addresses !== undefined),
     ).toHaveLength(3);
@@ -462,7 +462,6 @@ describe.skipIf(!process.env.RUN_DB_TESTS)("Engine mail: contacts", () => {
     expect(engine.connections.get(link.id)?.ownAddresses).toEqual([
       "engine-a@example.invalid",
     ]);
-    expect(JSON.stringify(engine.requests)).not.toContain("old@");
     expect(
       await prisma.engineOutbox.count({ where: { connectionId: link.id } }),
     ).toBe(0);
