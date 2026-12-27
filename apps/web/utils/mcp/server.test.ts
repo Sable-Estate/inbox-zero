@@ -842,6 +842,92 @@ describe("mailbox busy answers", () => {
   });
 });
 
+describe("decision tools", () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    vi.mocked(isMcpServerEnabledForUser).mockResolvedValue(true);
+  });
+
+  it("the four are there when the engine is on", async () => {
+    testEnv.ENGINE_URL = "https://engine.example.test";
+    testEnv.ENGINE_SERVICE_KEY = "made-up-service-key";
+    testEnv.ENGINE_CLAIM_KEY = "made-up-claim-key-of-32-characters!!";
+    registerTool.mockClear();
+    await handleMcpServerRequest(
+      new Request("http://localhost/mcp", { method: "POST" }),
+      { userId: "user_1", scopes: ["mcp:read", "mcp:write"] },
+    );
+    const names = registerTool.mock.calls.map(([name]) => name);
+    for (const name of [
+      "ask_question",
+      "answer_question",
+      "search_decisions",
+      "delete_decision",
+    ])
+      expect(names).toContain(name);
+  });
+
+  it("hides the tools and instruction words when engine or mailbox tools are off", async () => {
+    for (const mailbox of [true, false]) {
+      testEnv.MCP_MAILBOX_TOOLS_ENABLED = mailbox;
+      if (mailbox) {
+        testEnv.ENGINE_URL = undefined;
+      } else {
+        testEnv.ENGINE_URL = "https://engine.example.test";
+        testEnv.ENGINE_SERVICE_KEY = "made-up-service-key";
+        testEnv.ENGINE_CLAIM_KEY = "made-up-claim-key-of-32-characters!!";
+      }
+      registerTool.mockClear();
+      await handleMcpServerRequest(
+        new Request("http://localhost/mcp", { method: "POST" }),
+        { userId: "user_1", scopes: ["mcp:read", "mcp:write"] },
+      );
+      const names = registerTool.mock.calls.map(([name]) => name);
+      const instructions =
+        mcpServerConstructor.mock.calls.at(-1)?.[1].instructions;
+      for (const word of [
+        "ask_question",
+        "answer_question",
+        "search_decisions",
+        "delete_decision",
+      ]) {
+        expect(names).not.toContain(word);
+        expect(instructions).not.toContain(word);
+      }
+    }
+  });
+
+  it("adds decision instructions only with both switches on", async () => {
+    testEnv.ENGINE_URL = "https://engine.example.test";
+    testEnv.ENGINE_SERVICE_KEY = "made-up-service-key";
+    testEnv.ENGINE_CLAIM_KEY = "made-up-claim-key-of-32-characters!!";
+    await handleMcpServerRequest(
+      new Request("http://localhost/mcp", { method: "POST" }),
+      { userId: "user_1", scopes: ["mcp:read", "mcp:write"] },
+    );
+    const instructions =
+      mcpServerConstructor.mock.calls.at(-1)?.[1].instructions;
+    expect(instructions).toContain("search_decisions");
+    expect(instructions).toContain("ask_question");
+  });
+
+  it("enforces write and read scopes", async () => {
+    testEnv.ENGINE_URL = "https://engine.example.test";
+    testEnv.ENGINE_SERVICE_KEY = "made-up-service-key";
+    testEnv.ENGINE_CLAIM_KEY = "made-up-claim-key-of-32-characters!!";
+    for (const name of ["ask_question", "answer_question", "delete_decision"]) {
+      const tool = await getTool(name, ["mcp:read"]);
+      await expect(tool({ id: "ABCDEFG" })).rejects.toThrow(
+        "Missing required permission: mcp:write",
+      );
+    }
+    const tool = await getTool("search_decisions", ["mcp:write"]);
+    await expect(tool({})).rejects.toThrow(
+      "Missing required permission: mcp:read",
+    );
+  });
+});
+
 describe("workflow tools", () => {
   const names = ["list_workflows", "read_workflow", "save_workflow"];
 

@@ -40,6 +40,15 @@ import type {
   TagTargets,
 } from "@/utils/engine/types";
 import type {
+  AnswerQuestionRequest,
+  CreateQuestionRequest,
+  CreateQuestionResponse,
+  EngineQuestion,
+  QuestionScoreResponse,
+  SearchQuestionsRequest,
+  SearchQuestionsResponse,
+} from "@/utils/engine/question-schemas";
+import type {
   ClaimStepResponse,
   ReportWorkflowRunBody,
   ReportWorkflowRunResponse,
@@ -694,6 +703,71 @@ export function reportWorkflowRun(
     body,
     subject,
   });
+}
+
+export function askQuestion(
+  subject: EngineClaimSubject,
+  body: CreateQuestionRequest,
+) {
+  return call<CreateQuestionResponse>({
+    method: "POST",
+    path: "/v1/questions",
+    body,
+    subject,
+  });
+}
+
+export function searchQuestions(
+  subject: EngineClaimSubject,
+  body: SearchQuestionsRequest,
+) {
+  return call<SearchQuestionsResponse>({
+    method: "POST",
+    path: "/v1/questions/search",
+    body,
+    subject,
+  });
+}
+
+export function readQuestion(subject: EngineClaimSubject, ref: string) {
+  return call<EngineQuestion>({
+    method: "GET",
+    path: questionPath(ref),
+    subject,
+  });
+}
+
+export function answerQuestion(
+  subject: EngineClaimSubject,
+  ref: string,
+  body: AnswerQuestionRequest,
+) {
+  return call<EngineQuestion>({
+    method: "POST",
+    path: `${questionPath(ref)}/answer`,
+    body,
+    subject,
+  });
+}
+
+export function deleteQuestion(subject: EngineClaimSubject, ref: string) {
+  return call<{ removed: true }>({
+    method: "DELETE",
+    path: questionPath(ref),
+    subject,
+  });
+}
+
+export function questionScore(subject: EngineClaimSubject) {
+  return call<QuestionScoreResponse>({
+    method: "GET",
+    path: "/v1/questions/score",
+    subject,
+  });
+}
+
+function questionPath(ref: string) {
+  return `/v1/questions/${encodeURIComponent(ref)}`;
 }
 
 async function call<T>({
