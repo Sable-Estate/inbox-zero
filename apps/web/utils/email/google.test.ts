@@ -399,8 +399,9 @@ describe("GmailProvider snapshot mutations", () => {
   it("restores captured archive and trash snapshots", async () => {
     const batchModify = vi.fn().mockResolvedValue({ data: {} });
     const untrash = vi.fn().mockResolvedValue({ data: {} });
+    const get = vi.fn().mockResolvedValue({ data: { labelIds: [] } });
     const provider = new GmailProvider(
-      createGmailClient({ batchModify, untrash }),
+      createGmailClient({ batchModify, untrash, get }),
     );
 
     await provider.unarchiveMessages(["one", "one", "two"]);
@@ -411,6 +412,62 @@ describe("GmailProvider snapshot mutations", () => {
       requestBody: { ids: ["one", "two"], addLabelIds: [GmailLabel.INBOX] },
     });
     expect(untrash).toHaveBeenCalledTimes(2);
+  });
+
+  it("puts a mail back from Trash in the inbox and skips one that is gone", async () => {
+    const batchModify = vi.fn().mockResolvedValue({ data: {} });
+    const untrash = vi.fn().mockImplementation(async ({ id }) => {
+      if (id === "gone") throw Object.assign(new Error("nf"), { status: 404 });
+      return { data: {} };
+    });
+    const get = vi.fn().mockResolvedValue({ data: { labelIds: [] } });
+    const provider = new GmailProvider(
+      createGmailClient({ batchModify, untrash, get }),
+    );
+
+    await provider.untrashMessages(["one", "gone", "one", "two"]);
+
+    expect(batchModify).toHaveBeenCalledExactlyOnceWith({
+      userId: "me",
+      requestBody: { ids: ["one", "two"], addLabelIds: [GmailLabel.INBOX] },
+    });
+  });
+
+  it("puts a mail back from Trash without the inbox when asked to lift only the Trash label", async () => {
+    const batchModify = vi.fn().mockResolvedValue({ data: {} });
+    const untrash = vi.fn().mockResolvedValue({ data: {} });
+    const get = vi.fn();
+    const provider = new GmailProvider(
+      createGmailClient({ batchModify, untrash, get }),
+    );
+
+    await provider.untrashMessages(["one", "two"], { toInbox: false });
+
+    expect(untrash).toHaveBeenCalledTimes(2);
+    expect(batchModify).not.toHaveBeenCalled();
+  });
+
+  it("keeps sent mails and drafts out of the inbox when putting back", async () => {
+    const batchModify = vi.fn().mockResolvedValue({ data: {} });
+    const untrash = vi.fn().mockResolvedValue({ data: {} });
+    const labels: Record<string, string[]> = {
+      received: ["Label_1"],
+      sent: [GmailLabel.SENT],
+      draft: [GmailLabel.DRAFT],
+    };
+    const get = vi.fn().mockImplementation(async ({ id }: { id: string }) => ({
+      data: { labelIds: labels[id] },
+    }));
+    const provider = new GmailProvider(
+      createGmailClient({ batchModify, untrash, get }),
+    );
+
+    await provider.untrashMessages(["received", "sent", "draft"]);
+
+    expect(batchModify).toHaveBeenCalledExactlyOnceWith({
+      userId: "me",
+      requestBody: { ids: ["received"], addLabelIds: [GmailLabel.INBOX] },
+    });
   });
 
   it.each([

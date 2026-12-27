@@ -5,6 +5,7 @@ import {
   splitRecipientList,
 } from "@/utils/email";
 import type { EngineItem } from "@/utils/engine/types";
+import { isBulkMail } from "@/utils/engine/mail/bulk";
 
 export const fileItemId = (messageId: string, n: number) =>
   `${messageId}/file/${n}`;
@@ -28,10 +29,30 @@ export function sentAtMs(message: gmail_v1.Schema$Message) {
   return ms;
 }
 
-// Changes when the Bcc is taken along, so that sent mail already known is read
-// and sent once more, and only once.
-export function gmailMark(message: gmail_v1.Schema$Message, bcc: boolean) {
-  return `${message.historyId ?? ""}${bcc && isSent(message) ? "+b" : ""}`;
+// Changes when the Bcc is taken along, and for bulk mail when the bulk mark is
+// taken along, so that such mail already known is read and sent once more, and
+// only once.
+export function gmailMark(
+  message: gmail_v1.Schema$Message,
+  bcc: boolean,
+  bulk = false,
+) {
+  return `${message.historyId ?? ""}${bcc && isSent(message) ? "+b" : ""}${bulk && isGmailBulk(message) ? "+l" : ""}`;
+}
+
+export function isGmailBulk(message: gmail_v1.Schema$Message) {
+  const headers = headerMap(message);
+  return isBulkMail((name) => headers.get(name), isSent(message));
+}
+
+function headerMap(message: gmail_v1.Schema$Message) {
+  const headers = new Map<string, string>();
+  for (const h of message.payload?.headers ?? []) {
+    const name = h.name?.toLowerCase();
+    if (name && h.value !== null && h.value !== undefined && !headers.has(name))
+      headers.set(name, h.value);
+  }
+  return headers;
 }
 
 function isSent(message: gmail_v1.Schema$Message) {
@@ -40,25 +61,23 @@ function isSent(message: gmail_v1.Schema$Message) {
 
 // The mail item and one item per real attachment. Never a body, a snippet,
 // a url or headers beyond the ones the contract has a field for. The Bcc goes
-// only for mail the person sent, and only when the engine takes it.
+// only for mail the person sent, and only when the engine takes it, as the
+// bulk mark does.
 export function mapGmailMessage({
   message,
   userLabels,
   version,
   bcc = false,
+  bulk = false,
 }: {
   message: gmail_v1.Schema$Message;
   userLabels: Map<string, string>;
   version: number;
   bcc?: boolean;
+  bulk?: boolean;
 }): MappedMail {
   const id = message.id as string;
-  const headers = new Map<string, string>();
-  for (const h of message.payload?.headers ?? []) {
-    const name = h.name?.toLowerCase();
-    if (name && h.value !== null && h.value !== undefined && !headers.has(name))
-      headers.set(name, h.value);
-  }
+  const headers = headerMap(message);
   const from = people(headers.get("from"), "from");
   const sentAt = new Date(sentAtMs(message)).toISOString();
   const threadId = message.threadId ?? undefined;
@@ -95,6 +114,7 @@ export function mapGmailMessage({
     },
     size: message.sizeEstimate ?? undefined,
     labels,
+    ...(bulk && isGmailBulk(message) ? { bulk: true } : {}),
   };
 
   const attachments = realAttachments(message.payload);
@@ -113,7 +133,7 @@ export function mapGmailMessage({
     }),
   );
   return {
-    mark: gmailMark(message, bcc),
+    mark: gmailMark(message, bcc, bulk),
     files: files.length,
     items: [mail, ...files],
   };

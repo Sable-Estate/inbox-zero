@@ -106,7 +106,7 @@ const failed = () => ({
   mutate: vi.fn(),
 });
 
-function thread(id: string, account = "box-a") {
+function thread(id: string, account = "box-a", at = Date.now()) {
   return {
     id,
     snippet: "first words",
@@ -121,7 +121,7 @@ function thread(id: string, account = "box-a") {
         id: `${id}-m`,
         snippet: "first words",
         subject: `Subject ${id}`,
-        internalDate: String(Date.now()),
+        internalDate: String(at),
         labelIds: [],
         headers: {
           from: "Sam Example <sam@example.com>",
@@ -434,7 +434,14 @@ describe("Today page", () => {
   });
 
   it("chat rows come after emails and open the chat in its own mailbox", () => {
-    hooks.needs.mockReturnValue(ok(threads(1)));
+    // The page lists the newest first, so both times are fixed: the email is
+    // the later one and the chat the earlier.
+    hooks.needs.mockReturnValue(
+      ok({
+        ...threads(1),
+        threads: [thread("t0", "box-a", Date.parse("2026-12-01T10:00:00Z"))],
+      }),
+    );
     hooks.chats.mockReturnValue(
       ok({
         rows: [
@@ -444,7 +451,7 @@ describe("Today page", () => {
             name: "Pat",
             text: "ping",
             workspace: "Team",
-            date: new Date().toISOString(),
+            date: "2026-12-01T09:00:00.000Z",
           },
         ],
         total: 1,
@@ -475,6 +482,26 @@ describe("Today page", () => {
     renderPage();
     const link = screen.getByRole("link", {
       name: "12 other emails can wait. See them",
+    });
+    expect(link.getAttribute("href")).toBe("/box-a/mail?accountScope=all");
+  });
+
+  it("never says 'More than N other emails' when the count is only a floor", () => {
+    hooks.fresh.mockReturnValue(
+      ok({
+        threads: [
+          ...Array.from({ length: 5 }, (_, i) => thread(`n${i}`)),
+          ...Array.from({ length: 2 }, (_, i) => thread(`w${i}`)),
+        ],
+        labelsByAccount: {},
+        nextPageToken: "more",
+        failedAccountIds: [],
+      }),
+    );
+    renderPage();
+    expect(screen.queryByText(/More than \d+ other emails/)).toBeNull();
+    const link = screen.getByRole("link", {
+      name: "Other emails can wait. See them",
     });
     expect(link.getAttribute("href")).toBe("/box-a/mail?accountScope=all");
   });

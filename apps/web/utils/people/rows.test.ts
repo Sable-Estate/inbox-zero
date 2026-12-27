@@ -1,10 +1,11 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-const mocks = vi.hoisted(() => ({ keep: vi.fn() }));
+const mocks = vi.hoisted(() => ({ keep: vi.fn(), own: vi.fn() }));
 vi.mock("@/utils/prisma", () => ({
   default: {
     emailAccount: { findMany: async () => [] },
     chatReadConversation: { findMany: async () => [] },
+    $queryRaw: (...args: unknown[]) => mocks.own(...args),
   },
 }));
 vi.mock("@/utils/engine/search", () => ({
@@ -69,6 +70,7 @@ function askFull(
 }
 
 beforeEach(() => {
+  mocks.own.mockResolvedValue([]);
   mocks.keep.mockImplementation(
     async (_u: string, _p: string, items: { connection_id: string }[]) => ({
       existing: [{ id: "mine", sourceRowId: "acc-1", source: "gmail" }],
@@ -121,6 +123,34 @@ describe("Everything on a person's page", () => {
   });
 });
 
+describe("Everything on a person's page: files", () => {
+  const filePlace = { ...place, shareId: "share-file" };
+  const file = (over = {}) =>
+    mail("f1", "mine", { kind: "file", source: "drive", ...over });
+
+  it("shows a file that was added to a project once, with the project's name", async () => {
+    const rows = await ask(
+      [file(), file({ shared: true })],
+      new Map([["mine|f1", filePlace]]),
+      undefined,
+      async () => new Set(["mine|f1"]),
+    );
+    expect(rows).toHaveLength(1);
+    expect(rows[0].kind).toBe("file");
+    expect(rows[0].inProject).toEqual({ id: "p1", name: "Harbor" });
+  });
+
+  it("drops the file's copy when its original is on another page of the list", async () => {
+    const rows = await ask(
+      [file({ shared: true })],
+      new Map([["mine|f1", filePlace]]),
+      undefined,
+      async () => new Set(["mine|f1"]),
+    );
+    expect(rows).toEqual([]);
+  });
+});
+
 describe("a copy whose original is gone", () => {
   it("stands alone, in its project, when the original is not in the index", async () => {
     const rows = await ask(
@@ -135,7 +165,9 @@ describe("a copy whose original is gone", () => {
   });
 
   it("asks for the originals of all copies of the page in one look-up", async () => {
-    const originalsOf = vi.fn(async () => new Set(["mine|m1"]));
+    const originalsOf = vi.fn(
+      async (_copies: unknown[]) => new Set(["mine|m1"]),
+    );
     const places = new Map([
       ["mine|m1", place],
       ["mine|m2", { ...place, shareId: "share-2" }],
@@ -180,7 +212,7 @@ describe("a copy whose original is gone", () => {
 });
 
 describe("places for copies that stand alone", () => {
-  const unfinished = async () => ({
+  const unfinished = async (_keys: PlaceKeys) => ({
     places: new Map<string, typeof place>(),
     complete: false,
   });
@@ -300,5 +332,43 @@ describe("places that are incomplete", () => {
     }));
     expect(rows).toHaveLength(1);
     expect(rows[0].inProject).toBeNull();
+  });
+});
+
+describe("a mail whose mailbox was linked anew", () => {
+  const own = [{ connectionId: "old", itemId: "m1", source: "gmail" }];
+
+  it("shows once, as the original, with the project's name, when its own copy has an old connection id", async () => {
+    mocks.own.mockResolvedValue(own);
+    const rows = await ask(
+      [mail("m1", "mine"), mail("m1", "old", { shared: true })],
+      new Map([["old|m1", place]]),
+    );
+    expect(rows).toHaveLength(1);
+    expect(rows[0].title).toBe("Mail m1");
+    expect(rows[0].inProject).toEqual({ id: "p1", name: "Harbor" });
+  });
+
+  it("names the project on the original when the copy is on another page", async () => {
+    mocks.own.mockResolvedValue(own);
+    const rows = await ask([mail("m1", "mine")], new Map([["old|m1", place]]));
+    expect(rows).toHaveLength(1);
+    expect(rows[0].inProject?.name).toBe("Harbor");
+  });
+
+  it("keeps a colleague's copy of the same mail as a row of its own, and looks for no original of it", async () => {
+    const originalsOf = vi.fn(async (_copies: unknown[]) => new Set<string>());
+    const rows = await ask(
+      [mail("m1", "mine"), mail("m1", "colleague", { shared: true })],
+      new Map([["colleague|m1", place]]),
+      undefined,
+      originalsOf,
+    );
+    expect(originalsOf).not.toHaveBeenCalled();
+    expect(rows).toHaveLength(2);
+    expect(rows[1].open).toMatchObject({
+      type: "internal",
+      href: expect.stringContaining("/projects/"),
+    });
   });
 });

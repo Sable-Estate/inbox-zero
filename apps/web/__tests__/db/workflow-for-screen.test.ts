@@ -189,13 +189,116 @@ describe.skipIf(!process.env.RUN_DB_TESTS)("startWorkflowByHand", () => {
     expect(rows[0].runKey).toBe("hand:click-1");
   });
 
-  it("a different click is a different run", async () => {
+  it("a press from another window opens the run by hand that is still open", async () => {
+    const a = await seedPerson("a");
+    const engine = engineWith(a, "wf1");
+    const first = await startWorkflowByHand({
+      userId: a.userId,
+      workflowId: "wf1",
+      clickId: "c1",
+    });
+    const second = await startWorkflowByHand({
+      userId: a.userId,
+      workflowId: "wf1",
+      clickId: "c2",
+    });
+    expect(second).toEqual(first);
+    expect(engine.runsOf(a.personId)).toHaveLength(1);
+    expect(
+      await prisma.workflowRun.count({ where: { userId: a.userId } }),
+    ).toBe(1);
+  });
+
+  it("two presses at the same moment, with different click ids, make one run and both open it", async () => {
+    const a = await seedPerson("a");
+    const engine = engineWith(a, "wf1");
+
+    const [first, second] = await Promise.all([
+      startWorkflowByHand({
+        userId: a.userId,
+        workflowId: "wf1",
+        clickId: "window-1",
+      }),
+      startWorkflowByHand({
+        userId: a.userId,
+        workflowId: "wf1",
+        clickId: "window-2",
+      }),
+    ]);
+
+    expect(first).toMatchObject({ runId: expect.any(String) });
+    expect(second).toEqual(first);
+    expect(engine.runsOf(a.personId)).toHaveLength(1);
+    expect(
+      await prisma.workflowRun.count({ where: { userId: a.userId } }),
+    ).toBe(1);
+  });
+
+  it("takes over a run by hand that stopped while starting, whatever the click id", async () => {
+    const a = await seedPerson("a");
+    const engine = engineWith(a, "wf1");
+    await prisma.workflowRun.create({
+      data: {
+        personId: a.personId,
+        userId: a.userId,
+        workflowId: "wf1",
+        runKey: "hand:window-1",
+        byHand: true,
+        state: { phase: "starting", skip: null },
+        nextTryAt: new Date(),
+      },
+    });
+
+    const result = await startWorkflowByHand({
+      userId: a.userId,
+      workflowId: "wf1",
+      clickId: "window-2",
+    });
+
+    expect(result).toMatchObject({ runId: expect.any(String) });
+    const rows = await prisma.workflowRun.findMany({
+      where: { userId: a.userId },
+    });
+    expect(rows).toHaveLength(1);
+    expect(rows[0].runKey).toBe("hand:window-1");
+    expect(rows[0].engineRunId).toBe((result as { runId: string }).runId);
+    expect(engine.runsOf(a.personId)).toHaveLength(1);
+  });
+
+  it("the same click again after its run has finished opens that run", async () => {
+    const a = await seedPerson("a");
+    const engine = engineWith(a, "wf1");
+    const first = await startWorkflowByHand({
+      userId: a.userId,
+      workflowId: "wf1",
+      clickId: "c1",
+    });
+    await prisma.workflowRun.updateMany({
+      where: { userId: a.userId },
+      data: { finishedAt: new Date() },
+    });
+
+    const again = await startWorkflowByHand({
+      userId: a.userId,
+      workflowId: "wf1",
+      clickId: "c1",
+    });
+
+    expect(again).toEqual(first);
+    expect(engine.runsOf(a.personId)).toHaveLength(1);
+  });
+
+  it("a press after the run has finished starts a new run", async () => {
     const a = await seedPerson("a");
     const engine = engineWith(a, "wf1");
     await startWorkflowByHand({
       userId: a.userId,
       workflowId: "wf1",
       clickId: "c1",
+    });
+    await prisma.workflowRun.updateMany({
+      where: { userId: a.userId },
+      data: { finishedAt: new Date() },
     });
     await startWorkflowByHand({
       userId: a.userId,
@@ -262,6 +365,32 @@ describe.skipIf(!process.env.RUN_DB_TESTS)("startWorkflowByHand", () => {
         clickId: "click-s",
       }),
     ).toEqual({ problem: "starting" });
+  }, 40_000);
+
+  it("takes over a start whose lease runs out while the press waits", async () => {
+    const a = await seedPerson("a");
+    const engine = engineWith(a, "wf1");
+    await prisma.workflowRun.create({
+      data: {
+        personId: a.personId,
+        userId: a.userId,
+        workflowId: "wf1",
+        runKey: "hand:click-w",
+        byHand: true,
+        state: { phase: "starting", skip: null },
+        nextTryAt: new Date(),
+        leaseUntil: new Date(Date.now() + 1500),
+      },
+    });
+    const began = Date.now();
+    const result = await startWorkflowByHand({
+      userId: a.userId,
+      workflowId: "wf1",
+      clickId: "click-w",
+    });
+    expect(result).toMatchObject({ runId: expect.any(String) });
+    expect(Date.now() - began).toBeLessThan(10_000);
+    expect(engine.runsOf(a.personId)).toHaveLength(1);
   }, 40_000);
 
   it("starts nothing when the engine is switched off", async () => {

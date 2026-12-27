@@ -78,6 +78,16 @@ const context = z.object({
       draftId: z.string().optional(),
     })
     .nullable(),
+  // The last text that no step has taken yet. When the run ends with it still
+  // here, it is saved as the result of the run.
+  pending: z
+    .object({
+      stepId: z.string(),
+      subject: z.string().optional(),
+      text: z.string(),
+    })
+    .nullable()
+    .optional(),
   cursor: z.number().int().min(0),
   reports: z.array(reportSchema),
   started: z.array(z.string()),
@@ -92,6 +102,9 @@ const sendProgress = z.object({
   stepId: z.string(),
   id: z.string(),
   letter: letterSchema,
+  // The text the Send step wrote itself, kept as the result if the letter
+  // does not leave.
+  written: z.object({ subject: z.string(), text: z.string() }).optional(),
   stage: z.enum(["saved", "held"]),
   waitUntil: z.string().nullable(),
   // When the letter was saved; runs that wait for the same conversation give
@@ -157,10 +170,18 @@ export type RunEvent =
       ends: boolean;
       notice: string | null;
     }
-  | { type: "end"; code: string | null; notice: string | null }
+  // The code goes on the step named, else on the step the run is at.
+  | {
+      type: "end";
+      code: string | null;
+      stepId?: string;
+      notice: string | null;
+    }
   | { type: "skip_all"; code: string }
   // The engine has taken every report so far; they are not sent again.
   | { type: "reports_sent" }
+  // The text nobody took was saved as the result, or could not be.
+  | { type: "result_settled"; stepId: string; saved: boolean }
   | { type: "reports_delivered" };
 
 // The only place a run changes state. A move that does not fit throws.
@@ -210,6 +231,7 @@ function move(state: RunState, event: RunEvent): RunState {
         ...state.ctx,
         ...outcome.patch,
         texts: { ...state.ctx.texts, ...outcome.addTexts },
+        pending: pendingAfter(state.ctx, step, outcome),
         cursor: state.ctx.cursor + 1,
         modelCalls: state.ctx.modelCalls + (outcome.modelCalls ?? 0),
         reports: outcome.report
@@ -221,7 +243,28 @@ function move(state: RunState, event: RunEvent): RunState {
       };
       return ctx.cursor >= ctx.steps.length
         ? { phase: "ending", ctx, notice: null }
-        : { phase: "running", ctx };
+        : {
+            phase: "running",
+            ctx: outcome.report?.output_ids?.length
+              ? withoutUnneededText(ctx)
+              : ctx,
+          };
+    }
+    case "result_settled": {
+      if (state.phase !== "ending") break;
+      const reports =
+        event.saved || state.ctx.pending?.stepId !== event.stepId
+          ? state.ctx.reports
+          : [
+              ...state.ctx.reports.filter((r) => r.id !== event.stepId),
+              {
+                id: event.stepId,
+                status: "failed" as const,
+                code: "result_not_saved",
+                delivered: false,
+              },
+            ];
+      return { ...state, ctx: { ...state.ctx, pending: null, reports } };
     }
     case "send_saved": {
       if (state.phase !== "running") break;
@@ -240,8 +283,18 @@ function move(state: RunState, event: RunEvent): RunState {
     }
     case "send_settled": {
       if (state.phase !== "sending") break;
+      const sentText = state.ctx.draft?.text ?? state.send.written?.text;
       const ctx: RunContext = {
         ...countLetter(state.ctx, state.send, event.report),
+        pending: letterLeft(event.report)
+          ? null
+          : state.send.written
+            ? { stepId: state.send.stepId, ...state.send.written }
+            : state.ctx.pending,
+        // The text that was sent stays for a step after it, as an earlier text.
+        texts: sentText
+          ? { ...state.ctx.texts, [state.send.stepId]: sentText }
+          : state.ctx.texts,
         cursor: state.ctx.cursor + 1,
         reports: event.report
           ? [
@@ -272,7 +325,7 @@ function move(state: RunState, event: RunEvent): RunState {
             reports: [
               ...state.ctx.reports,
               {
-                id: state.ctx.steps[state.ctx.cursor]?.id ?? "",
+                id: event.stepId ?? state.ctx.steps[state.ctx.cursor]?.id ?? "",
                 status: "skipped" as const,
                 code: event.code,
                 delivered: false,
@@ -375,4 +428,45 @@ function skipRest(ctx: RunContext, ends: boolean): RunContext {
     cursor: ctx.steps.length,
     reports: [...ctx.reports, ...rest],
   };
+}
+
+// Steps that read the texts of the steps before them.
+const TEXT_READERS = new Set([
+  "ask",
+  "draft",
+  "save_output",
+  "notify_me",
+  "create_event",
+  "send",
+  "reply",
+  "forward",
+]);
+
+function withoutUnneededText(ctx: RunContext): RunContext {
+  const needed = ctx.steps
+    .slice(ctx.cursor)
+    .some((s) => TEXT_READERS.has(s.do));
+  return needed ? ctx : { ...ctx, texts: {}, draft: null };
+}
+
+const TEXT_TAKERS = new Set(["save_output", "notify_me", "create_event"]);
+
+function pendingAfter(
+  ctx: RunContext,
+  step: RunContext["steps"][number],
+  outcome: StepOutcome,
+): RunContext["pending"] {
+  if (TEXT_TAKERS.has(step.do) && outcome.report?.status === "done") {
+    return null;
+  }
+  const draft = outcome.patch?.draft;
+  if (draft) {
+    const placed = draft.draftId || outcome.report?.output_ids?.length;
+    // A text placed by this step was written from the earlier one.
+    return placed
+      ? null
+      : { stepId: step.id, subject: draft.subject, text: draft.text };
+  }
+  const asked = Object.values(outcome.addTexts ?? {}).at(-1);
+  return asked ? { stepId: step.id, text: asked } : ctx.pending;
 }

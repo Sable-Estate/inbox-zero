@@ -200,44 +200,54 @@ describe("useShortcuts", () => {
     expect(commandPalette).not.toHaveBeenCalled();
   });
 
-  it("cycles splits only from the list zone, leaving Tab to other controls", () => {
+  it("leaves Tab and Shift-Tab to the browser, with a split handler or not", () => {
     const nextSplit = vi.fn();
     const previousSplit = vi.fn();
     renderShortcuts({ nextSplit, previousSplit });
 
-    const zoneEvent = press(
-      { key: "Tab", code: "Tab", shiftKey: true },
+    for (const target of [
+      document.body,
       screen.getByRole("button", { name: "List row" }),
-    );
-    const outsideTab = press(
-      { key: "Tab", code: "Tab" },
       screen.getByRole("button", { name: "Send" }),
-    );
-    const outsideShiftTab = press(
-      { key: "Tab", code: "Tab", shiftKey: true },
-      screen.getByRole("button", { name: "Send" }),
-    );
-
-    expect(previousSplit).toHaveBeenCalledOnce();
-    expect(zoneEvent.defaultPrevented).toBe(true);
+    ]) {
+      for (const shiftKey of [false, true]) {
+        const event = press({ key: "Tab", code: "Tab", shiftKey }, target);
+        expect(event.defaultPrevented).toBe(false);
+      }
+    }
     expect(nextSplit).not.toHaveBeenCalled();
-    expect(outsideTab.defaultPrevented).toBe(false);
-    expect(outsideShiftTab.defaultPrevented).toBe(false);
+    expect(previousSplit).not.toHaveBeenCalled();
   });
 
-  it("dispatches Shift-Tab to previousSplit and Tab to nextSplit", () => {
+  it("switches splits with ] and [", () => {
     const nextSplit = vi.fn();
     const previousSplit = vi.fn();
     renderShortcuts({ nextSplit, previousSplit });
 
-    const backEvent = press({ key: "Tab", code: "Tab", shiftKey: true });
-    expect(previousSplit).toHaveBeenCalledOnce();
-    expect(nextSplit).not.toHaveBeenCalled();
-    expect(backEvent.defaultPrevented).toBe(true);
-
-    press({ key: "Tab", code: "Tab" });
+    press({ key: "]", code: "BracketRight" });
     expect(nextSplit).toHaveBeenCalledOnce();
+    press({ key: "[", code: "BracketLeft" });
     expect(previousSplit).toHaveBeenCalledOnce();
+  });
+
+  it("switches splits with Shift and the arrow keys for keyboards without [ and ]", () => {
+    const nextSplit = vi.fn();
+    const previousSplit = vi.fn();
+    renderShortcuts({ nextSplit, previousSplit });
+
+    press({ key: "ArrowRight", code: "ArrowRight", shiftKey: true });
+    expect(nextSplit).toHaveBeenCalledOnce();
+    press({ key: "ArrowLeft", code: "ArrowLeft", shiftKey: true });
+    expect(previousSplit).toHaveBeenCalledOnce();
+  });
+
+  it("runs the search shortcut where only the global scope is on", () => {
+    const search = vi.fn();
+    renderShortcuts({ search }, GLOBAL_SCOPES);
+
+    press({ key: "/", code: "Slash" });
+
+    expect(search).toHaveBeenCalledOnce();
   });
 
   it("leaves dialog navigation keys to the browser", () => {
@@ -248,14 +258,14 @@ describe("useShortcuts", () => {
     const search = vi.fn();
     renderShortcuts({ backToList, nextSplit, open, previousSplit, search });
 
-    const mailEvent = press({ key: "Tab", code: "Tab" });
+    const mailEvent = press({ key: "]", code: "BracketRight" });
     const dialogShiftTabEvent = press(
-      { key: "Tab", code: "Tab", shiftKey: true },
+      { key: "[", code: "BracketLeft" },
       screen.getByRole("button", { name: "Dialog action" }),
     );
     const mailOpenEvent = press({ key: "Enter", code: "Enter" });
     const dialogTabEvent = press(
-      { key: "Tab", code: "Tab" },
+      { key: "]", code: "BracketRight" },
       screen.getByRole("button", { name: "Dialog action" }),
     );
     const dialogOpenEvent = press(
@@ -429,7 +439,7 @@ function renderShortcuts(
     <ShortcutsProvider scopes={scopes}>
       <Bindings handlers={handlers} isDesktopApp={isDesktopApp} />
       <textarea />
-      <div data-split-cycle-zone>
+      <div>
         <button type="button">List row</button>
       </div>
       <button type="button">Send</button>

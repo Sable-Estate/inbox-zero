@@ -116,6 +116,53 @@ describe("messaging attachment handling", () => {
     global.inboxZeroMessagingChatSdk = undefined;
   });
 
+  it("does not keep what Salesforce answered in the saved reply", async () => {
+    const { thread, message } = createMessagingInput({
+      provider: "slack",
+      isDM: true,
+      text: "Who is at northwind.example?",
+    });
+    vi.mocked(aiProcessAssistantChat).mockResolvedValue({
+      toUIMessageStream: () =>
+        createUIMessageStream({
+          execute: ({ writer }) => {
+            writer.write({
+              type: "tool-input-available",
+              toolCallId: "t1",
+              toolName: "findInSalesforce",
+              input: { query: "northwind.example" },
+            });
+            writer.write({
+              type: "tool-output-available",
+              toolCallId: "t1",
+              output: {
+                status: "ok",
+                records: [
+                  { name: "Ada O'Neil", fields: { Phone: "000-0000" } },
+                ],
+              },
+            });
+            writer.write({ type: "text-start", id: "assistant-text" });
+            writer.write({
+              type: "text-delta",
+              id: "assistant-text",
+              delta: "Found one contact.",
+            });
+            writer.write({ type: "text-end", id: "assistant-text" });
+          },
+        }),
+    } as never);
+
+    await onSubscribedMessage(thread, message);
+
+    const saved = JSON.stringify(
+      prisma.chatMessage.create.mock.calls.map(([args]) => args.data.parts),
+    );
+    expect(saved).toContain("Found one contact.");
+    expect(saved).not.toContain("Ada O'Neil");
+    expect(saved).not.toContain("000-0000");
+  });
+
   it("does not replay a mailbox disconnected on the web into a new Teams account", async () => {
     const { thread, message } = createMessagingInput({
       provider: "teams",

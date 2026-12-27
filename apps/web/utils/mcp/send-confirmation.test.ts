@@ -421,10 +421,12 @@ describe("what an earlier send leaves behind", () => {
     const again = (await tools.send_email.call()) as {
       sent: boolean;
       alreadySentAt?: string;
+      alreadyQueuedAt?: string;
       message: string;
     };
     expect(again.sent).toBe(false);
     expect(again.alreadySentAt).toBeUndefined();
+    expect(again.alreadyQueuedAt).toEqual(expect.any(String));
     expect(again.message).toContain("waiting to go out");
     expect(again.message).not.toContain("already sent");
   });

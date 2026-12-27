@@ -1,6 +1,6 @@
 "use client";
 
-import { Plural, Trans } from "@lingui/react/macro";
+import { Plural, Trans, useLingui } from "@lingui/react/macro";
 import { FileTextIcon } from "lucide-react";
 import Link from "next/link";
 import useSWRInfinite from "swr/infinite";
@@ -9,10 +9,12 @@ import { LoadingContent } from "@/components/LoadingContent";
 import { Button } from "@/components/ui/button";
 import { useAccount } from "@/providers/EmailAccountProvider";
 import { prefixPath } from "@/utils/path";
+import { formatTime } from "../workflows/workflow-words";
 import { getOutputsPageKey } from "./outputs-list-key";
 
 export function OutputsList() {
   const { emailAccountId } = useAccount();
+  const { i18n } = useLingui();
   const outputs = useSWRInfinite<GetOutputsResponse>(getOutputsPageKey, {
     // A deleted or restored output can stand on any page, not only the first.
     revalidateAll: true,
@@ -46,7 +48,7 @@ export function OutputsList() {
               <div className="flex items-center justify-between gap-3">
                 <span className="font-medium text-sm">{output.title}</span>
                 <time className="shrink-0 text-muted-foreground text-xs">
-                  {new Date(output.madeAt).toLocaleDateString()}
+                  {formatTime(i18n, output.madeAt)}
                 </time>
               </div>
               <p className="mt-1 text-muted-foreground text-sm">
@@ -55,12 +57,16 @@ export function OutputsList() {
                 ) : (
                   <Trans>From the assistant</Trans>
                 )}
-                {" · "}
-                <Plural
-                  value={output.sourceCount}
-                  one="# source"
-                  other="# sources"
-                />
+                {output.sourceCount > 0 && (
+                  <>
+                    {" · "}
+                    <Plural
+                      value={output.sourceCount}
+                      one="# source"
+                      other="# sources"
+                    />
+                  </>
+                )}
               </p>
             </Link>
           ))}

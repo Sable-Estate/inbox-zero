@@ -4,6 +4,7 @@ import {
   itemSuggestions,
   listSubjects,
   refuseProjectSuggestion,
+  undoDecision,
 } from "@/utils/engine/client";
 import { getEngineConfig, requireEngineConfig } from "@/utils/engine/config";
 import { SafeError } from "@/utils/error";
@@ -24,6 +25,10 @@ const REQUEST_LIMIT_MS = 8000;
 const EMAIL_ROWS = 20;
 const MAX_SHOWN = 2;
 const DECISION_MS = 5000;
+const REFUSE_LIMIT_MS = 30_000;
+const REFUSE_GROUP = 10;
+const THREAD_PAGE = 100;
+const THREAD_EMAILS_MAX = 500;
 const NOT_FOUND = "This was not found.";
 
 export type PlaceSuggestion =
@@ -91,9 +96,11 @@ export async function decideSuggestedTag({
   return { decisionId: answer.decision.id };
 }
 
-// "No" to a suggested project, for every item of the place like "No" to a tag.
-// The engine's call takes one item, so one call per item, side by side. The
-// answer lists the decisions' ids; Undo takes back exactly these.
+// "No" to a suggested project, for the whole place like "No" to a tag: every
+// email of a conversation (read on by cursor, up to a limit) or the file's
+// items. The engine's call takes one item, so one call per item, in groups
+// side by side. The answer lists the decisions' ids; Undo takes back exactly
+// these. `complete` is false when a call failed or a limit ended the work.
 export async function refuseSuggestedProject({
   userId,
   place,
@@ -109,27 +116,122 @@ export async function refuseSuggestedProject({
     id: projectId,
   });
   if (!found) throw new SafeError(NOT_FOUND);
-  const answers = await Promise.allSettled(
-    found.items.map((item) =>
-      refuseProjectSuggestion(
-        found.subject,
-        { kind: "project", action: "refuse", item, project_id: projectId },
-        DECISION_MS,
-      ),
-    ),
-  );
+  const deadline = Date.now() + REFUSE_LIMIT_MS;
+  const read =
+    place.kind === "file"
+      ? { items: found.items, complete: true }
+      : await readThread(userId, place, found, deadline);
+
+  const decisionIds: string[] = [];
+  let complete = read.complete;
+  let failure: unknown;
+  for (let at = 0; at < read.items.length; at += REFUSE_GROUP) {
+    if (at > 0 && Date.now() > deadline) {
+      complete = false;
+      break;
+    }
+    const answers = await Promise.allSettled(
+      read.items
+        .slice(at, at + REFUSE_GROUP)
+        .map((item) =>
+          refuseProjectSuggestion(
+            found.subject,
+            { kind: "project", action: "refuse", item, project_id: projectId },
+            DECISION_MS,
+          ),
+        ),
+    );
+    for (const answer of answers) {
+      if (answer.status === "fulfilled") {
+        decisionIds.push(answer.value.decision.id);
+        continue;
+      }
+      complete = false;
+      failure ??= answer.reason;
+    }
+  }
   // A refusal that was saved can be undone, so its id is kept even when
   // another item's call failed; only when none was saved does it fail.
-  const decisionIds = answers.flatMap((a) =>
-    a.status === "fulfilled" ? [a.value.decision.id] : [],
-  );
-  if (!decisionIds.length) {
-    const failure = answers.find((a) => a.status === "rejected");
-    throw failure?.status === "rejected"
-      ? failure.reason
-      : new SafeError(NOT_FOUND);
+  if (!decisionIds.length) throw failure ?? new SafeError(NOT_FOUND);
+  return { decisionIds, complete };
+}
+
+// Takes back decisions of the signed-in person by their ids, in groups side by
+// side, for as long as refusing may take. `complete` is false when some were
+// not undone; `left` holds their ids. It fails only when none could.
+export async function undoSuggestionDecisions(
+  subject: EngineClaimSubject,
+  decisionIds: string[],
+) {
+  const deadline = Date.now() + REFUSE_LIMIT_MS;
+  const left: string[] = [];
+  let undone = 0;
+  let failure: unknown;
+  for (let at = 0; at < decisionIds.length; at += REFUSE_GROUP) {
+    if (at > 0 && Date.now() > deadline) {
+      left.push(...decisionIds.slice(at));
+      break;
+    }
+    const group = decisionIds.slice(at, at + REFUSE_GROUP);
+    const answers = await Promise.allSettled(
+      group.map((id) => undoDecision(subject, id)),
+    );
+    answers.forEach((answer, i) => {
+      if (answer.status === "fulfilled") undone++;
+      else {
+        failure ??= answer.reason;
+        left.push(group[i]);
+      }
+    });
   }
-  return { decisionIds };
+  if (!undone) throw failure ?? new SafeError(NOT_FOUND);
+  return { complete: left.length === 0, left };
+}
+
+// The emails of the place's conversation on its own connection, read page by
+// page. The email the suggestion names always comes first.
+async function readThread(
+  userId: string,
+  place: TagPlace,
+  found: NonNullable<Awaited<ReturnType<typeof findSuggestedItem>>>,
+  deadline: number,
+) {
+  const items = new Map([[itemKey(found.item), found.item]]);
+  const resolved = await resolvePlaces(userId, [place]);
+  const target = resolved?.targets
+    .get(placeKey(place))
+    ?.find((t) => t.refKind === "thread");
+  if (!target) return { items: [...items.values()], complete: false };
+  let cursor: string | undefined;
+  let cut = false;
+  try {
+    while (items.size < THREAD_EMAILS_MAX && Date.now() < deadline) {
+      const page = await searchEngine(userId, {
+        filters: { thread: target.ref, kinds: ["email"] },
+        limit: THREAD_PAGE,
+        ...(cursor && { cursor }),
+      });
+      for (const i of page.items) {
+        if (i.connection_id !== target.connectionId) continue;
+        if (items.size >= THREAD_EMAILS_MAX) {
+          cut = true;
+          break;
+        }
+        const item = { connection_id: i.connection_id, item_id: i.item_id };
+        items.set(itemKey(item), item);
+      }
+      if (!page.next_cursor)
+        return { items: [...items.values()], complete: !cut };
+      cursor = page.next_cursor;
+    }
+  } catch {
+    return { items: [...items.values()], complete: false };
+  }
+  return { items: [...items.values()], complete: false };
+}
+
+function itemKey(item: { connection_id: string; item_id: string }) {
+  return `${item.connection_id}|${item.item_id}`;
 }
 
 // The engine's suggestion for this tag or project, worked out again with the

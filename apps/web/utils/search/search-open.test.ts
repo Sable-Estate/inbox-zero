@@ -75,6 +75,25 @@ describe("searchItemOpenTarget", () => {
     });
   });
 
+  it("opens the matching mail and remembers the search it came from", () => {
+    const item = emailItem({
+      kind: "email",
+      emailAccountId: "account-work",
+      messageId: "m1",
+      threadId: "t1",
+      locations: [workLocation],
+    });
+    const target = searchItemOpenTarget(
+      item,
+      "account-work",
+      "/account-work/search?q=lease&kind=email",
+    );
+    expect(target).toEqual({
+      type: "internal",
+      href: "/account-work/mail?thread-id=t1&message-id=m1&back=%2Faccount-work%2Fsearch%3Fq%3Dlease%26kind%3Demail",
+    });
+  });
+
   it("opens a message at its conversation address", () => {
     const item: SearchItem = {
       kind: "chat",
@@ -174,8 +193,6 @@ describe("searchItemOpenTarget", () => {
   }
 
   it.each([
-    "https://calendar.google.com/calendar/event?eid=made-up",
-    "https://www.google.com/calendar/event?eid=made-up",
     "https://outlook.office.com/calendar/item/made-up",
     "https://outlook.office365.com/calendar/item/made-up",
     "https://outlook.live.com/calendar/0/deeplink/made-up",
@@ -183,6 +200,22 @@ describe("searchItemOpenTarget", () => {
     expect(searchItemOpenTarget(eventItem(url), "account-work")).toEqual({
       type: "external",
       href: url,
+    });
+  });
+
+  it.each([
+    [
+      "https://calendar.google.com/calendar/event?eid=made-up",
+      "https://calendar.google.com/calendar/event?eid=made-up&action=VIEW",
+    ],
+    [
+      "https://www.google.com/calendar/event?eid=made-up&action=EDIT",
+      "https://www.google.com/calendar/event?eid=made-up&action=VIEW",
+    ],
+  ])("a Google event opens to look at, not to edit: %s", (url, href) => {
+    expect(searchItemOpenTarget(eventItem(url), "account-work")).toEqual({
+      type: "external",
+      href,
     });
   });
 

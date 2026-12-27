@@ -58,6 +58,22 @@ describe("saveOutput", () => {
     });
   });
 
+  it("leaves a deleted output deleted when a retry saves it again with restore off", async () => {
+    prisma.savedOutput.upsert.mockResolvedValue({ id: "out_1" } as never);
+    await saveOutput({
+      userId: "user_1",
+      requestKey: "workflow:run1:s1",
+      title: "T",
+      text: "Text",
+      appName: "Workflow",
+      madeAt: new Date("2026-01-01T00:00:00.000Z"),
+      sources: [],
+      restore: false,
+    });
+    const { update } = prisma.savedOutput.upsert.mock.calls[0][0];
+    expect(update).not.toHaveProperty("deletedAt");
+  });
+
   it("numbers sources by their given order", async () => {
     prisma.savedOutput.upsert.mockResolvedValue({ id: "out_2" } as never);
 

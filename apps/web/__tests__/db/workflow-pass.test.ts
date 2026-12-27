@@ -10,6 +10,7 @@ const h = vi.hoisted(() => ({
   engineOn: true,
   found: new Map<string, Record<string, unknown>[]>(),
   listFails: new Set<string>(),
+  listForbidden: new Set<string>(),
   listWaitMs: 0,
   engine: null as null | {
     api: Record<string, (...args: never[]) => Promise<unknown>>;
@@ -59,6 +60,9 @@ vi.mock("@/utils/engine/client", async (importOriginal) => {
   return {
     ...(await importOriginal<typeof import("@/utils/engine/client")>()),
     listWorkflows: async (subject: { personId: string }) => {
+      if (h.listForbidden.has(subject.personId)) {
+        throw new EngineHttpError(403, "person_forbidden");
+      }
       if (h.listFails.has(subject.personId)) {
         vi.setSystemTime(new Date(Date.now() + h.listWaitMs));
         throw new Error("boom");
@@ -127,6 +131,7 @@ vi.mock("@/utils/workflows/runner/mail", async (importOriginal) => ({
   })),
 }));
 
+import { EngineHttpError } from "@/utils/engine/client";
 import { createScopedLogger } from "@/utils/logger";
 import prisma from "@/utils/prisma";
 import { runnerHooks } from "@/utils/workflows/runner/hooks";
@@ -404,6 +409,37 @@ describe.skipIf(!process.env.RUN_DB_TESTS)("Workflow minute pass", () => {
     h.listFails.clear();
     move(MINUTE);
     expect((await pass()).started).toBe(1);
+  });
+
+  it("keeps the place of a person whose list failed when a 403 comes next, and starts the waiting mail once", async () => {
+    const p = await ready(engine);
+    const before = await prisma.workflowPass.findUniqueOrThrow({
+      where: { personId: p.personId },
+    });
+    move(10 * SECOND);
+    deliver(p, -5 * SECOND);
+
+    h.listFails.add(p.personId);
+    expect((await pass()).failed).toBeGreaterThan(0);
+
+    h.listFails.clear();
+    h.listForbidden.add(p.personId);
+    move(MINUTE);
+    const forbidden = await pass();
+    expect(forbidden.started).toBe(0);
+    const during = await prisma.workflowPass.findUniqueOrThrow({
+      where: { personId: p.personId },
+    });
+    expect(during.lookFrom).toEqual(before.checkedAt);
+    expect(during.checkedAt.getTime()).toBeGreaterThan(
+      before.checkedAt.getTime(),
+    );
+
+    h.listForbidden.clear();
+    move(MINUTE);
+    expect((await pass()).started).toBe(1);
+    await pass();
+    expect(await runsOf(p)).toHaveLength(1);
   });
 
   it("goes on with an open run when thirty people with a failing list use up the time", async () => {

@@ -82,7 +82,13 @@ export async function prepareLetter({
   ctx: RunContext;
   env: SendEnv;
 }): Promise<
-  | { ok: true; letter: SavedLetter; id: string; modelCalls: number }
+  | {
+      ok: true;
+      letter: SavedLetter;
+      id: string;
+      modelCalls: number;
+      written?: { subject: string; text: string };
+    }
   | { ok: false; result: StepResult }
 > {
   const skip = (code: string, ends = false) => ({
@@ -165,6 +171,8 @@ export async function prepareLetter({
   let modelCalls = 0;
   let text = ctx.draft;
   if (!text) {
+    // An earlier Write step that made no text had nothing to write from.
+    if (earlierWriteWithoutText(ctx)) return skip("nothing_to_do");
     if (!(await hasModelAccess(env.person.userId))) {
       return skip("no_ai_access", true);
     }
@@ -246,6 +254,9 @@ export async function prepareLetter({
     letter,
     id: sendIdFor(env.engineRunId, step.id),
     modelCalls,
+    written: modelCalls
+      ? { subject: text.subject, text: text.text }
+      : undefined,
   };
 }
 
@@ -678,4 +689,12 @@ async function answeredRecently(
         )
       )`;
   return Number(rows[0]?.n ?? 0) > 0;
+}
+
+function earlierWriteWithoutText(ctx: RunContext) {
+  const wrote = ctx.steps
+    .slice(0, ctx.cursor)
+    .some((s) => s.do === "draft" || s.do === "ask");
+  // A letter that already left keeps its text under its own step.
+  return wrote && Object.keys(ctx.texts).length === 0;
 }

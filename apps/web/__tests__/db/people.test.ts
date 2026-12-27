@@ -99,6 +99,7 @@ import {
   setContactLinkedinAction,
   undoContactDecisionAction,
 } from "@/utils/actions/contact-linkedin";
+import { lookupContactLinkedin } from "@/utils/engine/contacts";
 import { runEngineSync } from "@/utils/engine/run";
 import { FakeEngine } from "@/__tests__/helpers/engine-fake";
 import { fakeContact } from "@/__tests__/helpers/engine-fake-books";
@@ -743,6 +744,111 @@ describe.skipIf(!process.env.RUN_DB_TESTS)("People pages", () => {
     );
     expect((await readEmails("pp-ana", "pp-ana", anaContact)).rows).toEqual([]);
     expect(await readOpenItems("pp-ana", anaContact)).toEqual([]);
+  });
+
+  it("a mail added to a project shows once, with the project's name, after its link was retired, confirmed and made again", async () => {
+    const ana = await setUp("pp-ana", anaContact, "ann@one.example");
+    const { id } = await createProject("pp-ana", {
+      name: "Harbor",
+      kind: "project",
+    });
+    await addItems("pp-ana", id, {
+      kind: "thread",
+      emailAccountId: "pp-ana",
+      id: "t-pp-ana-m1",
+    });
+    await finish();
+    const copy = [...engine.projects.shares.values()][0];
+    expect(copy.connectionId).toBe(ana.connectionId);
+
+    await retireConnection(ana.connectionId);
+    await runEngineSync(new Date());
+    expect(
+      await prisma.engineConnection.count({ where: { id: ana.connectionId } }),
+    ).toBe(0);
+    const fresh = await ensureEngineConnection({
+      source: "gmail",
+      sourceRowId: "pp-ana",
+    });
+    expect(fresh?.connectionId).not.toBe(ana.connectionId);
+
+    engine.people.timeline.set(anaContact, [
+      {
+        ...timelineItem(fresh?.connectionId ?? "", "pp-ana-m1", "pp-ana"),
+        direction: "from",
+      },
+      {
+        ...timelineItem(ana.connectionId, "pp-ana-m1", "pp-ana"),
+        direction: "from",
+        shared: true,
+      },
+    ]);
+    const shown = await readEverything("pp-ana", "pp-ana", anaContact);
+    expect(shown.rows).toHaveLength(1);
+    expect(shown.rows[0].inProject).toEqual({ id, name: "Harbor" });
+  });
+
+  it("your own second mailbox is not a contact: not in the list, no page, no same-person question, no LinkedIn line; another user's mailbox stays one", async () => {
+    const ana = await setUp("pp-ana", anaContact, "ann@one.example");
+    const account = await prisma.account.create({
+      data: {
+        userId: "pp-ana",
+        provider: "google",
+        providerAccountId: "pp-ana-second-google",
+      },
+    });
+    await prisma.emailAccount.create({
+      data: {
+        id: "pp-ana-2",
+        email: "Second.Mailbox@one.example",
+        userId: "pp-ana",
+        accountId: account.id,
+      },
+    });
+    const ownId = "pp-ana-own";
+    const colleagueId = "pp-ana-ben";
+    engine.people.contacts.get(ana.subject.personId)?.push(
+      fakeContact({
+        id: ownId,
+        name: "Own Second",
+        addresses: ["second.mailbox@ONE.example"],
+        item_count: 2,
+        newest_date: "2026-12-02T10:00:00Z",
+        linkedin: {
+          url: "https://www.linkedin.com/in/made-up",
+          from: "signature",
+        },
+      }),
+      fakeContact({
+        id: colleagueId,
+        name: "Ben Made-Up",
+        addresses: ["pp-ben@example.invalid"],
+        item_count: 1,
+        newest_date: "2026-12-01T10:00:00Z",
+      }),
+    );
+    engine.people.samePairs.push({
+      person: ana.subject.personId,
+      a: anaContact,
+      b: ownId,
+    });
+
+    const ids = (await listPeople("pp-ana", { automatic: false })).rows.map(
+      (r) => r.id,
+    );
+    expect(ids).toContain(colleagueId);
+    expect(ids).not.toContain(ownId);
+    await expect(readPerson("pp-ana", ownId)).rejects.toBeInstanceOf(
+      ProjectUnavailableError,
+    );
+    expect((await readPerson("pp-ana", anaContact)).samePerson).toBeNull();
+    expect(
+      await lookupContactLinkedin({
+        userId: "pp-ana",
+        addresses: ["Second.Mailbox@one.example"],
+      }),
+    ).toEqual({});
+    expect((await readPerson("pp-ana", colleagueId)).id).toBe(colleagueId);
   });
 
   it("a project left or deleted shows no row", async () => {

@@ -8,6 +8,7 @@ const h = vi.hoisted(() => ({
   provider: {
     name: "google",
     createDraft: vi.fn(),
+    getThread: vi.fn(),
     moveThreadToFolder: vi.fn(),
     archiveThread: vi.fn(),
     trashThread: vi.fn(),
@@ -21,7 +22,8 @@ vi.mock("@/utils/prisma", () => ({
     user: {
       findUnique: vi.fn(async () => ({ aiApiKey: null, premium: null })),
     },
-    chatReadMessage: { findFirst: vi.fn() },
+    chatReadMessage: { findFirst: vi.fn(), findMany: vi.fn() },
+    storageFile: { findFirst: vi.fn(), findMany: vi.fn() },
   },
 }));
 vi.mock("@/utils/premium", () => ({
@@ -77,11 +79,13 @@ vi.mock("@/utils/workflows/runner/mail", async (importOriginal) => ({
   ),
 }));
 
+import prisma from "@/utils/prisma";
 import { createCalendarEvent } from "@/utils/calendar/event-writer";
 import { listTags } from "@/utils/engine/client";
 import { searchEngine } from "@/utils/engine/search";
 import { setTagOnPlaces } from "@/utils/engine/tags/apply";
 import { createScopedLogger } from "@/utils/logger";
+import { fileConnectionKey } from "@/utils/engine/store-feeds/files";
 import { sendMobilePushNotification } from "@/utils/mobile-push";
 import { saveOutput } from "@/utils/outputs/save-output";
 import {
@@ -102,6 +106,7 @@ const person = {
   connections: new Map([
     ["c1", { source: "gmail", sourceRowId: "acc1" }],
     ["c2", { source: "slack", sourceRowId: "chat1" }],
+    ["c3", { source: "google_drive", sourceRowId: "acc1" }],
   ]),
   mailboxes: [
     {
@@ -195,6 +200,7 @@ beforeEach(() => {
   h.messages = new Map([["m1", parsed()]]);
   left = 100;
   h.provider.createDraft.mockResolvedValue({ id: "draft1" });
+  h.provider.getThread.mockResolvedValue({ messages: [] });
   h.provider.getLabels.mockResolvedValue([{ name: "Bills" }, { name: "Misc" }]);
   h.provider.getFolders.mockResolvedValue([]);
   vi.mocked(listTags).mockResolvedValue({
@@ -348,6 +354,236 @@ describe("draft", () => {
     expect(result.report).toEqual({ status: "done" });
     expect(h.prompts).toHaveLength(0);
     expect(h.provider.createDraft).not.toHaveBeenCalled();
+  });
+});
+
+describe("draft without a found item, with a later save, or with several conversations", () => {
+  const noItems = () => ctxOf({ trigger: null, items: [] });
+
+  it("writes from the person's words alone when nothing was found, and keeps the text as an output", async () => {
+    h.answer = () => ({ subject: "Plan for Monday", text: "Call Anna." });
+    const result = await run(
+      step({ do: "draft", instruction: "my words" }),
+      noItems(),
+    );
+    expect(h.prompts).toHaveLength(1);
+    expect(h.prompts[0].prompt).toContain("my words");
+    expect(h.provider.createDraft).not.toHaveBeenCalled();
+    expect(saveOutput).toHaveBeenCalledWith(
+      expect.objectContaining({
+        requestKey: "workflow:run1:s1",
+        text: "Call Anna.",
+        title: "Plan for Monday",
+        sources: [],
+      }),
+    );
+    expect(result.report).toEqual({ status: "done", output_ids: ["out1"] });
+  });
+
+  it("hands the text to a later Send", async () => {
+    h.answer = () => ({ subject: "S", text: "Words." });
+    const ctx = ctxOf({
+      trigger: null,
+      items: [],
+      steps: [step({ id: "s2", do: "send", to: ["me"] })],
+    });
+    const result = await run(step({ do: "draft" }), ctx);
+    expect(result.patch?.draft).toEqual({ subject: "S", text: "Words." });
+    expect(saveOutput).not.toHaveBeenCalled();
+  });
+
+  it("makes no mail draft when a Save step follows: the text goes there only", async () => {
+    h.answer = () => ({ subject: "Re: Invoice", text: "Thanks." });
+    const ctx = ctxOf({ steps: [step({ id: "s2", do: "save_output" })] });
+    const result = await run(step({ do: "draft" }), ctx);
+    expect(h.provider.createDraft).not.toHaveBeenCalled();
+    expect(saveOutput).not.toHaveBeenCalled();
+    expect(result.patch?.draft?.text).toBe("Thanks.");
+    expect(result.patch?.draft?.draftId).toBeUndefined();
+  });
+
+  it("makes no reply draft when the items are several conversations", async () => {
+    h.answer = () => ({ subject: "S", text: "Summary." });
+    h.messages.set("m2", parsed({ id: "m2", threadId: "t2" }));
+    const other: ItemRef = { ...mailRef, itemId: "m2", threadId: "t2" };
+    const result = await run(
+      step({ do: "draft" }),
+      ctxOf({ items: [mailRef, other] }),
+    );
+    expect(h.provider.createDraft).not.toHaveBeenCalled();
+    expect(saveOutput).toHaveBeenCalledTimes(1);
+    expect(result.report).toEqual({ status: "done", output_ids: ["out1"] });
+  });
+
+  it("does not add a second draft for a conversation that has one", async () => {
+    h.provider.getThread.mockResolvedValue({
+      messages: [{ id: "d0", labelIds: ["DRAFT"] }],
+    });
+    const result = await run(step({ do: "draft" }));
+    expect(h.provider.createDraft).not.toHaveBeenCalled();
+    expect(h.prompts).toHaveLength(0);
+    expect(result.report).toEqual({ status: "skipped", code: "draft_exists" });
+  });
+
+  it("asks again right before making the draft, and makes none when one appeared meanwhile", async () => {
+    h.answer = () => ({ subject: "Re: Invoice", text: "Thanks." });
+    h.provider.getThread
+      .mockResolvedValueOnce({ messages: [] })
+      .mockResolvedValueOnce({ messages: [{ id: "d0", labelIds: ["DRAFT"] }] });
+    const result = await run(step({ do: "draft" }));
+    expect(h.provider.createDraft).not.toHaveBeenCalled();
+    expect(markStarted).not.toHaveBeenCalled();
+    expect(result.report).toEqual({ status: "skipped", code: "draft_exists" });
+  });
+
+  it("writes nothing when an earlier Find step found nothing", async () => {
+    const ctx = ctxOf({
+      trigger: null,
+      items: [],
+      cursor: 1,
+      steps: [step({ id: "s0", do: "find" }), step({ id: "s1", do: "draft" })],
+    });
+    const result = await runStep({
+      step: step({ id: "s1", do: "draft" }),
+      ctx,
+      env: env(),
+    });
+    expect(result.report).toEqual({ status: "skipped", code: "nothing_to_do" });
+    expect(h.prompts).toHaveLength(0);
+  });
+
+  it("makes no reply draft when the found items are mail and chat together", async () => {
+    h.answer = () => ({ subject: "S", text: "T" });
+    const chat: ItemRef = {
+      connectionId: "c2",
+      itemId: "c-1",
+      kind: "message",
+      source: "slack",
+    };
+    vi.mocked(prisma.chatReadMessage.findFirst).mockResolvedValue({
+      text: "hi",
+      senderName: "Bo",
+      conversation: { id: "cv1", name: "Team", webUrl: null },
+      connection: { emailAccountId: "acc1" },
+    } as never);
+    vi.mocked(prisma.chatReadMessage.findMany).mockResolvedValue([
+      {
+        connectionId: "chat1",
+        providerMessageId: "c-1",
+        conversation: { id: "cv1", name: "Team", webUrl: null },
+        connection: { emailAccountId: "acc1" },
+      },
+    ] as never);
+    const result = await run(
+      step({ do: "draft" }),
+      ctxOf({ items: [mailRef, chat] }),
+    );
+    expect(h.provider.createDraft).not.toHaveBeenCalled();
+    expect(result.report).toEqual({ status: "done", output_ids: ["out1"] });
+    const saved = vi.mocked(saveOutput).mock.calls[0][0];
+    expect(saved.sources.map((x) => x.kind)).toEqual(["EMAIL", "CHAT"]);
+  });
+
+  it("makes the draft when the drafts are of other conversations", async () => {
+    h.answer = () => ({ subject: "S", text: "T" });
+    h.provider.getThread.mockResolvedValue({
+      messages: [{ id: "m1", labelIds: ["INBOX"] }],
+    });
+    await run(step({ do: "draft" }));
+    expect(h.provider.createDraft).toHaveBeenCalledTimes(1);
+    expect(h.provider.getThread).toHaveBeenCalledWith("t1", {
+      includeDrafts: true,
+    });
+  });
+});
+
+describe("saved results", () => {
+  it("carry the found items as sources and a title of their own", async () => {
+    const ctx = ctxOf({ texts: { a: "Line one of the result\nmore" } });
+    await run(
+      step({ do: "save_output", instruction: "Save what you found" }),
+      ctx,
+    );
+    const saved = vi.mocked(saveOutput).mock.calls[0][0];
+    expect(saved.title).toBe("Line one of the result");
+    expect(saved.sources).toEqual([
+      expect.objectContaining({
+        kind: "EMAIL",
+        emailAccountId: "acc1",
+        messageId: "m1",
+        threadId: "t1",
+        title: "Invoice",
+      }),
+    ]);
+  });
+
+  it("carry a found file as a source", async () => {
+    vi.mocked(prisma.storageFile.findMany).mockResolvedValue([
+      {
+        id: "sf1",
+        name: "Lease.pdf",
+        webUrl: "https://files.example.test/lease",
+        emailAccountId: "acc1",
+        connectionKey: fileConnectionKey("google_drive", "acc1"),
+        fileId: "file-1",
+      },
+    ] as never);
+    const file: ItemRef = {
+      connectionId: "c3",
+      itemId: "file-1",
+      kind: "file",
+      source: "google_drive",
+    };
+    await run(
+      step({ do: "save_output" }),
+      ctxOf({ items: [file], texts: { a: "x" } }),
+    );
+    expect(vi.mocked(saveOutput).mock.calls[0][0].sources).toEqual([
+      expect.objectContaining({
+        kind: "FILE",
+        fileId: "sf1",
+        title: "Lease.pdf",
+        emailAccountId: "acc1",
+      }),
+    ]);
+  });
+
+  it("are looked up with one query for all the files and one for all the chat messages", async () => {
+    vi.mocked(prisma.storageFile.findMany).mockResolvedValue([] as never);
+    vi.mocked(prisma.chatReadMessage.findMany).mockResolvedValue([] as never);
+    const items: ItemRef[] = [1, 2, 3].flatMap((n) => [
+      {
+        connectionId: "c3",
+        itemId: `file-${n}`,
+        kind: "file",
+        source: "google_drive",
+      },
+      {
+        connectionId: "c2",
+        itemId: `chat-${n}`,
+        kind: "message",
+        source: "slack",
+      },
+    ]);
+    await run(step({ do: "save_output" }), ctxOf({ items, texts: { a: "x" } }));
+    expect(prisma.storageFile.findMany).toHaveBeenCalledTimes(1);
+    expect(prisma.chatReadMessage.findMany).toHaveBeenCalledTimes(1);
+  });
+
+  it("have no sources when nothing was found", async () => {
+    await run(
+      step({ do: "save_output" }),
+      ctxOf({ trigger: null, items: [], texts: { a: "x" } }),
+    );
+    expect(vi.mocked(saveOutput).mock.calls[0][0].sources).toEqual([]);
+  });
+
+  it("use the subject of a written text as the title", async () => {
+    await run(
+      step({ do: "save_output" }),
+      ctxOf({ draft: { subject: "Weekly list", text: "body" } }),
+    );
+    expect(vi.mocked(saveOutput).mock.calls[0][0].title).toBe("Weekly list");
   });
 });
 

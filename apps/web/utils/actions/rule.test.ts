@@ -463,6 +463,38 @@ describe("createRulesOnboardingAction", () => {
   });
 });
 
+describe("createRulesOnboardingAction start mark", () => {
+  it("marks the mailbox as settled even when no category is chosen", async () => {
+    vi.clearAllMocks();
+    (
+      prisma.emailAccount.findUnique as ReturnType<typeof vi.fn>
+    ).mockResolvedValue({
+      id: "ea_1",
+      email: "owner@example.com",
+      account: { userId: "u1", provider: "google" },
+    });
+    vi.mocked(createEmailProvider).mockResolvedValue({} as any);
+    prisma.rule.findUnique.mockResolvedValue(null);
+
+    await createRulesOnboardingAction(
+      "ea_1" as never,
+      [
+        {
+          key: SystemType.TO_REPLY,
+          name: "To Reply",
+          description: "",
+          action: "none",
+        },
+      ] as never,
+    );
+
+    expect(prisma.emailAccount.updateMany).toHaveBeenCalledWith({
+      where: { id: "ea_1" },
+      data: { startRulesAt: expect.any(Date) },
+    });
+  });
+});
+
 describe("toggleAllRulesAction analytics", () => {
   beforeEach(() => {
     vi.clearAllMocks();

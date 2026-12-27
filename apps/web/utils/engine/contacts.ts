@@ -28,6 +28,28 @@ export async function engineSubjectOfUser(
   return person ? { personId: person.id, orgId: person.orgId } : null;
 }
 
+// The addresses of the signed-in user's own mailboxes, in lower case: one
+// query a request.
+export async function ownAddressesOf(userId: string): Promise<Set<string>> {
+  const accounts = await prisma.emailAccount.findMany({
+    where: { userId },
+    select: { email: true },
+  });
+  return new Set(accounts.map((a) => a.email.toLowerCase()));
+}
+
+// The engine marks the person's first mailbox as "me"; a second mailbox of
+// theirs is another contact for it, but not for them. A contact joined from
+// several addresses is the person only when every one of them is theirs.
+export function isMe(
+  contact: Pick<EngineContact, "me" | "addresses">,
+  own: Set<string>,
+) {
+  const mine = (a: string) => own.has(a.toLowerCase());
+  if (contact.addresses.length > 1) return contact.addresses.every(mine);
+  return contact.me || contact.addresses.some(mine);
+}
+
 // People written to first, then those kept in an address book, then the rest;
 // never an automatic sender and never the person themselves.
 export async function suggestEngineContacts({
@@ -69,6 +91,7 @@ export async function lookupContactLinkedin({
 }): Promise<Record<string, LinkedinLookup>> {
   const subject = await engineSubjectOfUser(userId);
   if (!subject) return {};
+  const own = await ownAddressesOf(userId);
   const unique = [
     ...new Set(addresses.map((a) => a.trim().toLowerCase()).filter(Boolean)),
   ].slice(0, MAX_LOOKUPS);
@@ -84,7 +107,7 @@ export async function lookupContactLinkedin({
         const contact = contacts.find((c) =>
           c.addresses.some((a) => a.toLowerCase() === address),
         );
-        if (contact && !contact.me)
+        if (contact && !isMe(contact, own))
           found[address] = {
             contactId: contact.id,
             linkedin: contact.linkedin,

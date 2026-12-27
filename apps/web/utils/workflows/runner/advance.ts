@@ -1,4 +1,5 @@
 import prisma from "@/utils/prisma";
+import { saveResult } from "@/utils/workflows/runner/saved-result";
 import { createScopedLogger, type Logger } from "@/utils/logger";
 import {
   EngineHttpError,
@@ -155,6 +156,36 @@ export async function advanceRun({
       };
 
       if (state.phase === "ending") {
+        // A text nobody took is the result of the run; the key makes a repeat
+        // after a crash save it once.
+        if (state.ctx.pending) {
+          const { pending } = state.ctx;
+          let saved = true;
+          try {
+            await saveResult({
+              person,
+              engineRunId,
+              stepId: pending.stepId,
+              text: pending.text,
+              subject: pending.subject,
+              items: state.ctx.items,
+            });
+          } catch (error) {
+            // The error text may carry the content, so only its name is logged.
+            saved = false;
+            log.error("Could not save the result of a step", {
+              stepId: pending.stepId,
+              errorName: error instanceof Error ? error.name : "unknown",
+            });
+          }
+          await persist(
+            transition(state, {
+              type: "result_settled",
+              stepId: pending.stepId,
+              saved,
+            }),
+          );
+        }
         const delivered = await deliver({
           state,
           person,
@@ -249,6 +280,7 @@ export async function advanceRun({
               stepId: step.id,
               id: prepared.id,
               letter: prepared.letter,
+              written: prepared.written,
               savedAt: now.toISOString(),
             },
           }),
@@ -302,6 +334,8 @@ function applyStepResult(state: RunState, result: StepResult): RunState {
 
 type Stop = {
   code: string;
+  // The step the code belongs to, when it is not the one the run is at.
+  stepId?: string;
   deleted: boolean;
   notice?: { kind: NoticeKind; key: string };
 };
@@ -320,8 +354,13 @@ function stopReason(
     ? isAllowed(workflow, env)
     : workflow.state !== "off" || byHand;
   if (allowed) return null;
+  // The OK is for sending, so it is the first sending step that waits for it.
+  const sending = state.ctx.steps
+    .slice(state.ctx.cursor)
+    .find((s) => OUTGOING_STEPS.has(s.do));
   return {
     code: outgoing ? refusedCode(workflow, env) : "switched_off",
+    stepId: outgoing ? sending?.id : undefined,
     deleted: false,
     notice: noticeFor(workflow, env),
   };
@@ -410,7 +449,12 @@ async function stopRun({
     return "finished";
   }
   await persist(
-    transition(state, { type: "end", code: stop.code, notice: null }),
+    transition(state, {
+      type: "end",
+      code: stop.code,
+      stepId: stop.stepId,
+      notice: null,
+    }),
   );
   return "continue";
 }

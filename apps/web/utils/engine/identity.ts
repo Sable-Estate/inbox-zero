@@ -186,13 +186,18 @@ export function isMailLink(source: string) {
 
 // Marks the identity retired, drops its unsent bodies and queues the removal,
 // together. The rows stay until the engine has confirmed the removal.
-export async function retireConnection(connectionId: string, now = new Date()) {
+// Returns how many held letters could not be taken back.
+export async function retireConnection(
+  connectionId: string,
+  now = new Date(),
+): Promise<number> {
   const connection = await prisma.engineConnection.findFirst({
     where: { id: connectionId, retiredAt: null },
   });
-  if (!connection) return;
+  if (!connection) return 0;
+  let notTaken = 0;
   if (isMailLink(connection.source)) {
-    await cancelHeldLetters({
+    notTaken = await cancelHeldLetters({
       personId: connection.personId,
       mailboxIds: [connection.sourceRowId],
     });
@@ -219,6 +224,7 @@ export async function retireConnection(connectionId: string, now = new Date()) {
       },
     }),
   ]);
+  return notTaken;
 }
 
 // "remove_person" erases the person and all they shared (a deleted user);
@@ -259,9 +265,10 @@ export async function retirePerson(
   personId: string,
   now = new Date(),
   kind: "remove_person" | "person_left" = "remove_person",
-) {
-  await cancelHeldLetters({ personId });
+): Promise<number> {
+  const notTaken = await cancelHeldLetters({ personId });
   await prisma.$transaction(personRetirementOperations(personId, now, kind));
+  return notTaken;
 }
 
 export function isUniqueViolation(error: unknown) {

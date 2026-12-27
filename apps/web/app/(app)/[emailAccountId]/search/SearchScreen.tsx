@@ -30,9 +30,12 @@ import { redirectToSafeUrl } from "@/utils/redirect";
 import type {
   SearchItem,
   SearchItemWhy,
+  SearchEmailLocation,
   SearchSourceStatus,
 } from "@/utils/search/search-everything";
+import { collapseEmailConversations } from "@/utils/search/search-conversations";
 import { searchItemOpenTarget } from "@/utils/search/search-open";
+import { prefixPath } from "@/utils/path";
 import {
   createSearchStreamRunner,
   groupSearchItems,
@@ -58,6 +61,7 @@ import {
   type SearchPageState,
 } from "@/utils/search/search-url";
 import { cn } from "@/utils";
+import { SalesforceSearchGroup } from "@/app/(app)/[emailAccountId]/search/SalesforceSearchGroup";
 import { extractEmailAddress, extractNameFromEmail } from "@/utils/email";
 
 export function SearchScreen({ emailAccountId }: { emailAccountId: string }) {
@@ -94,6 +98,11 @@ export function SearchScreen({ emailAccountId }: { emailAccountId: string }) {
     setAccountsParam(params.get("accounts"));
     setThreadParam(params.get("thread"));
   };
+
+  const searchAddress = prefixPath(
+    emailAccountId,
+    `/search?${writeSearchPageState(pageState).toString()}`,
+  );
 
   const { data: accountsData } = useAccounts();
   const mailboxes = useMemo(
@@ -134,7 +143,7 @@ export function SearchScreen({ emailAccountId }: { emailAccountId: string }) {
     !noMailboxMatch
   ) {
     apiUrl = buildSearchApiUrl(
-      buildSearchApiQuery(parsed, pageState.kind, effectiveAccountIds),
+      buildSearchApiQuery(parsed, effectiveAccountIds),
     );
   }
 
@@ -157,6 +166,14 @@ export function SearchScreen({ emailAccountId }: { emailAccountId: string }) {
     runner.start(apiUrl, setState);
     return () => runner.stop();
   }, [apiUrl]);
+
+  // Coming back from a mail, the list returns to where it was left, once.
+  const placeRestored = useRef(false);
+  useEffect(() => {
+    if (state.phase !== "done" || placeRestored.current) return;
+    placeRestored.current = true;
+    restorePlace(searchAddress, rootRef.current);
+  }, [state.phase, searchAddress]);
 
   const searchAgain = () => {
     if (!apiUrl) return;
@@ -198,14 +215,29 @@ export function SearchScreen({ emailAccountId }: { emailAccountId: string }) {
   const items = sorted
     ? sortSearchItemsNewestFirst(arrivedItems)
     : arrivedItems;
-  // Events come only from the index, so its group and chip wait for the index.
-  const indexOn = state.sources.some((source) => source.id === "index");
-  const groups = groupSearchItems(items).filter(
-    (group) =>
-      (pageState.kind === "all" || group.kind === pageState.kind) &&
-      (group.kind !== "event" || indexOn),
+  // Events come only from the index, so its group and chip wait for the index
+  // to say its event source was read.
+  const indexOn = state.sources.some(
+    (source) =>
+      source.id === "index" &&
+      source.state === "ok" &&
+      source.indexGroups?.some((group) => group.kind === "event"),
   );
-  const visibleCount = items.length;
+  const groups = groupSearchItems(items)
+    .filter(
+      (group) =>
+        (pageState.kind === "all" || group.kind === pageState.kind) &&
+        (group.kind !== "event" || indexOn),
+    )
+    .map((group) => ({
+      ...group,
+      rows: conversationRows(group.items, pageState.thread),
+    }));
+  // Counts follow the rows on screen: one conversation is one row.
+  const visibleCount = groups.reduce(
+    (sum, group) => sum + group.rows.length,
+    0,
+  );
   const running = state.phase === "running" && Boolean(apiUrl);
   const broken = state.phase === "broken";
   const signedOut = broken && state.httpStatus === 401;
@@ -267,10 +299,10 @@ export function SearchScreen({ emailAccountId }: { emailAccountId: string }) {
   // Only the groups on screen count; a group the index has more of adds its
   // own total, any other adds its rows.
   const headingGroups = groups
-    .filter((group) => group.items.length > 0)
+    .filter((group) => group.rows.length > 0)
     .map((group) => ({
       kind: group.kind,
-      shown: group.items.length,
+      shown: group.rows.length,
       index: indexGroups.find((candidate) => candidate.kind === group.kind),
     }));
   const headingFloor = headingGroups.some(({ kind, shown, index }) =>
@@ -401,8 +433,8 @@ export function SearchScreen({ emailAccountId }: { emailAccountId: string }) {
           </h1>
           <p className="mt-2 text-sm text-muted-foreground">
             <Trans>
-              Search your mail, messages and files. Try words like from:dana,
-              in:work or has:file.
+              Search your mail, messages and files. Try words like from:dana or
+              in:work, and add has:file to a word to see only files.
             </Trans>
           </p>
         </div>
@@ -563,7 +595,7 @@ export function SearchScreen({ emailAccountId }: { emailAccountId: string }) {
                         <section key={group.kind} className="mt-6">
                           <h2 className="flex items-baseline gap-2 text-sm font-semibold">
                             {groupLabels[group.kind]} (
-                            {groupCountLabel(group.kind, group.items.length)})
+                            {groupCountLabel(group.kind, group.rows.length)})
                             {running ? (
                               <span className="text-xs font-normal text-muted-foreground">
                                 <Trans>so far</Trans>
@@ -571,10 +603,18 @@ export function SearchScreen({ emailAccountId }: { emailAccountId: string }) {
                             ) : null}
                           </h2>
                           <ul className="mt-2 overflow-hidden rounded-lg border">
-                            {group.items.map((item) => (
+                            {group.rows.map(({ item, mailCount }) => (
                               <li key={`${item.kind}:${item.id}`}>
                                 <ResultRow
                                   item={item}
+                                  mailCount={mailCount}
+                                  searchAddress={searchAddress}
+                                  onOpenMail={() =>
+                                    rememberPlace(
+                                      searchAddress,
+                                      rootRef.current,
+                                    )
+                                  }
                                   activeEmailAccountId={emailAccountId}
                                   mailboxes={mailboxes}
                                   onOpenConversation={(thread) =>
@@ -594,17 +634,29 @@ export function SearchScreen({ emailAccountId }: { emailAccountId: string }) {
           )}
         </>
       )}
+      {pageState.kind === "all" && parsed.text ? (
+        <SalesforceSearchGroup
+          text={parsed.text}
+          emailAccountId={emailAccountId}
+        />
+      ) : null}
     </div>
   );
 }
 
 function ResultRow({
   item,
+  mailCount,
+  searchAddress,
+  onOpenMail,
   activeEmailAccountId,
   mailboxes,
   onOpenConversation,
 }: {
   item: SearchItem;
+  mailCount: number;
+  searchAddress: string;
+  onOpenMail: () => void;
   activeEmailAccountId: string;
   mailboxes: {
     id: string;
@@ -615,7 +667,11 @@ function ResultRow({
   onOpenConversation: (thread: string) => void;
 }) {
   const { t } = useLingui();
-  const target = searchItemOpenTarget(item, activeEmailAccountId);
+  const target = searchItemOpenTarget(
+    item,
+    activeEmailAccountId,
+    searchAddress,
+  );
   const mailbox =
     item.kind === "email"
       ? mailboxes.find((candidate) => item.accounts.includes(candidate.email))
@@ -646,6 +702,11 @@ function ResultRow({
       <span className="min-w-0 flex-1">
         <span className="block truncate text-sm font-medium">
           {item.title || t`No title`}
+          {mailCount > 1 ? (
+            <span className="ml-2 text-xs font-normal text-muted-foreground">
+              <Plural value={mailCount} one="# mail" other="# mails" />
+            </span>
+          ) : null}
         </span>
         {meta ? (
           <span className="block truncate text-xs text-muted-foreground">
@@ -689,7 +750,7 @@ function ResultRow({
   let row: ReactNode;
   if (target.type === "internal") {
     row = (
-      <Link href={target.href} className={rowClassName}>
+      <Link href={target.href} className={rowClassName} onClick={onOpenMail}>
         {content}
       </Link>
     );
@@ -708,9 +769,33 @@ function ResultRow({
     row = <div className={rowClassName}>{content}</div>;
   }
 
+  const otherMailboxes =
+    item.open.kind === "email"
+      ? otherLocations(item.open.locations, activeEmailAccountId)
+      : [];
+
   return (
     <div className="flex w-full min-w-0 items-start">
       {row}
+      {otherMailboxes.map((location) => {
+        const other = searchItemOpenTarget(
+          item,
+          location.emailAccountId,
+          searchAddress,
+        );
+        if (other.type !== "internal") return null;
+        return (
+          <Link
+            key={`${location.emailAccountId}:${location.messageId}`}
+            href={other.href}
+            onClick={onOpenMail}
+            title={t`Open in ${location.account}`}
+            className="mt-2 mr-2 max-w-32 shrink-0 truncate rounded p-1 text-xs text-muted-foreground hover:bg-accent"
+          >
+            {location.account}
+          </Link>
+        );
+      })}
       {conversation}
     </div>
   );
@@ -780,6 +865,64 @@ function peopleNames(people: string[]) {
     if (!byPerson.has(key)) byPerson.set(key, extractNameFromEmail(person));
   }
   return [...byPerson.values()].join(", ");
+}
+
+// The whole-conversation view lists every mail; a search shows each
+// conversation once.
+function conversationRows(items: SearchItem[], thread: string | undefined) {
+  return thread
+    ? items.map((item) => ({ item, mailCount: 1 }))
+    : collapseEmailConversations(items);
+}
+
+// The row itself opens the active mailbox's copy, else the first; the rest are
+// offered beside it.
+function otherLocations(
+  locations: SearchEmailLocation[],
+  activeEmailAccountId: string,
+) {
+  const shown =
+    locations.find((loc) => loc.emailAccountId === activeEmailAccountId) ??
+    locations[0];
+  const seen = new Set([shown?.emailAccountId]);
+  return locations.filter((loc) => {
+    if (seen.has(loc.emailAccountId)) return false;
+    seen.add(loc.emailAccountId);
+    return true;
+  });
+}
+
+function placeKey(address: string) {
+  return `search-place:${address}`;
+}
+
+function rememberPlace(address: string, root: HTMLElement | null) {
+  const offsets: number[] = [];
+  for (let el: HTMLElement | null = root; el; el = el.parentElement)
+    offsets.push(el.scrollTop);
+  try {
+    sessionStorage.setItem(
+      placeKey(address),
+      JSON.stringify({ offsets, window: window.scrollY }),
+    );
+  } catch {
+    // A full or blocked store only loses the place.
+  }
+}
+
+function restorePlace(address: string, root: HTMLElement | null) {
+  try {
+    const stored = sessionStorage.getItem(placeKey(address));
+    if (!stored) return;
+    sessionStorage.removeItem(placeKey(address));
+    const place = JSON.parse(stored) as { offsets: number[]; window: number };
+    let index = 0;
+    for (let el: HTMLElement | null = root; el; el = el.parentElement)
+      el.scrollTop = place.offsets[index++] ?? 0;
+    window.scrollTo({ top: place.window });
+  } catch {
+    // Without a readable place the list simply starts at the top.
+  }
 }
 
 function scrollToTop(root: HTMLElement | null) {

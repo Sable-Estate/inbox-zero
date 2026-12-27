@@ -1,4 +1,5 @@
 import prisma from "@/utils/prisma";
+import { isMailLink } from "@/utils/engine/identity";
 import type { EngineClaimSubject } from "@/utils/engine/claim";
 import type { ItemFilterContext } from "@/utils/workflows/runner/new-item";
 
@@ -32,9 +33,7 @@ export async function loadPerson(
     where: { personId, retiredAt: null },
     select: { id: true, source: true, sourceRowId: true },
   });
-  const mailRows = rows.filter(
-    (r) => r.source === "gmail" || r.source === "microsoft_mail",
-  );
+  const mailRows = rows.filter((r) => isMailLink(r.source));
   const accounts = await prisma.emailAccount.findMany({
     where: {
       id: { in: mailRows.map((r) => r.sourceRowId) },

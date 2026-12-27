@@ -1,3 +1,4 @@
+import type { SystemType } from "@/generated/prisma/enums";
 import prisma from "@/utils/prisma";
 import { createEmailProvider } from "@/utils/email/provider";
 import { runRules } from "@/utils/ai/choose-rule/run-rules";
@@ -10,12 +11,24 @@ export async function bulkProcessInboxEmails({
   provider,
   maxEmails,
   skipArchive,
+  skipDraftReplies,
+  systemTypes,
+  skipMailsWithResult,
+  signal,
   logger: log,
 }: {
   emailAccount: EmailAccountForDrafting;
   provider: string;
   maxEmails: number;
   skipArchive: boolean;
+  skipDraftReplies?: boolean;
+  systemTypes?: SystemType[];
+  // Leaves out mails that already have a result, so a look that is run again
+  // never does a mail twice.
+  skipMailsWithResult?: boolean;
+  // Asked before each mail: once aborted, no further mail is run and the
+  // call throws.
+  signal?: AbortSignal;
   logger: Logger;
 }) {
   const logger = log.with({ module: "bulk-process-emails" });
@@ -35,6 +48,7 @@ export async function bulkProcessInboxEmails({
         where: {
           emailAccountId: emailAccount.id,
           enabled: true,
+          ...(systemTypes ? { systemType: { in: systemTypes } } : {}),
         },
         include: {
           actions: true,
@@ -52,7 +66,19 @@ export async function bulkProcessInboxEmails({
       return;
     }
 
-    const uniqueMessages = getLatestMessagePerThread(messages);
+    const done = skipMailsWithResult
+      ? await prisma.executedRule.findMany({
+          where: {
+            emailAccountId: emailAccount.id,
+            messageId: { in: messages.map((m) => m.id) },
+          },
+          select: { messageId: true },
+        })
+      : [];
+    const doneIds = new Set(done.map((d) => d.messageId));
+    const uniqueMessages = getLatestMessagePerThread(messages).filter(
+      (m) => !doneIds.has(m.id),
+    );
 
     logger.info("Processing emails with rules", {
       ruleCount: rules.length,
@@ -64,6 +90,7 @@ export async function bulkProcessInboxEmails({
     let errorCount = 0;
 
     for (const message of uniqueMessages) {
+      signal?.throwIfAborted();
       try {
         await runRules({
           provider: emailProvider,
@@ -74,6 +101,8 @@ export async function bulkProcessInboxEmails({
           modelType: "economy",
           logger,
           skipArchive,
+          skipDraftReplies,
+          signal,
         });
         processedCount++;
       } catch (error) {
@@ -92,6 +121,7 @@ export async function bulkProcessInboxEmails({
       totalEmails: uniqueMessages.length,
     });
   } catch (error) {
+    if (signal?.aborted) throw error;
     logger.error("Failed to process emails", { error });
   }
 }

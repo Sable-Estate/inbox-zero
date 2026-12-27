@@ -11,6 +11,7 @@ const h = vi.hoisted(() => ({
   cancelCalls: 0,
   countFails: false,
   personFails: false,
+  saveFails: false,
   engine: null as null | {
     api: Record<string, (...args: never[]) => Promise<unknown>>;
   },
@@ -79,6 +80,17 @@ vi.mock("@/utils/workflows/runner/store", async (importOriginal) => {
     }),
   };
 });
+vi.mock("@/utils/outputs/save-output", async (importOriginal) => {
+  const actual =
+    await importOriginal<typeof import("@/utils/outputs/save-output")>();
+  return {
+    ...actual,
+    saveOutput: vi.fn(async (...args: Parameters<typeof actual.saveOutput>) => {
+      if (h.saveFails) throw new Error("database busy");
+      return actual.saveOutput(...args);
+    }),
+  };
+});
 vi.mock("@/utils/workflows/runner/person", async (importOriginal) => {
   const actual =
     await importOriginal<typeof import("@/utils/workflows/runner/person")>();
@@ -124,6 +136,10 @@ vi.mock("@/utils/mobile-push", () => ({
       });
     },
   ),
+}));
+vi.mock("@/utils/premium", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@/utils/premium")>()),
+  hasAiAccess: vi.fn(() => true),
 }));
 vi.mock("@/utils/workflows/runner/steps", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@/utils/workflows/runner/steps")>()),
@@ -305,6 +321,7 @@ describe.skipIf(!process.env.RUN_DB_TESTS)(
       h.cancelCalls = 0;
       h.countFails = false;
       h.personFails = false;
+      h.saveFails = false;
       h.pushes = [];
       h.redis.clear();
       h.mails = new Map([
@@ -476,6 +493,30 @@ describe.skipIf(!process.env.RUN_DB_TESTS)(
         expect(h.pushes).toHaveLength(0);
       });
 
+      it("puts the wait for the OK on the sending step, not on the step before it", async () => {
+        const f = await setup();
+        await begin(f);
+        const w = f.engine.workflow(f.personId, "wf1");
+        if (w) {
+          w.confirmed = false;
+          w.state = "needs_confirmation";
+        }
+        await untilDone(f);
+        expect(h.sends).toBe(0);
+        expect(h.archived).toBe(0);
+        const { reports } = f.engine.runsOf(f.personId)[0];
+        expect(reports).toContainEqual({
+          id: "s1",
+          status: "skipped",
+          code: "needs_confirmation",
+        });
+        expect(reports).toContainEqual({
+          id: "s0",
+          status: "skipped",
+          code: "not_reached",
+        });
+      });
+
       it("ends the run when the workflow is deleted, with no letter", async () => {
         const f = await setup();
         await begin(f);
@@ -625,6 +666,63 @@ describe.skipIf(!process.env.RUN_DB_TESTS)(
           status: "skipped",
           code: "undone",
         });
+      });
+
+      it("keeps the written text as the run's result when the letter is undone", async () => {
+        const f = await setup([
+          { id: "s0", do: "draft", instruction: "write" },
+          { id: "s1", do: "reply", instruction: "send", to: ["sender"] },
+        ]);
+        await begin(f);
+        runnerHooks.after = async (p) => {
+          if (p === "hold") {
+            const state = readState(
+              await prisma.workflowRun.findFirstOrThrow({
+                where: { personId: f.personId },
+              }),
+            );
+            if (state.phase === "sending") {
+              await cancelHeldEmail(f.emailAccountId, state.send.id);
+            }
+          }
+        };
+        await untilDone(f);
+        expect(h.sends).toBe(0);
+        const saved = await prisma.savedOutput.findMany({
+          where: { userId: f.user.id },
+        });
+        expect(saved).toHaveLength(1);
+        expect(saved[0].text).toBe("Thanks.");
+        expect(JSON.stringify((await rowOf(f)).state)).not.toContain("Thanks.");
+      });
+
+      it("finishes and reports the run when its result cannot be saved", async () => {
+        h.saveFails = true;
+        const f = await setup([
+          { id: "s0", do: "draft", instruction: "write" },
+          { id: "s1", do: "reply", instruction: "send", to: ["sender"] },
+        ]);
+        await begin(f);
+        runnerHooks.after = async (p) => {
+          if (p === "hold") {
+            const state = readState(
+              await prisma.workflowRun.findFirstOrThrow({
+                where: { personId: f.personId },
+              }),
+            );
+            if (state.phase === "sending") {
+              await cancelHeldEmail(f.emailAccountId, state.send.id);
+            }
+          }
+        };
+
+        await untilDone(f);
+
+        expect(f.engine.runsOf(f.personId)[0].finished).toBe(true);
+        expect(
+          await prisma.savedOutput.count({ where: { userId: f.user.id } }),
+        ).toBe(0);
+        expect(JSON.stringify((await rowOf(f)).state)).not.toContain("Thanks.");
       });
 
       it("lets a run by hand that is unconfirmed run, but never send", async () => {

@@ -111,7 +111,7 @@ describe("pickers by keyboard alone", () => {
       "Snoozed",
       "Archive",
       "Spam",
-      "Bin",
+      "Trash",
       "Starred",
     ]) {
       expect(screen.getByRole("menuitem", { name })).toBeTruthy();

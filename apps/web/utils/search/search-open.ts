@@ -8,11 +8,13 @@ export type SearchOpenTarget =
 
 /**
  * An item in several mailboxes opens in the active one when it is there,
- * else the first. A file without a link shows its folder and is not clickable.
+ * else the first. A mail opens at the matching message, and the address it was
+ * found from lets the reader go back to the results. A file without a link shows its folder and is not clickable.
  */
 export function searchItemOpenTarget(
   item: SearchItem,
   activeEmailAccountId: string,
+  backTo?: string,
 ): SearchOpenTarget {
   const open = item.open;
   if (open.kind === "email") {
@@ -22,6 +24,11 @@ export function searchItemOpenTarget(
       ) ?? open.locations[0];
     if (!location) return { type: "none", folder: null };
     const params = new URLSearchParams({ "thread-id": location.threadId });
+    // Only a search opens at the matching mail and can be returned to.
+    if (backTo) {
+      params.set("message-id", location.messageId);
+      params.set("back", backTo);
+    }
     return {
       type: "internal",
       href: prefixPath(location.emailAccountId, `/mail?${params.toString()}`),
@@ -68,5 +75,8 @@ function calendarEventUrl(value: string | null): string | null {
   if (url.protocol !== "https:" || !CALENDAR_HOSTS.has(url.hostname))
     return null;
   if (!url.pathname.startsWith("/calendar/")) return null;
-  return value;
+  // Google's own link can open the editor for the organizer; VIEW shows the event.
+  if (url.pathname === "/calendar/event")
+    url.searchParams.set("action", "VIEW");
+  return url.toString();
 }

@@ -294,7 +294,7 @@ msgstr "{0, plural, one {Biri tarafından # kez açıldı · Son açılış {las
 msgid "{0, plural, one {Reset # label to the default colors.} other {Reset # labels to the default colors.}}"
 msgstr "{0, plural, one {# etiket varsayılan renklere sıfırlandı.} other {# etiket varsayılan renklere sıfırlandı.}}"
 
-#. placeholder {0}: restored.length
+#. placeholder {0}: restoredFully.length
 #: app/(app)/[emailAccountId]/mail/use-thread-actions.ts
 msgid "{0, plural, one {Restored} other {Restored # conversations}}"
 msgstr "{0, plural, one {Geri yüklendi} other {# konuşma geri yüklendi}}"
@@ -778,6 +778,10 @@ msgstr "{lateDays, plural, one {# gün sonra yanıt yok} other {# gün sonra yan
 msgid "{leadingTimes} and {lastTime}"
 msgstr "{leadingTimes} ve {lastTime}"
 
+#: app/(app)/[emailAccountId]/search/SearchScreen.tsx
+msgid "{mailCount, plural, one {# mail} other {# mails}}"
+msgstr "{mailCount, plural, one {# e-posta} other {# e-posta}}"
+
 #. placeholder {0}: rule._count.memberRules
 #. placeholder {1}: rule._count.memberRules
 #: app/(app)/organization/[organizationId]/rules/OrgRules.tsx
@@ -1123,6 +1127,7 @@ msgid "> 7 days"
 msgstr "> 7 gün"
 
 #: app/(app)/[emailAccountId]/integrations/IntegrationRow.tsx
+#: app/(app)/[emailAccountId]/integrations/SalesforceRow.tsx
 msgid "✓ Connected"
 msgstr "✓ Bağlandı"
 
@@ -1341,6 +1346,7 @@ msgstr "Erişim anahtarı"
 msgid "Access key: {name}"
 msgstr "Erişim anahtarı: {name}"
 
+#: app/(app)/[emailAccountId]/search/SalesforceSearchGroup.tsx
 #: app/(app)/settings/SettingsContent.tsx
 msgid "Account"
 msgstr "Hesap"
@@ -1855,10 +1861,6 @@ msgstr "YZ belgeleri bu klasörlere dosyalar ve içlerinde alt klasörler oluşt
 #: app/(app)/[emailAccountId]/onboarding/StepIntent.tsx
 msgid "AI labels emails and drafts replies. Keep using Gmail or Outlook."
 msgstr "YZ e-postaları etiketler ve yanıt taslakları hazırlar. Gmail veya Outlook kullanmaya devam edin."
-
-#: app/(app)/settings/SettingsContent.tsx
-msgid "AI Model"
-msgstr "YZ modeli"
 
 #: app/(app)/config/page.tsx
 msgid "AI Model Settings"
@@ -2482,6 +2484,10 @@ msgstr "“{0}” kuralını silmek istediğinizden emin misiniz?"
 msgid "Are you sure you want to delete this rule?"
 msgstr "Bu kuralı silmek istediğinizden emin misiniz?"
 
+#: app/(app)/[emailAccountId]/integrations/SalesforceRow.tsx
+msgid "Are you sure you want to disconnect Salesforce?"
+msgstr "Salesforce bağlantısını kesmek istediğinize emin misiniz?"
+
 #: app/(app)/[emailAccountId]/calendars/CalendarConnectionCard.tsx
 msgid "Are you sure you want to disconnect this calendar? This will remove all associated calendars."
 msgstr "Bu takvimin bağlantısını kesmek istediğinizden emin misiniz? Bu işlem, ilişkili tüm takvimleri kaldırır."
@@ -2737,6 +2743,7 @@ msgstr "Ortalama yanıt süresi"
 #: app/(app)/[emailAccountId]/outputs/[outputId]/OutputDetail.tsx
 #: app/(app)/[emailAccountId]/projects/ProjectPage.tsx
 #: app/(app)/[emailAccountId]/storage/FileDetail.tsx
+#: app/(app)/[emailAccountId]/storage/raven-drive/edit/[fileId]/EditorFrame.tsx
 #: app/(app)/[emailAccountId]/storage/raven-drive/RavenDriveScreen.tsx
 #: app/(app)/[emailAccountId]/workflows/EditWorkflow.tsx
 #: app/(app)/[emailAccountId]/workflows/WorkflowPage.tsx
@@ -2840,10 +2847,6 @@ msgstr "Faturalandırma"
 msgid "Billing access restricted"
 msgstr "Faturalandırma erişimi kısıtlı"
 
-#: app/(app)/[emailAccountId]/mail/FolderPicker.tsx
-msgid "Bin"
-msgstr "Çöp kutusu"
-
 #: app/(app)/[emailAccountId]/assistant/settings/SensitiveDataPolicySetting.tsx
 #: app/(app)/[emailAccountId]/bulk-unsubscribe/BulkActions.tsx
 #: app/(app)/[emailAccountId]/bulk-unsubscribe/common.tsx
@@ -2884,6 +2887,10 @@ msgid "Booking link"
 msgstr "Rezervasyon bağlantısı"
 
 #: app/(app)/[emailAccountId]/calendars/BookingLinksSection.tsx
+msgid "Booking link address"
+msgstr "Rezervasyon bağlantısı adresi"
+
+#: app/(app)/[emailAccountId]/calendars/BookingLinksSection.tsx
 msgid "Booking link copied"
 msgstr "Rezervasyon bağlantısı kopyalandı"
 
@@ -2919,6 +2926,10 @@ msgstr "Özet gönderildi! Gelen kutunuzu kontrol edin"
 msgid "Briefs for every external meeting"
 msgstr "Her harici toplantı için özetler"
 
+#: app/(app)/[emailAccountId]/mail/use-thread-actions.ts
+msgid "Brought back to the inbox"
+msgstr "Gelen kutusuna geri getirildi"
+
 #: app/(app)/[emailAccountId]/mail/NewSplitDialog.tsx
 msgid "Build a split"
 msgstr "Bölme oluştur"
@@ -2937,6 +2948,7 @@ msgstr "Oluşturuluyor…"
 
 #: app/(app)/[emailAccountId]/bulk-archive/AutoCategorizationSetup.tsx
 #: app/(app)/[emailAccountId]/bulk-archive/BulkArchive.tsx
+#: app/(app)/[emailAccountId]/bulk-archive/page.tsx
 #: app/(app)/[emailAccountId]/setup/SetupContent.tsx
 #: components/app-navigation.ts
 msgid "Bulk Archive"
@@ -2966,6 +2978,7 @@ msgstr "Toplu kategorilere ayırma"
 msgid "Bulk Process Emails"
 msgstr "E-postaları toplu işle"
 
+#: app/(app)/[emailAccountId]/bulk-unsubscribe/page.tsx
 #: app/(app)/[emailAccountId]/setup/SetupContent.tsx
 msgid "Bulk Unsubscribe"
 msgstr "Toplu abonelik iptali"
@@ -3154,6 +3167,10 @@ msgstr "İptal ediliyor"
 #: app/(app)/[emailAccountId]/meetings/MeetingRecorderSettingsDialog.tsx
 msgid "Cancels every call it is booked to join."
 msgstr "Katılması için ayarlanan tüm görüşmeleri iptal eder."
+
+#: app/(app)/[emailAccountId]/search/SalesforceSearchGroup.tsx
+msgid "Case"
+msgstr "Destek kaydı"
 
 #: utils/terminology-messages.ts
 msgid "categories"
@@ -3619,6 +3636,7 @@ msgid "Chat"
 msgstr "Sohbet"
 
 #: app/(app)/[emailAccountId]/mail/ReaderToolbar.tsx
+#: app/(app)/[emailAccountId]/mail/ThreadActionsMenu.tsx
 msgid "Chat about this email"
 msgstr "Bu e-posta hakkında sohbet et"
 
@@ -3924,6 +3942,8 @@ msgstr "Tüm göndericileri göstermek için tıklayın"
 #: app/(app)/[emailAccountId]/calendars/ConfigureBookingLinkDialog.tsx
 #: app/(app)/[emailAccountId]/calendars/CreateBookingLinkDialog.tsx
 #: app/(app)/[emailAccountId]/mail/NewSplitDialog.tsx
+#: app/(app)/[emailAccountId]/onboarding/OnboardingCloseButton.tsx
+#: app/(landing)/welcome/form.tsx
 #: components/ai-elements/ai-text.tsx
 #: components/email-list/AttachmentPreview.tsx
 #: components/tags/TagPicker.tsx
@@ -4131,6 +4151,7 @@ msgstr "Kaydetmeyi onayla"
 #: app/(app)/[emailAccountId]/channels/Channels.tsx
 #: app/(app)/[emailAccountId]/drive/ConnectDrive.tsx
 #: app/(app)/[emailAccountId]/integrations/IntegrationRow.tsx
+#: app/(app)/[emailAccountId]/integrations/SalesforceRow.tsx
 #: app/(app)/[emailAccountId]/settings/McpSection.tsx
 #: app/(app)/[emailAccountId]/setup/SetupContent.tsx
 #: components/assistant-chat/messaging-channel-hint.tsx
@@ -4311,6 +4332,7 @@ msgstr "Bağlandı. {toolsCount, plural, one {# araç kullanılabilir.} other {#
 #: app/(app)/[emailAccountId]/calendars/ConnectCalendar.tsx
 #: app/(app)/[emailAccountId]/drive/ConnectDrive.tsx
 #: app/(app)/[emailAccountId]/integrations/IntegrationRow.tsx
+#: app/(app)/[emailAccountId]/integrations/SalesforceRow.tsx
 #: app/(app)/[emailAccountId]/settings/ConnectedAppsSection.tsx
 #: components/assistant-chat/messaging-channel-hint.tsx
 msgid "Connecting..."
@@ -4340,7 +4362,12 @@ msgstr "Bağlantı seçenekleri"
 msgid "Consultant"
 msgstr "Danışman"
 
+#: app/(app)/[emailAccountId]/search/SalesforceSearchGroup.tsx
+msgid "Contact"
+msgstr "Kişi"
+
 #: app/(app)/[emailAccountId]/contacts/ContactList.tsx
+#: app/(app)/[emailAccountId]/contacts/page.tsx
 #: app/(app)/config/page.tsx
 #: components/app-navigation.ts
 msgid "Contacts"
@@ -4588,6 +4615,10 @@ msgstr "Dikte tamamlanamadı."
 msgid "Could not load activity."
 msgstr "Etkinlik yüklenemedi."
 
+#: app/(app)/[emailAccountId]/storage/raven-drive/FileVersions.tsx
+msgid "Could not load earlier versions."
+msgstr "Önceki sürümler yüklenemedi."
+
 #. placeholder {0}: error.error
 #: components/assistant-chat/inline-email-card.tsx
 msgid "Could not load email content: {0}"
@@ -4642,6 +4673,10 @@ msgstr "{0} kaldırılamadı."
 msgid "Could not remove the attachment."
 msgstr "Ek kaldırılamadı."
 
+#: app/(app)/[emailAccountId]/storage/raven-drive/FileVersions.tsx
+msgid "Could not restore this version."
+msgstr "Bu sürüm geri yüklenemedi."
+
 #: app/(app)/[emailAccountId]/compose/compose-error-messages.ts
 msgid "Could not save this email on the device."
 msgstr "Bu e-posta cihaza kaydedilemedi."
@@ -4678,6 +4713,10 @@ msgstr "Bağlantı başlatılamadı"
 msgid "Could not start the microphone."
 msgstr "Mikrofon başlatılamadı."
 
+#: app/(app)/[emailAccountId]/storage/raven-drive/FileVersions.tsx
+msgid "Could not undo."
+msgstr "Geri alınamadı."
+
 #. placeholder {0}: item.name
 #: app/(app)/[emailAccountId]/bulk-unsubscribe/hooks.ts
 msgid "Could not unsubscribe from {0}"
@@ -4712,6 +4751,10 @@ msgstr "Kaldırılamadı. Kaldır'ı yeniden dene."
 #: components/tags/use-tag-text.ts
 msgid "Couldn't change tags. Try again."
 msgstr "Etiketler değiştirilemedi. Tekrar deneyin."
+
+#: app/(landing)/welcome/form.tsx
+msgid "Couldn't close the questions. Try again."
+msgstr "Sorular kapatılamadı. Tekrar deneyin."
 
 #: app/(app)/[emailAccountId]/mail/use-engine-mail-threads.ts
 msgid "Couldn't complete this search."
@@ -4758,6 +4801,10 @@ msgstr "Etikete göre filtrelenemedi. Tekrar deneyin."
 msgid "Couldn't fully reverse {0, plural, one {# conversation} other {# conversations}} that only partly changed. Check them and try again."
 msgstr "Yalnızca kısmen değişen {0, plural, one {# konuşma} other {# konuşma}} tam olarak geri alınamadı. Kontrol edip tekrar deneyin."
 
+#: app/(app)/[emailAccountId]/mail/FolderListProblemNote.tsx
+msgid "Couldn't load more of this folder"
+msgstr "Bu klasörün devamı yüklenemedi"
+
 #: app/(app)/[emailAccountId]/mail/SenderContextPanel.tsx
 msgid "Couldn't load public context"
 msgstr "Herkese açık bağlam yüklenemedi"
@@ -4794,6 +4841,10 @@ msgstr "Çalıştırmalar yüklenemedi"
 #: components/email-list/AttachmentPreview.tsx
 msgid "Couldn't load this attachment."
 msgstr "Bu ek yüklenemedi."
+
+#: app/(app)/[emailAccountId]/mail/use-server-folder-threads.ts
+msgid "Couldn't load this folder."
+msgstr "Bu klasör yüklenemedi."
 
 #: app/(app)/[emailAccountId]/mail/use-engine-mail-threads.ts
 msgid "Couldn't load this mailbox."
@@ -4893,6 +4944,10 @@ msgstr "Şunların erteleme zamanları okunamadı: {0}"
 #: app/(app)/[emailAccountId]/mail/MailShell.tsx
 msgid "Couldn't refresh search results. Showing previously loaded emails."
 msgstr "Arama sonuçları yenilenemedi. Daha önce yüklenen e-postalar gösteriliyor."
+
+#: app/(app)/[emailAccountId]/mail/FolderListProblemNote.tsx
+msgid "Couldn't refresh this list, so it may be out of date"
+msgstr "Bu liste yenilenemedi, bu yüzden güncel olmayabilir"
 
 #: app/(app)/[emailAccountId]/mail/MailShell.tsx
 msgid "Couldn't remove label"
@@ -5130,6 +5185,7 @@ msgstr "{accountName} için krediler ve kullanım"
 msgid "Cron expression in UTC"
 msgstr "UTC cinsinden cron ifadesi"
 
+#: app/(app)/[emailAccountId]/storage/raven-drive/FileVersions.tsx
 #: app/(app)/[emailAccountId]/workflows/WorkflowVersions.tsx
 msgid "Current"
 msgstr "Geçerli"
@@ -5228,6 +5284,10 @@ msgstr "gün"
 #: app/(app)/[emailAccountId]/workflows/WorkflowEditor.tsx
 msgid "Days"
 msgstr "Günler"
+
+#: app/(app)/[emailAccountId]/search/SalesforceSearchGroup.tsx
+msgid "Deal"
+msgstr "Fırsat"
 
 #: app/(app)/[emailAccountId]/meetings/MeetingDetail.tsx
 msgid "Decisions"
@@ -5570,7 +5630,6 @@ msgid "Destination updated"
 msgstr "Hedef güncellendi"
 
 #: app/(app)/[emailAccountId]/assistant/examples.ts
-#: app/(app)/settings/SettingsContent.tsx
 msgid "Developer"
 msgstr "Geliştirici"
 
@@ -5659,6 +5718,7 @@ msgstr "Taslağı at"
 #: app/(app)/[emailAccountId]/calendars/CalendarConnectionCard.tsx
 #: app/(app)/[emailAccountId]/drive/DriveConnectionCard.tsx
 #: app/(app)/[emailAccountId]/integrations/IntegrationRow.tsx
+#: app/(app)/[emailAccountId]/integrations/SalesforceRow.tsx
 #: app/(app)/[emailAccountId]/settings/ConnectedAppsSection.tsx
 #: app/(app)/[emailAccountId]/settings/McpSection.tsx
 #: app/(app)/settings/devices/DevicesAndApps.tsx
@@ -5693,6 +5753,7 @@ msgid "Disconnected from {0}"
 msgstr "{0} bağlantısı kesildi"
 
 #: app/(app)/[emailAccountId]/integrations/IntegrationRow.tsx
+#: app/(app)/[emailAccountId]/integrations/SalesforceRow.tsx
 msgid "Disconnected successfully"
 msgstr "Bağlantı başarıyla kesildi"
 
@@ -5741,6 +5802,7 @@ msgid "Docs and OneDrive"
 msgstr "Docs ve OneDrive"
 
 #: app/(app)/[emailAccountId]/storage/FilesScreen.tsx
+#: app/(app)/[emailAccountId]/storage/raven-drive/RavenDriveEditorButtons.tsx
 msgid "Document"
 msgstr "Belge"
 
@@ -5802,6 +5864,7 @@ msgstr "Tamamlandı, ancak bir e-posta hâlâ gönderilebilir. Geri almak için 
 
 #: app/(app)/[emailAccountId]/mail/MessageSourceDialog.tsx
 #: app/(app)/[emailAccountId]/projects/ItemReader.tsx
+#: app/(app)/[emailAccountId]/storage/raven-drive/FileVersions.tsx
 #: app/(app)/[emailAccountId]/storage/raven-drive/RavenDriveScreen.tsx
 #: components/email-list/AttachmentPreview.tsx
 msgid "Download"
@@ -5987,6 +6050,7 @@ msgstr "Önceki girişler ve uygulamalar"
 msgid "Earlier this month"
 msgstr "Bu ayın başlarında"
 
+#: app/(app)/[emailAccountId]/storage/raven-drive/FileVersions.tsx
 #: app/(app)/[emailAccountId]/workflows/WorkflowPage.tsx
 #: app/(app)/[emailAccountId]/workflows/WorkflowVersions.tsx
 msgid "Earlier versions"
@@ -6024,6 +6088,7 @@ msgstr "düzenle"
 #: app/(app)/[emailAccountId]/mail/MailboxItemContextMenu.tsx
 #: app/(app)/[emailAccountId]/smart-categories/page.tsx
 #: app/(app)/[emailAccountId]/smart-categories/setup/SetUpCategories.tsx
+#: app/(app)/[emailAccountId]/storage/raven-drive/RavenDriveEditorButtons.tsx
 #: app/(app)/[emailAccountId]/workflows/EditWorkflow.tsx
 #: app/(app)/[emailAccountId]/workflows/WorkflowPage.tsx
 #: app/(app)/organization/[organizationId]/rules/OrgRules.tsx
@@ -6399,6 +6464,10 @@ msgstr "Bitiş tarihi"
 msgid "End of week"
 msgstr "Hafta sonu"
 
+#: app/(app)/[emailAccountId]/calendars/WeeklyHoursEditor.tsx
+msgid "End time, {dayLabel}"
+msgstr "Bitiş saati, {dayLabel}"
+
 #: components/EndTrialButton.tsx
 msgid "End your free trial and pay now?"
 msgstr "Ücretsiz denemeniz sona erip şimdi ödeme yapılsın mı?"
@@ -6474,6 +6543,7 @@ msgstr "Soğuk e-posta olup olmadığı kontrol edilirken hata oluştu."
 
 #. placeholder {0}: integration.displayName
 #: app/(app)/[emailAccountId]/integrations/IntegrationRow.tsx
+#: app/(app)/[emailAccountId]/integrations/SalesforceRow.tsx
 msgid "Error connecting to {0}"
 msgstr "{0} hesabına bağlanırken hata oluştu"
 
@@ -6543,6 +6613,7 @@ msgid "Error deleting team"
 msgstr "Ekip silinirken hata oluştu"
 
 #: app/(app)/[emailAccountId]/integrations/IntegrationRow.tsx
+#: app/(app)/[emailAccountId]/integrations/SalesforceRow.tsx
 msgid "Error disconnecting"
 msgstr "Bağlantı kesilirken hata oluştu"
 
@@ -7529,6 +7600,10 @@ msgstr "Takip hatırlatmaları"
 msgid "for “{0}”"
 msgstr "“{0}” için"
 
+#: app/(app)/settings/DeveloperSettings.tsx
+msgid "For developers"
+msgstr "Geliştiriciler için"
+
 #: app/(app)/[emailAccountId]/assistant/AvailableActionsPanel.tsx
 msgid "For developers: trigger external integrations by sending email data to a custom URL"
 msgstr "Geliştiriciler için: e-posta verilerini özel bir URL'ye göndererek harici entegrasyonları tetikleyin"
@@ -7550,6 +7625,7 @@ msgstr "Forumlar"
 
 #: app/(app)/[emailAccountId]/assistant/AvailableActionsPanel.tsx
 #: app/(app)/[emailAccountId]/mail/mail-command-palette.ts
+#: app/(app)/[emailAccountId]/mail/MessageActionsMenu.tsx
 #: app/(app)/[emailAccountId]/mail/ThreadActionsMenu.tsx
 #: app/(app)/[emailAccountId]/workflows/workflow-words.ts
 #: components/email-list/ThreadReplyBar.tsx
@@ -7621,6 +7697,11 @@ msgstr "İletiyi yönlendirir"
 msgid "Found {0, plural, one {# signature} other {# signatures}}"
 msgstr "{0, plural, one {# imza bulundu} other {# imza bulundu}}"
 
+#. placeholder {0}: step.found
+#: app/(app)/[emailAccountId]/workflows/workflow-words.ts
+msgid "Found {0}"
+msgstr "{0} bulundu"
+
 #: components/assistant-chat/message-part.tsx
 msgid "Found {categoryCount, plural, one {# category} other {# categories}}"
 msgstr "{categoryCount, plural, one {# kategori bulundu} other {# kategori bulundu}}"
@@ -7652,6 +7733,10 @@ msgstr "İçerikte bulundu"
 #: components/assistant-chat/message-part.tsx
 msgid "Found matching memories"
 msgstr "Eşleşen hafıza kayıtları bulundu"
+
+#: app/(app)/[emailAccountId]/workflows/workflow-words.ts
+msgid "Found nothing"
+msgstr "Hiçbir şey bulunamadı"
 
 #: app/(app)/[emailAccountId]/assistant/examples.ts
 #: app/(app)/[emailAccountId]/onboarding/StepWho.tsx
@@ -8692,6 +8777,7 @@ msgid "Instructions:"
 msgstr "Talimatlar:"
 
 #: app/(app)/[emailAccountId]/integrations/IntegrationRow.tsx
+#: app/(app)/[emailAccountId]/integrations/SalesforceRow.tsx
 msgid "Integration actions"
 msgstr "Entegrasyon eylemleri"
 
@@ -9465,6 +9551,7 @@ msgstr "Geçen yıl"
 msgid "Layout, tabs and bundles"
 msgstr "Düzen, sekmeler ve paketler"
 
+#: app/(app)/[emailAccountId]/search/SalesforceSearchGroup.tsx
 #: app/(app)/organization/[organizationId]/teams/[teamId]/TeamDetail.tsx
 msgid "Lead"
 msgstr "Lider"
@@ -9610,6 +9697,10 @@ msgstr "Bağlantı kopyalandı"
 msgid "Link copied to clipboard!"
 msgstr "Bağlantı panoya kopyalandı!"
 
+#: components/SalesforcePart.tsx
+msgid "Link Salesforce to see this"
+msgstr "Bunu görmek için Salesforce hesabınızı bağlayın"
+
 #. placeholder {0}: existingWorkspace.teamName
 #: app/(app)/[emailAccountId]/settings/ConnectedAppsSection.tsx
 msgid "Link to {0}"
@@ -9660,8 +9751,8 @@ msgid "List options"
 msgstr "Liste seçenekleri"
 
 #: lib/shortcuts/registry.ts
-msgid "List view / split view"
-msgstr "Liste görünümü / bölünmüş görünüm"
+msgid "List view / tab view"
+msgstr "Liste görünümü / sekme görünümü"
 
 #: components/voice/VoiceOverlay.tsx
 msgid "Listening…"
@@ -9807,6 +9898,7 @@ msgstr "Yükleniyor..."
 #: app/(app)/[emailAccountId]/projects/ItemReader.tsx
 #: app/(app)/[emailAccountId]/projects/ProjectList.tsx
 #: app/(app)/[emailAccountId]/projects/ProjectPage.tsx
+#: app/(app)/[emailAccountId]/storage/raven-drive/FileVersions.tsx
 msgid "Loading…"
 msgstr "Yükleniyor…"
 
@@ -10204,6 +10296,10 @@ msgstr "Medyan yanıt süresi"
 msgid "Meeting"
 msgstr "Toplantı"
 
+#: app/(app)/[emailAccountId]/contacts/ActivityTab.tsx
+msgid "Meeting {when}"
+msgstr "Toplantı {when}"
+
 #: app/(app)/[emailAccountId]/channels/Channels.tsx
 #: components/app-navigation.ts
 msgid "Meeting briefs"
@@ -10462,11 +10558,6 @@ msgstr "Diğer imzalar"
 msgid "more tags"
 msgstr "daha fazla etiket"
 
-#. placeholder {0}: newPick.canWait
-#: app/(app)/[emailAccountId]/today/TodayPage.tsx
-msgid "More than {0} other emails can wait. See them"
-msgstr "{0} taneden fazla diğer e-posta bekleyebilir. Görüntüle"
-
 #: app/(app)/[emailAccountId]/today/TodayPage.tsx
 msgid "More than five things need you today."
 msgstr "Bugün sizi bekleyen beşten fazla şey var."
@@ -10656,6 +10747,10 @@ msgstr "Dikkat gerekiyor"
 msgid "Needs to be linked again"
 msgstr "Yeniden bağlanması gerekiyor"
 
+#: app/(app)/[emailAccountId]/workflows/workflow-words.ts
+msgid "Needs your OK"
+msgstr "Onayınız gerekiyor"
+
 #: app/(app)/[emailAccountId]/workflows/WorkflowPage.tsx
 #: app/(app)/[emailAccountId]/workflows/WorkflowsList.tsx
 msgid "Needs your OK again"
@@ -10670,6 +10765,7 @@ msgid "Never write meeting notes again"
 msgstr "Bir daha asla toplantı notu yazmayın"
 
 #: app/(app)/[emailAccountId]/calendars/BookingLinksSection.tsx
+#: app/(app)/[emailAccountId]/storage/raven-drive/RavenDriveEditorButtons.tsx
 msgid "New"
 msgstr "Yeni"
 
@@ -10802,13 +10898,13 @@ msgstr "Sonraki mesaj"
 msgid "Next messages"
 msgstr "Sonraki mesajlar"
 
-#: lib/shortcuts/registry.ts
-msgid "Next split"
-msgstr "Sonraki sekme"
-
 #: app/(app)/[emailAccountId]/meetings/MeetingDetail.tsx
 msgid "Next steps"
 msgstr "Sonraki adımlar"
+
+#: lib/shortcuts/registry.ts
+msgid "Next tab"
+msgstr "Sonraki sekme"
 
 #: app/(app)/[emailAccountId]/mail/snooze-command-palette.ts
 msgid "Next week"
@@ -10943,6 +11039,10 @@ msgstr "Drive dosyası bulunamadı"
 #: utils/mcp/tool-specs-messages.ts
 msgid "No due date"
 msgstr "Son tarih yok"
+
+#: app/(app)/[emailAccountId]/storage/raven-drive/FileVersions.tsx
+msgid "No earlier versions yet."
+msgstr "Henüz önceki sürüm yok."
 
 #: components/assistant-chat/inline-email-card.tsx
 msgid "No email content found."
@@ -11088,10 +11188,6 @@ msgstr "Bu mesaj için eşleşen kural yok."
 #: app/(app)/[emailAccountId]/compose/RavenDrivePickerDialog.tsx
 msgid "No matches in the files loaded so far."
 msgstr "Şimdiye kadar yüklenen dosyalarda eşleşme yok."
-
-#: components/email-list/CalendarInvitation.tsx
-msgid "No matching calendar event was verified. Your response will be emailed to the organizer."
-msgstr "Eşleşen bir takvim etkinliği doğrulanmadı. Yanıtınız organizatöre e-postayla gönderilecek."
 
 #: app/(app)/[emailAccountId]/compose/RavenDrivePickerDialog.tsx
 msgid "No matching files in this folder."
@@ -11427,6 +11523,10 @@ msgstr "Herkese teslim edilmedi"
 msgid "Not every email was checked."
 msgstr "Tüm e-postalar kontrol edilmedi."
 
+#: components/email-list/CalendarInvitation.tsx
+msgid "Not in your calendar yet. Your response will be emailed to the organizer."
+msgstr "Henüz takviminizde yok. Yanıtınız organizatöre e-postayla gönderilecek."
+
 #: app/(app)/[emailAccountId]/calendars/BookingLinksSection.tsx
 msgid "not live"
 msgstr "yayında değil"
@@ -11453,6 +11553,10 @@ msgstr "Henüz çalıştırılmadı"
 #: app/(app)/organization/[organizationId]/teams/teamSpace.ts
 msgid "Not set up"
 msgstr "Kurulmadı"
+
+#: app/(app)/[emailAccountId]/integrations/SalesforceRow.tsx
+msgid "Not set up yet"
+msgstr "Henüz kurulmadı"
 
 #: components/team-comments/CommentComposer.tsx
 msgid "Not shared yet"
@@ -11544,6 +11648,10 @@ msgstr "Zamanlanmış bir şey yok. Daha sonra göndermek üzere yazdığınız 
 msgid "Nothing selected"
 msgstr "Hiçbir şey seçilmedi"
 
+#: app/(app)/[emailAccountId]/workflows/workflow-words.ts
+msgid "Nothing to do"
+msgstr "Yapılacak bir şey yok"
+
 #: app/(app)/[emailAccountId]/contacts/ActivityTab.tsx
 msgid "Nothing with this person yet."
 msgstr "Bu kişiyle henüz bir şey yok."
@@ -11627,6 +11735,7 @@ msgstr "Seçilen dönemde çalıştırılan kural sayısına göre kullanıcı s
 
 #: app/(app)/[emailAccountId]/assistant/RuleForm.tsx
 #: app/(app)/[emailAccountId]/assistant/settings/SensitiveDataPolicySetting.tsx
+#: app/(app)/[emailAccountId]/workflows/WorkflowPage.tsx
 msgid "Off"
 msgstr "Kapalı"
 
@@ -11718,6 +11827,14 @@ msgstr "Satır içi görsellerden biri eklenemedi."
 msgid "One-time passwords, 2FA codes, and sign-in links"
 msgstr "Tek kullanımlık parolalar, 2FA kodları ve oturum açma bağlantıları"
 
+#: components/tags/PlaceSuggestions.tsx
+msgid "Only a part was saved. It may be suggested again."
+msgstr "Yalnızca bir kısmı kaydedildi. Tekrar önerilebilir."
+
+#: components/tags/PlaceSuggestions.tsx
+msgid "Only a part was undone."
+msgstr "Yalnızca bir kısmı geri alındı."
+
 #: app/(app)/[emailAccountId]/assistant/ConditionSteps.tsx
 msgid "Only apply this rule from emails from this address. Supports multiple addresses separated by comma, pipe, or OR. e.g. \"@company.com\", \"hello@example.com OR support@test.com\""
 msgstr "Bu kuralı yalnızca bu adresten gelen e-postalara uygula. Virgül, dikey çizgi veya OR ile ayrılmış birden fazla adresi destekler. Örn. \"@company.com\", \"hello@example.com OR support@test.com\""
@@ -11772,6 +11889,7 @@ msgstr "Bunları yalnızca siz görürsünüz"
 
 #: app/(app)/[emailAccountId]/setup/SetupContent.tsx
 #: app/(app)/[emailAccountId]/storage/FileDetail.tsx
+#: app/(app)/[emailAccountId]/storage/raven-drive/FileVersions.tsx
 #: app/(app)/[emailAccountId]/storage/raven-drive/RavenDriveScreen.tsx
 #: app/(app)/settings/SettingsContent.tsx
 #: components/assistant-chat/save-reply-button.tsx
@@ -11786,9 +11904,17 @@ msgstr "Drive'da aç: {filename}"
 msgid "Open booking link"
 msgstr "Rezervasyon bağlantısını aç"
 
+#: components/SalesforcePart.tsx
+msgid "Open cases"
+msgstr "Açık destek kayıtları"
+
 #: components/email-list/EmailDetails.tsx
 msgid "Open contact"
 msgstr "Kişiyi aç"
+
+#: components/SalesforcePart.tsx
+msgid "Open deals"
+msgstr "Açık fırsatlar"
 
 #: app/(app)/[emailAccountId]/drive/DriveSetup.tsx
 #: components/assistant-chat/inline-email-card.tsx
@@ -11802,6 +11928,11 @@ msgstr "Harici bağlantı açılsın mı?"
 #: utils/email/sent-file-link/sent-file-link-page.ts
 msgid "Open file"
 msgstr "Dosyayı aç"
+
+#. placeholder {0}: location.account
+#: app/(app)/[emailAccountId]/search/SearchScreen.tsx
+msgid "Open in {0}"
+msgstr "{0} içinde aç"
 
 #: components/assistant-chat/tools.tsx
 msgid "Open in {providerName}"
@@ -11825,6 +11956,10 @@ msgstr "E-postalar'da aç"
 #: app/(app)/[emailAccountId]/mail/MailPreviewOverlay.tsx
 msgid "Open in reader"
 msgstr "Okuyucuda aç"
+
+#: components/SalesforcePart.tsx
+msgid "Open in Salesforce"
+msgstr "Salesforce'ta aç"
 
 #: app/(app)/[emailAccountId]/mail/chats/ChatInbox.tsx
 msgid "Open in Slack"
@@ -11857,6 +11992,10 @@ msgstr "Microsoft yönetici onayını aç"
 #: app/(app)/[emailAccountId]/mail/ListToolbar.tsx
 msgid "Open navigation"
 msgstr "Gezintiyi aç"
+
+#: app/(app)/[emailAccountId]/storage/raven-drive/edit/[fileId]/EditorFrame.tsx
+msgid "Open only"
+msgstr "Yalnızca aç"
 
 #: app/(app)/[emailAccountId]/bulk-unsubscribe/hooks.ts
 #: app/(app)/[emailAccountId]/mail/use-unsubscribe-sender.ts
@@ -11967,6 +12106,10 @@ msgstr "Diğer"
 msgid "Other category"
 msgstr "Diğer kategori"
 
+#: app/(app)/[emailAccountId]/today/TodayPage.tsx
+msgid "Other emails can wait. See them"
+msgstr "Diğer e-postalar bekleyebilir. Görüntüle"
+
 #: app/(app)/[emailAccountId]/cold-email-blocker/TestRules.tsx
 msgid "Our AI determined this is not a cold email!"
 msgstr "Yapay zekamız bunun soğuk e-posta olmadığını belirledi!"
@@ -11999,6 +12142,7 @@ msgstr "Tanıtım"
 
 #: app/(app)/[emailAccountId]/projects/PeopleTab.tsx
 #: app/(app)/organization/[organizationId]/Members.tsx
+#: components/SalesforcePart.tsx
 msgid "Owner"
 msgstr "Sahip"
 
@@ -12014,6 +12158,14 @@ msgstr "Sayfa {page} / {0}"
 #: components/ai-elements/tool.tsx
 msgid "Parameters"
 msgstr "Parametreler"
+
+#: app/(app)/[emailAccountId]/mail/use-thread-actions.ts
+msgid "Partly restored. Some mails are not back in their place."
+msgstr "Kısmen geri yüklendi. Bazı e-postalar yerine dönmedi."
+
+#: app/(app)/[emailAccountId]/mail/use-thread-actions.ts
+msgid "Partly restored. Trying once more."
+msgstr "Kısmen geri yüklendi. Bir kez daha deneniyor."
 
 #: app/(app)/[emailAccountId]/assistant/TestCustomEmailForm.tsx
 msgid "Paste in email content or write your own. e.g. Receipt from Stripe for $49"
@@ -12253,6 +12405,7 @@ msgstr "Lütfen tekrar deneyin veya destekle iletişime geçin"
 
 #: app/(app)/[emailAccountId]/integrations/AddCustomMcpServerDialog.tsx
 #: app/(app)/[emailAccountId]/integrations/IntegrationRow.tsx
+#: app/(app)/[emailAccountId]/integrations/SalesforceRow.tsx
 msgid "Please try again or contact support if the issue persists."
 msgstr "Lütfen tekrar deneyin veya sorun devam ederse destekle iletişime geçin."
 
@@ -12352,6 +12505,7 @@ msgid "Preparing to move emails to trash..."
 msgstr "E-postalar çöp kutusuna taşınmak için hazırlanıyor..."
 
 #: app/(app)/[emailAccountId]/storage/FilesScreen.tsx
+#: app/(app)/[emailAccountId]/storage/raven-drive/RavenDriveEditorButtons.tsx
 msgid "Presentation"
 msgstr "Sunum"
 
@@ -12409,7 +12563,7 @@ msgid "Previous messages"
 msgstr "Önceki mesajlar"
 
 #: lib/shortcuts/registry.ts
-msgid "Previous split"
+msgid "Previous tab"
 msgstr "Önceki sekme"
 
 #: app/(app)/[emailAccountId]/assistant/ResultDisplay.tsx
@@ -12548,6 +12702,12 @@ msgstr "Kişisel e-posta adresleri için herkese açık profiller araştırılma
 #: app/(app)/[emailAccountId]/mail/SenderContextPanel.tsx
 msgid "Public sources"
 msgstr "Herkese açık kaynaklar"
+
+#: app/(app)/[emailAccountId]/mail/ListToolbar.tsx
+#: app/(app)/[emailAccountId]/mail/ReaderToolbar.tsx
+#: app/(app)/[emailAccountId]/mail/ThreadRowActions.tsx
+msgid "Put back"
+msgstr "Geri koy"
 
 #: app/(app)/[emailAccountId]/onboarding/illustrations/SplitInboxIllustration.tsx
 msgid "Q3 planning: can you review?"
@@ -12841,6 +13001,9 @@ msgstr "alıcılar"
 
 #: app/(app)/[emailAccountId]/compose/ComposeContactRecipientField.tsx
 #: app/(app)/[emailAccountId]/integrations/IntegrationRow.tsx
+#: app/(app)/[emailAccountId]/integrations/SalesforceRow.tsx
+#: app/(app)/[emailAccountId]/search/SalesforceSearchGroup.tsx
+#: components/SalesforcePart.tsx
 msgid "Reconnect"
 msgstr "Yeniden bağlan"
 
@@ -13167,6 +13330,7 @@ msgstr "Yanıtlar, göndericinin planını, taleplerini ve geçmişini bilerek h
 msgid "Reply"
 msgstr "Yanıtla"
 
+#: app/(app)/[emailAccountId]/mail/MessageActionsMenu.tsx
 #: components/email-list/ThreadReplyBar.tsx
 #: lib/shortcuts/registry.ts
 msgid "Reply all"
@@ -13304,6 +13468,7 @@ msgid "Restart to update"
 msgstr "Güncellemek için yeniden başlatın"
 
 #: app/(app)/[emailAccountId]/mail/chats/ChatInbox.tsx
+#: app/(app)/[emailAccountId]/storage/raven-drive/FileVersions.tsx
 #: app/(app)/[emailAccountId]/storage/raven-drive/RavenDriveScreen.tsx
 msgid "Restore"
 msgstr "Geri yükle"
@@ -13315,6 +13480,14 @@ msgstr "Yazma ekranını geri yükle"
 #: app/(app)/[emailAccountId]/settings/ResetLabelColorsSection.tsx
 msgid "Restore the default colors for {BRAND_NAME} labels like To Reply and Newsletter"
 msgstr "To Reply ve Newsletter gibi {BRAND_NAME} etiketlerinin varsayılan renklerini geri yükleyin"
+
+#: app/(app)/[emailAccountId]/storage/raven-drive/FileVersions.tsx
+msgid "Restored"
+msgstr "Geri yüklendi"
+
+#: app/(app)/[emailAccountId]/mail/use-thread-actions.ts
+msgid "Restored. Mails whose folder isn't known stayed in Deleted Items."
+msgstr "Geri yüklendi. Klasörü bilinmeyen e-postalar Silinmiş Öğeler'de kaldı."
 
 #: app/(app)/[emailAccountId]/bulk-unsubscribe/common.tsx
 msgid "Resubscribe"
@@ -13460,6 +13633,7 @@ msgstr "Kural güncellendi"
 msgid "Rules"
 msgstr "Kurallar"
 
+#: app/(app)/[emailAccountId]/automation/page.tsx
 #: components/app-navigation.ts
 msgid "Rules and assistant"
 msgstr "Rules and assistant"
@@ -13548,6 +13722,32 @@ msgstr "Arşivlemek güvenli"
 msgid "Sales"
 msgstr "Satış"
 
+#: app/(app)/[emailAccountId]/search/SalesforceSearchGroup.tsx
+#: components/SalesforcePart.tsx
+msgid "Salesforce"
+msgstr "Salesforce"
+
+#: components/SalesforcePart.tsx
+msgid "Salesforce asked for a pause."
+msgstr "Salesforce bir duraklama istedi."
+
+#: components/SalesforcePauseNote.tsx
+msgid "Salesforce asked for a pause. Try again in {minutes} min."
+msgstr "Salesforce bir ara verilmesini istedi. {minutes} dk. sonra tekrar deneyin."
+
+#: app/(app)/[emailAccountId]/search/SalesforceSearchGroup.tsx
+#: components/SalesforcePart.tsx
+msgid "Salesforce didn't answer."
+msgstr "Salesforce yanıt vermedi."
+
+#: components/SalesforcePart.tsx
+msgid "Same company"
+msgstr "Aynı şirket"
+
+#: app/(app)/[emailAccountId]/integrations/SalesforceRow.tsx
+msgid "Sandbox org"
+msgstr "Sandbox organizasyonu"
+
 #: app/(app)/[emailAccountId]/calendars/availability-schedule.ts
 #: app/(app)/[emailAccountId]/settings/DigestSettingsForm.tsx
 msgid "Saturday"
@@ -13631,6 +13831,7 @@ msgstr "Parçayı kaydet"
 msgid "Save up to 20%"
 msgstr "%20'ye varan tasarruf"
 
+#: app/(app)/[emailAccountId]/storage/raven-drive/edit/[fileId]/EditorFrame.tsx
 #: components/assistant-chat/save-reply-button.tsx
 #: components/assistant-chat/tools.tsx
 msgid "Saved"
@@ -13666,6 +13867,10 @@ msgstr "Hafıza kaydediliyor..."
 #: components/BulkArchiveCards.tsx
 msgid "Saving..."
 msgstr "Kaydediliyor..."
+
+#: app/(app)/[emailAccountId]/storage/raven-drive/edit/[fileId]/EditorFrame.tsx
+msgid "Saving…"
+msgstr "Kaydediliyor…"
 
 #: app/(app)/[emailAccountId]/workflows/WorkflowEditor.tsx
 msgid "Say what this step should do"
@@ -13728,6 +13933,7 @@ msgstr "Zamanlanıyor: {sendAt}…"
 
 #: app/(app)/[emailAccountId]/mail/MailSearchFilters.tsx
 #: app/(app)/[emailAccountId]/onboarding/StepHowYouHeard.tsx
+#: app/(app)/[emailAccountId]/search/page.tsx
 #: lib/shortcuts/registry.ts
 msgid "Search"
 msgstr "Arama"
@@ -13798,6 +14004,10 @@ msgstr "Kişi ara"
 msgid "Search results were unavailable for that request."
 msgstr "Bu istek için arama sonuçları kullanılamadı."
 
+#: app/(app)/[emailAccountId]/bulk-unsubscribe/SearchBar.tsx
+msgid "Search senders"
+msgstr "Gönderenleri ara"
+
 #: components/snippets/SnippetPicker.tsx
 msgid "Search snippets"
 msgstr "Parça ara"
@@ -13811,8 +14021,8 @@ msgid "Search suggestions"
 msgstr "Arama önerileri"
 
 #: app/(app)/[emailAccountId]/search/SearchScreen.tsx
-msgid "Search your mail, messages and files. Try words like from:dana, in:work or has:file."
-msgstr "Postanı, mesajlarını ve dosyalarını ara. from:dana, in:work veya has:file gibi kelimeler dene."
+msgid "Search your mail, messages and files. Try words like from:dana or in:work, and add has:file to a word to see only files."
+msgstr "E-postalarınızda, mesajlarınızda ve dosyalarınızda arayın. from:dana veya in:work gibi sözcükleri deneyin; yalnızca dosyaları görmek için bir sözcüğe has:file ekleyin."
 
 #: app/(app)/[emailAccountId]/bulk-unsubscribe/SearchBar.tsx
 msgid "Search..."
@@ -14396,6 +14606,10 @@ msgstr "Gönderen kategorilerini kur"
 msgid "Set up team space"
 msgstr "Ekip alanını kur"
 
+#: app/(app)/[emailAccountId]/automation/page.tsx
+msgid "Set up with a tour"
+msgstr "Tur ile kur"
+
 #: components/app-navigation.ts
 msgid "Set up your account and preferences"
 msgstr "Set up your account and preferences"
@@ -14477,6 +14691,7 @@ msgstr "Kurulum"
 msgid "Setup incomplete"
 msgstr "Kurulum tamamlanmadı"
 
+#: app/(app)/[emailAccountId]/storage/raven-drive/edit/[fileId]/EditorFrame.tsx
 #: app/(app)/[emailAccountId]/storage/raven-drive/RavenDriveScreen.tsx
 #: components/ReferralDialog.tsx
 #: components/team-comments/ShareConversationDialog.tsx
@@ -14604,6 +14819,7 @@ msgstr "Eşleşen e-postaları özet bölümünüzde gösterin."
 #: app/(app)/[emailAccountId]/contacts/ActivityTab.tsx
 #: app/(app)/[emailAccountId]/contacts/ContactList.tsx
 #: app/(app)/[emailAccountId]/outputs/OutputsList.tsx
+#: app/(app)/[emailAccountId]/storage/raven-drive/FileVersions.tsx
 #: app/(app)/[emailAccountId]/storage/raven-drive/RavenDriveScreen.tsx
 #: app/(app)/[emailAccountId]/workflows/WorkflowPage.tsx
 #: app/(app)/settings/devices/DevicesHistory.tsx
@@ -14936,6 +15152,10 @@ msgstr "Bir şeyler ters gitti. Tekrar deneyin."
 msgid "Sort email in plain words"
 msgstr "Sort email in plain words"
 
+#: lib/shortcuts/registry.ts
+msgid "Sort mail"
+msgstr "E-postaları sırala"
+
 #: app/(app)/[emailAccountId]/bulk-archive/AutoCategorizationSetup.tsx
 msgid "Sorted automatically"
 msgstr "Otomatik olarak sıralandı"
@@ -14979,6 +15199,7 @@ msgid "Splits you build yourself land here."
 msgstr "Kendi oluşturduğunuz sekmeler burada görünür."
 
 #: app/(app)/[emailAccountId]/storage/FilesScreen.tsx
+#: app/(app)/[emailAccountId]/storage/raven-drive/RavenDriveEditorButtons.tsx
 msgid "Spreadsheet"
 msgstr "Elektronik tablo"
 
@@ -15064,6 +15285,10 @@ msgstr "Ücretli planı şimdi başlat"
 #: app/(app)/[emailAccountId]/meetings/MeetingRecorderOnboarding.tsx
 msgid "Start recording my meetings"
 msgstr "Toplantılarımı kaydetmeye başla"
+
+#: app/(app)/[emailAccountId]/calendars/WeeklyHoursEditor.tsx
+msgid "Start time, {dayLabel}"
+msgstr "Başlangıç saati, {dayLabel}"
 
 #: app/(app)/[emailAccountId]/workflows/WorkflowPage.tsx
 msgid "Started"
@@ -15585,6 +15810,10 @@ msgstr "Önceki kopya projeden geri alınamadı."
 msgid "The email account has been deleted successfully."
 msgstr "E-posta hesabı başarıyla silindi."
 
+#: app/(app)/[emailAccountId]/storage/raven-drive/FileVersions.tsx
+msgid "The file changed, so nothing was restored. Try again."
+msgstr "Dosya değişti, bu yüzden hiçbir şey geri yüklenmedi. Tekrar deneyin."
+
 #: app/(app)/[emailAccountId]/workflows/WorkflowPage.tsx
 msgid "The first press is still at work. Nothing is started twice."
 msgstr "İlk basış hâlâ sürüyor. Hiçbir şey iki kez başlatılmaz."
@@ -15620,6 +15849,11 @@ msgstr "E-posta hâlâ gönderilebilir."
 #: app/(app)/[emailAccountId]/workflows/workflow-words.ts
 msgid "The limit for today was reached"
 msgstr "Bugünün sınırına ulaşıldı"
+
+#: app/(app)/[emailAccountId]/search/SalesforceSearchGroup.tsx
+#: components/SalesforcePart.tsx
+msgid "The link to Salesforce was lost."
+msgstr "Salesforce bağlantısı kayboldu."
 
 #: app/(app)/[emailAccountId]/compose/useComposeDraft.ts
 msgid "The local draft will be discarded. A mailbox draft may still exist; check Drafts in Gmail or Outlook."
@@ -15756,6 +15990,10 @@ msgstr "onlar"
 #: components/assistant-chat/tools.tsx
 msgid "Then"
 msgstr "Ardından"
+
+#: app/(app)/[emailAccountId]/workflows/workflow-words.ts
+msgid "There is a draft for it already"
+msgstr "Bunun için zaten bir taslak var"
 
 #: app/(app)/[emailAccountId]/workflows/workflow-words.ts
 msgid "There is no AI access"
@@ -16140,6 +16378,10 @@ msgstr "Bu etiket, filtrelenebilecekten daha fazla konuşmada var. İlk 10.000 g
 msgid "This tag is on more emails than can be filtered. Showing the first 10,000."
 msgstr "Bu etiket, filtrelenebilecekten daha fazla e-postada var. İlk 10.000 gösteriliyor."
 
+#: app/(app)/[emailAccountId]/storage/raven-drive/FileVersions.tsx
+msgid "This version is already current."
+msgstr "Bu sürüm zaten güncel."
+
 #: app/(app)/[emailAccountId]/mail/snooze-command-palette.ts
 msgid "This weekend"
 msgstr "Bu hafta sonu"
@@ -16293,6 +16535,7 @@ msgstr "Alıcı: {to}"
 
 #: app/(app)/[emailAccountId]/assistant/History.tsx
 #: app/(app)/[emailAccountId]/mail/ThreadList.tsx
+#: app/(app)/[emailAccountId]/today/page.tsx
 #: app/(app)/[emailAccountId]/today/TodayPage.tsx
 #: components/app-navigation.ts
 #: utils/date.ts
@@ -16433,6 +16676,7 @@ msgstr "Çevir"
 msgid "Translate / show original"
 msgstr "Çevir / orijinali göster"
 
+#: app/(app)/[emailAccountId]/mail/FolderPicker.tsx
 #: app/(app)/[emailAccountId]/mail/mail-nav.ts
 #: app/(app)/[emailAccountId]/mail/mail-search-query.ts
 msgid "Trash"
@@ -16445,10 +16689,6 @@ msgstr "Çöp kutusuna taşınan e-postalar"
 #: components/assistant-chat/tools.tsx
 msgid "Trashing emails"
 msgstr "E-postalar çöp kutusuna taşınıyor"
-
-#: lib/shortcuts/registry.ts
-msgid "Triage"
-msgstr "Ayıklama"
 
 #. placeholder {0}: TRIAL_BULK_PROCESS_EMAIL_LIMIT.toLocaleString()
 #: app/(app)/[emailAccountId]/assistant/BulkRunRules.tsx
@@ -16472,12 +16712,14 @@ msgstr "Farklı bir filtre veya tarih aralığı deneyin."
 #: app/(app)/[emailAccountId]/contacts/ProjectsTab.tsx
 #: app/(app)/[emailAccountId]/mail/chats/ChatInbox.tsx
 #: app/(app)/[emailAccountId]/mail/FailedMailboxesNote.tsx
+#: app/(app)/[emailAccountId]/mail/FolderListProblemNote.tsx
 #: app/(app)/[emailAccountId]/mail/MailShell.tsx
 #: app/(app)/[emailAccountId]/mail/SenderContextPanel.tsx
 #: app/(app)/[emailAccountId]/mail/ThreadReader.tsx
 #: app/(app)/[emailAccountId]/projects/ItemRow.tsx
 #: app/(app)/[emailAccountId]/projects/ProjectList.tsx
 #: app/(app)/[emailAccountId]/projects/ProjectPage.tsx
+#: app/(app)/[emailAccountId]/search/SalesforceSearchGroup.tsx
 #: app/(app)/[emailAccountId]/storage/FilesScreen.tsx
 #: app/(app)/[emailAccountId]/storage/RavenDriveUploadPanel.tsx
 #: app/(app)/[emailAccountId]/today/TodayBlock.tsx
@@ -16488,6 +16730,7 @@ msgstr "Farklı bir filtre veya tarih aralığı deneyin."
 #: app/(app)/[emailAccountId]/workflows/WorkflowsList.tsx
 #: app/(app)/[emailAccountId]/workflows/WorkflowVersions.tsx
 #: components/AddToProject.tsx
+#: components/SalesforcePart.tsx
 msgid "Try again"
 msgstr "Tekrar dene"
 
@@ -16651,6 +16894,7 @@ msgstr "Understand your email statistics"
 #: app/(app)/[emailAccountId]/assistant/group/ViewLearnedPatterns.tsx
 #: app/(app)/[emailAccountId]/clean/EmailFirehoseItem.tsx
 #: app/(app)/[emailAccountId]/mail/use-end-snooze.ts
+#: app/(app)/[emailAccountId]/storage/raven-drive/FileVersions.tsx
 #: app/(app)/[emailAccountId]/storage/raven-drive/RavenDriveScreen.tsx
 #: app/(app)/[emailAccountId]/workflows/WorkflowPage.tsx
 #: app/(app)/settings/devices/DevicesAndApps.tsx
@@ -16671,6 +16915,7 @@ msgid "Undoing..."
 msgstr "Geri alınıyor..."
 
 #: app/(app)/[emailAccountId]/clean/EmailFirehoseItem.tsx
+#: app/(app)/[emailAccountId]/workflows/workflow-words.ts
 msgid "Undone"
 msgstr "Geri alındı"
 
@@ -17009,6 +17254,11 @@ msgstr "URL kısa adı"
 #: hooks/useCommandPaletteCommands.ts
 msgid "Usage"
 msgstr "Kullanım"
+
+#. placeholder {0}: calendar.name
+#: app/(app)/[emailAccountId]/calendars/CalendarList.tsx
+msgid "Use {0}"
+msgstr "{0} kullan"
 
 #: components/snippets/SnippetForm.tsx
 msgid "Use {FIRST_NAME_VARIABLE}, {NAME_VARIABLE}, or {EMAIL_VARIABLE} for the first recipient."
@@ -18105,6 +18355,10 @@ msgstr "Microsoft hesabınız bağlı ancak {BRAND_NAME} için gerekli Microsoft
 #: app/(app)/accounts/page.tsx
 msgid "Your new account has been linked."
 msgstr "Yeni hesabınız bağlandı."
+
+#: app/(app)/settings/DeveloperSettings.tsx
+msgid "Your own MCP server"
+msgstr "Kendi MCP sunucunuz"
 
 #: app/(app)/settings/RavenDriveSection.tsx
 msgid "Your own space for files."

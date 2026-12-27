@@ -76,8 +76,11 @@ describe("shortcut registry", () => {
   });
 
   it("renders keys the way the help dialog and palette show them", () => {
+    vi.spyOn(window.navigator, "userAgent", "get").mockReturnValue("Macintosh");
     expect(formatShortcutKeys(getShortcut("next"))).toBe("J / ↓");
     expect(formatShortcutKeys(getShortcut("commandPalette"))).toBe("⌘K");
+    expect(formatShortcutKeys(getShortcut("nextSplit"))).toBe("] / ⇧→");
+    expect(formatShortcutKeys(getShortcut("previousSplit"))).toBe("[ / ⇧←");
     expect(formatShortcutKeys(getShortcut("search"))).toBe("/");
     expect(formatShortcutKeys(getShortcut("selectAll"))).toBe("⌘A");
     expect(formatShortcutKeys(getShortcut("send"))).toBe("⌘↵");
@@ -111,7 +114,20 @@ describe("shortcut registry", () => {
     expect(getShortcutKeyLabels("switchAllAccounts")).toEqual([label, "0"]);
   });
 
+  it.each([
+    ["Macintosh", "⌘K", "⌘A", "⌘↵"],
+    ["Windows NT 10.0", "Ctrl+K", "Ctrl+A", "Ctrl+↵"],
+    ["X11; Linux x86_64", "Ctrl+K", "Ctrl+A", "Ctrl+↵"],
+  ])("shows the command key of %s in the help", (userAgent, palette, selectAll, send) => {
+    vi.spyOn(window.navigator, "userAgent", "get").mockReturnValue(userAgent);
+
+    expect(formatShortcutKeys(getShortcut("commandPalette"))).toBe(palette);
+    expect(formatShortcutKeys(getShortcut("selectAll"))).toBe(selectAll);
+    expect(formatShortcutKeys(getShortcut("send"))).toBe(send);
+  });
+
   it("splits keys into one spelled-out label per block", () => {
+    vi.spyOn(window.navigator, "userAgent", "get").mockReturnValue("Macintosh");
     expect(getShortcutKeyLabels("send")).toEqual(["⌘", "enter"]);
     expect(getShortcutKeyLabels("sendAndMarkDone")).toEqual([
       "⌘",

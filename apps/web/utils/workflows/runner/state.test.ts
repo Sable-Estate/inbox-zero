@@ -118,8 +118,12 @@ describe("run state", () => {
     ];
     for (const s of ended) {
       expect(s.phase).toBe("ending");
-      expect(JSON.stringify(s)).not.toContain("Secret");
-      expect(JSON.stringify(s)).not.toContain("a@example.com");
+      // Only the text nobody took waits to be saved as the run's result.
+      const { pending: _pending, ...rest } = (s as { ctx: object }).ctx as {
+        pending?: unknown;
+      };
+      expect(JSON.stringify(rest)).not.toContain("Secret");
+      expect(JSON.stringify(rest)).not.toContain("a@example.com");
     }
     let last = withText;
     for (const _rest of steps.slice(1)) {
@@ -128,7 +132,11 @@ describe("run state", () => {
         outcome: { report: { status: "done" } },
       });
     }
-    expect(JSON.stringify(last)).not.toContain("Secret");
+    expect(
+      JSON.stringify(
+        last.phase === "ending" ? { ...last.ctx, pending: null } : last,
+      ),
+    ).not.toContain("Secret");
   });
 
   it("goes to ending after the last step", () => {
@@ -238,6 +246,43 @@ describe("run state", () => {
     expect(s.ctx.reports.map((r) => [r.id, r.code])).toEqual([
       ["s1", "no_ai_access"],
       ["s2", "not_reached"],
+      ["s3", "not_reached"],
+    ]);
+  });
+
+  it("keeps the text that was sent as an earlier text for a step after it", () => {
+    const withDraft = transition(
+      transition(running(), {
+        type: "step_done",
+        outcome: {
+          report: { status: "done" },
+          patch: { draft: { subject: "S", text: "Written" } },
+        },
+      }),
+      { type: "send_saved", send: { stepId: "s2", id: "id2", letter } },
+    );
+    const s = transition(withDraft, {
+      type: "send_settled",
+      report: { status: "done" },
+      ends: false,
+      notice: null,
+    });
+    if (s.phase !== "running") throw new Error("not running");
+    expect(s.ctx.draft).toBeNull();
+    expect(Object.values(s.ctx.texts)).toContain("Written");
+  });
+
+  it("puts the code on the step it names, the others are not reached", () => {
+    const s = transition(running(), {
+      type: "end",
+      code: "needs_confirmation",
+      stepId: "s2",
+      notice: null,
+    });
+    if (s.phase !== "ending") throw new Error("not ending");
+    expect(s.ctx.reports.map((r) => [r.id, r.code])).toEqual([
+      ["s2", "needs_confirmation"],
+      ["s1", "not_reached"],
       ["s3", "not_reached"],
     ]);
   });
@@ -366,5 +411,296 @@ describe("run state", () => {
         { type: "step_done", outcome: { report: null } },
       ),
     ).toThrow(/cannot take/);
+  });
+});
+
+describe("a text nobody took", () => {
+  const writeThenTake = (take: "reply" | "save_output") =>
+    transition(
+      { phase: "starting", skip: null },
+      {
+        type: "started",
+        ctx: {
+          steps: [
+            { id: "s1", do: "draft" as const, instruction: "write" },
+            { id: "s2", do: take, instruction: "take", to: ["sender"] },
+          ],
+          outgoingHash: null,
+          trigger,
+        },
+      },
+    );
+  const written = (state: RunState) =>
+    transition(state, {
+      type: "step_done",
+      outcome: {
+        report: { status: "done" },
+        patch: { draft: { subject: "Re: x", text: "Thanks." } },
+      },
+    });
+
+  it("stays with the ended run when the step that takes it is skipped", () => {
+    const ended = transition(written(writeThenTake("save_output")), {
+      type: "step_done",
+      outcome: { report: { status: "skipped", code: "nothing_to_do" } },
+    });
+    expect(ended.phase).toBe("ending");
+    if (ended.phase !== "ending") return;
+    expect(ended.ctx.pending).toEqual({
+      stepId: "s1",
+      subject: "Re: x",
+      text: "Thanks.",
+    });
+    expect(ended.ctx.draft).toBeNull();
+  });
+
+  it("stays with the ended run when the letter did not leave", () => {
+    const saved = transition(written(writeThenTake("reply")), {
+      type: "send_saved",
+      send: { stepId: "s2", id: "id2", letter },
+    });
+    const ended = transition(saved, {
+      type: "send_settled",
+      report: { status: "skipped", code: "undone" },
+      ends: false,
+      notice: null,
+    });
+    expect(ended.phase === "ending" && ended.ctx.pending?.text).toBe("Thanks.");
+  });
+
+  it("is not kept when the letter left or a step saved it", () => {
+    const saved = transition(written(writeThenTake("reply")), {
+      type: "send_saved",
+      send: { stepId: "s2", id: "id2", letter },
+    });
+    const left = transition(saved, {
+      type: "send_settled",
+      report: { status: "done" },
+      ends: false,
+      notice: null,
+    });
+    expect(left.phase === "ending" && left.ctx.pending).toBeFalsy();
+    const kept = transition(written(writeThenTake("save_output")), {
+      type: "step_done",
+      outcome: { report: { status: "done", output_ids: ["o1"] } },
+    });
+    expect(kept.phase === "ending" && kept.ctx.pending).toBeFalsy();
+  });
+
+  it("is not kept when a later step placed a text written from it", () => {
+    const twoWrites = transition(
+      { phase: "starting", skip: null },
+      {
+        type: "started",
+        ctx: {
+          steps: [
+            { id: "s1", do: "ask" as const, instruction: "summarise" },
+            { id: "s2", do: "draft" as const, instruction: "write" },
+          ],
+          outgoingHash: null,
+          trigger,
+        },
+      },
+    );
+    const asked = transition(twoWrites, {
+      type: "step_done",
+      outcome: { report: { status: "done" }, addTexts: { s1: "Summary." } },
+    });
+    const placed = transition(asked, {
+      type: "step_done",
+      outcome: {
+        report: { status: "done", output_ids: ["o1"] },
+        patch: { draft: { subject: "S", text: "Letter.", draftId: "d1" } },
+      },
+    });
+    expect(placed.phase === "ending" && placed.ctx.pending).toBeFalsy();
+  });
+
+  it("keeps the letter a Send step wrote itself when it did not leave", () => {
+    const base = transition(
+      { phase: "starting", skip: null },
+      {
+        type: "started",
+        ctx: {
+          steps: [{ id: "s1", do: "reply" as const, instruction: "answer" }],
+          outgoingHash: null,
+          trigger,
+        },
+      },
+    );
+    const saved = transition(base, {
+      type: "send_saved",
+      send: {
+        stepId: "s1",
+        id: "id1",
+        letter,
+        written: { subject: "Re: x", text: "Dear Anna." },
+      },
+    });
+    const ended = transition(saved, {
+      type: "send_settled",
+      report: { status: "skipped", code: "undone" },
+      ends: false,
+      notice: null,
+    });
+    expect(ended.phase === "ending" && ended.ctx.pending).toEqual({
+      stepId: "s1",
+      subject: "Re: x",
+      text: "Dear Anna.",
+    });
+  });
+});
+
+describe("text leaves the state once the result is saved", () => {
+  function twoSteps(second: "tag" | "reply") {
+    return transition(
+      { phase: "starting", skip: null },
+      {
+        type: "started",
+        ctx: {
+          steps: [
+            { id: "s1", do: "draft" as const, instruction: "write" },
+            { id: "s2", do: second, instruction: "next" },
+          ],
+          outgoingHash: null,
+          trigger,
+        },
+      },
+    );
+  }
+  const saved = {
+    type: "step_done" as const,
+    outcome: {
+      report: { status: "done" as const, output_ids: ["o1"] },
+      patch: { draft: { subject: "S", text: "Written." } },
+      addTexts: { s1: "Written." },
+    },
+  };
+
+  it("drops the texts at once when no later step needs them", () => {
+    const next = transition(twoSteps("tag"), saved);
+    expect(next.phase).toBe("running");
+    if (next.phase !== "running") return;
+    expect(next.ctx.draft).toBeNull();
+    expect(next.ctx.texts).toEqual({});
+  });
+
+  it("keeps the texts while a later step writes from them", () => {
+    const next = transition(twoSteps("reply"), saved);
+    if (next.phase !== "running") throw new Error("not running");
+    expect(next.ctx.draft?.text).toBe("Written.");
+    expect(next.ctx.texts).toEqual({ s1: "Written." });
+  });
+
+  it("takes the text of the result away when the end has saved it", () => {
+    const ending = transition(
+      transition(
+        { phase: "starting", skip: null },
+        {
+          type: "started",
+          ctx: {
+            steps: [{ id: "s1", do: "draft" as const, instruction: "write" }],
+            outgoingHash: null,
+            trigger,
+          },
+        },
+      ),
+      {
+        type: "step_done",
+        outcome: {
+          report: null,
+          patch: { draft: { subject: "S", text: "Written." } },
+        },
+      },
+    );
+    expect(ending.phase === "ending" && ending.ctx.pending).toBeTruthy();
+    const settled = transition(ending, {
+      type: "result_settled",
+      stepId: "s1",
+      saved: true,
+    });
+    if (settled.phase !== "ending") throw new Error("not ending");
+    expect(settled.ctx.pending).toBeNull();
+    expect(settled.ctx.reports).toEqual([]);
+  });
+});
+
+describe("a result that could not be saved", () => {
+  it("counts as a failed step and leaves no text behind", () => {
+    const base = transition(
+      { phase: "starting", skip: null },
+      {
+        type: "started",
+        ctx: {
+          steps: [{ id: "s1", do: "draft" as const, instruction: "write" }],
+          outgoingHash: null,
+          trigger,
+        },
+      },
+    );
+    const ending = transition(base, {
+      type: "step_done",
+      outcome: {
+        report: null,
+        patch: { draft: { subject: "S", text: "Written." } },
+      },
+    });
+    expect(ending.phase === "ending" && ending.ctx.pending).toBeTruthy();
+    const settled = transition(ending, {
+      type: "result_settled",
+      stepId: "s1",
+      saved: false,
+    });
+    if (settled.phase !== "ending") throw new Error("not ending");
+    expect(settled.ctx.pending).toBeNull();
+    expect(settled.ctx.reports).toEqual([
+      {
+        id: "s1",
+        status: "failed",
+        code: "result_not_saved",
+        delivered: false,
+      },
+    ]);
+  });
+});
+
+describe("the text a Send step wrote itself", () => {
+  it("stays as an earlier text for the next Send step, so that one is not left out", () => {
+    const base = transition(
+      { phase: "starting", skip: null },
+      {
+        type: "started",
+        ctx: {
+          steps: [
+            { id: "s0", do: "draft" as const, instruction: "write" },
+            { id: "s1", do: "send" as const, instruction: "first" },
+            { id: "s2", do: "send" as const, instruction: "second" },
+          ],
+          outgoingHash: null,
+          trigger,
+        },
+      },
+    );
+    const afterDraft = transition(base, {
+      type: "step_done",
+      outcome: { report: { status: "skipped", code: "nothing_to_do" } },
+    });
+    const saved = transition(afterDraft, {
+      type: "send_saved",
+      send: {
+        stepId: "s1",
+        id: "id1",
+        letter,
+        written: { subject: "Hello", text: "Dear Anna." },
+      },
+    });
+    const settled = transition(saved, {
+      type: "send_settled",
+      report: { status: "done" },
+      ends: false,
+      notice: null,
+    });
+    if (settled.phase !== "running") throw new Error("not running");
+    expect(settled.ctx.texts).toEqual({ s1: "Dear Anna." });
   });
 });

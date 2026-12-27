@@ -1,7 +1,9 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { OnboardingCloseButton } from "@/app/(app)/[emailAccountId]/onboarding/OnboardingCloseButton";
 import { OnboardingWrapper } from "@/app/(app)/[emailAccountId]/onboarding/OnboardingWrapper";
+import type { SignupIntent } from "@/generated/prisma/enums";
 import { PermissionsConsent } from "@/components/PermissionsConsent";
 import { useOrgAccess } from "@/hooks/useOrgAccess";
 import { useAccount } from "@/providers/EmailAccountProvider";
@@ -12,9 +14,11 @@ import { needsPermissionsReconnect } from "@/utils/permissions-check";
 // access mid-setup is caught at the next step with one provider call per step.
 export function OnboardingPermissionsGate({
   step,
+  signupIntent,
   children,
 }: {
   step?: string;
+  signupIntent: SignupIntent | null;
   children: React.ReactNode;
 }) {
   const { emailAccountId } = useAccount();
@@ -41,6 +45,7 @@ export function OnboardingPermissionsGate({
   if (missingPermissions) {
     return (
       <OnboardingWrapper>
+        <OnboardingCloseButton signupIntent={signupIntent} />
         <PermissionsConsent />
       </OnboardingWrapper>
     );

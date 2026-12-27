@@ -9,6 +9,7 @@ import {
   wasStopped,
 } from "@/utils/people/access";
 import { identitiesOf, readContact } from "@/utils/people/person";
+import { originalRef, type OwnShares } from "@/utils/people/own-shares";
 import { copyPlacesOf } from "@/utils/people/projects";
 import {
   type ActivityRow,
@@ -52,12 +53,13 @@ export async function readEverything(
     // The page's time is shared by the timeline, the look-up and the places;
     // each of the last two gets at least a short while when none is left.
     copyPlaces: (keys) => copyPlacesOf(userId, keys, stepLimit(signal)),
-    originalsOf: (copies) =>
+    originalsOf: (copies, own) =>
       originalsOfCopies({
         userId,
         subject,
         identities: identitiesOf(contact),
         copies,
+        own,
         signal: stepLimit(signal),
       }),
   });
@@ -181,12 +183,14 @@ async function originalsOfCopies({
   subject,
   identities,
   copies,
+  own,
   signal,
 }: {
   userId: string;
   subject: EngineClaimSubject;
   identities: string[];
   copies: EngineRow[];
+  own: OwnShares;
   signal: AbortSignal;
 }) {
   // A copy without a readable date could be anywhere in time, so then the
@@ -205,7 +209,14 @@ async function originalsOfCopies({
           to: new Date(Math.max(...times) + DAY_MS).toISOString(),
         }
       : undefined;
-  const wanted = new Set(copies.map((c) => `${c.connection_id}|${c.item_id}`));
+  // A copy of the reader's own is found by its original's source and item id,
+  // whichever link the original is on now.
+  const wanted = new Map<string, string[]>();
+  for (const c of copies) {
+    const key = `${c.connection_id}|${c.item_id}`;
+    const ref = own.originalOf.get(key) ?? key;
+    wanted.set(ref, [...(wanted.get(ref) ?? []), key]);
+  }
   const found = new Set<string>();
   let next = null as string | null;
   let reads = 0;
@@ -237,9 +248,9 @@ async function originalsOfCopies({
       answer.items.filter((i) => i.op !== "delete"),
     );
     for (const i of keptItems) {
-      const key = `${i.connection_id}|${i.item_id}`;
-      if (wanted.has(key)) found.add(key);
+      for (const ref of [`${i.connection_id}|${i.item_id}`, originalRef(i)])
+        for (const key of wanted.get(ref) ?? []) found.add(key);
     }
-  } while (next && found.size < wanted.size && reads < MAX_READS);
+  } while (next && found.size < copies.length && reads < MAX_READS);
   return found;
 }

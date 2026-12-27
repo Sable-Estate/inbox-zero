@@ -10,6 +10,11 @@ import {
 } from "@/utils/error-messages";
 import { fetchGoogleOpenIdProfile } from "@/utils/gmail/oauth";
 import { logErrorWithDedupe } from "@/utils/log-error-with-dedupe";
+import { after } from "next/server";
+import {
+  lookAtFirstMails,
+  startRulesForMailbox,
+} from "@/utils/rule/start-rules";
 import {
   ensureEmailAccountsWatched,
   stopWatchingEmailAccount,
@@ -45,6 +50,16 @@ vi.mock("@/utils/redis/account-validation", () => ({
 
 vi.mock("@/utils/log-error-with-dedupe", () => ({
   logErrorWithDedupe: vi.fn(),
+}));
+
+vi.mock("@/utils/rule/start-rules", () => ({
+  startRulesForMailbox: vi.fn(),
+  lookAtFirstMails: vi.fn(),
+}));
+
+vi.mock("next/server", async (importActual) => ({
+  ...(await importActual<typeof import("next/server")>()),
+  after: vi.fn(),
 }));
 
 vi.mock("@/utils/premium", () => ({
@@ -122,6 +137,79 @@ describe("ensureEmailAccountsWatched", () => {
         errorDetails: "invalid_grant: token has been expired or revoked",
       },
     ]);
+  });
+
+  it("starts the rules of mailboxes without them and keeps the watch result when that fails", async () => {
+    vi.mocked(prisma.emailAccount.findMany).mockResolvedValue([
+      {
+        id: "email-account-id",
+        email: "account@example.com",
+        watchEmailsExpirationDate: new Date(Date.now() + 3_600_000),
+        account: {
+          provider: "google",
+          access_token: "access-token",
+          refresh_token: "refresh-token",
+        },
+        user: { id: "user-id", aiApiKey: null, premium: null },
+      },
+    ] as any);
+    vi.mocked(createEmailProvider).mockResolvedValue({
+      name: "google",
+      getAccessToken: () => "access-token",
+      watchEmails: vi.fn().mockResolvedValue(null),
+    } as any);
+    vi.mocked(startRulesForMailbox).mockRejectedValue(new Error("down"));
+
+    const results = await ensureEmailAccountsWatched({
+      userIds: ["user-id"],
+      logger,
+    });
+
+    expect(startRulesForMailbox).toHaveBeenCalledWith(
+      expect.objectContaining({
+        emailAccountId: "email-account-id",
+        provider: "google",
+      }),
+    );
+    expect(results).toHaveLength(1);
+    expect(results[0]).toMatchObject({ status: "error" });
+  });
+
+  it("gives up on a start that hangs after 60 seconds and goes on with the next mailbox", async () => {
+    vi.useFakeTimers();
+    try {
+      const mailbox = (id: string) => ({
+        id,
+        account: { provider: "google" },
+        user: { aiApiKey: null, premium: null },
+      });
+      vi.mocked(prisma.emailAccount.findMany)
+        .mockResolvedValueOnce([] as any)
+        .mockResolvedValueOnce([mailbox("hangs"), mailbox("fine")] as any);
+
+      let hungSignal: AbortSignal | undefined;
+      vi.mocked(startRulesForMailbox).mockImplementation(
+        async ({ emailAccountId, signal }) => {
+          if (emailAccountId === "fine") return "already-started";
+          hungSignal = signal;
+          return new Promise(() => {});
+        },
+      );
+
+      const watching = ensureEmailAccountsWatched({
+        userIds: ["user-id"],
+        logger,
+      });
+      await vi.advanceTimersByTimeAsync(60_000);
+      await watching;
+
+      expect(startRulesForMailbox).toHaveBeenCalledTimes(2);
+      expect(hungSignal?.aborted).toBe(true);
+      expect(lookAtFirstMails).not.toHaveBeenCalled();
+    } finally {
+      vi.useRealTimers();
+      vi.mocked(startRulesForMailbox).mockReset();
+    }
   });
 
   it.each([
@@ -527,3 +615,258 @@ describe("stopWatchingEmailAccount", () => {
     expect(prisma.emailAccount.updateMany).not.toHaveBeenCalled();
   });
 });
+
+describe("first look at new mailboxes", () => {
+  let afterCallbacks: Array<() => unknown>;
+
+  beforeEach(() => {
+    vi.clearAllMocks();
+    vi.mocked(startRulesForMailbox).mockReset();
+    vi.mocked(lookAtFirstMails).mockReset();
+    vi.mocked(after).mockReset();
+    vi.useRealTimers();
+    afterCallbacks = [];
+    vi.mocked(after).mockImplementation((callback) => {
+      afterCallbacks.push(callback as () => unknown);
+    });
+    vi.mocked(lookAtFirstMails).mockResolvedValue(undefined);
+    mockMailboxes({ watched: [], unstarted: [] });
+  });
+
+  it("serves a sixth mailbox when five others fail every time", async () => {
+    mockMailboxes({
+      watched: [],
+      unstarted: ["m1", "m2", "m3", "m4", "m5", "m6"],
+    });
+    vi.mocked(startRulesForMailbox).mockImplementation(
+      async ({ emailAccountId }) => {
+        if (emailAccountId === "m6") return "started";
+        throw new Error("provider is down");
+      },
+    );
+
+    await ensureEmailAccountsWatched({ userIds: null, logger });
+    await Promise.all(afterCallbacks.map((callback) => callback()));
+
+    expect(startRulesForMailbox).toHaveBeenCalledTimes(6);
+    expect(lookAtFirstMails).toHaveBeenCalledTimes(1);
+    expect(lookAtFirstMails).toHaveBeenCalledWith(
+      expect.objectContaining({ emailAccountId: "m6" }),
+    );
+  });
+
+  it("looks at no more than five mailboxes in one run", async () => {
+    mockMailboxes({
+      watched: [],
+      unstarted: ["m1", "m2", "m3", "m4", "m5", "m6", "m7"],
+    });
+    vi.mocked(startRulesForMailbox).mockResolvedValue("started");
+
+    await ensureEmailAccountsWatched({ userIds: null, logger });
+    await Promise.all(afterCallbacks.map((callback) => callback()));
+
+    expect(startRulesForMailbox).toHaveBeenCalledTimes(5);
+    expect(lookAtFirstMails).toHaveBeenCalledTimes(5);
+  });
+
+  it("answers before the look is done", async () => {
+    mockMailboxes({ watched: [], unstarted: ["m1"] });
+    vi.mocked(startRulesForMailbox).mockResolvedValue("started");
+    let finishLook: () => void = () => {};
+    vi.mocked(lookAtFirstMails).mockReturnValue(
+      new Promise<void>((resolve) => {
+        finishLook = resolve;
+      }),
+    );
+
+    await ensureEmailAccountsWatched({ userIds: ["user-id"], logger });
+
+    expect(lookAtFirstMails).not.toHaveBeenCalled();
+    expect(afterCallbacks).toHaveLength(1);
+
+    const done = Promise.resolve(afterCallbacks[0]());
+    await vi.waitFor(() => expect(lookAtFirstMails).toHaveBeenCalledTimes(1));
+    finishLook();
+    await done;
+  });
+
+  it("gives up on a look that hangs and goes on with the next one", async () => {
+    vi.useFakeTimers();
+    try {
+      mockMailboxes({ watched: [], unstarted: ["m1", "m2"] });
+      vi.mocked(startRulesForMailbox).mockResolvedValue("started");
+      vi.mocked(lookAtFirstMails).mockImplementation(
+        async ({ emailAccountId }) => {
+          if (emailAccountId === "m1" || emailAccountId === "m2") {
+            if (vi.mocked(lookAtFirstMails).mock.calls.length === 1)
+              return new Promise<void>(() => {});
+          }
+        },
+      );
+
+      await ensureEmailAccountsWatched({ userIds: ["user-id"], logger });
+      const running = Promise.all(afterCallbacks.map((callback) => callback()));
+      await vi.advanceTimersByTimeAsync(4 * 60 * 1000);
+      await running;
+
+      expect(lookAtFirstMails).toHaveBeenCalledTimes(2);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("gives a look no more than 60 seconds", async () => {
+    vi.useFakeTimers();
+    try {
+      mockMailboxes({ watched: [], unstarted: ["m1", "m2"] });
+      vi.mocked(startRulesForMailbox).mockResolvedValue("started");
+      vi.mocked(lookAtFirstMails).mockImplementation(async () => {
+        if (vi.mocked(lookAtFirstMails).mock.calls.length === 1)
+          return new Promise<void>(() => {});
+      });
+
+      await ensureEmailAccountsWatched({ userIds: ["user-id"], logger });
+      const running = Promise.all(afterCallbacks.map((callback) => callback()));
+      await vi.advanceTimersByTimeAsync(61 * 1000);
+      await running;
+
+      expect(lookAtFirstMails).toHaveBeenCalledTimes(2);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("stops a look at its limit by aborting the signal it was given", async () => {
+    vi.useFakeTimers();
+    try {
+      mockMailboxes({ watched: [], unstarted: ["m1"] });
+      vi.mocked(startRulesForMailbox).mockResolvedValue("started");
+      let given: AbortSignal | undefined;
+      vi.mocked(lookAtFirstMails).mockImplementation(async (input) => {
+        given = (input as { signal?: AbortSignal }).signal;
+        return new Promise<void>(() => {});
+      });
+
+      await ensureEmailAccountsWatched({ userIds: ["user-id"], logger });
+      const running = Promise.all(afterCallbacks.map((callback) => callback()));
+      await vi.advanceTimersByTimeAsync(61 * 1000);
+      await running;
+
+      expect(given).toBeInstanceOf(AbortSignal);
+      expect(given?.aborted).toBe(true);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("keeps the watch result when the look fails", async () => {
+    mockMailboxes({ watched: ["w1"], unstarted: ["m1"] });
+    vi.mocked(createEmailProvider).mockResolvedValue({
+      name: "google",
+      getAccessToken: () => "access-token",
+      watchEmails: vi.fn().mockResolvedValue({
+        expirationDate: new Date("2030-01-01T00:00:00Z"),
+      }),
+    } as any);
+    vi.mocked(startRulesForMailbox).mockResolvedValue("started");
+    vi.mocked(lookAtFirstMails).mockRejectedValue(new Error("look failed"));
+
+    const results = await ensureEmailAccountsWatched({
+      userIds: ["user-id"],
+      logger,
+    });
+    await expect(
+      Promise.all(afterCallbacks.map((callback) => callback())),
+    ).resolves.toBeDefined();
+
+    expect(results).toEqual([
+      expect.objectContaining({ emailAccountId: "w1", status: "success" }),
+    ]);
+  });
+
+  it("looks last and still returns when after is not available", async () => {
+    mockMailboxes({ watched: [], unstarted: ["m1", "m2"] });
+    vi.mocked(startRulesForMailbox).mockResolvedValue("started");
+    vi.mocked(after).mockImplementation(() => {
+      throw new Error("after was called outside a request scope");
+    });
+    vi.mocked(lookAtFirstMails)
+      .mockRejectedValueOnce(new Error("look failed"))
+      .mockResolvedValueOnce(undefined);
+
+    await expect(
+      ensureEmailAccountsWatched({ userIds: null, logger }),
+    ).resolves.toEqual([]);
+
+    expect(lookAtFirstMails).toHaveBeenCalledTimes(2);
+  });
+
+  it("gives every mailbox its turn over the hours", async () => {
+    const ids = ["m1", "m2", "m3", "m4", "m5", "m6", "m7", "m8"];
+    mockMailboxes({ watched: [], unstarted: ids });
+    vi.mocked(startRulesForMailbox).mockResolvedValue("started");
+    vi.useFakeTimers();
+    const served = new Set<string>();
+
+    for (const hour of [0, 5]) {
+      vi.setSystemTime(new Date(hour * 3_600_000));
+      vi.mocked(lookAtFirstMails).mockClear();
+      await ensureEmailAccountsWatched({ userIds: null, logger });
+      await Promise.all(afterCallbacks.splice(0).map((callback) => callback()));
+      for (const [{ emailAccountId }] of vi.mocked(lookAtFirstMails).mock.calls)
+        served.add(emailAccountId);
+    }
+
+    expect([...served].sort()).toEqual(ids);
+  });
+
+  it("stops taking on mailboxes when the budget is spent", async () => {
+    mockMailboxes({ watched: [], unstarted: ["m1", "m2", "m3"] });
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date(0));
+    vi.mocked(startRulesForMailbox).mockImplementation(async () => {
+      vi.setSystemTime(Date.now() + 5 * 60 * 1000);
+      throw new Error("provider is slow");
+    });
+
+    await ensureEmailAccountsWatched({ userIds: null, logger });
+
+    expect(startRulesForMailbox).toHaveBeenCalledTimes(1);
+  });
+
+  it("makes no look for a mailbox that was already started", async () => {
+    mockMailboxes({ watched: [], unstarted: ["m1", "m2"] });
+    vi.mocked(startRulesForMailbox)
+      .mockResolvedValueOnce("already-started")
+      .mockResolvedValueOnce("has-own-rules");
+
+    await ensureEmailAccountsWatched({ userIds: null, logger });
+
+    expect(afterCallbacks).toHaveLength(0);
+    expect(lookAtFirstMails).not.toHaveBeenCalled();
+  });
+});
+
+function mockMailboxes({
+  watched,
+  unstarted,
+}: {
+  watched: string[];
+  unstarted: string[];
+}) {
+  vi.mocked(prisma.emailAccount.findMany).mockImplementation((async (args: {
+    where: { startRulesAt?: null };
+  }) =>
+    args.where.startRulesAt === null
+      ? unstarted.map((id) => ({
+          id,
+          account: { provider: "google" },
+          user: { aiApiKey: null, premium: null },
+        }))
+      : watched.map((id) => ({
+          ...getWatchedEmailAccount({
+            watchEmailsExpirationDate: new Date(Date.now() + 3_600_000),
+          }),
+          id,
+        }))) as never);
+}

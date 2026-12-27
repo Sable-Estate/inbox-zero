@@ -101,6 +101,7 @@ model SignInLog {
 
 model User {
   id               String            @id @default(cuid())
+  salesforceConnection SalesforceConnection?
   sentFileLinks    SentFileLink[]
   createdAt        DateTime          @default(now())
   updatedAt        DateTime          @updatedAt
@@ -212,6 +213,8 @@ model EmailAccount {
   image String? // Profile image URL from the Google account
 
   sortOrder Int? // Position in the user's account switcher; null sorts last, by createdAt
+
+  startRulesAt DateTime? // When the four conversation rules were first set up for this mailbox, or the setup was settled; null means not yet
 
   mailboxName  String? // Name the user gave the mailbox in lists and pickers; null falls back to the address
   mailboxColor String? // One of MAILBOX_COLORS; null falls back to a colour fixed by the id
@@ -3613,6 +3616,10 @@ model EngineMailReader {
   bccCursor     String? // sent mail read once more with its Bcc: where the list of it is
   bccDone       Boolean   @default(false)
   bccOn         Boolean   @default(false) // the last sure answer: the engine takes the Bcc
+  bulkCursor    String? // stored mail read once more for the bulk mark: where the list of it is
+  bulkDone      Boolean   @default(false)
+  bulkSince     DateTime? // since when mail is read with the bulk mark; older stored mail is read once more
+  ownAddresses  String? // the own addresses last queued for the engine, as a sorted JSON list
 
   connection EngineConnection @relation(fields: [connectionId], references: [id], onDelete: Cascade)
 
@@ -3861,4 +3868,22 @@ model WorkflowRun {
   @@index([userId])
   @@index([finishedAt, nextTryAt])
   @@index([engineRunId])
+}
+
+// One person's own Salesforce sign-in. Tokens are encrypted; nothing from
+// Salesforce itself is stored.
+model SalesforceConnection {
+  id        String   @id @default(cuid())
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  userId String @unique
+  user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  isSandbox      Boolean  @default(false)
+  instanceUrl    String
+  accessToken    String
+  refreshToken   String
+  expiresAt      DateTime
+  needsReconnect Boolean  @default(false)
 }

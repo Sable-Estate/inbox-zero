@@ -294,7 +294,7 @@ msgstr "{0, plural, other {有人打开 # 次 · 最近打开 {lastOpened}}}"
 msgid "{0, plural, one {Reset # label to the default colors.} other {Reset # labels to the default colors.}}"
 msgstr "{0, plural, other {已将 # 个标签重置为默认颜色。}}"
 
-#. placeholder {0}: restored.length
+#. placeholder {0}: restoredFully.length
 #: app/(app)/[emailAccountId]/mail/use-thread-actions.ts
 msgid "{0, plural, one {Restored} other {Restored # conversations}}"
 msgstr "{0, plural, =1 {已恢复} other {已恢复 # 个对话}}"
@@ -778,6 +778,10 @@ msgstr "{lateDays, plural, one {# 天后仍无回复} other {# 天后仍无回�
 msgid "{leadingTimes} and {lastTime}"
 msgstr "{leadingTimes} 和 {lastTime}"
 
+#: app/(app)/[emailAccountId]/search/SearchScreen.tsx
+msgid "{mailCount, plural, one {# mail} other {# mails}}"
+msgstr "{mailCount, plural, one {# 封邮件} other {# 封邮件}}"
+
 #. placeholder {0}: rule._count.memberRules
 #. placeholder {1}: rule._count.memberRules
 #: app/(app)/organization/[organizationId]/rules/OrgRules.tsx
@@ -1123,6 +1127,7 @@ msgid "> 7 days"
 msgstr "> 7 天"
 
 #: app/(app)/[emailAccountId]/integrations/IntegrationRow.tsx
+#: app/(app)/[emailAccountId]/integrations/SalesforceRow.tsx
 msgid "✓ Connected"
 msgstr "✓ 已连接"
 
@@ -1341,6 +1346,7 @@ msgstr "访问密钥"
 msgid "Access key: {name}"
 msgstr "访问密钥：{name}"
 
+#: app/(app)/[emailAccountId]/search/SalesforceSearchGroup.tsx
 #: app/(app)/settings/SettingsContent.tsx
 msgid "Account"
 msgstr "账号"
@@ -1855,10 +1861,6 @@ msgstr "AI 会将文件归入这些文件夹，并可在其中创建子文件夹
 #: app/(app)/[emailAccountId]/onboarding/StepIntent.tsx
 msgid "AI labels emails and drafts replies. Keep using Gmail or Outlook."
 msgstr "AI 为邮件加标签并起草回复。你可以继续使用 Gmail 或 Outlook。"
-
-#: app/(app)/settings/SettingsContent.tsx
-msgid "AI Model"
-msgstr "AI 模型"
 
 #: app/(app)/config/page.tsx
 msgid "AI Model Settings"
@@ -2482,6 +2484,10 @@ msgstr "确定要删除规则“{0}”吗？"
 msgid "Are you sure you want to delete this rule?"
 msgstr "确定要删除此规则吗？"
 
+#: app/(app)/[emailAccountId]/integrations/SalesforceRow.tsx
+msgid "Are you sure you want to disconnect Salesforce?"
+msgstr "确定要断开 Salesforce 吗？"
+
 #: app/(app)/[emailAccountId]/calendars/CalendarConnectionCard.tsx
 msgid "Are you sure you want to disconnect this calendar? This will remove all associated calendars."
 msgstr "确定要断开此日历的连接吗？这会移除所有相关日历。"
@@ -2737,6 +2743,7 @@ msgstr "平均响应时间"
 #: app/(app)/[emailAccountId]/outputs/[outputId]/OutputDetail.tsx
 #: app/(app)/[emailAccountId]/projects/ProjectPage.tsx
 #: app/(app)/[emailAccountId]/storage/FileDetail.tsx
+#: app/(app)/[emailAccountId]/storage/raven-drive/edit/[fileId]/EditorFrame.tsx
 #: app/(app)/[emailAccountId]/storage/raven-drive/RavenDriveScreen.tsx
 #: app/(app)/[emailAccountId]/workflows/EditWorkflow.tsx
 #: app/(app)/[emailAccountId]/workflows/WorkflowPage.tsx
@@ -2840,10 +2847,6 @@ msgstr "账单"
 msgid "Billing access restricted"
 msgstr "账单访问受限"
 
-#: app/(app)/[emailAccountId]/mail/FolderPicker.tsx
-msgid "Bin"
-msgstr "废纸篓"
-
 #: app/(app)/[emailAccountId]/assistant/settings/SensitiveDataPolicySetting.tsx
 #: app/(app)/[emailAccountId]/bulk-unsubscribe/BulkActions.tsx
 #: app/(app)/[emailAccountId]/bulk-unsubscribe/common.tsx
@@ -2884,6 +2887,10 @@ msgid "Booking link"
 msgstr "预约链接"
 
 #: app/(app)/[emailAccountId]/calendars/BookingLinksSection.tsx
+msgid "Booking link address"
+msgstr "预约链接地址"
+
+#: app/(app)/[emailAccountId]/calendars/BookingLinksSection.tsx
 msgid "Booking link copied"
 msgstr "预约链接已复制"
 
@@ -2919,6 +2926,10 @@ msgstr "简报已发送！请查看你的收件箱"
 msgid "Briefs for every external meeting"
 msgstr "每场外部会议的简报"
 
+#: app/(app)/[emailAccountId]/mail/use-thread-actions.ts
+msgid "Brought back to the inbox"
+msgstr "已放回收件箱"
+
 #: app/(app)/[emailAccountId]/mail/NewSplitDialog.tsx
 msgid "Build a split"
 msgstr "创建拆分"
@@ -2937,6 +2948,7 @@ msgstr "构建中…"
 
 #: app/(app)/[emailAccountId]/bulk-archive/AutoCategorizationSetup.tsx
 #: app/(app)/[emailAccountId]/bulk-archive/BulkArchive.tsx
+#: app/(app)/[emailAccountId]/bulk-archive/page.tsx
 #: app/(app)/[emailAccountId]/setup/SetupContent.tsx
 #: components/app-navigation.ts
 msgid "Bulk Archive"
@@ -2966,6 +2978,7 @@ msgstr "批量分类"
 msgid "Bulk Process Emails"
 msgstr "批量处理邮件"
 
+#: app/(app)/[emailAccountId]/bulk-unsubscribe/page.tsx
 #: app/(app)/[emailAccountId]/setup/SetupContent.tsx
 msgid "Bulk Unsubscribe"
 msgstr "批量退订"
@@ -3154,6 +3167,10 @@ msgstr "正在取消"
 #: app/(app)/[emailAccountId]/meetings/MeetingRecorderSettingsDialog.tsx
 msgid "Cancels every call it is booked to join."
 msgstr "取消它被预订加入的每一场通话。"
+
+#: app/(app)/[emailAccountId]/search/SalesforceSearchGroup.tsx
+msgid "Case"
+msgstr "案例"
 
 #: utils/terminology-messages.ts
 msgid "categories"
@@ -3619,6 +3636,7 @@ msgid "Chat"
 msgstr "聊天"
 
 #: app/(app)/[emailAccountId]/mail/ReaderToolbar.tsx
+#: app/(app)/[emailAccountId]/mail/ThreadActionsMenu.tsx
 msgid "Chat about this email"
 msgstr "就这封邮件聊聊"
 
@@ -3924,6 +3942,8 @@ msgstr "点击显示所有发件人"
 #: app/(app)/[emailAccountId]/calendars/ConfigureBookingLinkDialog.tsx
 #: app/(app)/[emailAccountId]/calendars/CreateBookingLinkDialog.tsx
 #: app/(app)/[emailAccountId]/mail/NewSplitDialog.tsx
+#: app/(app)/[emailAccountId]/onboarding/OnboardingCloseButton.tsx
+#: app/(landing)/welcome/form.tsx
 #: components/ai-elements/ai-text.tsx
 #: components/email-list/AttachmentPreview.tsx
 #: components/tags/TagPicker.tsx
@@ -4131,6 +4151,7 @@ msgstr "确认保存"
 #: app/(app)/[emailAccountId]/channels/Channels.tsx
 #: app/(app)/[emailAccountId]/drive/ConnectDrive.tsx
 #: app/(app)/[emailAccountId]/integrations/IntegrationRow.tsx
+#: app/(app)/[emailAccountId]/integrations/SalesforceRow.tsx
 #: app/(app)/[emailAccountId]/settings/McpSection.tsx
 #: app/(app)/[emailAccountId]/setup/SetupContent.tsx
 #: components/assistant-chat/messaging-channel-hint.tsx
@@ -4311,6 +4332,7 @@ msgstr "已连接。{toolsCount, plural, other {有 # 个工具可用。}}"
 #: app/(app)/[emailAccountId]/calendars/ConnectCalendar.tsx
 #: app/(app)/[emailAccountId]/drive/ConnectDrive.tsx
 #: app/(app)/[emailAccountId]/integrations/IntegrationRow.tsx
+#: app/(app)/[emailAccountId]/integrations/SalesforceRow.tsx
 #: app/(app)/[emailAccountId]/settings/ConnectedAppsSection.tsx
 #: components/assistant-chat/messaging-channel-hint.tsx
 msgid "Connecting..."
@@ -4340,7 +4362,12 @@ msgstr "连接选项"
 msgid "Consultant"
 msgstr "顾问"
 
+#: app/(app)/[emailAccountId]/search/SalesforceSearchGroup.tsx
+msgid "Contact"
+msgstr "联系人"
+
 #: app/(app)/[emailAccountId]/contacts/ContactList.tsx
+#: app/(app)/[emailAccountId]/contacts/page.tsx
 #: app/(app)/config/page.tsx
 #: components/app-navigation.ts
 msgid "Contacts"
@@ -4588,6 +4615,10 @@ msgstr "无法完成语音输入。"
 msgid "Could not load activity."
 msgstr "无法加载动态。"
 
+#: app/(app)/[emailAccountId]/storage/raven-drive/FileVersions.tsx
+msgid "Could not load earlier versions."
+msgstr "无法加载早期版本。"
+
 #. placeholder {0}: error.error
 #: components/assistant-chat/inline-email-card.tsx
 msgid "Could not load email content: {0}"
@@ -4642,6 +4673,10 @@ msgstr "无法移除 {0}。"
 msgid "Could not remove the attachment."
 msgstr "无法移除附件。"
 
+#: app/(app)/[emailAccountId]/storage/raven-drive/FileVersions.tsx
+msgid "Could not restore this version."
+msgstr "无法恢复此版本。"
+
 #: app/(app)/[emailAccountId]/compose/compose-error-messages.ts
 msgid "Could not save this email on the device."
 msgstr "无法将此邮件保存到设备上。"
@@ -4678,6 +4713,10 @@ msgstr "无法开始连接"
 msgid "Could not start the microphone."
 msgstr "无法启动麦克风。"
 
+#: app/(app)/[emailAccountId]/storage/raven-drive/FileVersions.tsx
+msgid "Could not undo."
+msgstr "无法撤销。"
+
 #. placeholder {0}: item.name
 #: app/(app)/[emailAccountId]/bulk-unsubscribe/hooks.ts
 msgid "Could not unsubscribe from {0}"
@@ -4712,6 +4751,10 @@ msgstr "无法移除。请再试一次“移除”。"
 #: components/tags/use-tag-text.ts
 msgid "Couldn't change tags. Try again."
 msgstr "无法更改标签。请重试。"
+
+#: app/(landing)/welcome/form.tsx
+msgid "Couldn't close the questions. Try again."
+msgstr "无法关闭问题。请重试。"
 
 #: app/(app)/[emailAccountId]/mail/use-engine-mail-threads.ts
 msgid "Couldn't complete this search."
@@ -4758,6 +4801,10 @@ msgstr "无法按标签筛选。请重试。"
 msgid "Couldn't fully reverse {0, plural, one {# conversation} other {# conversations}} that only partly changed. Check them and try again."
 msgstr "无法完全还原 {0, plural, other {# 个仅部分更改的对话}}。请检查后重试。"
 
+#: app/(app)/[emailAccountId]/mail/FolderListProblemNote.tsx
+msgid "Couldn't load more of this folder"
+msgstr "无法加载此文件夹的更多内容"
+
 #: app/(app)/[emailAccountId]/mail/SenderContextPanel.tsx
 msgid "Couldn't load public context"
 msgstr "无法加载公开背景信息"
@@ -4794,6 +4841,10 @@ msgstr "无法加载运行记录"
 #: components/email-list/AttachmentPreview.tsx
 msgid "Couldn't load this attachment."
 msgstr "无法加载此附件。"
+
+#: app/(app)/[emailAccountId]/mail/use-server-folder-threads.ts
+msgid "Couldn't load this folder."
+msgstr "无法加载此文件夹。"
 
 #: app/(app)/[emailAccountId]/mail/use-engine-mail-threads.ts
 msgid "Couldn't load this mailbox."
@@ -4893,6 +4944,10 @@ msgstr "无法读取以下邮箱的稍后提醒时间：{0}"
 #: app/(app)/[emailAccountId]/mail/MailShell.tsx
 msgid "Couldn't refresh search results. Showing previously loaded emails."
 msgstr "无法刷新搜索结果。显示的是之前已加载的邮件。"
+
+#: app/(app)/[emailAccountId]/mail/FolderListProblemNote.tsx
+msgid "Couldn't refresh this list, so it may be out of date"
+msgstr "无法刷新此列表，因此内容可能已过时"
 
 #: app/(app)/[emailAccountId]/mail/MailShell.tsx
 msgid "Couldn't remove label"
@@ -5130,6 +5185,7 @@ msgstr "{accountName} 的额度与用量"
 msgid "Cron expression in UTC"
 msgstr "UTC 时间的 Cron 表达式"
 
+#: app/(app)/[emailAccountId]/storage/raven-drive/FileVersions.tsx
 #: app/(app)/[emailAccountId]/workflows/WorkflowVersions.tsx
 msgid "Current"
 msgstr "当前"
@@ -5228,6 +5284,10 @@ msgstr "天"
 #: app/(app)/[emailAccountId]/workflows/WorkflowEditor.tsx
 msgid "Days"
 msgstr "天数"
+
+#: app/(app)/[emailAccountId]/search/SalesforceSearchGroup.tsx
+msgid "Deal"
+msgstr "商机"
 
 #: app/(app)/[emailAccountId]/meetings/MeetingDetail.tsx
 msgid "Decisions"
@@ -5570,7 +5630,6 @@ msgid "Destination updated"
 msgstr "目标位置已更新"
 
 #: app/(app)/[emailAccountId]/assistant/examples.ts
-#: app/(app)/settings/SettingsContent.tsx
 msgid "Developer"
 msgstr "开发者"
 
@@ -5659,6 +5718,7 @@ msgstr "放弃草稿"
 #: app/(app)/[emailAccountId]/calendars/CalendarConnectionCard.tsx
 #: app/(app)/[emailAccountId]/drive/DriveConnectionCard.tsx
 #: app/(app)/[emailAccountId]/integrations/IntegrationRow.tsx
+#: app/(app)/[emailAccountId]/integrations/SalesforceRow.tsx
 #: app/(app)/[emailAccountId]/settings/ConnectedAppsSection.tsx
 #: app/(app)/[emailAccountId]/settings/McpSection.tsx
 #: app/(app)/settings/devices/DevicesAndApps.tsx
@@ -5693,6 +5753,7 @@ msgid "Disconnected from {0}"
 msgstr "已断开与 {0} 的连接"
 
 #: app/(app)/[emailAccountId]/integrations/IntegrationRow.tsx
+#: app/(app)/[emailAccountId]/integrations/SalesforceRow.tsx
 msgid "Disconnected successfully"
 msgstr "已成功断开连接"
 
@@ -5741,6 +5802,7 @@ msgid "Docs and OneDrive"
 msgstr "文档和 OneDrive"
 
 #: app/(app)/[emailAccountId]/storage/FilesScreen.tsx
+#: app/(app)/[emailAccountId]/storage/raven-drive/RavenDriveEditorButtons.tsx
 msgid "Document"
 msgstr "文档"
 
@@ -5802,6 +5864,7 @@ msgstr "已完成，但有一封邮件可能仍会发出。要撤回，请打开
 
 #: app/(app)/[emailAccountId]/mail/MessageSourceDialog.tsx
 #: app/(app)/[emailAccountId]/projects/ItemReader.tsx
+#: app/(app)/[emailAccountId]/storage/raven-drive/FileVersions.tsx
 #: app/(app)/[emailAccountId]/storage/raven-drive/RavenDriveScreen.tsx
 #: components/email-list/AttachmentPreview.tsx
 msgid "Download"
@@ -5987,6 +6050,7 @@ msgstr "过往登录和应用"
 msgid "Earlier this month"
 msgstr "本月早些时候"
 
+#: app/(app)/[emailAccountId]/storage/raven-drive/FileVersions.tsx
 #: app/(app)/[emailAccountId]/workflows/WorkflowPage.tsx
 #: app/(app)/[emailAccountId]/workflows/WorkflowVersions.tsx
 msgid "Earlier versions"
@@ -6024,6 +6088,7 @@ msgstr "编辑"
 #: app/(app)/[emailAccountId]/mail/MailboxItemContextMenu.tsx
 #: app/(app)/[emailAccountId]/smart-categories/page.tsx
 #: app/(app)/[emailAccountId]/smart-categories/setup/SetUpCategories.tsx
+#: app/(app)/[emailAccountId]/storage/raven-drive/RavenDriveEditorButtons.tsx
 #: app/(app)/[emailAccountId]/workflows/EditWorkflow.tsx
 #: app/(app)/[emailAccountId]/workflows/WorkflowPage.tsx
 #: app/(app)/organization/[organizationId]/rules/OrgRules.tsx
@@ -6399,6 +6464,10 @@ msgstr "结束日期"
 msgid "End of week"
 msgstr "周末"
 
+#: app/(app)/[emailAccountId]/calendars/WeeklyHoursEditor.tsx
+msgid "End time, {dayLabel}"
+msgstr "结束时间，{dayLabel}"
+
 #: components/EndTrialButton.tsx
 msgid "End your free trial and pay now?"
 msgstr "结束免费试用并立即付款？"
@@ -6474,6 +6543,7 @@ msgstr "检查是否为冷邮件时出错。"
 
 #. placeholder {0}: integration.displayName
 #: app/(app)/[emailAccountId]/integrations/IntegrationRow.tsx
+#: app/(app)/[emailAccountId]/integrations/SalesforceRow.tsx
 msgid "Error connecting to {0}"
 msgstr "连接 {0} 时出错"
 
@@ -6543,6 +6613,7 @@ msgid "Error deleting team"
 msgstr "删除团队时出错"
 
 #: app/(app)/[emailAccountId]/integrations/IntegrationRow.tsx
+#: app/(app)/[emailAccountId]/integrations/SalesforceRow.tsx
 msgid "Error disconnecting"
 msgstr "断开连接时出错"
 
@@ -7529,6 +7600,10 @@ msgstr "跟进提醒"
 msgid "for “{0}”"
 msgstr "关于“{0}”"
 
+#: app/(app)/settings/DeveloperSettings.tsx
+msgid "For developers"
+msgstr "面向开发者"
+
 #: app/(app)/[emailAccountId]/assistant/AvailableActionsPanel.tsx
 msgid "For developers: trigger external integrations by sending email data to a custom URL"
 msgstr "面向开发者：通过将邮件数据发送到自定义 URL 来触发外部集成"
@@ -7550,6 +7625,7 @@ msgstr "论坛"
 
 #: app/(app)/[emailAccountId]/assistant/AvailableActionsPanel.tsx
 #: app/(app)/[emailAccountId]/mail/mail-command-palette.ts
+#: app/(app)/[emailAccountId]/mail/MessageActionsMenu.tsx
 #: app/(app)/[emailAccountId]/mail/ThreadActionsMenu.tsx
 #: app/(app)/[emailAccountId]/workflows/workflow-words.ts
 #: components/email-list/ThreadReplyBar.tsx
@@ -7621,6 +7697,11 @@ msgstr "转发该邮件"
 msgid "Found {0, plural, one {# signature} other {# signatures}}"
 msgstr "找到 {0, plural, other {# 个签名}}"
 
+#. placeholder {0}: step.found
+#: app/(app)/[emailAccountId]/workflows/workflow-words.ts
+msgid "Found {0}"
+msgstr "找到 {0} 项"
+
 #: components/assistant-chat/message-part.tsx
 msgid "Found {categoryCount, plural, one {# category} other {# categories}}"
 msgstr "找到 {categoryCount, plural, other {# 个类别}}"
@@ -7652,6 +7733,10 @@ msgstr "在内容中找到"
 #: components/assistant-chat/message-part.tsx
 msgid "Found matching memories"
 msgstr "找到匹配的记忆"
+
+#: app/(app)/[emailAccountId]/workflows/workflow-words.ts
+msgid "Found nothing"
+msgstr "没有找到任何内容"
 
 #: app/(app)/[emailAccountId]/assistant/examples.ts
 #: app/(app)/[emailAccountId]/onboarding/StepWho.tsx
@@ -8692,6 +8777,7 @@ msgid "Instructions:"
 msgstr "说明："
 
 #: app/(app)/[emailAccountId]/integrations/IntegrationRow.tsx
+#: app/(app)/[emailAccountId]/integrations/SalesforceRow.tsx
 msgid "Integration actions"
 msgstr "集成操作"
 
@@ -9465,6 +9551,7 @@ msgstr "去年"
 msgid "Layout, tabs and bundles"
 msgstr "布局、标签页和合集"
 
+#: app/(app)/[emailAccountId]/search/SalesforceSearchGroup.tsx
 #: app/(app)/organization/[organizationId]/teams/[teamId]/TeamDetail.tsx
 msgid "Lead"
 msgstr "负责人"
@@ -9610,6 +9697,10 @@ msgstr "链接已复制"
 msgid "Link copied to clipboard!"
 msgstr "链接已复制到剪贴板！"
 
+#: components/SalesforcePart.tsx
+msgid "Link Salesforce to see this"
+msgstr "关联 Salesforce 即可查看"
+
 #. placeholder {0}: existingWorkspace.teamName
 #: app/(app)/[emailAccountId]/settings/ConnectedAppsSection.tsx
 msgid "Link to {0}"
@@ -9660,8 +9751,8 @@ msgid "List options"
 msgstr "列表选项"
 
 #: lib/shortcuts/registry.ts
-msgid "List view / split view"
-msgstr "列表视图/分栏视图"
+msgid "List view / tab view"
+msgstr "列表视图 / 标签页视图"
 
 #: components/voice/VoiceOverlay.tsx
 msgid "Listening…"
@@ -9807,6 +9898,7 @@ msgstr "加载中..."
 #: app/(app)/[emailAccountId]/projects/ItemReader.tsx
 #: app/(app)/[emailAccountId]/projects/ProjectList.tsx
 #: app/(app)/[emailAccountId]/projects/ProjectPage.tsx
+#: app/(app)/[emailAccountId]/storage/raven-drive/FileVersions.tsx
 msgid "Loading…"
 msgstr "加载中…"
 
@@ -10204,6 +10296,10 @@ msgstr "响应时间中位数"
 msgid "Meeting"
 msgstr "会议"
 
+#: app/(app)/[emailAccountId]/contacts/ActivityTab.tsx
+msgid "Meeting {when}"
+msgstr "会议 {when}"
+
 #: app/(app)/[emailAccountId]/channels/Channels.tsx
 #: components/app-navigation.ts
 msgid "Meeting briefs"
@@ -10462,11 +10558,6 @@ msgstr "更多签名"
 msgid "more tags"
 msgstr "更多标签"
 
-#. placeholder {0}: newPick.canWait
-#: app/(app)/[emailAccountId]/today/TodayPage.tsx
-msgid "More than {0} other emails can wait. See them"
-msgstr "另有超过 {0} 封邮件可以稍后处理。查看"
-
 #: app/(app)/[emailAccountId]/today/TodayPage.tsx
 msgid "More than five things need you today."
 msgstr "今天有超过 5 件事需要您处理。"
@@ -10656,6 +10747,10 @@ msgstr "需要关注"
 msgid "Needs to be linked again"
 msgstr "需要重新关联"
 
+#: app/(app)/[emailAccountId]/workflows/workflow-words.ts
+msgid "Needs your OK"
+msgstr "需要你的确认"
+
 #: app/(app)/[emailAccountId]/workflows/WorkflowPage.tsx
 #: app/(app)/[emailAccountId]/workflows/WorkflowsList.tsx
 msgid "Needs your OK again"
@@ -10670,6 +10765,7 @@ msgid "Never write meeting notes again"
 msgstr "再也不用手写会议纪要"
 
 #: app/(app)/[emailAccountId]/calendars/BookingLinksSection.tsx
+#: app/(app)/[emailAccountId]/storage/raven-drive/RavenDriveEditorButtons.tsx
 msgid "New"
 msgstr "新建"
 
@@ -10802,13 +10898,13 @@ msgstr "下一条消息"
 msgid "Next messages"
 msgstr "后续消息"
 
-#: lib/shortcuts/registry.ts
-msgid "Next split"
-msgstr "下一个拆分"
-
 #: app/(app)/[emailAccountId]/meetings/MeetingDetail.tsx
 msgid "Next steps"
 msgstr "后续步骤"
+
+#: lib/shortcuts/registry.ts
+msgid "Next tab"
+msgstr "下一个标签页"
 
 #: app/(app)/[emailAccountId]/mail/snooze-command-palette.ts
 msgid "Next week"
@@ -10943,6 +11039,10 @@ msgstr "未找到云盘文件"
 #: utils/mcp/tool-specs-messages.ts
 msgid "No due date"
 msgstr "无截止日期"
+
+#: app/(app)/[emailAccountId]/storage/raven-drive/FileVersions.tsx
+msgid "No earlier versions yet."
+msgstr "暂无早期版本。"
 
 #: components/assistant-chat/inline-email-card.tsx
 msgid "No email content found."
@@ -11088,10 +11188,6 @@ msgstr "此邮件没有匹配的规则。"
 #: app/(app)/[emailAccountId]/compose/RavenDrivePickerDialog.tsx
 msgid "No matches in the files loaded so far."
 msgstr "目前已加载的文件中没有匹配项。"
-
-#: components/email-list/CalendarInvitation.tsx
-msgid "No matching calendar event was verified. Your response will be emailed to the organizer."
-msgstr "未验证到匹配的日历活动。你的回复将通过邮件发送给组织者。"
 
 #: app/(app)/[emailAccountId]/compose/RavenDrivePickerDialog.tsx
 msgid "No matching files in this folder."
@@ -11427,6 +11523,10 @@ msgstr "未送达所有人"
 msgid "Not every email was checked."
 msgstr "并非所有邮件都已检查。"
 
+#: components/email-list/CalendarInvitation.tsx
+msgid "Not in your calendar yet. Your response will be emailed to the organizer."
+msgstr "尚未在你的日历中。你的回复将通过电子邮件发送给组织者。"
+
 #: app/(app)/[emailAccountId]/calendars/BookingLinksSection.tsx
 msgid "not live"
 msgstr "未上线"
@@ -11453,6 +11553,10 @@ msgstr "尚未运行"
 #: app/(app)/organization/[organizationId]/teams/teamSpace.ts
 msgid "Not set up"
 msgstr "未设置"
+
+#: app/(app)/[emailAccountId]/integrations/SalesforceRow.tsx
+msgid "Not set up yet"
+msgstr "尚未设置"
 
 #: components/team-comments/CommentComposer.tsx
 msgid "Not shared yet"
@@ -11544,6 +11648,10 @@ msgstr "没有已安排的内容。你稍后发送的邮件会显示在这里，
 msgid "Nothing selected"
 msgstr "未选择任何内容"
 
+#: app/(app)/[emailAccountId]/workflows/workflow-words.ts
+msgid "Nothing to do"
+msgstr "无事可做"
+
 #: app/(app)/[emailAccountId]/contacts/ActivityTab.tsx
 msgid "Nothing with this person yet."
 msgstr "与此人暂无往来。"
@@ -11627,6 +11735,7 @@ msgstr "所选时段内按执行规则数量统计的用户数"
 
 #: app/(app)/[emailAccountId]/assistant/RuleForm.tsx
 #: app/(app)/[emailAccountId]/assistant/settings/SensitiveDataPolicySetting.tsx
+#: app/(app)/[emailAccountId]/workflows/WorkflowPage.tsx
 msgid "Off"
 msgstr "关闭"
 
@@ -11718,6 +11827,14 @@ msgstr "其中一张内嵌图片无法插入。"
 msgid "One-time passwords, 2FA codes, and sign-in links"
 msgstr "一次性密码、双重验证码和登录链接"
 
+#: components/tags/PlaceSuggestions.tsx
+msgid "Only a part was saved. It may be suggested again."
+msgstr "仅保存了一部分。它可能会再次被建议。"
+
+#: components/tags/PlaceSuggestions.tsx
+msgid "Only a part was undone."
+msgstr "仅撤销了一部分。"
+
 #: app/(app)/[emailAccountId]/assistant/ConditionSteps.tsx
 msgid "Only apply this rule from emails from this address. Supports multiple addresses separated by comma, pipe, or OR. e.g. \"@company.com\", \"hello@example.com OR support@test.com\""
 msgstr "仅对来自此地址的邮件应用此规则。支持用逗号、竖线或 OR 分隔多个地址。例如：“@company.com”“hello@example.com OR support@test.com”"
@@ -11772,6 +11889,7 @@ msgstr "只有你能看到这些"
 
 #: app/(app)/[emailAccountId]/setup/SetupContent.tsx
 #: app/(app)/[emailAccountId]/storage/FileDetail.tsx
+#: app/(app)/[emailAccountId]/storage/raven-drive/FileVersions.tsx
 #: app/(app)/[emailAccountId]/storage/raven-drive/RavenDriveScreen.tsx
 #: app/(app)/settings/SettingsContent.tsx
 #: components/assistant-chat/save-reply-button.tsx
@@ -11786,9 +11904,17 @@ msgstr "在云盘中打开 {filename}"
 msgid "Open booking link"
 msgstr "打开预约链接"
 
+#: components/SalesforcePart.tsx
+msgid "Open cases"
+msgstr "未结案例"
+
 #: components/email-list/EmailDetails.tsx
 msgid "Open contact"
 msgstr "打开联系人"
+
+#: components/SalesforcePart.tsx
+msgid "Open deals"
+msgstr "进行中的商机"
 
 #: app/(app)/[emailAccountId]/drive/DriveSetup.tsx
 #: components/assistant-chat/inline-email-card.tsx
@@ -11802,6 +11928,11 @@ msgstr "打开外部链接？"
 #: utils/email/sent-file-link/sent-file-link-page.ts
 msgid "Open file"
 msgstr "打开文件"
+
+#. placeholder {0}: location.account
+#: app/(app)/[emailAccountId]/search/SearchScreen.tsx
+msgid "Open in {0}"
+msgstr "在 {0} 中打开"
 
 #: components/assistant-chat/tools.tsx
 msgid "Open in {providerName}"
@@ -11825,6 +11956,10 @@ msgstr "在邮件中打开"
 #: app/(app)/[emailAccountId]/mail/MailPreviewOverlay.tsx
 msgid "Open in reader"
 msgstr "在阅读器中打开"
+
+#: components/SalesforcePart.tsx
+msgid "Open in Salesforce"
+msgstr "在 Salesforce 中打开"
 
 #: app/(app)/[emailAccountId]/mail/chats/ChatInbox.tsx
 msgid "Open in Slack"
@@ -11857,6 +11992,10 @@ msgstr "打开 Microsoft 管理员审批"
 #: app/(app)/[emailAccountId]/mail/ListToolbar.tsx
 msgid "Open navigation"
 msgstr "打开导航"
+
+#: app/(app)/[emailAccountId]/storage/raven-drive/edit/[fileId]/EditorFrame.tsx
+msgid "Open only"
+msgstr "仅打开"
 
 #: app/(app)/[emailAccountId]/bulk-unsubscribe/hooks.ts
 #: app/(app)/[emailAccountId]/mail/use-unsubscribe-sender.ts
@@ -11967,6 +12106,10 @@ msgstr "其他"
 msgid "Other category"
 msgstr "其他类别"
 
+#: app/(app)/[emailAccountId]/today/TodayPage.tsx
+msgid "Other emails can wait. See them"
+msgstr "其他邮件可以稍后处理。查看"
+
 #: app/(app)/[emailAccountId]/cold-email-blocker/TestRules.tsx
 msgid "Our AI determined this is not a cold email!"
 msgstr "我们的 AI 判定这不是冷邮件！"
@@ -11999,6 +12142,7 @@ msgstr "外联"
 
 #: app/(app)/[emailAccountId]/projects/PeopleTab.tsx
 #: app/(app)/organization/[organizationId]/Members.tsx
+#: components/SalesforcePart.tsx
 msgid "Owner"
 msgstr "所有者"
 
@@ -12014,6 +12158,14 @@ msgstr "第 {page} 页，共 {0} 页"
 #: components/ai-elements/tool.tsx
 msgid "Parameters"
 msgstr "参数"
+
+#: app/(app)/[emailAccountId]/mail/use-thread-actions.ts
+msgid "Partly restored. Some mails are not back in their place."
+msgstr "已部分恢复。部分邮件尚未回到原位。"
+
+#: app/(app)/[emailAccountId]/mail/use-thread-actions.ts
+msgid "Partly restored. Trying once more."
+msgstr "已部分恢复。正在再试一次。"
 
 #: app/(app)/[emailAccountId]/assistant/TestCustomEmailForm.tsx
 msgid "Paste in email content or write your own. e.g. Receipt from Stripe for $49"
@@ -12253,6 +12405,7 @@ msgstr "请重试或联系支持团队"
 
 #: app/(app)/[emailAccountId]/integrations/AddCustomMcpServerDialog.tsx
 #: app/(app)/[emailAccountId]/integrations/IntegrationRow.tsx
+#: app/(app)/[emailAccountId]/integrations/SalesforceRow.tsx
 msgid "Please try again or contact support if the issue persists."
 msgstr "请重试，如果问题仍然存在，请联系支持团队。"
 
@@ -12352,6 +12505,7 @@ msgid "Preparing to move emails to trash..."
 msgstr "正在准备将邮件移到废纸篓..."
 
 #: app/(app)/[emailAccountId]/storage/FilesScreen.tsx
+#: app/(app)/[emailAccountId]/storage/raven-drive/RavenDriveEditorButtons.tsx
 msgid "Presentation"
 msgstr "演示文稿"
 
@@ -12409,8 +12563,8 @@ msgid "Previous messages"
 msgstr "之前的消息"
 
 #: lib/shortcuts/registry.ts
-msgid "Previous split"
-msgstr "上一个拆分"
+msgid "Previous tab"
+msgstr "上一个标签页"
 
 #: app/(app)/[emailAccountId]/assistant/ResultDisplay.tsx
 msgid "Previous:"
@@ -12548,6 +12702,12 @@ msgstr "不会对个人邮箱地址进行公开资料调研。"
 #: app/(app)/[emailAccountId]/mail/SenderContextPanel.tsx
 msgid "Public sources"
 msgstr "公开来源"
+
+#: app/(app)/[emailAccountId]/mail/ListToolbar.tsx
+#: app/(app)/[emailAccountId]/mail/ReaderToolbar.tsx
+#: app/(app)/[emailAccountId]/mail/ThreadRowActions.tsx
+msgid "Put back"
+msgstr "放回"
 
 #: app/(app)/[emailAccountId]/onboarding/illustrations/SplitInboxIllustration.tsx
 msgid "Q3 planning: can you review?"
@@ -12841,6 +13001,9 @@ msgstr "收件人"
 
 #: app/(app)/[emailAccountId]/compose/ComposeContactRecipientField.tsx
 #: app/(app)/[emailAccountId]/integrations/IntegrationRow.tsx
+#: app/(app)/[emailAccountId]/integrations/SalesforceRow.tsx
+#: app/(app)/[emailAccountId]/search/SalesforceSearchGroup.tsx
+#: components/SalesforcePart.tsx
 msgid "Reconnect"
 msgstr "重新连接"
 
@@ -13167,6 +13330,7 @@ msgstr "回复时即可了解发件人的套餐、工单和历史记录。"
 msgid "Reply"
 msgstr "回复"
 
+#: app/(app)/[emailAccountId]/mail/MessageActionsMenu.tsx
 #: components/email-list/ThreadReplyBar.tsx
 #: lib/shortcuts/registry.ts
 msgid "Reply all"
@@ -13304,6 +13468,7 @@ msgid "Restart to update"
 msgstr "重启以更新"
 
 #: app/(app)/[emailAccountId]/mail/chats/ChatInbox.tsx
+#: app/(app)/[emailAccountId]/storage/raven-drive/FileVersions.tsx
 #: app/(app)/[emailAccountId]/storage/raven-drive/RavenDriveScreen.tsx
 msgid "Restore"
 msgstr "恢复"
@@ -13315,6 +13480,14 @@ msgstr "恢复撰写内容"
 #: app/(app)/[emailAccountId]/settings/ResetLabelColorsSection.tsx
 msgid "Restore the default colors for {BRAND_NAME} labels like To Reply and Newsletter"
 msgstr "恢复 {BRAND_NAME} 标签（如 To Reply 和 Newsletter）的默认颜色"
+
+#: app/(app)/[emailAccountId]/storage/raven-drive/FileVersions.tsx
+msgid "Restored"
+msgstr "已恢复"
+
+#: app/(app)/[emailAccountId]/mail/use-thread-actions.ts
+msgid "Restored. Mails whose folder isn't known stayed in Deleted Items."
+msgstr "已恢复。文件夹未知的邮件仍留在“已删除邮件”中。"
 
 #: app/(app)/[emailAccountId]/bulk-unsubscribe/common.tsx
 msgid "Resubscribe"
@@ -13460,6 +13633,7 @@ msgstr "规则已更新"
 msgid "Rules"
 msgstr "规则"
 
+#: app/(app)/[emailAccountId]/automation/page.tsx
 #: components/app-navigation.ts
 msgid "Rules and assistant"
 msgstr "Rules and assistant"
@@ -13548,6 +13722,32 @@ msgstr "可安全归档"
 msgid "Sales"
 msgstr "销售"
 
+#: app/(app)/[emailAccountId]/search/SalesforceSearchGroup.tsx
+#: components/SalesforcePart.tsx
+msgid "Salesforce"
+msgstr "Salesforce"
+
+#: components/SalesforcePart.tsx
+msgid "Salesforce asked for a pause."
+msgstr "Salesforce 请求暂停。"
+
+#: components/SalesforcePauseNote.tsx
+msgid "Salesforce asked for a pause. Try again in {minutes} min."
+msgstr "Salesforce 要求暂停。请在 {minutes} 分钟后重试。"
+
+#: app/(app)/[emailAccountId]/search/SalesforceSearchGroup.tsx
+#: components/SalesforcePart.tsx
+msgid "Salesforce didn't answer."
+msgstr "Salesforce 没有响应。"
+
+#: components/SalesforcePart.tsx
+msgid "Same company"
+msgstr "同一家公司"
+
+#: app/(app)/[emailAccountId]/integrations/SalesforceRow.tsx
+msgid "Sandbox org"
+msgstr "沙盒组织"
+
 #: app/(app)/[emailAccountId]/calendars/availability-schedule.ts
 #: app/(app)/[emailAccountId]/settings/DigestSettingsForm.tsx
 msgid "Saturday"
@@ -13631,6 +13831,7 @@ msgstr "保存片段"
 msgid "Save up to 20%"
 msgstr "最高可省 20%"
 
+#: app/(app)/[emailAccountId]/storage/raven-drive/edit/[fileId]/EditorFrame.tsx
 #: components/assistant-chat/save-reply-button.tsx
 #: components/assistant-chat/tools.tsx
 msgid "Saved"
@@ -13666,6 +13867,10 @@ msgstr "正在保存记忆..."
 #: components/BulkArchiveCards.tsx
 msgid "Saving..."
 msgstr "正在保存..."
+
+#: app/(app)/[emailAccountId]/storage/raven-drive/edit/[fileId]/EditorFrame.tsx
+msgid "Saving…"
+msgstr "正在保存…"
 
 #: app/(app)/[emailAccountId]/workflows/WorkflowEditor.tsx
 msgid "Say what this step should do"
@@ -13728,6 +13933,7 @@ msgstr "正在设为 {sendAt} 发送…"
 
 #: app/(app)/[emailAccountId]/mail/MailSearchFilters.tsx
 #: app/(app)/[emailAccountId]/onboarding/StepHowYouHeard.tsx
+#: app/(app)/[emailAccountId]/search/page.tsx
 #: lib/shortcuts/registry.ts
 msgid "Search"
 msgstr "搜索"
@@ -13798,6 +14004,10 @@ msgstr "搜索人员"
 msgid "Search results were unavailable for that request."
 msgstr "该请求暂无可用的搜索结果。"
 
+#: app/(app)/[emailAccountId]/bulk-unsubscribe/SearchBar.tsx
+msgid "Search senders"
+msgstr "搜索发件人"
+
 #: components/snippets/SnippetPicker.tsx
 msgid "Search snippets"
 msgstr "搜索片段"
@@ -13811,8 +14021,8 @@ msgid "Search suggestions"
 msgstr "搜索建议"
 
 #: app/(app)/[emailAccountId]/search/SearchScreen.tsx
-msgid "Search your mail, messages and files. Try words like from:dana, in:work or has:file."
-msgstr "搜索你的邮件、消息和文件。试试 from:dana、in:work 或 has:file 这样的词。"
+msgid "Search your mail, messages and files. Try words like from:dana or in:work, and add has:file to a word to see only files."
+msgstr "搜索你的邮件、消息和文件。试试 from:dana 或 in:work 这样的词，并在词后加上 has:file 以只看文件。"
 
 #: app/(app)/[emailAccountId]/bulk-unsubscribe/SearchBar.tsx
 msgid "Search..."
@@ -14396,6 +14606,10 @@ msgstr "设置发件人类别"
 msgid "Set up team space"
 msgstr "设置团队空间"
 
+#: app/(app)/[emailAccountId]/automation/page.tsx
+msgid "Set up with a tour"
+msgstr "通过导览设置"
+
 #: components/app-navigation.ts
 msgid "Set up your account and preferences"
 msgstr "Set up your account and preferences"
@@ -14477,6 +14691,7 @@ msgstr "设置"
 msgid "Setup incomplete"
 msgstr "设置未完成"
 
+#: app/(app)/[emailAccountId]/storage/raven-drive/edit/[fileId]/EditorFrame.tsx
 #: app/(app)/[emailAccountId]/storage/raven-drive/RavenDriveScreen.tsx
 #: components/ReferralDialog.tsx
 #: components/team-comments/ShareConversationDialog.tsx
@@ -14604,6 +14819,7 @@ msgstr "在摘要中显示匹配的邮件。"
 #: app/(app)/[emailAccountId]/contacts/ActivityTab.tsx
 #: app/(app)/[emailAccountId]/contacts/ContactList.tsx
 #: app/(app)/[emailAccountId]/outputs/OutputsList.tsx
+#: app/(app)/[emailAccountId]/storage/raven-drive/FileVersions.tsx
 #: app/(app)/[emailAccountId]/storage/raven-drive/RavenDriveScreen.tsx
 #: app/(app)/[emailAccountId]/workflows/WorkflowPage.tsx
 #: app/(app)/settings/devices/DevicesHistory.tsx
@@ -14936,6 +15152,10 @@ msgstr "出了点问题。请重试。"
 msgid "Sort email in plain words"
 msgstr "Sort email in plain words"
 
+#: lib/shortcuts/registry.ts
+msgid "Sort mail"
+msgstr "整理邮件"
+
 #: app/(app)/[emailAccountId]/bulk-archive/AutoCategorizationSetup.tsx
 msgid "Sorted automatically"
 msgstr "已自动分类"
@@ -14979,6 +15199,7 @@ msgid "Splits you build yourself land here."
 msgstr "你自己创建的分栏会显示在这里。"
 
 #: app/(app)/[emailAccountId]/storage/FilesScreen.tsx
+#: app/(app)/[emailAccountId]/storage/raven-drive/RavenDriveEditorButtons.tsx
 msgid "Spreadsheet"
 msgstr "电子表格"
 
@@ -15064,6 +15285,10 @@ msgstr "立即开始付费套餐"
 #: app/(app)/[emailAccountId]/meetings/MeetingRecorderOnboarding.tsx
 msgid "Start recording my meetings"
 msgstr "开始录制我的会议"
+
+#: app/(app)/[emailAccountId]/calendars/WeeklyHoursEditor.tsx
+msgid "Start time, {dayLabel}"
+msgstr "开始时间，{dayLabel}"
 
 #: app/(app)/[emailAccountId]/workflows/WorkflowPage.tsx
 msgid "Started"
@@ -15585,6 +15810,10 @@ msgstr "之前的副本无法从项目中撤回。"
 msgid "The email account has been deleted successfully."
 msgstr "邮箱账号已成功删除。"
 
+#: app/(app)/[emailAccountId]/storage/raven-drive/FileVersions.tsx
+msgid "The file changed, so nothing was restored. Try again."
+msgstr "文件已更改，因此未恢复任何内容。请重试。"
+
 #: app/(app)/[emailAccountId]/workflows/WorkflowPage.tsx
 msgid "The first press is still at work. Nothing is started twice."
 msgstr "第一次点击仍在处理中。不会重复启动。"
@@ -15620,6 +15849,11 @@ msgstr "这封邮件可能仍会发出。"
 #: app/(app)/[emailAccountId]/workflows/workflow-words.ts
 msgid "The limit for today was reached"
 msgstr "已达到今天的上限"
+
+#: app/(app)/[emailAccountId]/search/SalesforceSearchGroup.tsx
+#: components/SalesforcePart.tsx
+msgid "The link to Salesforce was lost."
+msgstr "与 Salesforce 的关联已断开。"
 
 #: app/(app)/[emailAccountId]/compose/useComposeDraft.ts
 msgid "The local draft will be discarded. A mailbox draft may still exist; check Drafts in Gmail or Outlook."
@@ -15756,6 +15990,10 @@ msgstr "对方"
 #: components/assistant-chat/tools.tsx
 msgid "Then"
 msgstr "然后"
+
+#: app/(app)/[emailAccountId]/workflows/workflow-words.ts
+msgid "There is a draft for it already"
+msgstr "已经有草稿了"
 
 #: app/(app)/[emailAccountId]/workflows/workflow-words.ts
 msgid "There is no AI access"
@@ -16140,6 +16378,10 @@ msgstr "此标签所在的会话数量超过可筛选的上限。显示前 10,00
 msgid "This tag is on more emails than can be filtered. Showing the first 10,000."
 msgstr "此标签所在的邮件数量超过可筛选的上限。显示前 10,000 封。"
 
+#: app/(app)/[emailAccountId]/storage/raven-drive/FileVersions.tsx
+msgid "This version is already current."
+msgstr "此版本已是当前版本。"
+
 #: app/(app)/[emailAccountId]/mail/snooze-command-palette.ts
 msgid "This weekend"
 msgstr "本周末"
@@ -16293,6 +16535,7 @@ msgstr "收件人：{to}"
 
 #: app/(app)/[emailAccountId]/assistant/History.tsx
 #: app/(app)/[emailAccountId]/mail/ThreadList.tsx
+#: app/(app)/[emailAccountId]/today/page.tsx
 #: app/(app)/[emailAccountId]/today/TodayPage.tsx
 #: components/app-navigation.ts
 #: utils/date.ts
@@ -16433,6 +16676,7 @@ msgstr "翻译"
 msgid "Translate / show original"
 msgstr "翻译 / 显示原文"
 
+#: app/(app)/[emailAccountId]/mail/FolderPicker.tsx
 #: app/(app)/[emailAccountId]/mail/mail-nav.ts
 #: app/(app)/[emailAccountId]/mail/mail-search-query.ts
 msgid "Trash"
@@ -16445,10 +16689,6 @@ msgstr "已移到废纸篓的邮件"
 #: components/assistant-chat/tools.tsx
 msgid "Trashing emails"
 msgstr "正在将邮件移到废纸篓"
-
-#: lib/shortcuts/registry.ts
-msgid "Triage"
-msgstr "分流"
 
 #. placeholder {0}: TRIAL_BULK_PROCESS_EMAIL_LIMIT.toLocaleString()
 #: app/(app)/[emailAccountId]/assistant/BulkRunRules.tsx
@@ -16472,12 +16712,14 @@ msgstr "试试其他筛选条件或日期范围。"
 #: app/(app)/[emailAccountId]/contacts/ProjectsTab.tsx
 #: app/(app)/[emailAccountId]/mail/chats/ChatInbox.tsx
 #: app/(app)/[emailAccountId]/mail/FailedMailboxesNote.tsx
+#: app/(app)/[emailAccountId]/mail/FolderListProblemNote.tsx
 #: app/(app)/[emailAccountId]/mail/MailShell.tsx
 #: app/(app)/[emailAccountId]/mail/SenderContextPanel.tsx
 #: app/(app)/[emailAccountId]/mail/ThreadReader.tsx
 #: app/(app)/[emailAccountId]/projects/ItemRow.tsx
 #: app/(app)/[emailAccountId]/projects/ProjectList.tsx
 #: app/(app)/[emailAccountId]/projects/ProjectPage.tsx
+#: app/(app)/[emailAccountId]/search/SalesforceSearchGroup.tsx
 #: app/(app)/[emailAccountId]/storage/FilesScreen.tsx
 #: app/(app)/[emailAccountId]/storage/RavenDriveUploadPanel.tsx
 #: app/(app)/[emailAccountId]/today/TodayBlock.tsx
@@ -16488,6 +16730,7 @@ msgstr "试试其他筛选条件或日期范围。"
 #: app/(app)/[emailAccountId]/workflows/WorkflowsList.tsx
 #: app/(app)/[emailAccountId]/workflows/WorkflowVersions.tsx
 #: components/AddToProject.tsx
+#: components/SalesforcePart.tsx
 msgid "Try again"
 msgstr "重试"
 
@@ -16651,6 +16894,7 @@ msgstr "Understand your email statistics"
 #: app/(app)/[emailAccountId]/assistant/group/ViewLearnedPatterns.tsx
 #: app/(app)/[emailAccountId]/clean/EmailFirehoseItem.tsx
 #: app/(app)/[emailAccountId]/mail/use-end-snooze.ts
+#: app/(app)/[emailAccountId]/storage/raven-drive/FileVersions.tsx
 #: app/(app)/[emailAccountId]/storage/raven-drive/RavenDriveScreen.tsx
 #: app/(app)/[emailAccountId]/workflows/WorkflowPage.tsx
 #: app/(app)/settings/devices/DevicesAndApps.tsx
@@ -16671,6 +16915,7 @@ msgid "Undoing..."
 msgstr "正在撤销..."
 
 #: app/(app)/[emailAccountId]/clean/EmailFirehoseItem.tsx
+#: app/(app)/[emailAccountId]/workflows/workflow-words.ts
 msgid "Undone"
 msgstr "已撤销"
 
@@ -17009,6 +17254,11 @@ msgstr "URL 别名"
 #: hooks/useCommandPaletteCommands.ts
 msgid "Usage"
 msgstr "用量"
+
+#. placeholder {0}: calendar.name
+#: app/(app)/[emailAccountId]/calendars/CalendarList.tsx
+msgid "Use {0}"
+msgstr "使用 {0}"
 
 #: components/snippets/SnippetForm.tsx
 msgid "Use {FIRST_NAME_VARIABLE}, {NAME_VARIABLE}, or {EMAIL_VARIABLE} for the first recipient."
@@ -18105,6 +18355,10 @@ msgstr "你的 Microsoft 账号已连接，但 {BRAND_NAME} 缺少一项或多�
 #: app/(app)/accounts/page.tsx
 msgid "Your new account has been linked."
 msgstr "你的新账号已关联。"
+
+#: app/(app)/settings/DeveloperSettings.tsx
+msgid "Your own MCP server"
+msgstr "你自己的 MCP 服务器"
 
 #: app/(app)/settings/RavenDriveSection.tsx
 msgid "Your own space for files."

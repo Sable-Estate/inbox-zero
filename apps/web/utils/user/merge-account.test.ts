@@ -1,5 +1,9 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import { mergeAccount } from "./merge-account";
+import {
+  readStoredLink,
+  revokeInBackground,
+} from "@/utils/crm/salesforce/link";
 import prisma from "@/utils/__mocks__/prisma";
 import { getMockUserSelect, createTestLogger } from "@/__tests__/helpers";
 import { getEmailAccount } from "@/utils/redis/account-validation";
@@ -7,6 +11,10 @@ import { redis } from "@/utils/redis";
 import { getPremiumTransferOperations } from "@/utils/user/merge-premium";
 
 vi.mock("@/utils/prisma");
+vi.mock("@/utils/crm/salesforce/link", () => ({
+  readStoredLink: vi.fn(async () => null),
+  revokeInBackground: vi.fn(),
+}));
 vi.mock("@/utils/user/merge-premium");
 vi.mock("@/utils/projects/merge", () => ({
   prepareProjectsForMerge: async () => [],
@@ -268,6 +276,8 @@ describe("mergeAccount", () => {
       prisma.$transaction.mockImplementation((ops) => Promise.resolve(ops));
 
       vi.mocked(getPremiumTransferOperations).mockResolvedValue([]);
+      const stored = { isSandbox: false, token: "made-up-refresh" };
+      vi.mocked(readStoredLink).mockResolvedValueOnce(stored);
 
       const result = await mergeAccount({
         sourceAccountId: accountId,
@@ -279,6 +289,8 @@ describe("mergeAccount", () => {
       });
 
       expect(result).toBe("full_merge");
+      expect(readStoredLink).toHaveBeenCalledWith(sourceUserId);
+      expect(revokeInBackground).toHaveBeenCalledWith(stored);
       expect(prisma.savedOutput.updateMany).toHaveBeenCalledWith({
         where: { userId: sourceUserId },
         data: { userId: targetUserId },

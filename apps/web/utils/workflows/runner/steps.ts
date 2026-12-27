@@ -5,7 +5,7 @@ import { listTags } from "@/utils/engine/client";
 import { setTagOnPlaces } from "@/utils/engine/tags/apply";
 import { getEmailAccountWithAi } from "@/utils/user/get";
 import { getEmailForLLM } from "@/utils/get-email-from-message";
-import { saveOutput } from "@/utils/outputs/save-output";
+import { saveResult } from "@/utils/workflows/runner/saved-result";
 import { createCalendarEvent } from "@/utils/calendar/event-writer";
 import { sendMobilePushNotification } from "@/utils/mobile-push";
 import { buildDraftReplyBody } from "@/utils/email/reply-body";
@@ -27,6 +27,7 @@ import {
   openProvider,
   readLiveMail,
 } from "@/utils/workflows/runner/mail";
+import type { EmailProvider } from "@/utils/email/types";
 import { ITEMS_PER_FIND } from "@/utils/workflows/runner/limits";
 import type { Mailbox, PersonContext } from "@/utils/workflows/runner/person";
 import type {
@@ -67,6 +68,8 @@ const MODEL_STEPS = new Set([
   "create_event",
 ]);
 export const OUTGOING_STEPS = new Set(["send", "reply", "forward"]);
+// Steps that take over the text a Write step made.
+const TEXT_STEPS = new Set(["save_output", "notify_me"]);
 
 export function needsModel(step: WorkflowStep) {
   return MODEL_STEPS.has(step.do) || OUTGOING_STEPS.has(step.do);
@@ -198,30 +201,55 @@ async function draft(step: WorkflowStep, ctx: RunContext, env: StepEnv) {
     } satisfies StepResult;
   }
   const items = workItems(ctx);
-  if (!items.length) return skipped("nothing_to_do");
+  const later = ctx.steps.slice(ctx.cursor + 1);
+  const takenOn = later.some(
+    (s) => OUTGOING_STEPS.has(s.do) || TEXT_STEPS.has(s.do),
+  );
+  // A Find step that found nothing leaves no material to write from.
+  if (
+    !items.length &&
+    ctx.steps.slice(0, ctx.cursor).some((s) => s.do === "find")
+  )
+    return skipped("nothing_to_do");
+  // A reply draft answers one found conversation, and only when nothing
+  // after this step takes the text.
+  const answered = takenOn ? null : singleConversation(items);
+  const mailbox = answered ? mailboxOfItem(env.person, answered) : undefined;
+  if (answered && !mailbox) return skipped("mailbox_missing");
+  const provider = mailbox ? await openProvider(mailbox, env.logger) : null;
+  if (answered && provider && (await hasDraftIn(provider, answered)))
+    return skipped("draft_exists");
+
   const account = await modelAccount(env.person);
   if (!account) return skipped("mailbox_missing", true);
-  const blocks = await itemBlocks({ items, env });
-  if (!blocks.length) return skipped("nothing_to_do");
+  // Without a found item the person's words alone are written from.
+  const blocks = items.length ? await itemBlocks({ items, env }) : [];
+  if (items.length && !blocks.length) return skipped("nothing_to_do");
   const text = await writeMail({
     emailAccount: account,
     instruction: step.instruction,
     items: blocks,
     earlier: Object.values(ctx.texts),
   });
-  const laterSend = ctx.steps
-    .slice(ctx.cursor + 1)
-    .some((s) => OUTGOING_STEPS.has(s.do));
-  if (laterSend) {
-    return done({ patch: { draft: text }, modelCalls: 1 });
+  if (takenOn) return done({ patch: { draft: text }, modelCalls: 1 });
+
+  if (!(answered && mailbox && provider)) {
+    const saved = await saveResult({
+      person: env.person,
+      engineRunId: env.engineRunId,
+      stepId: step.id,
+      text: text.text,
+      subject: text.subject,
+      items,
+    });
+    return done({
+      patch: { draft: text },
+      modelCalls: 1,
+      report: { status: "done", output_ids: [saved.id] },
+    });
   }
-  // Nothing sends it: it becomes a draft in the mailbox, never a letter.
-  const mailItem = items.find(isMailItem);
-  const mailbox = mailItem
-    ? mailboxOfItem(env.person, mailItem)
-    : env.person.mailboxes[0];
-  if (!mailbox) return skipped("mailbox_missing");
-  const provider = await openProvider(mailbox, env.logger);
+  // Writing took a while: a draft may have been made in the meantime.
+  if (await hasDraftIn(provider, answered)) return skipped("draft_exists");
   await env.markStarted(step.id);
   const created = await provider.createDraft({
     to: "",
@@ -231,7 +259,7 @@ async function draft(step: WorkflowStep, ctx: RunContext, env: StepEnv) {
       emailAccountId: mailbox.emailAccountId,
       userId: env.person.userId,
     }),
-    ...(mailItem && { replyToMessageId: mailItem.itemId }),
+    replyToMessageId: answered.itemId,
   });
   return done({
     patch: { draft: { ...text, draftId: created.id } },
@@ -242,14 +270,13 @@ async function draft(step: WorkflowStep, ctx: RunContext, env: StepEnv) {
 async function save(step: WorkflowStep, ctx: RunContext, env: StepEnv) {
   const text = ctx.draft?.text ?? lastText(ctx);
   if (!text) return skipped("nothing_to_do");
-  const saved = await saveOutput({
-    userId: env.person.userId,
-    requestKey: `workflow:${env.engineRunId}:${step.id}`,
-    title: step.instruction.slice(0, 80) || "Workflow result",
+  const saved = await saveResult({
+    person: env.person,
+    engineRunId: env.engineRunId,
+    stepId: step.id,
     text,
-    appName: "Workflow",
-    madeAt: new Date(),
-    sources: [],
+    subject: ctx.draft?.subject,
+    items: workItems(ctx),
   });
   return done({ report: { status: "done", output_ids: [saved.id] } });
 }
@@ -402,14 +429,13 @@ async function createEvent(step: WorkflowStep, ctx: RunContext, env: StepEnv) {
 
 async function notify(step: WorkflowStep, ctx: RunContext, env: StepEnv) {
   const text = ctx.draft?.text ?? lastText(ctx) ?? step.instruction;
-  const saved = await saveOutput({
-    userId: env.person.userId,
-    requestKey: `workflow:${env.engineRunId}:${step.id}`,
-    title: step.instruction.slice(0, 80) || "Workflow",
+  const saved = await saveResult({
+    person: env.person,
+    engineRunId: env.engineRunId,
+    stepId: step.id,
     text,
-    appName: "Workflow",
-    madeAt: new Date(),
-    sources: [],
+    subject: ctx.draft?.subject,
+    items: workItems(ctx),
   });
   await sendMobilePushNotification({
     userId: env.person.userId,
@@ -418,6 +444,23 @@ async function notify(step: WorkflowStep, ctx: RunContext, env: StepEnv) {
     logger: env.logger,
   });
   return done({ report: { status: "done", output_ids: [saved.id] } });
+}
+
+function singleConversation(items: ItemRef[]) {
+  const first = items[0];
+  if (!first || !items.every(isMailItem)) return null;
+  const key = (i: ItemRef) => i.threadId ?? i.itemId;
+  return items.every((i) => key(i) === key(first)) ? first : null;
+}
+
+// One thread is read, not the whole list of drafts, to stay in the mailbox's
+// request budget.
+async function hasDraftIn(provider: EmailProvider, item: ItemRef) {
+  if (!item.threadId) return false;
+  const thread = await provider.getThread(item.threadId, {
+    includeDrafts: true,
+  });
+  return thread.messages.some((m) => m.labelIds?.includes("DRAFT"));
 }
 
 export function workItems(ctx: RunContext) {

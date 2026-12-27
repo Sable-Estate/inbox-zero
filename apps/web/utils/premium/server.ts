@@ -60,7 +60,7 @@ export async function upgradeToPremiumLemon(options: {
 
   after(() => {
     const userIds = premiumRecord.users.map((premiumUser) => premiumUser.id);
-    ensureEmailAccountsWatched({ userIds, logger }).catch((error) => {
+    return ensureEmailAccountsWatched({ userIds, logger }).catch((error) => {
       logger.error("Failed to ensure email watches after premium upgrade", {
         userIds,
         error,
@@ -129,7 +129,7 @@ export async function grantPremiumAdmin(options: {
 
   after(() => {
     const userIds = premiumRecord.users.map((premiumUser) => premiumUser.id);
-    ensureEmailAccountsWatched({ userIds, logger }).catch((error) => {
+    return ensureEmailAccountsWatched({ userIds, logger }).catch((error) => {
       logger.error("Failed to ensure email watches after premium grant", {
         userIds,
         error,

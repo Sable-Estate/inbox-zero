@@ -47,15 +47,12 @@ import { SafeError } from "@/utils/error";
 import {
   getRuleConfig,
   getCategoryAction,
-  getActionTypesForCategoryAction,
   STANDARD_CATEGORY_SYSTEM_TYPES,
 } from "@/utils/rule/consts";
 import { actionClient, actionClientUser } from "@/utils/actions/safe-action";
 import { assertRuleIsNotOrgManaged } from "@/utils/organizations/rules";
 import { env } from "@/env";
-import { ONE_WEEK_MINUTES } from "@/utils/date";
 import { createEmailProvider } from "@/utils/email/provider";
-import type { EmailProvider } from "@/utils/email/types";
 import { resolveLabelNameAndId } from "@/utils/label/resolve-label";
 import type { Logger } from "@/utils/logger";
 import { validateGmailLabelName } from "@/utils/gmail/label-validation";
@@ -66,6 +63,7 @@ import type { AttachmentSourceInput } from "@/utils/attachments/source-schema";
 import { assertCanUseDigestsIfNeeded } from "@/utils/premium/server";
 import { toCreateOrUpdateRuleCondition } from "@/utils/rule/create-rule-condition";
 import { setDefaultMailSplits } from "@/utils/split-inbox/default-splits.server";
+import { getActionsFromCategoryAction } from "@/utils/rule/category-action-actions";
 
 export const createRuleAction = actionClient
   .metadata({ name: "createRule" })
@@ -336,6 +334,12 @@ export const createRulesOnboardingAction = actionClient
         emailAccountId,
         provider,
         logger,
+      });
+
+      // Whatever is chosen here settles the mailbox's rules for good.
+      await prisma.emailAccount.updateMany({
+        where: { id: emailAccountId },
+        data: { startRulesAt: new Date() },
       });
 
       const promises: Promise<unknown>[] = [];
@@ -864,104 +868,6 @@ async function resolveActionLabels<
       return action;
     }),
   );
-}
-
-async function getActionsFromCategoryAction({
-  ruleName,
-  categoryAction,
-  label,
-  draftReply,
-  hasDigest,
-  emailProvider,
-  logger,
-  systemType,
-}: {
-  ruleName: string;
-  categoryAction: CategoryAction;
-  label: string;
-  hasDigest: boolean;
-  draftReply: boolean;
-  emailProvider: EmailProvider;
-  logger: Logger;
-  systemType?: SystemType;
-}): Promise<RuleActionCreateData[]> {
-  function normalizeCategory(action: CategoryAction) {
-    switch (action) {
-      case "label_archive_delayed":
-        return { base: "label_archive" as const, isDelayed: true };
-      case "move_folder_delayed":
-        return { base: "move_folder" as const, isDelayed: true };
-      default:
-        return {
-          base: action as "label" | "label_archive" | "move_folder",
-          isDelayed: false,
-        };
-    }
-  }
-
-  const { base: baseCategoryAction, isDelayed } =
-    normalizeCategory(categoryAction);
-
-  const actionTypes = getActionTypesForCategoryAction({
-    categoryAction: baseCategoryAction,
-    systemType,
-    draftReply,
-    hasDigest,
-  });
-
-  const actions: RuleActionCreateData[] = [];
-
-  for (const actionType of actionTypes) {
-    switch (actionType.type) {
-      case ActionType.LABEL: {
-        const { label: labelName, labelId } = await resolveLabelNameAndId({
-          emailProvider,
-          label,
-          labelId: null,
-        });
-
-        logger.info("Resolved label ID during onboarding", {
-          requestedLabel: label,
-          resolvedLabelName: labelName,
-          resolvedLabelId: labelId,
-          ruleName,
-        });
-
-        actions.push({ type: ActionType.LABEL, label: labelName, labelId });
-        break;
-      }
-      case ActionType.MOVE_FOLDER: {
-        const folderId =
-          await emailProvider.getOrCreateFolderIdByName(ruleName);
-
-        logger.info("Resolved folder ID during onboarding", {
-          folderName: ruleName,
-          resolvedFolderId: folderId,
-          categoryAction,
-        });
-
-        actions.push({
-          type: ActionType.MOVE_FOLDER,
-          folderId,
-          folderName: ruleName,
-          delayInMinutes: isDelayed ? ONE_WEEK_MINUTES : undefined,
-        });
-        break;
-      }
-      case ActionType.ARCHIVE: {
-        actions.push({
-          type: ActionType.ARCHIVE,
-          delayInMinutes: isDelayed ? ONE_WEEK_MINUTES : undefined,
-        });
-        break;
-      }
-      default: {
-        actions.push({ type: actionType.type });
-      }
-    }
-  }
-
-  return actions;
 }
 
 export const importRulesAction = actionClient

@@ -1,5 +1,6 @@
 "use client";
 
+import { touchTarget } from "@/components/email-list/touch-target";
 import { Trans, useLingui } from "@lingui/react/macro";
 import { getAccountScopedKey } from "@/utils/swr";
 import useSWR from "swr";
@@ -48,7 +49,7 @@ export function CalendarInvitation({ messageId }: { messageId: string }) {
   if (!isLoading && !error && !data?.invitation) return null;
   const invitation = data?.invitation;
   const response = submitted?.response ?? invitation?.response;
-  let status = t`No matching calendar event was verified. Your response will be emailed to the organizer.`;
+  let status = t`Not in your calendar yet. Your response will be emailed to the organizer.`;
   if (invitation?.calendarSynced)
     status = t`Your response will update your calendar and notify the organizer.`;
   if (submitted) {
@@ -120,6 +121,7 @@ export function CalendarInvitation({ messageId }: { messageId: string }) {
                 <Button
                   key={value}
                   size="sm"
+                  className={touchTarget}
                   variant={response === value ? "default" : "outline"}
                   aria-pressed={response === value}
                   disabled={isExecuting}

@@ -236,13 +236,61 @@ describe("SearchScreen", () => {
     renderScreen("?q=lease+from%3Adana&kind=email&accounts=account-work");
     await waitFor(() => {
       expect(mocks.fetch).toHaveBeenCalledWith(
-        "/api/search?text=lease&person=dana&sources=mail&emailAccountId=account-work",
+        "/api/search?text=lease&person=dana&emailAccountId=account-work",
         expect.objectContaining({ signal: expect.any(AbortSignal) }),
       );
     });
     await waitFor(() => {
       expect(screen.getByText("Harbor lease")).toBeTruthy();
     });
+  });
+
+  it("opens each own mailbox of one conversation from its row", async () => {
+    const base = emailItem("a1", "Harbor lease");
+    const item: SearchItem = {
+      ...base,
+      accounts: ["work@example.com", "home@example.com"],
+      open: {
+        kind: "email",
+        emailAccountId: "account-work",
+        messageId: "a1",
+        threadId: "thread-a1",
+        locations: [
+          {
+            emailAccountId: "account-work",
+            account: "work@example.com",
+            messageId: "a1",
+            threadId: "thread-a1",
+          },
+          {
+            emailAccountId: "account-home",
+            account: "home@example.com",
+            messageId: "h1",
+            threadId: "thread-h1",
+          },
+          {
+            emailAccountId: "account-home",
+            account: "home@example.com",
+            messageId: "h2",
+            threadId: "thread-h1",
+          },
+        ],
+      },
+    };
+    const sources = [status()];
+    mocks.fetch.mockResolvedValue(
+      streamResponse([
+        sourceLine(sources[0], [item]),
+        doneLine([item], sources),
+      ]),
+    );
+    renderScreen("q=lease");
+    const other = await screen.findByRole("link", { name: "home@example.com" });
+    expect(
+      screen.getAllByRole("link", { name: "home@example.com" }),
+    ).toHaveLength(1);
+    expect(other.getAttribute("href")).toContain("/account-home/mail?");
+    expect(other.getAttribute("href")).toContain("thread-id=thread-h1");
   });
 
   it("announces the count, keeps row order, and shows a title with HTML as text", async () => {
@@ -290,7 +338,7 @@ describe("SearchScreen", () => {
       expect.stringContaining("Project room"),
     ]);
     expect(links[0].getAttribute("href")).toBe(
-      "/account-work/mail?thread-id=thread-a1",
+      "/account-work/mail?thread-id=thread-a1&message-id=a1&back=%2Faccount-work%2Fsearch%3Fq%3Dlease",
     );
     expect(links[2].getAttribute("href")).toBe(
       "/account-work/mail/chats?conversationId=conversation-1",
@@ -631,9 +679,142 @@ describe("SearchScreen", () => {
     );
   });
 
+  it("the filter counts stay those of the whole answer whichever filter is pressed", async () => {
+    const email = emailItem("a1", "Harbor lease");
+    const file = fileItem("f1");
+    const sources = [status()];
+    mocks.fetch.mockResolvedValue(
+      streamResponse([
+        sourceLine(sources[0], [email, file]),
+        doneLine([email, file], sources),
+      ]),
+    );
+    renderScreen("?q=lease&kind=file");
+    await waitFor(() => {
+      expect(screen.getByText("Lease.pdf")).toBeTruthy();
+    });
+    expect(mocks.fetch).toHaveBeenCalledTimes(1);
+    expect(mocks.fetch).toHaveBeenCalledWith(
+      "/api/search?text=lease",
+      expect.anything(),
+    );
+    const count = (name: RegExp) =>
+      screen.getByRole("button", { name }).querySelector("span")?.textContent;
+    expect(count(/^All\d/)).toBe("2");
+    expect(count(/^Emails/)).toBe("1");
+    expect(count(/^Files/)).toBe("1");
+    fireEvent.click(screen.getByRole("button", { name: /^Emails/ }));
+    await waitFor(() => {
+      expect(screen.getByText("Harbor lease")).toBeTruthy();
+    });
+    expect(mocks.fetch).toHaveBeenCalledTimes(1);
+    expect(count(/^All\d/)).toBe("2");
+    expect(count(/^Files/)).toBe("1");
+  });
+
+  it("one row per conversation: the newest matching mail, with how many match, opening at that mail", async () => {
+    const older = emailItem("a1", "Harbor lease", "2026-12-01T10:00:00.000Z");
+    const newer = emailItem(
+      "a2",
+      "Re: Harbor lease",
+      "2026-12-03T10:00:00.000Z",
+    );
+    older.conversation = "<harbor@example>";
+    newer.conversation = "<harbor@example>";
+    const third = emailItem(
+      "a3",
+      "Re: Re: Harbor lease",
+      "2026-12-02T10:00:00.000Z",
+    );
+    third.conversation = "<harbor@example>";
+    const other = emailItem("b1", "Dock repairs", "2026-12-02T10:00:00.000Z");
+    const sources = [status()];
+    const all = [older, newer, third, other];
+    mocks.fetch.mockResolvedValue(
+      streamResponse([sourceLine(sources[0], all), doneLine(all, sources)]),
+    );
+    renderScreen("?q=lease&kind=email");
+    await waitFor(() => {
+      expect(screen.getByText("Re: Harbor lease")).toBeTruthy();
+    });
+    const links = screen.getAllByRole("link");
+    expect(links).toHaveLength(2);
+    expect(links[0].textContent).toContain("Re: Harbor lease");
+    expect(links[0].textContent).toContain("3 mails");
+    expect(links[1].textContent).not.toContain("mails");
+    const href = new URL(links[0].getAttribute("href") ?? "", "http://x");
+    expect(href.pathname).toBe("/account-work/mail");
+    expect(href.searchParams.get("thread-id")).toBe("thread-a2");
+    expect(href.searchParams.get("message-id")).toBe("a2");
+    expect(href.searchParams.get("back")).toBe(
+      "/account-work/search?q=lease&kind=email",
+    );
+    expect(screen.getByRole("button", { name: /^Emails/ }).textContent).toBe(
+      "Emails4",
+    );
+  });
+
+  it("counts the rows as shown: a conversation held in two mailboxes is one", async () => {
+    const work = emailItem("w1", "Harbor lease", "2026-12-01T10:00:00.000Z");
+    const home = emailItem("h1", "Harbor lease", "2026-12-01T10:00:01.000Z");
+    work.conversation = "<harbor@example>";
+    home.conversation = "<harbor@example>";
+    const other = emailItem("b1", "Dock repairs", "2026-12-02T10:00:00.000Z");
+    const sources = [status()];
+    const all = [work, home, other];
+    mocks.fetch.mockResolvedValue(
+      streamResponse([sourceLine(sources[0], all), doneLine(all, sources)]),
+    );
+    renderScreen("?q=lease&kind=email");
+    await waitFor(() => {
+      expect(screen.getAllByRole("link")).toHaveLength(2);
+    });
+    expect(screen.getByRole("heading", { name: /^Emails/ }).textContent).toBe(
+      "Emails (2)",
+    );
+    expect(screen.getByText(/2 results/)).toBeTruthy();
+  });
+
+  it("a whole conversation lists every one of its mails", async () => {
+    const mails = ["a1", "a2", "a3"].map((id, index) => ({
+      ...emailItem(id, `Mail ${id}`, `2026-12-0${index + 1}T10:00:00.000Z`),
+      conversation: "<harbor@example>",
+    }));
+    const sources = [status()];
+    mocks.fetch.mockResolvedValue(
+      streamResponse([sourceLine(sources[0], mails), doneLine(mails, sources)]),
+    );
+    renderScreen("?thread=%3Charbor%40example%3E");
+    await waitFor(() => {
+      expect(screen.getByText("Mail a1")).toBeTruthy();
+    });
+    expect(screen.getAllByRole("link")).toHaveLength(3);
+  });
+
+  it("a filter with nothing in it says so, and counts only what it shows", async () => {
+    const mails = [emailItem("a1", "Harbor lease"), emailItem("a2", "Dock")];
+    const sources = [status()];
+    mocks.fetch.mockResolvedValue(
+      streamResponse([sourceLine(sources[0], mails), doneLine(mails, sources)]),
+    );
+    renderScreen("?q=lease&kind=file");
+    await waitFor(() => {
+      expect(screen.getByText("No results for “lease”.")).toBeTruthy();
+    });
+    expect(screen.getByRole("heading", { level: 1 }).textContent).toContain(
+      "0 results",
+    );
+    expect(screen.queryByText("Newest first")).toBeNull();
+  });
+
   it("shows the empty prompt without a request when q is empty", () => {
     renderScreen("");
     expect(screen.getByText("Search everything")).toBeTruthy();
+    expect(
+      screen.getByText(
+        "Search your mail, messages and files. Try words like from:dana or in:work, and add has:file to a word to see only files.",
+      ),
+    ).toBeTruthy();
     expect(mocks.fetch).not.toHaveBeenCalled();
   });
 
@@ -709,7 +890,7 @@ describe("SearchScreen", () => {
     );
     const row = screen.getByRole("link", { name: /Harbor lease review/ });
     expect(row.getAttribute("href")).toBe(
-      "https://calendar.google.com/calendar/event?eid=made-up",
+      "https://calendar.google.com/calendar/event?eid=made-up&action=VIEW",
     );
     expect(row.getAttribute("target")).toBe("_blank");
     expect(row.getAttribute("rel")).toBe("noopener noreferrer");
@@ -718,7 +899,7 @@ describe("SearchScreen", () => {
     expect(row.textContent).toContain("work@example.com");
   });
 
-  it("the Events chip asks the index for events alone", async () => {
+  it("the Events chip filters the answer without asking again", async () => {
     const event = eventItem("ev1");
     const sources = [
       indexStatus([{ kind: "event", shown: 1, total: 1, more: false }]),
@@ -735,11 +916,32 @@ describe("SearchScreen", () => {
     });
     fireEvent.click(screen.getByRole("button", { name: /Events/ }));
     await waitFor(() => {
-      expect(mocks.fetch).toHaveBeenCalledWith(
-        "/api/search?text=lease&sources=events",
-        expect.anything(),
-      );
+      expect(screen.getByText("Harbor lease review")).toBeTruthy();
     });
+    expect(mocks.fetch).toHaveBeenCalledTimes(1);
+    expect(mocks.fetch).toHaveBeenCalledWith(
+      "/api/search?text=lease",
+      expect.anything(),
+    );
+  });
+
+  it("index on without an event source: no Events chip", async () => {
+    const email = emailItem("a1", "Harbor lease");
+    const sources = [
+      status(),
+      indexStatus([{ kind: "email", shown: 1, total: 1, more: false }]),
+    ];
+    mocks.fetch.mockResolvedValue(
+      streamResponse([
+        sourceLine(sources[0], [email]),
+        doneLine([email], sources),
+      ]),
+    );
+    renderScreen("?q=lease");
+    await waitFor(() => {
+      expect(screen.getByText("Harbor lease")).toBeTruthy();
+    });
+    expect(screen.queryByRole("button", { name: /Events/ })).toBeNull();
   });
 
   it("index off: no Events chip and no Events group", async () => {
@@ -762,13 +964,42 @@ describe("SearchScreen", () => {
     ).toEqual(["Emails (1)", "Files (1)"]);
   });
 
+  it.each([
+    "switched_off",
+    "failed",
+    "timed_out",
+  ] as const)("index %s: no Events chip and no Events group", async (state) => {
+    const email = emailItem("a1", "Harbor lease");
+    const file = fileItem("f1");
+    const sources = [
+      status(),
+      { ...indexStatus(), state, count: 0 } as SearchSourceStatus,
+    ];
+    mocks.fetch.mockResolvedValue(
+      streamResponse([
+        sourceLine(sources[0], [email, file]),
+        doneLine([email, file], sources),
+      ]),
+    );
+    renderScreen("?q=lease");
+    await waitFor(() => {
+      expect(screen.getByText("Lease.pdf")).toBeTruthy();
+    });
+    expect(screen.queryByRole("button", { name: /Events/ })).toBeNull();
+    expect(
+      screen.getAllByRole("heading", { level: 2 }).map((h) => h.textContent),
+    ).toEqual(["Emails (1)", "Files (1)"]);
+  });
+
   it("an event without a safe link is a row, not a link", async () => {
     const linked = eventItem("ev1");
     const unlinked = eventItem("ev2", {
       title: "No link meeting",
       url: "https://evil.example/event",
     });
-    const sources = [indexStatus()];
+    const sources = [
+      indexStatus([{ kind: "event", shown: 1, total: 1, more: false }]),
+    ];
     mocks.fetch.mockResolvedValue(
       streamResponse([
         sourceLine(sources[0], [linked, unlinked]),
@@ -792,7 +1023,9 @@ describe("SearchScreen", () => {
       },
     });
     const timed = eventItem("ev-time", { title: "Timed review" });
-    const sources = [indexStatus()];
+    const sources = [
+      indexStatus([{ kind: "event", shown: 1, total: 1, more: false }]),
+    ];
     // A fresh body per render: a Response can only be read once.
     mocks.fetch.mockImplementation(() =>
       Promise.resolve(

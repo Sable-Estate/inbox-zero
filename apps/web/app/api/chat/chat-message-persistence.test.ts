@@ -5,6 +5,37 @@ import {
 } from "./chat-message-persistence";
 
 describe("mapUiMessagesToChatMessageRows", () => {
+  it("does not keep what Salesforce answered", () => {
+    const rows = mapUiMessagesToChatMessageRows(
+      [
+        {
+          id: "assistant-message-2",
+          role: "assistant",
+          parts: [
+            {
+              type: "tool-findInSalesforce",
+              toolCallId: "t1",
+              state: "output-available",
+              input: { query: "northwind.example" },
+              output: {
+                status: "ok",
+                records: [
+                  { name: "Ada O'Neil", fields: { Phone: "000-0000" } },
+                ],
+              },
+            },
+            { type: "text", text: "Found one contact." },
+          ],
+        } as any,
+      ],
+      "chat-1",
+    );
+    const text = JSON.stringify(rows[0].parts);
+    expect(text).not.toContain("Ada O'Neil");
+    expect(text).not.toContain("000-0000");
+    expect(text).toContain("Found one contact.");
+  });
+
   it("preserves message IDs when mapping rows", () => {
     const rows = mapUiMessagesToChatMessageRows(
       [

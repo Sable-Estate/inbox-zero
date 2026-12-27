@@ -1,4 +1,5 @@
 import { findContacts } from "@/utils/engine/client";
+import { isMe, ownAddressesOf } from "@/utils/engine/contacts";
 import type { EngineContact } from "@/utils/engine/types";
 import { requireSubject, viaPeople } from "@/utils/people/access";
 import { isFullAddress } from "@/utils/search/engine-sources";
@@ -29,6 +30,7 @@ export async function listPeople(
   }: { text?: string; cursor?: string; automatic: boolean },
 ) {
   const subject = await requireSubject(userId);
+  const own = await ownAddressesOf(userId);
   const query = (text ?? "").trim().slice(0, MAX_QUERY);
   const rows: PersonRow[] = [];
   let next: string | null = cursor ?? null;
@@ -45,7 +47,7 @@ export async function listPeople(
     reads++;
     next = answer.next_cursor;
     for (const contact of answer.contacts)
-      if (!contact.me && contact.automatic === automatic)
+      if (!isMe(contact, own) && contact.automatic === automatic)
         rows.push(rowOf(contact));
   } while (next && rows.length < PAGE && reads < MAX_READS);
   return { rows, nextCursor: next };

@@ -76,6 +76,10 @@ vi.mock("@/utils/email-account-client", () => ({
   },
 }));
 
+vi.mock("@/utils/email/provider", () => ({
+  createEmailProvider: async () => ({ getSendAsAddresses: async () => [] }),
+}));
+
 import prisma from "@/utils/prisma";
 import { FakeEngine } from "@/__tests__/helpers/engine-fake";
 import { FakeMailbox } from "@/__tests__/helpers/gmail-fake";
@@ -286,8 +290,8 @@ describe.skipIf(!process.env.RUN_DB_TESTS)("Engine mail reader", () => {
     await step();
     await step();
     expect(JSON.stringify(engine.visibleItems(conn))).toContain("bcc1@");
-    // the sent mail was read once more, the received mail was not
-    expect([reads("old1"), reads("old2")]).toEqual([2, 1]);
+    // sent mail was read once more for its Bcc, received mail for the bulk mark
+    expect([reads("old1"), reads("old2")]).toEqual([2, 2]);
     const done = await prisma.engineMailReader.findFirstOrThrow({
       where: { connectionId: conn },
     });
@@ -296,7 +300,7 @@ describe.skipIf(!process.env.RUN_DB_TESTS)("Engine mail reader", () => {
     // and not again
     await step();
     await step();
-    expect([reads("old1"), reads("old2")]).toEqual([2, 1]);
+    expect([reads("old1"), reads("old2")]).toEqual([2, 2]);
 
     // taken away and given back: the list goes once more
     engine.books.absent = true;

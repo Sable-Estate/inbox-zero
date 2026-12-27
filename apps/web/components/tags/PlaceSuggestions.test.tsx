@@ -41,13 +41,11 @@ vi.mock("@/utils/actions/engine-tags", () => ({
   decideTagSuggestionAction: (...args: unknown[]) => mocks.decideTag(...args),
   refuseProjectSuggestionAction: (...args: unknown[]) =>
     mocks.refuseProject(...args),
+  undoSuggestionDecisionsAction: (...args: unknown[]) => mocks.undo(...args),
 }));
 vi.mock("@/utils/actions/projects", () => ({
   addToProjectAction: (...args: unknown[]) => mocks.addToProject(...args),
   undoAddToProjectAction: (...args: unknown[]) => mocks.undoAdd(...args),
-}));
-vi.mock("@/utils/actions/contact-linkedin", () => ({
-  undoContactDecisionAction: (...args: unknown[]) => mocks.undo(...args),
 }));
 vi.mock("@/components/tags/use-tags", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@/components/tags/use-tags")>()),
@@ -182,7 +180,7 @@ describe("suggested tags", () => {
     });
     expect(screen.queryByText("Acme")).toBeNull();
     await mocks.toastUndo.mock.calls[0][0].onUndo();
-    expect(mocks.undo).toHaveBeenCalledWith("acc_1", { decisionId: "d2" });
+    expect(mocks.undo).toHaveBeenCalledWith({ decisionIds: ["d2"] });
     expect(await screen.findByText("Acme")).toBeTruthy();
   });
 
@@ -415,10 +413,43 @@ describe("suggested projects", () => {
     });
     expect(mocks.addToProject).not.toHaveBeenCalled();
     await mocks.toastUndo.mock.calls[0][0].onUndo();
-    expect(mocks.undo.mock.calls).toEqual([
-      ["acc_1", { decisionId: "d8" }],
-      ["acc_1", { decisionId: "d9" }],
-    ]);
+    expect(mocks.undo.mock.calls).toEqual([[{ decisionIds: ["d8", "d9"] }]]);
+  });
+
+  it("a partly saved No says so, and keeps its Undo", async () => {
+    mocks.refuseProject.mockResolvedValue({
+      data: { decisionIds: ["d8"], complete: false },
+    });
+    mocks.undo.mockResolvedValue({ data: { complete: true } });
+    renderFor(mail, [project(4)]);
+    fireEvent.click(
+      await screen.findByRole("button", { name: "Don't suggest Harbor" }),
+    );
+    await waitFor(() => expect(mocks.toastUndo).toHaveBeenCalled());
+    const toast = mocks.toastUndo.mock.calls[0][0];
+    expect(toast.message).toBe(
+      "Only a part was saved. It may be suggested again.",
+    );
+    await toast.onUndo();
+    expect(mocks.undo).toHaveBeenCalledWith({ decisionIds: ["d8"] });
+    expect(mocks.toastError).not.toHaveBeenCalled();
+  });
+
+  it("a partly saved Undo says so, and gives the chip back", async () => {
+    mocks.refuseProject.mockResolvedValue({
+      data: { decisionIds: ["d8", "d9"], complete: true },
+    });
+    mocks.undo.mockResolvedValue({ data: { complete: false } });
+    renderFor(mail, [project(4)]);
+    fireEvent.click(
+      await screen.findByRole("button", { name: "Don't suggest Harbor" }),
+    );
+    await waitFor(() => expect(mocks.toastUndo).toHaveBeenCalled());
+    await mocks.toastUndo.mock.calls[0][0].onUndo();
+    expect(mocks.toastError).toHaveBeenCalledWith({
+      description: "Only a part was undone.",
+    });
+    expect(await screen.findByText(/Add to Harbor/)).toBeTruthy();
   });
 
   it("says nothing was added, and keeps the chip, when it was not saved", async () => {

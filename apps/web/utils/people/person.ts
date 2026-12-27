@@ -1,5 +1,6 @@
 import { getContact } from "@/utils/engine/client";
 import { normalizeLinkedinUrl } from "@/utils/engine/address-books/linkedin";
+import { isMe, ownAddressesOf } from "@/utils/engine/contacts";
 import type { EngineContact } from "@/utils/engine/types";
 import type { EngineClaimSubject } from "@/utils/engine/claim";
 import { requestLimit, requireSubject, viaPeople } from "@/utils/people/access";
@@ -38,8 +39,9 @@ export async function readContact(
   const contact = await viaPeople(() =>
     getContact(subject, contactId, { signal }),
   );
-  if (contact.me) throw new ProjectUnavailableError();
-  return { subject, contact };
+  const own = await ownAddressesOf(userId);
+  if (isMe(contact, own)) throw new ProjectUnavailableError();
+  return { subject, contact, own };
 }
 
 export async function readPerson(
@@ -47,7 +49,11 @@ export async function readPerson(
   contactId: string,
 ): Promise<PersonView> {
   const signal = requestLimit();
-  const { subject, contact } = await readContact(userId, contactId, signal);
+  const { subject, contact, own } = await readContact(
+    userId,
+    contactId,
+    signal,
+  );
   const url = normalizeLinkedinUrl(contact.linkedin?.url);
   return {
     id: contact.id,
@@ -56,7 +62,7 @@ export async function readPerson(
     addresses: contact.addresses,
     linkedin: url && url === contact.linkedin?.url ? { url } : null,
     projectsTab: Boolean(await getProjectPerson(userId)),
-    samePerson: await readSamePerson(subject, contact, signal),
+    samePerson: await readSamePerson(subject, contact, own, signal),
   };
 }
 
@@ -66,6 +72,7 @@ export async function readPerson(
 async function readSamePerson(
   subject: EngineClaimSubject,
   contact: EngineContact,
+  own: Set<string>,
   signal: AbortSignal,
 ): Promise<PersonView["samePerson"]> {
   if (!contact.addresses.length) return null;
@@ -83,7 +90,7 @@ async function readSamePerson(
       const other = await getContact(subject, otherId, { signal: limit });
       const address = other.addresses[0];
       // An id that was joined into this person since reads as this person.
-      if (other.me || other.id === contact.id || !address) return null;
+      if (isMe(other, own) || other.id === contact.id || !address) return null;
       return { contactId: other.id, name: other.name, address };
     } catch {
       return null;

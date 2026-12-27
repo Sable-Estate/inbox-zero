@@ -29,6 +29,8 @@ import { SnoozeButton } from "@/app/(app)/[emailAccountId]/mail/SnoozeButton";
 import { Tooltip } from "@/components/Tooltip";
 import { useSidebar } from "@/components/ui/sidebar";
 import { Button } from "@/components/ui/button";
+import { touchTargetMd as touchTarget } from "@/components/email-list/touch-target";
+import { cn } from "@/utils";
 
 type ReaderToolbarProps = {
   subject: string;
@@ -58,6 +60,8 @@ type ReaderToolbarProps = {
   };
   /** Set when the thread is already archived; swaps out the Archive button. */
   onMoveToInbox?: () => void;
+  /** Set in Trash and Spam: the one way out, in place of Archive and Snooze. */
+  onPutBack?: () => void;
   onMarkRead: () => void;
   onMarkUnread: () => void;
   showActionShortcuts?: boolean;
@@ -89,6 +93,7 @@ export function ReaderToolbar({
   onMove,
   position,
   onMoveToInbox,
+  onPutBack,
   onMarkRead,
   onMarkUnread,
   menu,
@@ -126,7 +131,7 @@ export function ReaderToolbar({
         <>
           {onEndSnooze ? (
             <Button
-              className="gap-1.5"
+              className={cn("gap-1.5", touchTarget)}
               onClick={onEndSnooze}
               size="xs-2"
               variant="ghost"
@@ -134,12 +139,12 @@ export function ReaderToolbar({
               <ClockIcon aria-hidden className="size-3.5" />
               {t`Back to inbox now`}
             </Button>
-          ) : (
-            <SnoozeButton onClick={onSnooze} />
+          ) : onPutBack ? null : (
+            <SnoozeButton onClick={onSnooze} touchClassName={touchTarget} />
           )}
           {onDelete ? (
             <Button
-              className="gap-1.5"
+              className={cn("gap-1.5 max-md:hidden", touchTarget)}
               onClick={onDelete}
               size="xs-2"
               variant="ghost"
@@ -150,7 +155,7 @@ export function ReaderToolbar({
           ) : null}
           {onMove ? (
             <Button
-              className="gap-1.5"
+              className={cn("gap-1.5 max-md:hidden", touchTarget)}
               onClick={onMove}
               size="xs-2"
               variant="ghost"
@@ -162,6 +167,7 @@ export function ReaderToolbar({
           {showChat && (
             <Button
               aria-label={t`Chat about this email`}
+              className="max-md:hidden"
               title={t`Chat about this email`}
               size="iconXs"
               variant="ghost"
@@ -176,6 +182,7 @@ export function ReaderToolbar({
               <span className="tabular-nums">{t`${current} of ${total}`}</span>
               <Button
                 aria-label={t`Previous email`}
+                className={touchTarget}
                 disabled={!position.onPrevious}
                 onClick={position.onPrevious}
                 size="iconXs"
@@ -185,6 +192,7 @@ export function ReaderToolbar({
               </Button>
               <Button
                 aria-label={t`Next email`}
+                className={touchTarget}
                 disabled={!position.onNext}
                 onClick={position.onNext}
                 size="iconXs"
@@ -198,14 +206,20 @@ export function ReaderToolbar({
       }
       messageExpansion={messageExpansion}
       onArchive={onArchive}
-      onMoveToInbox={onMoveToInbox}
+      onMoveToInbox={onPutBack ?? onMoveToInbox}
       onBackToInbox={onBackToInbox}
       onMarkRead={onMarkRead}
       onMarkUnread={onMarkUnread}
       renderActionTooltip={(button, children) =>
-        renderActionTooltip(button, children, i18n, showActionShortcuts)
+        renderActionTooltip(
+          button,
+          children,
+          i18n,
+          showActionShortcuts,
+          Boolean(onPutBack),
+        )
       }
-      renderButton={(button) => renderButton(button, i18n)}
+      renderButton={(button) => renderButton(button, i18n, Boolean(onPutBack))}
       strings={{
         starredConversation: t`Starred conversation`,
         threadActions: t`Thread actions`,
@@ -215,15 +229,28 @@ export function ReaderToolbar({
   );
 }
 
-function renderButton(button: MailReaderToolbarButton, i18n: I18n) {
+function buttonLabel(
+  action: MailReaderToolbarButton["action"],
+  i18n: I18n,
+  putBack: boolean,
+) {
+  if (putBack && action === "move_to_inbox") return i18n._(msg`Put back`);
+  return i18n._(TOOLBAR_BUTTON_LABELS[action]);
+}
+
+function renderButton(
+  button: MailReaderToolbarButton,
+  i18n: I18n,
+  putBack: boolean,
+) {
   // The shared toolbar names its buttons in English.
-  const label = i18n._(TOOLBAR_BUTTON_LABELS[button.action]);
+  const label = buttonLabel(button.action, i18n, putBack);
   const showsWord =
     button.action === "archive" || button.action === "move_to_inbox";
   return (
     <Button
       aria-label={label}
-      className={showsWord ? "gap-1.5" : undefined}
+      className={cn(showsWord && "gap-1.5", touchTarget)}
       onClick={button.onClick}
       size={showsWord ? "xs-2" : "iconXs"}
       title={button.title ? label : undefined}
@@ -240,10 +267,11 @@ function renderActionTooltip(
   children: ReactElement,
   i18n: I18n,
   showActionShortcuts: boolean,
+  putBack: boolean,
 ) {
-  if (!showActionShortcuts) {
+  if (!showActionShortcuts || putBack) {
     return (
-      <Tooltip content={i18n._(TOOLBAR_BUTTON_LABELS[button.action])}>
+      <Tooltip content={buttonLabel(button.action, i18n, putBack)}>
         {children}
       </Tooltip>
     );

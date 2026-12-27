@@ -33,6 +33,9 @@ function ContentWrapper({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
   const isAssistantRoute = pathname?.includes("/assistant");
   const isMailRoute = pathname?.includes("/mail");
+  // These screens fill what is left above the bottom bar, so they keep only
+  // the bar's own height; the list keeps its own room for the compose button.
+  const fillsAboveBottomBar = isMailRoute || pathname?.includes("/contacts");
   const [shouldLoadCrisp, setShouldLoadCrisp] = useState(!isMailRoute);
   useEffect(() => {
     if (!isMailRoute) setShouldLoadCrisp(true);
@@ -55,9 +58,11 @@ function ContentWrapper({ children }: { children: React.ReactNode }) {
           // stops sticky descendants from sticking to the page scroll
           "overflow-clip bg-background max-w-full",
           // Room for the bottom bar, and for the compose button where it floats.
-          pathname && showsMobileCompose(pathname)
-            ? "max-[820px]:pb-[calc(9rem+env(safe-area-inset-bottom))]"
-            : "max-[820px]:pb-[calc(6rem+env(safe-area-inset-bottom))]",
+          fillsAboveBottomBar
+            ? "max-[820px]:pb-[calc(3.0625rem+env(safe-area-inset-bottom))]"
+            : pathname && showsMobileCompose(pathname)
+              ? "max-[820px]:pb-[calc(9rem+env(safe-area-inset-bottom))]"
+              : "max-[820px]:pb-[calc(6rem+env(safe-area-inset-bottom))]",
           hasMobileHeader && "pt-9",
           // The mail page fills the viewport and scrolls its thread list
           // internally, so layout banners shrink it instead of overflowing

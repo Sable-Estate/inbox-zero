@@ -1,3 +1,4 @@
+import { FeedbackEnabledProvider } from "@/components/FeedbackEnabledContext";
 import "../../styles/globals.css";
 import type { Metadata } from "next";
 import type React from "react";
@@ -60,10 +61,7 @@ export const metadata: Metadata = {
 export const viewport = {
   themeColor: "#FFF",
   // safe area for iOS PWA
-  userScalable: false,
   initialScale: 1,
-  maximumScale: 1,
-  minimumScale: 1,
   width: "device-width",
   height: "device-height",
   viewportFit: "cover",
@@ -121,34 +119,36 @@ export default async function AppLayout({
       <div className="font-inter">
         <AppLinguiProvider locale={locale}>
           <AppProviders initialEmailAccounts={initialEmailAccounts}>
-            <MailEngineRuntime>
-              <SideNavWithTopNav
-                defaultOpen={!isClosed}
-                feedbackEnabled={feedbackEnabled}
-                chatSidebarWidth={chatSidebarWidth}
-              >
-                <DesktopMailIndicators />
-                <DesktopUpdateToast />
-                <DesktopMailboxOpeningToast />
-                <AiAutomationStatusBanner />
-                <ErrorMessages />
-                <ProviderRateLimitBanner />
-                {children}
-              </SideNavWithTopNav>
-              <EmailViewer />
-              <RavenDriveUploadPanel />
-              <SettingsDialog />
-              <AnnouncementDialog />
-              {feedbackEnabled && <FeedbackDialog />}
-              <AddToProjectDialog />
-              <ErrorBoundary extra={{ component: "AppLayout" }}>
-                <PostHogIdentify />
+            <FeedbackEnabledProvider enabled={feedbackEnabled}>
+              <MailEngineRuntime>
+                <SideNavWithTopNav
+                  defaultOpen={!isClosed}
+                  feedbackEnabled={feedbackEnabled}
+                  chatSidebarWidth={chatSidebarWidth}
+                >
+                  <DesktopMailIndicators />
+                  <DesktopUpdateToast />
+                  <DesktopMailboxOpeningToast />
+                  <AiAutomationStatusBanner />
+                  <ErrorMessages />
+                  <ProviderRateLimitBanner />
+                  {children}
+                </SideNavWithTopNav>
+                <EmailViewer />
+                <RavenDriveUploadPanel />
+                <SettingsDialog />
+                <AnnouncementDialog />
+                {feedbackEnabled && <FeedbackDialog />}
+                <AddToProjectDialog />
+                <ErrorBoundary extra={{ component: "AppLayout" }}>
+                  <PostHogIdentify />
 
-                <CommandK feedbackEnabled={feedbackEnabled} />
-                <AssessUser />
-                <SentryIdentify email={session.user.email} />
-              </ErrorBoundary>
-            </MailEngineRuntime>
+                  <CommandK feedbackEnabled={feedbackEnabled} />
+                  <AssessUser />
+                  <SentryIdentify email={session.user.email} />
+                </ErrorBoundary>
+              </MailEngineRuntime>
+            </FeedbackEnabledProvider>
           </AppProviders>
         </AppLinguiProvider>
       </div>

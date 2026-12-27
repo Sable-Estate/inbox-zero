@@ -364,6 +364,12 @@ const parsedEnv = createEnv({
       .default(`${DEFAULT_BRAND_NAME} <no-reply@${getBrandHost()}>`),
     CRON_SECRET: z.string().optional(),
     PDS_TEAM_QUOTA_GB: z.coerce.number().positive().optional(),
+    COLLABORA_URL: z.preprocess(optionalEnvValue, z.string().url().optional()),
+    COLLABORA_ALLOW_UNSIGNED_CALLS: booleanString.optional().default(false),
+    COLLABORA_INTERNAL_URL: z.preprocess(
+      optionalEnvValue,
+      z.string().url().optional(),
+    ),
     INDEXNOW_KEY: z.preprocess(
       optionalEnvValue,
       z
@@ -393,6 +399,8 @@ const parsedEnv = createEnv({
     // single-tenant self-hosted deployment or against a local MCP emulator.
     MCP_ALLOW_PRIVATE_IPS: booleanString.optional().default(false),
     COMPOSIO_API_KEY: z.string().optional(),
+    SALESFORCE_CLIENT_ID: z.string().optional(),
+    SALESFORCE_CLIENT_SECRET: z.string().optional(),
     INTERNAL_API_URL: z.string().optional(),
     INTERNAL_API_KEY: z.string(),
     WHITELIST_FROM: z.string().optional(),
@@ -400,6 +408,8 @@ const parsedEnv = createEnv({
     OAUTH_PROXY_URL: z.string().url().optional(),
     MCP_SERVER_ENABLED: booleanString.optional().default(false),
     MCP_MAILBOX_TOOLS_ENABLED: booleanString.optional().default(true),
+    // Comma-separated extra public addresses the MCP server answers on, besides NEXT_PUBLIC_BASE_URL
+    MCP_PUBLIC_ADDRESSES: z.string().optional(),
     // Optional provider:model for structured decisions, e.g. openrouter:typesafe/jev-1.13
     DEFAULT_DECISION_MODEL: z
       .string()

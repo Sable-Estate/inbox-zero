@@ -1,15 +1,27 @@
 // @vitest-environment jsdom
-import { act, cleanup, render } from "@testing-library/react";
+import {
+  act,
+  cleanup,
+  fireEvent,
+  render,
+  screen,
+} from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { OnboardingContent } from "./OnboardingContent";
 
 const mocks = vi.hoisted(() => ({
   analyzePersona: vi.fn(),
+  completeAndRedirect: vi.fn(),
   mutate: vi.fn(),
   analytics: { onStart: vi.fn(), onStepViewed: vi.fn() },
 }));
 
 vi.mock("next/navigation", () => ({ useRouter: () => ({ push: vi.fn() }) }));
+vi.mock("@lingui/react/macro", () => ({
+  useLingui: () => ({
+    t: (strings: TemplateStringsArray) => strings.join(""),
+  }),
+}));
 vi.mock("@/hooks/usePersona", () => ({
   usePersona: () => ({ data: undefined, mutate: mocks.mutate }),
 }));
@@ -25,7 +37,10 @@ vi.mock("@/providers/EmailAccountProvider", () => ({
 }));
 vi.mock("@/hooks/useRules", () => ({ useRules: () => ({ data: [] }) }));
 vi.mock("./useCompleteOnboarding", () => ({
-  useCompleteOnboarding: () => ({ destination: "welcome-upgrade" }),
+  useCompleteOnboarding: () => ({
+    destination: "welcome-upgrade",
+    completeAndRedirect: mocks.completeAndRedirect,
+  }),
 }));
 vi.mock("@/components/EmailStatsPreloader", () => ({
   EmailStatsPreloader: () => null,
@@ -70,5 +85,13 @@ describe("onboarding persona analysis", () => {
     await act(async () => analysis.resolve());
 
     expect(mocks.mutate).toHaveBeenCalledOnce();
+  });
+});
+
+describe("onboarding tour", () => {
+  it("has a close button that finishes the tour and leaves", () => {
+    render(<OnboardingContent signupIntent={null} />);
+    fireEvent.click(screen.getByRole("button", { name: "Close" }));
+    expect(mocks.completeAndRedirect).toHaveBeenCalledTimes(1);
   });
 });

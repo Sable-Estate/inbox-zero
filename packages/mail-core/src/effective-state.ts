@@ -40,11 +40,18 @@ export function applyMetadataChange(
       return { ...metadata, starred: change.starred };
     case "trash":
       return withRoles(metadata, uniqueRoles(["trash"]));
-    case "restore_from_trash":
-      return withRoles(
+    case "restore_from_trash": {
+      const roles = withoutRole(metadata.roles, "trash");
+      const toInbox =
+        change.toInbox !== false && !change.folderId && !isOwnMail(roles);
+      const restored = withRoles(
         metadata,
-        uniqueRoles([...withoutRole(metadata.roles, "trash"), "inbox"]),
+        uniqueRoles([...roles, ...(toInbox ? (["inbox"] as const) : [])]),
       );
+      return change.folderId
+        ? { ...restored, folderId: change.folderId }
+        : restored;
+    }
     case "set_spam":
       return change.spam
         ? withRoles(metadata, uniqueRoles(["spam"]))
@@ -109,6 +116,20 @@ export function deriveEffectiveMessage(
       continue;
     }
     metadata = applyMetadataChange(metadata, effect.change);
+    // Delete drops every role but Trash; a sent mail or draft has its own
+    // place to return to, so Undo never shows it in the inbox.
+    if (
+      effect.change.kind === "restore_from_trash" &&
+      isOwnMail(confirmed.roles)
+    ) {
+      metadata = withRoles(
+        metadata,
+        uniqueRoles([
+          ...withoutRole(metadata.roles, "inbox"),
+          ...confirmed.roles.filter(isOwnRole),
+        ]),
+      );
+    }
     // A draft that sync has seen sent elsewhere is no longer the discard's
     // to hide.
     if (
@@ -157,6 +178,14 @@ export function applyMetadataPatch(
         ? current.snoozedUntilMs
         : patch.snoozedUntilMs,
   };
+}
+
+function isOwnRole(role: MailboxRole) {
+  return role === "sent" || role === "draft";
+}
+
+function isOwnMail(roles: MailboxRole[]) {
+  return roles.some(isOwnRole);
 }
 
 function withRoles(

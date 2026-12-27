@@ -346,6 +346,267 @@ describe("createEmailProviderOperationExecutor", () => {
     expect(markNotSpam).toHaveBeenCalledWith("thread-spam");
   });
 
+  it.each([
+    true,
+    false,
+  ])("sets spam=%s once for a conversation with several selected messages", async (spam) => {
+    const markSpam = vi.fn();
+    const markNotSpam = vi.fn();
+    const executor = createEmailProviderOperationExecutor({
+      accountId: "acc-1",
+      provider: {
+        name: "google",
+        markSpam,
+        markNotSpam,
+        getMessagesBatch: vi.fn().mockResolvedValue([]),
+        async getMessage(id: string) {
+          return {
+            id,
+            threadId: "thread-spam",
+            headers: { from: "ada@example.com", to: "me@example.com" },
+            labelIds: [],
+            snippet: id,
+          };
+        },
+      } as unknown as EmailProvider,
+    });
+    const targets = [
+      { accountId: "acc-1", messageId: "s1" },
+      { accountId: "acc-1", messageId: "s2" },
+    ];
+    await executor.execute({
+      operation: {
+        ...metadataOperation(targets),
+        intent: {
+          kind: "metadata",
+          targets,
+          change: { kind: "set_spam", spam },
+        },
+      },
+      attemptId: "a-spam-once",
+      signal: new AbortController().signal,
+    });
+    expect(spam ? markSpam : markNotSpam).toHaveBeenCalledExactlyOnceWith(
+      "thread-spam",
+    );
+  });
+
+  it.each([
+    [["INBOX"], "applied"],
+    [[], "uncertain"],
+  ])("a mail put back from Trash is confirmed only when it is in the inbox: labels %j is %s", async (labelIds, outcome) => {
+    const untrashMessages = vi.fn();
+    const putBack = {
+      id: "pb1",
+      threadId: "thread-put-back",
+      headers: { from: "ada@example.com", to: "me@example.com" },
+      labelIds,
+      snippet: "pb1",
+    };
+    const executor = createEmailProviderOperationExecutor({
+      accountId: "acc-1",
+      provider: {
+        name: "google",
+        untrashMessages,
+        getMessagesBatch: vi.fn().mockResolvedValue([putBack]),
+        async getMessage(id: string) {
+          return {
+            id,
+            threadId: "thread-put-back",
+            headers: { from: "ada@example.com", to: "me@example.com" },
+            labelIds,
+            snippet: id,
+          };
+        },
+      } as unknown as EmailProvider,
+    });
+    const targets = [{ accountId: "acc-1", messageId: "pb1" }];
+    const result = await executor.execute({
+      operation: {
+        ...metadataOperation(targets),
+        intent: {
+          kind: "metadata",
+          targets,
+          change: { kind: "restore_from_trash" },
+        },
+      },
+      attemptId: "a-put-back",
+      signal: new AbortController().signal,
+    });
+    expect(untrashMessages).toHaveBeenCalledWith(["pb1"], { toInbox: true });
+    expect(result.status === "confirmed").toBe(outcome === "applied");
+  });
+
+  describe("restoring from Trash on Microsoft", () => {
+    async function restore(
+      change: Record<string, unknown>,
+      message: { labelIds: string[]; parentFolderId?: string },
+    ) {
+      const untrashMessages = vi.fn();
+      const full = {
+        id: "pb1",
+        threadId: "thread-put-back",
+        headers: { from: "ada@example.com", to: "me@example.com" },
+        snippet: "pb1",
+        ...message,
+      };
+      const executor = createEmailProviderOperationExecutor({
+        accountId: "acc-1",
+        provider: {
+          name: "microsoft",
+          untrashMessages,
+          getMessagesBatch: vi.fn().mockResolvedValue([full]),
+          getMessage: vi.fn().mockResolvedValue(full),
+        } as unknown as EmailProvider,
+      });
+      const targets = [{ accountId: "acc-1", messageId: "pb1" }];
+      const result = await executor.execute({
+        operation: {
+          ...metadataOperation(targets),
+          intent: {
+            kind: "metadata",
+            targets,
+            change: { kind: "restore_from_trash", ...change },
+          },
+        },
+        attemptId: "a-ms-restore",
+        signal: new AbortController().signal,
+      });
+      return { untrashMessages, result };
+    }
+
+    it("hands the folder to the provider and expects the mail there", async () => {
+      const ok = await restore(
+        { folderId: "folder-a" },
+        { labelIds: [], parentFolderId: "folder-a" },
+      );
+      expect(ok.untrashMessages).toHaveBeenCalledWith(["pb1"], {
+        toInbox: true,
+        folderId: "folder-a",
+      });
+      expect(ok.result.status).toBe("confirmed");
+      const elsewhere = await restore(
+        { folderId: "folder-a" },
+        { labelIds: [], parentFolderId: "folder-b" },
+      );
+      expect(elsewhere.result.status).not.toBe("confirmed");
+    });
+
+    it.each([
+      ["a received mail in the inbox", {}, ["INBOX"], true],
+      ["a sent mail in Sent Items", {}, ["SENT"], true],
+      ["a draft in Drafts", {}, ["DRAFT"], true],
+      ["a mail still in Deleted Items", {}, ["TRASH"], false],
+      [
+        "a received mail left in Deleted Items on request",
+        { toInbox: false },
+        ["TRASH"],
+        true,
+      ],
+      [
+        "a draft left in Deleted Items on request",
+        { toInbox: false },
+        ["TRASH", "DRAFT"],
+        false,
+      ],
+      [
+        "a sent mail left in Deleted Items on request",
+        { toInbox: false },
+        ["TRASH", "SENT"],
+        false,
+      ],
+    ])("expects %s", async (_name, change, labelIds, confirmed) => {
+      const { result } = await restore(change, { labelIds });
+      expect(result.status === "confirmed").toBe(confirmed);
+    });
+  });
+
+  it.each([
+    [{ toInbox: false }, [], false],
+    [{ toInbox: false }, ["INBOX"], false],
+    [{}, ["SENT"], true],
+    [{}, ["DRAFT"], true],
+  ])("restoring from Trash with %j and labels %j asks the provider for the inbox: %s", async (change, labelIds, toInbox) => {
+    const untrashMessages = vi.fn();
+    const message = {
+      id: "pb1",
+      threadId: "thread-put-back",
+      headers: { from: "ada@example.com", to: "me@example.com" },
+      labelIds,
+      snippet: "pb1",
+    };
+    const executor = createEmailProviderOperationExecutor({
+      accountId: "acc-1",
+      provider: {
+        name: "google",
+        untrashMessages,
+        getMessagesBatch: vi.fn().mockResolvedValue([message]),
+        getMessage: vi.fn().mockResolvedValue(message),
+      } as unknown as EmailProvider,
+    });
+    const targets = [{ accountId: "acc-1", messageId: "pb1" }];
+    const result = await executor.execute({
+      operation: {
+        ...metadataOperation(targets),
+        intent: {
+          kind: "metadata",
+          targets,
+          change: { kind: "restore_from_trash", ...change },
+        },
+      },
+      attemptId: "a-restore",
+      signal: new AbortController().signal,
+    });
+    expect(untrashMessages).toHaveBeenCalledWith(["pb1"], { toInbox });
+    expect(result.status).toBe("confirmed");
+  });
+
+  it.each([
+    true,
+    false,
+  ])("sets spam=%s once per conversation also when it falls back to one message at a time", async (spam) => {
+    const call = vi
+      .fn()
+      .mockRejectedValueOnce(new Error("provider hiccup"))
+      .mockResolvedValue(undefined);
+    const executor = createEmailProviderOperationExecutor({
+      accountId: "acc-1",
+      provider: {
+        name: "google",
+        markSpam: call,
+        markNotSpam: call,
+        getMessagesBatch: vi.fn().mockResolvedValue([]),
+        async getMessage(id: string) {
+          return {
+            id,
+            threadId: "thread-spam",
+            headers: { from: "ada@example.com", to: "me@example.com" },
+            labelIds: spam ? ["SPAM"] : [],
+            snippet: id,
+          };
+        },
+      } as unknown as EmailProvider,
+    });
+    const targets = [
+      { accountId: "acc-1", messageId: "s1" },
+      { accountId: "acc-1", messageId: "s2" },
+    ];
+    await executor.execute({
+      operation: {
+        ...metadataOperation(targets),
+        intent: {
+          kind: "metadata",
+          targets,
+          change: { kind: "set_spam", spam },
+        },
+      },
+      attemptId: "a-spam-fallback",
+      signal: new AbortController().signal,
+    });
+    // One failed bulk call, then one call for the whole conversation.
+    expect(call).toHaveBeenCalledTimes(2);
+  });
+
   it("discards a draft by its provider id and drops every copy it was saved as", async () => {
     const deleteDraft = vi.fn(async () => true);
     const executor = createEmailProviderOperationExecutor({

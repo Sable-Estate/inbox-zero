@@ -1,6 +1,10 @@
 import { createHash } from "node:crypto";
 import { TZDate } from "@date-fns/tz";
 import type { EngineItem } from "@/utils/engine/types";
+import { createScopedLogger } from "@/utils/logger";
+import { toIanaZone } from "@/utils/today/windows-zones";
+
+const logger = createScopedLogger("engine-calendar-map");
 
 // Only the fields outcome 3 asks for. Nothing here carries a description, a
 // body, conference data, a join link or an attachment.
@@ -234,7 +238,8 @@ function googleTime(time?: {
 
 // Graph answers in the asked zone. With Prefer UTC the wall time is UTC with no
 // zone mark, so add Z. When the answer names another zone, the wall time is in
-// that zone and is converted to the instant it names, never taken as UTC. All
+// that zone (an IANA or a Windows name) and is converted to the instant it
+// names, never taken as UTC. All
 // day is midnight UTC of the calendar's own dates.
 function microsoftTime(
   dateTime: string | undefined,
@@ -244,8 +249,10 @@ function microsoftTime(
   if (!dateTime) return;
   if (isAllDay) return `${dateTime.slice(0, 10)}T00:00:00.000Z`;
   if (/(?:Z|[+-]\d{2}:?\d{2})$/.test(dateTime)) return iso(dateTime);
-  if (timeZone && timeZone !== "UTC") {
-    const converted = zonedWallToUtc(dateTime, timeZone);
+  const zone = toIanaZone(timeZone);
+  if (timeZone && !zone) logger.warn("Unknown Microsoft time zone name");
+  if (zone && zone !== "UTC") {
+    const converted = zonedWallToUtc(dateTime, zone);
     if (converted) return converted;
   }
   return iso(`${dateTime}Z`);

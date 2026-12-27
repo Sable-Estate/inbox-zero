@@ -38,3 +38,8 @@ export const driveShareInput = space.extend({
   expiresAt: z.iso.date(),
 });
 export const driveStopShareInput = z.object({ shareId: id });
+
+export const driveNewDocumentInput = space.extend({
+  kind: z.enum(["document", "spreadsheet", "presentation"]),
+  parentFolderId: id.optional(),
+});
