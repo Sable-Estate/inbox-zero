@@ -26,6 +26,7 @@ export async function saveOutput({
   appName,
   madeAt,
   sources,
+  restore = true,
 }: {
   userId: string;
   requestKey: string;
@@ -34,6 +35,8 @@ export async function saveOutput({
   appName: string | null;
   madeAt: Date;
   sources: ResolvedOutputSource[];
+  // False for a save that repeats itself, so a deleted output stays deleted.
+  restore?: boolean;
 }) {
   const sourceRows = sources.map((source, order) => ({ ...source, order }));
 
@@ -55,7 +58,7 @@ export async function saveOutput({
         text,
         appName,
         madeAt,
-        deletedAt: null,
+        ...(restore && { deletedAt: null }),
         sources: { deleteMany: {}, create: sourceRows },
       },
       select: { id: true },
@@ -69,7 +72,7 @@ export async function saveOutput({
         text,
         appName,
         madeAt,
-        deletedAt: null,
+        ...(restore && { deletedAt: null }),
         sources: { deleteMany: {}, create: sourceRows },
       },
       select: { id: true },

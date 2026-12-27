@@ -477,6 +477,7 @@ export async function upsertSystemRule({
   runOnThreads,
   enabled,
   logger,
+  signal,
 }: {
   name: string;
   instructions: string;
@@ -486,6 +487,8 @@ export async function upsertSystemRule({
   runOnThreads: boolean;
   enabled: boolean;
   logger: Logger;
+  // Checked right before the write, after the look for an existing rule.
+  signal?: AbortSignal;
 }) {
   logger.info("Upserting system rule", { name, systemType });
 
@@ -496,6 +499,7 @@ export async function upsertSystemRule({
     },
     include: { actions: true, group: true },
   });
+  signal?.throwIfAborted();
 
   const data = {
     name,

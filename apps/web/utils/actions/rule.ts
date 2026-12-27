@@ -338,7 +338,7 @@ export const createRulesOnboardingAction = actionClient
 
       // Whatever is chosen here settles the mailbox's rules for good.
       await prisma.emailAccount.updateMany({
-        where: { id: emailAccountId, startRulesAt: null },
+        where: { id: emailAccountId },
         data: { startRulesAt: new Date() },
       });
 

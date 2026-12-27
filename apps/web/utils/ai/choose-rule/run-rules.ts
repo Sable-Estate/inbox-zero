@@ -103,6 +103,7 @@ export async function runRules({
   logger,
   skipArchive,
   skipDraftReplies,
+  signal,
 }: {
   provider: EmailProvider;
   message: ParsedMessage;
@@ -113,6 +114,8 @@ export async function runRules({
   logger: Logger;
   skipArchive?: boolean;
   skipDraftReplies?: boolean;
+  // Asked before each rule's result is written.
+  signal?: AbortSignal;
 }): Promise<RunRulesResult[]> {
   const batchTimestamp = new Date(); // Single timestamp for this batch execution
   const { regularRules, conversationRules } = prepareRulesWithMetaRule(rules);
@@ -247,6 +250,7 @@ export async function runRules({
       });
     }
 
+    signal?.throwIfAborted();
     const executedRule = await executeMatchedRule(
       ruleToExecute,
       message,

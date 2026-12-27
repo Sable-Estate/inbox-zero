@@ -310,6 +310,30 @@ describe("workflow page with the runner", () => {
     }
   });
 
+  it("stops waiting for a run that never shows up, and the last read ends the waiting on the page", async () => {
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout", "Date"] });
+    try {
+      vi.mocked(startRunAction).mockResolvedValueOnce({
+        data: { ok: true, value: { runId: "r-missing" } },
+      } as never);
+      mount(true, { runs: () => [] });
+      await vi.advanceTimersByTimeAsync(50);
+      fireEvent.click(screen.getByRole("button", { name: "Run now" }));
+      await vi.advanceTimersByTimeAsync(50);
+      expect(
+        (screen.getByRole("button", { name: "Run now" }) as HTMLButtonElement)
+          .disabled,
+      ).toBe(true);
+      await vi.advanceTimersByTimeAsync(3 * 60_000 + 6000);
+      expect(
+        (screen.getByRole("button", { name: "Run now" }) as HTMLButtonElement)
+          .disabled,
+      ).toBe(false);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it.each([
     "needs_confirmation",
     "off",

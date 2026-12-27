@@ -36,6 +36,7 @@ export async function saveResult({
     text,
     appName,
     madeAt: new Date(),
+    restore: false,
     sources: await sourcesOf(person, items),
   });
 }
@@ -57,19 +58,30 @@ async function sourcesOf(
   person: PersonContext,
   items: ItemRef[],
 ): Promise<ResolvedOutputSource[]> {
+  const chats = items.filter(isChatItem);
+  const files = items.filter(
+    (i) => !isMailItem(i) && !isChatItem(i) && i.kind === "file",
+  );
+  const [chatRows, fileRows] = await Promise.all([
+    chats.length ? chatSources(person, chats) : new Map(),
+    files.length ? fileSources(person, files) : new Map(),
+  ]);
   const sources: ResolvedOutputSource[] = [];
   for (const item of items) {
     const source = isMailItem(item)
       ? mailSource(person, item)
-      : item.source === "slack" || item.source === "teams"
-        ? await chatSource(person, item)
+      : isChatItem(item)
+        ? chatRows.get(item)
         : item.kind === "file"
-          ? await fileSource(person, item)
+          ? fileRows.get(item)
           : null;
     if (source) sources.push(source);
   }
   return sources;
 }
+
+const isChatItem = (item: ItemRef) =>
+  item.source === "slack" || item.source === "teams";
 
 function mailSource(
   person: PersonContext,
@@ -94,63 +106,96 @@ function mailSource(
   };
 }
 
-async function chatSource(
-  person: PersonContext,
-  item: ItemRef,
-): Promise<ResolvedOutputSource | null> {
-  const connection = person.connections.get(item.connectionId);
-  if (!connection) return null;
-  const row = await prisma.chatReadMessage.findFirst({
+// One query for all the chat messages of the items, one for all the files.
+async function chatSources(person: PersonContext, items: ItemRef[]) {
+  const wanted = items.flatMap((item) => {
+    const connection = person.connections.get(item.connectionId);
+    return connection ? [{ item, connection }] : [];
+  });
+  const found = new Map<ItemRef, ResolvedOutputSource>();
+  if (!wanted.length) return found;
+  const rows = await prisma.chatReadMessage.findMany({
     where: {
-      connectionId: connection.sourceRowId,
-      providerMessageId: item.itemId,
+      connectionId: { in: wanted.map((w) => w.connection.sourceRowId) },
+      providerMessageId: { in: wanted.map((w) => w.item.itemId) },
       connection: { emailAccount: { userId: person.userId } },
     },
     select: {
+      connectionId: true,
+      providerMessageId: true,
       conversation: { select: { id: true, name: true, webUrl: true } },
       connection: { select: { emailAccountId: true } },
     },
   });
-  if (!row) return null;
-  return {
-    kind: "CHAT",
-    emailAccountId: row.connection.emailAccountId,
-    messageId: null,
-    threadId: null,
-    conversationId: row.conversation.id,
-    fileId: null,
-    title: row.conversation.name?.trim() || item.title || null,
-    link: row.conversation.webUrl ?? null,
-  };
+  for (const { item, connection } of wanted) {
+    const row = rows.find(
+      (r) =>
+        r.connectionId === connection.sourceRowId &&
+        r.providerMessageId === item.itemId,
+    );
+    if (!row) continue;
+    found.set(item, {
+      kind: "CHAT",
+      emailAccountId: row.connection.emailAccountId,
+      messageId: null,
+      threadId: null,
+      conversationId: row.conversation.id,
+      fileId: null,
+      title: row.conversation.name?.trim() || item.title || null,
+      link: row.conversation.webUrl ?? null,
+    });
+  }
+  return found;
 }
 
-async function fileSource(
-  person: PersonContext,
-  item: ItemRef,
-): Promise<ResolvedOutputSource | null> {
-  const connection = person.connections.get(item.connectionId);
-  if (!connection) return null;
-  const file = await prisma.storageFile.findFirst({
+async function fileSources(person: PersonContext, items: ItemRef[]) {
+  const wanted = items.flatMap((item) => {
+    const connection = person.connections.get(item.connectionId);
+    return connection
+      ? [
+          {
+            item,
+            key: fileConnectionKey(
+              connection.source as EngineSource,
+              connection.sourceRowId,
+            ),
+          },
+        ]
+      : [];
+  });
+  const found = new Map<ItemRef, ResolvedOutputSource>();
+  if (!wanted.length) return found;
+  const rows = await prisma.storageFile.findMany({
     where: {
-      connectionKey: fileConnectionKey(
-        connection.source as EngineSource,
-        connection.sourceRowId,
-      ),
-      fileId: item.itemId,
+      connectionKey: { in: wanted.map((w) => w.key) },
+      fileId: { in: wanted.map((w) => w.item.itemId) },
       deletedAt: null,
       emailAccount: { userId: person.userId },
     },
-    select: { id: true, name: true, webUrl: true, emailAccountId: true },
+    select: {
+      id: true,
+      name: true,
+      webUrl: true,
+      emailAccountId: true,
+      connectionKey: true,
+      fileId: true,
+    },
   });
-  if (!file) return null;
-  return {
-    kind: "FILE",
-    emailAccountId: file.emailAccountId,
-    messageId: null,
-    threadId: null,
-    conversationId: null,
-    fileId: file.id,
-    title: file.name ?? null,
-    link: file.webUrl ?? null,
-  };
+  for (const { item, key } of wanted) {
+    const file = rows.find(
+      (r) => r.connectionKey === key && r.fileId === item.itemId,
+    );
+    if (!file) continue;
+    found.set(item, {
+      kind: "FILE",
+      emailAccountId: file.emailAccountId,
+      messageId: null,
+      threadId: null,
+      conversationId: null,
+      fileId: file.id,
+      title: file.name ?? null,
+      link: file.webUrl ?? null,
+    });
+  }
+  return found;
 }

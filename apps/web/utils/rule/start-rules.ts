@@ -15,8 +15,9 @@ import { ONBOARDING_PROCESS_EMAILS_COUNT } from "@/utils/config";
  * action. Rules that already exist are left as they are, so a start that
  * stopped halfway is finished.
  *
- * A mailbox that already has a rule outside the four is only marked: its
- * owner has set it up, and nothing may be drafted or sent for them.
+ * A mailbox that already has a rule outside the four, or one of the four with
+ * an action other than a label, is only marked: its owner has set it up, and
+ * nothing may be drafted or sent for them.
  *
  * "started" means the four rules are there and the mailbox is not marked yet:
  * the caller owes it one `lookAtFirstMails`, which sets the mark. Rules that
@@ -103,6 +104,7 @@ export async function startRulesForMailbox({
       runOnThreads: config.runOnThreads,
       enabled: true,
       logger,
+      signal,
     });
   }
 
@@ -112,17 +114,21 @@ export async function startRulesForMailbox({
 /**
  * Runs the four rules over the newest inbox mails once. The mark is set just
  * before, so a look that is never reached leaves the mailbox for the next run,
- * and two runs at once do not pay for the same mails twice. Drafts are
- * skipped: a new mailbox gets labels only.
+ * and two runs at once do not pay for the same mails twice. A look cut off by
+ * its signal takes the mark back, so the next run goes on; the mails it
+ * finished have a result and are not run again. Drafts are skipped: a new
+ * mailbox gets labels only.
  */
 export async function lookAtFirstMails({
   emailAccountId,
   provider,
   logger,
+  signal,
 }: {
   emailAccountId: string;
   provider: string;
   logger: Logger;
+  signal?: AbortSignal;
 }) {
   // A rule added since the start is the owner's own; it must not run on old mail.
   if (await hasOwnRule(emailAccountId)) {
@@ -130,22 +136,41 @@ export async function lookAtFirstMails({
     return;
   }
 
-  if (!(await markStarted(emailAccountId))) return;
+  const markedAt = await markStarted(emailAccountId);
+  if (!markedAt) return;
+
+  // A look that hangs past its limit never reaches the catch below, so the
+  // mark is taken back from the signal itself.
+  const unmark = () => {
+    unmarkStarted(emailAccountId, markedAt).catch((error) =>
+      logger.warn("Could not take the mark of the look back", { error }),
+    );
+  };
+  signal?.addEventListener("abort", unmark, { once: true });
 
   const emailAccount = await getEmailAccountForRuleExecution({
     emailAccountId,
   });
   if (!emailAccount) return;
 
-  await bulkProcessInboxEmails({
-    emailAccount,
-    provider,
-    maxEmails: ONBOARDING_PROCESS_EMAILS_COUNT,
-    skipArchive: true,
-    skipDraftReplies: true,
-    systemTypes: CONVERSATION_STATUS_TYPES,
-    logger,
-  });
+  try {
+    await bulkProcessInboxEmails({
+      emailAccount,
+      provider,
+      maxEmails: ONBOARDING_PROCESS_EMAILS_COUNT,
+      skipArchive: true,
+      skipDraftReplies: true,
+      systemTypes: CONVERSATION_STATUS_TYPES,
+      skipMailsWithResult: true,
+      logger,
+      signal,
+    });
+  } catch (error) {
+    if (signal?.aborted) await unmarkStarted(emailAccountId, markedAt);
+    throw error;
+  } finally {
+    signal?.removeEventListener("abort", unmark);
+  }
 }
 
 async function hasOwnRule(emailAccountId: string) {
@@ -155,6 +180,8 @@ async function hasOwnRule(emailAccountId: string) {
       OR: [
         { systemType: null },
         { systemType: { notIn: CONVERSATION_STATUS_TYPES } },
+        // A conversation rule that does more than label is set up by the owner.
+        { actions: { some: { type: { not: ActionType.LABEL } } } },
       ],
     },
     select: { id: true },
@@ -162,12 +189,22 @@ async function hasOwnRule(emailAccountId: string) {
   return !!rule;
 }
 
+// The time of the mark when this call set it, otherwise null.
 async function markStarted(emailAccountId: string) {
+  const markedAt = new Date();
   const { count } = await prisma.emailAccount.updateMany({
     where: { id: emailAccountId, startRulesAt: null },
-    data: { startRulesAt: new Date() },
+    data: { startRulesAt: markedAt },
   });
-  return count === 1;
+  return count === 1 ? markedAt : null;
+}
+
+// Only a mark that is still the look's own: one the person set since stays.
+async function unmarkStarted(emailAccountId: string, markedAt: Date) {
+  await prisma.emailAccount.updateMany({
+    where: { id: emailAccountId, startRulesAt: markedAt },
+    data: { startRulesAt: null },
+  });
 }
 
 async function hasRule(

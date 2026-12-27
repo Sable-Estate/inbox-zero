@@ -157,27 +157,35 @@ export async function refuseSuggestedProject({
 }
 
 // Takes back decisions of the signed-in person by their ids, in groups side by
-// side. `complete` is false when some could not be undone; it fails only when
-// none could.
+// side, for as long as refusing may take. `complete` is false when some were
+// not undone; `left` holds their ids. It fails only when none could.
 export async function undoSuggestionDecisions(
   subject: EngineClaimSubject,
   decisionIds: string[],
 ) {
+  const deadline = Date.now() + REFUSE_LIMIT_MS;
+  const left: string[] = [];
   let undone = 0;
   let failure: unknown;
   for (let at = 0; at < decisionIds.length; at += REFUSE_GROUP) {
-    const answers = await Promise.allSettled(
-      decisionIds
-        .slice(at, at + REFUSE_GROUP)
-        .map((id) => undoDecision(subject, id)),
-    );
-    for (const answer of answers) {
-      if (answer.status === "fulfilled") undone++;
-      else failure ??= answer.reason;
+    if (at > 0 && Date.now() > deadline) {
+      left.push(...decisionIds.slice(at));
+      break;
     }
+    const group = decisionIds.slice(at, at + REFUSE_GROUP);
+    const answers = await Promise.allSettled(
+      group.map((id) => undoDecision(subject, id)),
+    );
+    answers.forEach((answer, i) => {
+      if (answer.status === "fulfilled") undone++;
+      else {
+        failure ??= answer.reason;
+        left.push(group[i]);
+      }
+    });
   }
   if (!undone) throw failure ?? new SafeError(NOT_FOUND);
-  return { complete: undone === decisionIds.length };
+  return { complete: left.length === 0, left };
 }
 
 // The emails of the place's conversation on its own connection, read page by

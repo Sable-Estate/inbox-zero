@@ -39,12 +39,15 @@ export async function ownAddressesOf(userId: string): Promise<Set<string>> {
 }
 
 // The engine marks the person's first mailbox as "me"; a second mailbox of
-// theirs is another contact for it, but not for them.
+// theirs is another contact for it, but not for them. A contact joined from
+// several addresses is the person only when every one of them is theirs.
 export function isMe(
   contact: Pick<EngineContact, "me" | "addresses">,
   own: Set<string>,
 ) {
-  return contact.me || contact.addresses.some((a) => own.has(a.toLowerCase()));
+  const mine = (a: string) => own.has(a.toLowerCase());
+  if (contact.addresses.length > 1) return contact.addresses.every(mine);
+  return contact.me || contact.addresses.some(mine);
 }
 
 // People written to first, then those kept in an address book, then the rest;

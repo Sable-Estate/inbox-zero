@@ -17,6 +17,7 @@ vi.mock("@/utils/prisma");
 import {
   lookupContactLinkedin,
   suggestEngineContacts,
+  isMe,
 } from "@/utils/engine/contacts";
 
 let engine: FakeEngine;
@@ -204,5 +205,30 @@ describe("engine contacts", () => {
     expect(engine.requests.map((r) => r.body)).toContainEqual({
       address: "mia-other@example.invalid",
     });
+  });
+});
+
+describe("isMe", () => {
+  const own = new Set(["me@example.invalid", "me2@example.invalid"]);
+
+  it("is me for a contact whose only address is one of mine", () => {
+    expect(isMe({ me: false, addresses: ["Me2@example.invalid"] }, own)).toBe(
+      true,
+    );
+  });
+
+  it("is me for a joined contact only when every address is mine", () => {
+    expect(
+      isMe(
+        { me: false, addresses: ["me@example.invalid", "me2@example.invalid"] },
+        own,
+      ),
+    ).toBe(true);
+    expect(
+      isMe(
+        { me: true, addresses: ["me@example.invalid", "dana@example.invalid"] },
+        own,
+      ),
+    ).toBe(false);
   });
 });

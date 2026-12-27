@@ -66,7 +66,8 @@ const START_RULES_PER_RUN = 5;
 // the hourly run still reaches what follows it.
 const START_RULES_BUDGET_MS = 4 * 60 * 1000;
 
-// One hanging provider call must not hold up the mailboxes behind it.
+// One hanging provider call must not hold up the mailboxes behind it: a start
+// or a look that takes longer counts as failed.
 const START_RULES_TIMEOUT_MS = 60 * 1000;
 
 type FirstLook = { emailAccountId: string; provider: string; logger: Logger };
@@ -182,7 +183,10 @@ async function runFirstLooks(
 
     try {
       const { lookAtFirstMails } = await loadStartRules();
-      await withTimeout(() => lookAtFirstMails(look), START_RULES_BUDGET_MS);
+      await withTimeout(
+        (signal) => lookAtFirstMails({ ...look, signal }),
+        START_RULES_TIMEOUT_MS,
+      );
     } catch (error) {
       if (error instanceof TimeoutError)
         look.logger.warn("Looking at the first mails took too long");
