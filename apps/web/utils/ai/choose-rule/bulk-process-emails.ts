@@ -13,6 +13,7 @@ export async function bulkProcessInboxEmails({
   skipArchive,
   skipDraftReplies,
   systemTypes,
+  skipMailsWithResult,
   signal,
   logger: log,
 }: {
@@ -22,6 +23,9 @@ export async function bulkProcessInboxEmails({
   skipArchive: boolean;
   skipDraftReplies?: boolean;
   systemTypes?: SystemType[];
+  // Leaves out mails that already have a result, so a look that is run again
+  // never does a mail twice.
+  skipMailsWithResult?: boolean;
   // Asked before each mail: once aborted, no further mail is run and the
   // call throws.
   signal?: AbortSignal;
@@ -62,13 +66,15 @@ export async function bulkProcessInboxEmails({
       return;
     }
 
-    const done = await prisma.executedRule.findMany({
-      where: {
-        emailAccountId: emailAccount.id,
-        messageId: { in: messages.map((m) => m.id) },
-      },
-      select: { messageId: true },
-    });
+    const done = skipMailsWithResult
+      ? await prisma.executedRule.findMany({
+          where: {
+            emailAccountId: emailAccount.id,
+            messageId: { in: messages.map((m) => m.id) },
+          },
+          select: { messageId: true },
+        })
+      : [];
     const doneIds = new Set(done.map((d) => d.messageId));
     const uniqueMessages = getLatestMessagePerThread(messages).filter(
       (m) => !doneIds.has(m.id),
@@ -96,6 +102,7 @@ export async function bulkProcessInboxEmails({
           logger,
           skipArchive,
           skipDraftReplies,
+          signal,
         });
         processedCount++;
       } catch (error) {

@@ -378,6 +378,64 @@ describe.skipIf(!process.env.RUN_DB_TESTS)(
       expectLooks(2);
     });
 
+    it("takes the mark back when the limit passes while the look is still hanging", async () => {
+      const id = await createMailbox("h", null);
+      await startRulesForMailbox({
+        emailAccountId: id,
+        provider: "google",
+        logger,
+      });
+      const controller = new AbortController();
+      vi.mocked(bulkProcessInboxEmails).mockImplementationOnce(
+        () => new Promise<void>(() => {}),
+      );
+      const hanging = lookAtFirstMails({
+        emailAccountId: id,
+        provider: "google",
+        logger,
+        signal: controller.signal,
+      }).catch(() => undefined);
+      await vi.waitFor(async () =>
+        expect((await getMailbox(id)).startRulesAt).not.toBeNull(),
+      );
+
+      controller.abort();
+
+      await vi.waitFor(async () =>
+        expect((await getMailbox(id)).startRulesAt).toBeNull(),
+      );
+      expect(hanging).toBeInstanceOf(Promise);
+    });
+
+    it("leaves a mark the person set meanwhile when its look is cut off", async () => {
+      const id = await createMailbox("d", null);
+      await startRulesForMailbox({
+        emailAccountId: id,
+        provider: "google",
+        logger,
+      });
+      const controller = new AbortController();
+      const chosen = new Date("2026-12-01T00:00:00Z");
+      vi.mocked(bulkProcessInboxEmails).mockImplementationOnce(async () => {
+        await prisma.emailAccount.update({
+          where: { id },
+          data: { startRulesAt: chosen },
+        });
+        controller.abort();
+        throw controller.signal.reason;
+      });
+
+      await expect(
+        lookAtFirstMails({
+          emailAccountId: id,
+          provider: "google",
+          logger,
+          signal: controller.signal,
+        }),
+      ).rejects.toThrow();
+      expect((await getMailbox(id)).startRulesAt).toEqual(chosen);
+    });
+
     it("looks with the four conversation rules only", async () => {
       const id = await createMailbox("v", null);
       await startRulesForMailbox({

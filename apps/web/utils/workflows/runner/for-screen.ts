@@ -100,6 +100,21 @@ export async function startWorkflowByHand({
   if (open?.engineRunId) return { runId: open.engineRunId };
 
   if (!open) {
+    if (result === "exists") {
+      // The same click again after its run is over: the run it made.
+      const made = await prisma.workflowRun.findUnique({
+        where: {
+          personId_workflowId_runKey: {
+            personId: person.personId,
+            workflowId,
+            runKey,
+          },
+        },
+        select: { engineRunId: true },
+      });
+      if (made?.engineRunId) return { runId: made.engineRunId };
+      return { problem: "not_started" };
+    }
     return {
       problem: result === "not_started" ? "not_started" : "unreachable",
     };
@@ -108,28 +123,33 @@ export async function startWorkflowByHand({
   // A start that stopped on its way, one this press could not lease, or one
   // still at work: take it over when nobody holds it, then wait for whoever
   // does.
-  const lease = await takeRunLease(open.id, now);
-  if (lease) {
-    try {
-      const again = await finishStart({
-        rowId: open.id,
-        lease,
-        person,
-        now,
-        logger,
-      });
-      if (again === "retry") await dropUnstarted(open.id);
-    } finally {
-      await releaseRunLease(lease);
-    }
-  }
   for (let look = 0; look < WAIT_LOOKS; look++) {
+    const lease = await takeRunLease(open.id, now);
+    if (lease) {
+      try {
+        const again = await finishStart({
+          rowId: open.id,
+          lease,
+          person,
+          now,
+          logger,
+        });
+        if (again === "not_started") return { problem: "not_started" };
+        if (again === "retry") {
+          await dropUnstarted(open.id);
+          return { problem: "unreachable" };
+        }
+      } finally {
+        await releaseRunLease(lease);
+      }
+    }
     const row = await prisma.workflowRun.findUnique({
       where: { id: open.id },
-      select: { engineRunId: true },
+      select: { engineRunId: true, finishedAt: true },
     });
     if (!row) return { problem: "unreachable" };
     if (row.engineRunId) return { runId: row.engineRunId };
+    if (row.finishedAt) return { problem: "not_started" };
     await sleep(WAIT_STEP_MS);
   }
   return { problem: "starting" };

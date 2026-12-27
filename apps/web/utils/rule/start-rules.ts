@@ -136,7 +136,17 @@ export async function lookAtFirstMails({
     return;
   }
 
-  if (!(await markStarted(emailAccountId))) return;
+  const markedAt = await markStarted(emailAccountId);
+  if (!markedAt) return;
+
+  // A look that hangs past its limit never reaches the catch below, so the
+  // mark is taken back from the signal itself.
+  const unmark = () => {
+    unmarkStarted(emailAccountId, markedAt).catch((error) =>
+      logger.warn("Could not take the mark of the look back", { error }),
+    );
+  };
+  signal?.addEventListener("abort", unmark, { once: true });
 
   const emailAccount = await getEmailAccountForRuleExecution({
     emailAccountId,
@@ -151,12 +161,15 @@ export async function lookAtFirstMails({
       skipArchive: true,
       skipDraftReplies: true,
       systemTypes: CONVERSATION_STATUS_TYPES,
+      skipMailsWithResult: true,
       logger,
       signal,
     });
   } catch (error) {
-    if (signal?.aborted) await unmarkStarted(emailAccountId);
+    if (signal?.aborted) await unmarkStarted(emailAccountId, markedAt);
     throw error;
+  } finally {
+    signal?.removeEventListener("abort", unmark);
   }
 }
 
@@ -176,17 +189,20 @@ async function hasOwnRule(emailAccountId: string) {
   return !!rule;
 }
 
+// The time of the mark when this call set it, otherwise null.
 async function markStarted(emailAccountId: string) {
+  const markedAt = new Date();
   const { count } = await prisma.emailAccount.updateMany({
     where: { id: emailAccountId, startRulesAt: null },
-    data: { startRulesAt: new Date() },
+    data: { startRulesAt: markedAt },
   });
-  return count === 1;
+  return count === 1 ? markedAt : null;
 }
 
-async function unmarkStarted(emailAccountId: string) {
+// Only a mark that is still the look's own: one the person set since stays.
+async function unmarkStarted(emailAccountId: string, markedAt: Date) {
   await prisma.emailAccount.updateMany({
-    where: { id: emailAccountId },
+    where: { id: emailAccountId, startRulesAt: markedAt },
     data: { startRulesAt: null },
   });
 }

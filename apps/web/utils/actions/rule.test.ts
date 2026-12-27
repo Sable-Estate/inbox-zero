@@ -489,7 +489,7 @@ describe("createRulesOnboardingAction start mark", () => {
     );
 
     expect(prisma.emailAccount.updateMany).toHaveBeenCalledWith({
-      where: { id: "ea_1", startRulesAt: null },
+      where: { id: "ea_1" },
       data: { startRulesAt: expect.any(Date) },
     });
   });

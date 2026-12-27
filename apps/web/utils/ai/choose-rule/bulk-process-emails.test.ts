@@ -106,6 +106,7 @@ describe("bulkProcessInboxEmails", () => {
       provider: "google",
       maxEmails: 20,
       skipArchive: true,
+      skipMailsWithResult: true,
       logger: createTestLogger(),
     });
 
@@ -145,5 +146,60 @@ describe("bulkProcessInboxEmails", () => {
       } as never),
     ).rejects.toThrow();
     expect(runRules).toHaveBeenCalledTimes(1);
+  });
+
+  it("runs every mail when it is not asked to leave out those with a result", async () => {
+    vi.mocked(runRules).mockReset();
+    vi.mocked(createEmailProvider).mockResolvedValue({
+      getInboxMessages: vi
+        .fn()
+        .mockResolvedValue([
+          { id: "m1", threadId: "t1", date: "2026-01-02T00:00:00Z" },
+        ]),
+    } as never);
+    prisma.rule.findMany.mockResolvedValue([
+      { id: "r1", actions: [] },
+    ] as never);
+    prisma.executedRule.findMany.mockResolvedValue([
+      { messageId: "m1" },
+    ] as never);
+
+    await bulkProcessInboxEmails({
+      emailAccount: { id: "account-1" } as never,
+      provider: "google",
+      maxEmails: 20,
+      skipArchive: true,
+      logger: createTestLogger(),
+    });
+
+    expect(runRules).toHaveBeenCalledTimes(1);
+  });
+
+  it("hands its signal to every rule run, so the write can be refused", async () => {
+    vi.mocked(runRules).mockReset();
+    const controller = new AbortController();
+    vi.mocked(createEmailProvider).mockResolvedValue({
+      getInboxMessages: vi
+        .fn()
+        .mockResolvedValue([
+          { id: "m1", threadId: "t1", date: "2026-01-02T00:00:00Z" },
+        ]),
+    } as never);
+    prisma.rule.findMany.mockResolvedValue([
+      { id: "r1", actions: [] },
+    ] as never);
+
+    await bulkProcessInboxEmails({
+      emailAccount: { id: "account-1" } as never,
+      provider: "google",
+      maxEmails: 20,
+      skipArchive: true,
+      signal: controller.signal,
+      logger: createTestLogger(),
+    });
+
+    expect(runRules).toHaveBeenCalledWith(
+      expect.objectContaining({ signal: controller.signal }),
+    );
   });
 });

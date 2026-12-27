@@ -265,6 +265,29 @@ describe.skipIf(!process.env.RUN_DB_TESTS)("startWorkflowByHand", () => {
     expect(engine.runsOf(a.personId)).toHaveLength(1);
   });
 
+  it("the same click again after its run has finished opens that run", async () => {
+    const a = await seedPerson("a");
+    const engine = engineWith(a, "wf1");
+    const first = await startWorkflowByHand({
+      userId: a.userId,
+      workflowId: "wf1",
+      clickId: "c1",
+    });
+    await prisma.workflowRun.updateMany({
+      where: { userId: a.userId },
+      data: { finishedAt: new Date() },
+    });
+
+    const again = await startWorkflowByHand({
+      userId: a.userId,
+      workflowId: "wf1",
+      clickId: "c1",
+    });
+
+    expect(again).toEqual(first);
+    expect(engine.runsOf(a.personId)).toHaveLength(1);
+  });
+
   it("a press after the run has finished starts a new run", async () => {
     const a = await seedPerson("a");
     const engine = engineWith(a, "wf1");

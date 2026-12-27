@@ -24,6 +24,7 @@ describe.skipIf(!process.env.RUN_DB_TESTS)(
           "personId" TEXT NOT NULL,
           "workflowId" TEXT NOT NULL,
           "byHand" BOOLEAN NOT NULL DEFAULT false,
+          "state" JSONB NOT NULL DEFAULT '{"phase":"running","text":"made-up draft"}',
           "finishedAt" TIMESTAMP(3)
         );
         INSERT INTO "WorkflowRun" ("id", "createdAt", "personId", "workflowId", "byHand", "finishedAt") VALUES
@@ -55,6 +56,18 @@ describe.skipIf(!process.env.RUN_DB_TESTS)(
         { id: "old", open: false },
         { id: "other-workflow", open: true },
       ]);
+    });
+
+    it("takes the state of the ended runs with it, text included", async () => {
+      await migrate();
+
+      const rows = await client.query(
+        'SELECT "id", "state"::text AS state FROM "WorkflowRun" WHERE "id" IN (\'old\', \'new\')',
+      );
+      const byId = Object.fromEntries(rows.rows.map((r) => [r.id, r.state]));
+      expect(byId.old).not.toContain("made-up draft");
+      expect(JSON.parse(byId.old).phase).toBe("done");
+      expect(byId.new).toContain("made-up draft");
     });
 
     it("refuses a second open run by hand afterwards", async () => {
