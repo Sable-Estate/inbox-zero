@@ -42,3 +42,10 @@ export class CrmNotLinkedError extends Error {
     super("No CRM is linked");
   }
 }
+
+export class CrmSlowError extends Error {
+  constructor() {
+    super("The CRM did not answer in time");
+    this.name = "CrmSlowError";
+  }
+}

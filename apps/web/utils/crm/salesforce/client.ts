@@ -1,0 +1,242 @@
+import { cachedForPerson } from "@/utils/crm/cache";
+import {
+  SalesforceHttpError,
+  salesforceGet,
+  salesforceInstanceUrl,
+} from "@/utils/crm/salesforce/api";
+import {
+  findAccountByDomainQuery,
+  findByEmailQuery,
+  findByNameQuery,
+  relatedQuery,
+  soslQuery,
+} from "@/utils/crm/salesforce/soql";
+import type {
+  CrmClient,
+  CrmFieldValue,
+  CrmKind,
+  CrmRecord,
+} from "@/utils/crm/types";
+
+type ObjectSpec = {
+  object: string;
+  fields: string[];
+  nameField: string;
+};
+
+const OBJECTS: Record<CrmKind, ObjectSpec> = {
+  account: {
+    object: "Account",
+    fields: ["Name", "Website", "Industry", "OwnerId"],
+    nameField: "Name",
+  },
+  contact: {
+    object: "Contact",
+    fields: ["Name", "Email", "Title", "Phone", "AccountId", "OwnerId"],
+    nameField: "Name",
+  },
+  lead: {
+    object: "Lead",
+    fields: ["Name", "Email", "Company", "Status", "OwnerId"],
+    nameField: "Name",
+  },
+  deal: {
+    object: "Opportunity",
+    fields: [
+      "Name",
+      "StageName",
+      "Amount",
+      "CurrencyIsoCode",
+      "CloseDate",
+      "AccountId",
+      "OwnerId",
+    ],
+    nameField: "Name",
+  },
+  case: {
+    object: "Case",
+    fields: ["CaseNumber", "Subject", "Status", "AccountId", "OwnerId"],
+    nameField: "Subject",
+  },
+};
+
+const KIND_OF_OBJECT = Object.fromEntries(
+  Object.entries(OBJECTS).map(([kind, spec]) => [spec.object, kind]),
+) as Record<string, CrmKind>;
+
+type Row = Record<string, unknown> & { Id?: string; Owner?: { Name?: string } };
+
+export function createSalesforceClient(userId: string): CrmClient {
+  const cached = <T>(key: string, load: () => Promise<T>) =>
+    cachedForPerson(userId, key, load);
+
+  // The fields of an object this person may see; null when the object is
+  // refused to them. Salesforce's own answer decides, never a guess.
+  const visibleFields = (kind: CrmKind) =>
+    cached(`describe:${kind}`, async () => {
+      try {
+        const body = (await salesforceGet({
+          userId,
+          path: `/sobjects/${OBJECTS[kind].object}/describe`,
+        })) as { fields?: { name: string }[] };
+        return new Set((body.fields ?? []).map((f) => f.name));
+      } catch (error) {
+        if (isRefusal(error)) return null;
+        throw error;
+      }
+    });
+
+  // The fields to ask for: wanted and visible. Null when the object is refused.
+  const selectFor = async (kind: CrmKind) => {
+    const visible = await visibleFields(kind);
+    if (!visible) return null;
+    const fields = OBJECTS[kind].fields.filter((f) => visible.has(f));
+    if (visible.has("OwnerId")) fields.push("Owner.Name");
+    return ["Id", ...fields];
+  };
+
+  const toRecord = async (kind: CrmKind, row: Row): Promise<CrmRecord> => {
+    const spec = OBJECTS[kind];
+    const instance = await salesforceInstanceUrl(userId);
+    const fields: Record<string, CrmFieldValue> = {};
+    for (const [key, value] of Object.entries(row)) {
+      if (key === "attributes" || key === "Owner" || key === "Id") continue;
+      if (
+        value === null ||
+        ["string", "number", "boolean"].includes(typeof value)
+      ) {
+        fields[key] = value as CrmFieldValue;
+      }
+    }
+    if (row.Owner?.Name) fields.OwnerName = row.Owner.Name;
+    const id = String(row.Id);
+    const name = String(row[spec.nameField] ?? row.CaseNumber ?? id);
+    return {
+      kind,
+      id,
+      name,
+      url: `${instance}/lightning/r/${spec.object}/${id}/view`,
+      fields,
+    };
+  };
+
+  const query = async (kind: CrmKind, build: (fields: string[]) => string) => {
+    const fields = await selectFor(kind);
+    if (!fields) return [];
+    try {
+      const body = (await salesforceGet({
+        userId,
+        path: "/query",
+        params: { q: build(fields) },
+      })) as { records?: Row[] };
+      return Promise.all((body.records ?? []).map((r) => toRecord(kind, r)));
+    } catch (error) {
+      if (isRefusal(error)) return [];
+      throw error;
+    }
+  };
+
+  return {
+    findByEmail: (email) =>
+      cached(`email:${email.toLowerCase()}`, async () => {
+        const [contacts, leads] = await Promise.all([
+          query("contact", (f) =>
+            findByEmailQuery("Contact", email.toLowerCase(), f),
+          ),
+          query("lead", (f) =>
+            findByEmailQuery("Lead", email.toLowerCase(), f),
+          ),
+        ]);
+        return [...contacts, ...leads];
+      }),
+
+    findAccountsByDomain: (domain) =>
+      cached(`domain:${domain.toLowerCase()}`, () =>
+        query("account", (f) =>
+          findAccountByDomainQuery(domain.toLowerCase(), f),
+        ),
+      ),
+
+    findByName: (name, kinds) =>
+      cached(`name:${kinds.join(",")}:${name}`, async () => {
+        const lists = await Promise.all(
+          kinds.map((kind) =>
+            query(kind, (f) =>
+              findByNameQuery(
+                OBJECTS[kind].object,
+                name,
+                f,
+                OBJECTS[kind].nameField,
+              ),
+            ),
+          ),
+        );
+        return lists.flat();
+      }),
+
+    search: (words, kinds) =>
+      cached(`sosl:${kinds.join(",")}:${words}`, async () => {
+        const returning: Record<string, string[]> = {};
+        for (const kind of kinds) {
+          const fields = await selectFor(kind);
+          if (fields) returning[OBJECTS[kind].object] = fields;
+        }
+        if (!Object.keys(returning).length) return [];
+        try {
+          const body = (await salesforceGet({
+            userId,
+            path: "/search",
+            params: { q: soslQuery(words, returning) },
+          })) as {
+            searchRecords?: (Row & { attributes?: { type?: string } })[];
+          };
+          const records: CrmRecord[] = [];
+          for (const row of body.searchRecords ?? []) {
+            const kind = KIND_OF_OBJECT[row.attributes?.type ?? ""];
+            if (kind) records.push(await toRecord(kind, row));
+          }
+          return records;
+        } catch (error) {
+          if (isRefusal(error)) return [];
+          throw error;
+        }
+      }),
+
+    read: (kind, id) =>
+      cached(`read:${kind}:${id}`, async () => {
+        const fields = await selectFor(kind);
+        if (!fields) return null;
+        try {
+          const row = (await salesforceGet({
+            userId,
+            path: `/sobjects/${OBJECTS[kind].object}/${encodeURIComponent(id)}`,
+            params: { fields: fields.join(",") },
+          })) as Row;
+          return toRecord(kind, { ...row, Id: id });
+        } catch (error) {
+          if (isRefusal(error)) return null;
+          throw error;
+        }
+      }),
+
+    listOpenDeals: (accountId) =>
+      cached(`deals:${accountId}`, () =>
+        query("deal", (f) =>
+          relatedQuery("Opportunity", accountId, f, "CloseDate"),
+        ),
+      ),
+
+    listOpenCases: (accountId) =>
+      cached(`cases:${accountId}`, () =>
+        query("case", (f) => relatedQuery("Case", accountId, f, "CaseNumber")),
+      ),
+  };
+}
+
+// Salesforce says "not allowed" or "not there" for what a person may not see.
+function isRefusal(error: unknown) {
+  return (
+    error instanceof SalesforceHttpError &&
+    (error.status === 403 || error.status === 404)
+  );
+}

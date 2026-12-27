@@ -38,8 +38,14 @@ export function findByEmailQuery(
   return `${selectFrom(object, fields)} WHERE Email = '${escapeSoql(email)}' LIMIT 5`;
 }
 
-export function findByNameQuery(object: string, name: string, fields = ["Id"]) {
-  return `${selectFrom(object, fields)} WHERE Name LIKE '%${escapeSoql(name)}%' LIMIT 10`;
+export function findByNameQuery(
+  object: string,
+  name: string,
+  fields = ["Id"],
+  nameField = "Name",
+) {
+  if (!FIELD.test(nameField)) throw new Error("Unsafe query part");
+  return `${selectFrom(object, fields)} WHERE ${nameField} LIKE '%${escapeSoql(name)}%' LIMIT 10`;
 }
 
 export function findAccountByDomainQuery(domain: string, fields = ["Id"]) {
