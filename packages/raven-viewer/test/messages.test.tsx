@@ -285,7 +285,8 @@ describe("Messages full screen", () => {
     await screen.findByText("Chat conv-2");
     expect(screen.queryByText("Chat conv-1")).toBeNull();
     fireEvent.click(await screen.findByRole("button", { name: "Undo" }));
-    await screen.findByText("Chat conv-1");
+    // The restored row carries the conversation's own name.
+    await screen.findByText("Harbor team");
   });
 
   it("Restore shows the conversation in the list, and Undo sets it done again", async () => {
@@ -298,9 +299,9 @@ describe("Messages full screen", () => {
     await open(host, { itemId: "conv-1", emailAccountId: "acct-1" });
     await screen.findByText("Harbor team");
     fireEvent.click(screen.getByRole("button", { name: "Restore" }));
-    await screen.findByText("Chat conv-1");
+    await screen.findByText("Harbor team");
     fireEvent.click(await screen.findByRole("button", { name: "Undo" }));
-    await waitFor(() => expect(screen.queryByText("Chat conv-1")).toBeNull());
+    await waitFor(() => expect(screen.queryByText("Harbor team")).toBeNull());
   });
 
   it("says when an action failed", async () => {

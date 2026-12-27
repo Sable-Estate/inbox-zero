@@ -175,6 +175,85 @@ const TEXT =
   "Harbor meeting notes\n\n- Lease terms agreed in principle\n- Dock access to be confirmed\n- Next call on Thursday\n";
 const toB64 = (text) => btoa(text);
 
+const chats = [
+  {
+    id: "c1",
+    acct: "acct-work",
+    name: "#harbor",
+    provider: "SLACK",
+    unread: true,
+    done: false,
+    answerUrl: "https://app.slack.com/client/T1/C1",
+    messages: [
+      {
+        id: "c1-m1",
+        sender: "Dana",
+        at: ago(0.3 * day),
+        parts: [
+          { type: "text", text: "The surveyor confirmed " },
+          { type: "bold", text: "Thursday at ten" },
+          { type: "text", text: "." },
+        ],
+        isOwn: false,
+      },
+      {
+        id: "c1-m2",
+        sender: "Casey",
+        at: ago(0.2 * day),
+        parts: [
+          { type: "text", text: "Thanks — see the " },
+          {
+            type: "link",
+            text: "plan",
+            href: "https://partner.example.test/plan",
+          },
+          { type: "text", text: "." },
+        ],
+        isOwn: true,
+      },
+    ],
+  },
+  {
+    id: "c2",
+    acct: "acct-work",
+    name: "Taylor",
+    provider: "TEAMS",
+    unread: false,
+    done: false,
+    answerUrl: null,
+    messages: [
+      {
+        id: "c2-m1",
+        sender: "Taylor",
+        at: ago(1 * day),
+        parts: [{ type: "text", text: "Can you send me the plan again?" }],
+        isOwn: false,
+      },
+    ],
+  },
+  {
+    id: "c3",
+    acct: "acct-home",
+    name: "Sailing crew",
+    provider: "SLACK",
+    unread: false,
+    done: true,
+    answerUrl: "https://app.slack.com/client/T2/C3",
+    messages: [
+      {
+        id: "c3-m1",
+        sender: "Morgan",
+        at: ago(2 * day),
+        parts: [{ type: "text", text: "Saturday is settled." }],
+        isOwn: false,
+      },
+    ],
+  },
+];
+
+const chatDetail = (chat) =>
+  (chat.messages.at(-1)?.parts ?? []).map((part) => part.text).join("");
+
 /** A short hash of the content a confirmation is bound to. */
 function hashOf(parts) {
   let h1 = 0xde_ad_be_ef;
@@ -203,6 +282,9 @@ export function createMock({ dropConfirmedSends = 0, canSend = true } = {}) {
     names: {},
     changes: [],
     drafts: [],
+    chat: Object.fromEntries(
+      chats.map((chat) => [chat.id, { unread: chat.unread, done: chat.done }]),
+    ),
   };
 
   const file = (item) => ({
@@ -516,29 +598,86 @@ export function createMock({ dropConfirmedSends = 0, canSend = true } = {}) {
       state.removed.delete(`file:${args.itemId}`);
       return { item: { id: args.itemId } };
     },
-    viewer_messages: () => ({
-      permissions,
-      appUrl,
-      message: null,
-      rows: [
-        {
-          id: "c1",
-          title: "#harbor",
-          detail: "Dana: the surveyor confirmed Thursday at ten.",
-          at: ago(0.2 * day),
-          link: "/mail/chats?conversationId=c1",
-          emailAccountId: "acct-work",
-        },
-        {
-          id: "c2",
-          title: "Taylor",
-          detail: "Can you send me the plan again?",
-          at: ago(1 * day),
-          link: "/mail/chats?conversationId=c2",
-          emailAccountId: "acct-work",
-        },
-      ],
-    }),
+    viewer_messages: (args) => {
+      const query = (args.query ?? "").toLowerCase();
+      let list = chats.filter(
+        (chat) =>
+          !state.chat[chat.id].done &&
+          (!query ||
+            `${chat.name} ${chatDetail(chat)}`.toLowerCase().includes(query)),
+      );
+      if (args.limit) list = list.slice(0, args.limit);
+      return {
+        permissions,
+        appUrl,
+        message: null,
+        status: "ok",
+        failedAccounts: [],
+        cutByLimit: false,
+        moreMatches: false,
+        cut: false,
+        rows: list.map((chat) => ({
+          id: chat.id,
+          title: chat.name,
+          detail: chatDetail(chat),
+          at: chat.messages.at(-1)?.at ?? null,
+          link: `/mail/chats?conversationId=${chat.id}`,
+          emailAccountId: chat.acct,
+          unread: state.chat[chat.id].unread,
+        })),
+      };
+    },
+    viewer_conversation: (args) => {
+      const chat = chats.find((item) => item.id === args.conversationId);
+      const base = {
+        permissions,
+        appUrl,
+        emailAccountId: args.emailAccountId ?? chat?.acct ?? "acct-work",
+        conversationId: args.conversationId,
+        name: "",
+        provider: "",
+        isDone: false,
+        unread: false,
+        syncError: null,
+        answerUrl: null,
+        messages: [],
+        older: null,
+        hasOlder: false,
+        cut: false,
+      };
+      if (!chat) return { ...base, status: "notAvailable" };
+      return {
+        ...base,
+        status: "ok",
+        name: chat.name,
+        provider: chat.provider,
+        isDone: state.chat[chat.id].done,
+        unread: state.chat[chat.id].unread,
+        answerUrl: chat.answerUrl,
+        messages: chat.messages,
+      };
+    },
+    viewer_conversation_action: (args) => {
+      const chat = chats.find((item) => item.id === args.conversationId);
+      if (!chat)
+        return {
+          conversationId: args.conversationId,
+          status: "notAvailable",
+          unread: false,
+          isDone: false,
+        };
+      const current = state.chat[chat.id];
+      if (args.action === "read") current.unread = false;
+      if (args.action === "unread") current.unread = true;
+      if (args.action === "done") current.done = true;
+      if (args.action === "restore") current.done = false;
+      return {
+        conversationId: chat.id,
+        status: "ok",
+        unread: current.unread,
+        isDone: current.done,
+      };
+    },
     viewer_projects: () => ({
       permissions,
       appUrl,
