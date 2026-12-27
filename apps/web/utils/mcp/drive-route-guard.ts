@@ -52,7 +52,10 @@ export async function resolveDriveRouteScope(
     availability.reason === "off"
       ? { error: DRIVE_OFF_MESSAGE, status: 403 }
       : availability.reason === "link_ended"
-        ? { error: "Raven Drive is not available for this account.", status: 403 }
+        ? {
+            error: "Raven Drive is not available for this account.",
+            status: 403,
+          }
         : availability.reason === "not_linked"
           ? { error: DRIVE_SETUP_MESSAGE, status: 503 }
           : { error: "Raven Drive is not set up on this server.", status: 503 };

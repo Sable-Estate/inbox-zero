@@ -56,7 +56,7 @@ export function FileVersions({
 
   const { data, error, size, setSize, isLoading, isValidating, mutate } =
     useSWRInfinite<VersionPage>(
-      (index, previous: VersionPage | null) => {
+      (_index, previous: VersionPage | null) => {
         if (!open) return null;
         if (previous && !previous.nextMarker) return null;
         return [

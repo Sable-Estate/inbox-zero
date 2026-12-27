@@ -72,6 +72,11 @@ vi.mock("@/utils/mcp/mail-client-bundle", () => ({
   mailClientSupportsTwoCallSend: vi.fn(() => true),
   readMailClientHtml: vi.fn(),
 }));
+vi.mock("@/utils/mcp/pds-versions", async (importActual) => ({
+  ...(await importActual<typeof import("@/utils/mcp/pds-versions")>()),
+  listFileVersions: vi.fn(async () => ({ versions: [] })),
+  restoreFileVersion: vi.fn(async () => ({ restored: true })),
+}));
 vi.mock("@/utils/prisma");
 vi.mock("@/utils/redis", async () => {
   const { createMemoryRedis } = await import("@/utils/__mocks__/memory-redis");
@@ -115,6 +120,7 @@ import {
 } from "@/utils/mcp/account-selection";
 import prisma from "@/utils/__mocks__/prisma";
 import { handleMcpServerRequest } from "@/utils/mcp/server";
+import { listFileVersions, restoreFileVersion } from "@/utils/mcp/pds-versions";
 import { isMcpServerEnabledForUser } from "@/utils/mcp/access";
 import { getMailClientResourceUri } from "@/utils/mcp/mail-client-bundle";
 import { env } from "@/env";
@@ -946,5 +952,46 @@ describe("text from other people in tool results", () => {
       "Lunch at noon",
     );
     expect(result.structuredContent.accounts[0].html).toBe("Shown");
+  });
+});
+
+describe("file version tools", () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    vi.mocked(isMcpServerEnabledForUser).mockResolvedValue(true);
+  });
+
+  it("a read-only grant lists versions but cannot restore one", async () => {
+    const list = await getTool("list_file_versions", ["mcp:read"]);
+    const listed = (await list({ itemId: "f1" })) as { isError?: boolean };
+    expect(listed.isError).toBeFalsy();
+    expect(listFileVersions).toHaveBeenCalledOnce();
+
+    const restore = await getTool("restore_file_version", ["mcp:read"]);
+    await expect(restore({ itemId: "f1", versionId: "r1" })).rejects.toThrow(
+      "mcp:write",
+    );
+    expect(restoreFileVersion).not.toHaveBeenCalled();
+  });
+
+  it("a write grant restores for the signed-in person", async () => {
+    const restore = await getTool("restore_file_version", ["mcp:write"]);
+    await restore({ itemId: "f1", versionId: "r1", spaceId: "t1" });
+    expect(restoreFileVersion).toHaveBeenCalledWith(
+      expect.objectContaining({
+        userId: "user_1",
+        itemId: "f1",
+        versionId: "r1",
+        spaceId: "t1",
+      }),
+    );
+  });
+
+  it("describes in one sentence that restoring keeps the newer version", async () => {
+    await getTool("restore_file_version", ["mcp:write"]);
+    const description = registerTool.mock.calls.find(
+      ([name]) => name === "restore_file_version",
+    )?.[1].description as string;
+    expect(description).toContain("newer version is kept");
   });
 });
