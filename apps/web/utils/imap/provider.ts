@@ -44,7 +44,7 @@ import {
   formatCcList,
   mergeAndDedupeRecipients,
 } from "@/utils/email/reply-all";
-import { extractEmailAddress } from "@/utils/email";
+import { extractEmailAddress, splitRecipientList } from "@/utils/email";
 import { composeMail, withoutBccHeader } from "@/utils/imap/compose";
 import type { ImapAccountSettings } from "@/utils/imap/connection";
 import { decodeMessageId } from "@/utils/imap/ids";
@@ -1314,7 +1314,7 @@ export class ImapProvider implements EmailProvider {
       {},
     );
     const recipients = [sent.headers.to, sent.headers.cc, sent.headers.bcc]
-      .flatMap((list) => (list ? list.split(",") : []))
+      .flatMap((list) => (list ? splitRecipientList(list) : []))
       .map((a) => extractEmailAddress(a))
       .filter(Boolean);
     await submitMail({

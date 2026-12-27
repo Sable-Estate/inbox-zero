@@ -169,6 +169,33 @@ describe("drafts", () => {
   });
 });
 
+describe("a stored draft with a comma in a quoted name", () => {
+  it.each([
+    "to",
+    "cc",
+    "bcc",
+  ] as const)("is delivered to the address in %s only", async (field) => {
+    const { server: s, provider } = await setup();
+    const draft = await provider.createDraft({
+      to:
+        field === "to"
+          ? '"ann@example.test, Co" <bob@example.test>'
+          : "carl@example.test",
+      ...(field === "to"
+        ? {}
+        : { [field]: '"ann@example.test, Co" <bob@example.test>' }),
+      subject: "Quoted",
+      messageHtml: "<p>hi</p>",
+    });
+    await provider.sendDraft(draft.id);
+    const expected =
+      field === "to"
+        ? ["bob@example.test"]
+        : ["bob@example.test", "carl@example.test"];
+    expect(s.deliveries[0]?.to.sort()).toEqual(expected);
+  });
+});
+
 describe("labels", () => {
   it("lives in our own store and follows a message when it moves", async () => {
     const { server: s, provider, store } = await setup();
