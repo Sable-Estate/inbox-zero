@@ -197,7 +197,8 @@ export function gmailAdapter(
           gmail.users.messages.list(
             {
               userId: "me",
-              q: `after:${Math.floor(state.after.getTime() / 1000) - 1}`,
+              // Sent mail is never marked, so it is not read for it.
+              q: `after:${Math.floor(state.after.getTime() / 1000) - 1} -in:sent`,
               maxResults: PAGE,
               pageToken: state.bulkCursor ?? undefined,
               fields: "nextPageToken,messages/id",

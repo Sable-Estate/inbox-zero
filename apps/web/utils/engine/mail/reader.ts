@@ -42,6 +42,10 @@ import { MESSAGES_PER_RESERVATION } from "@/utils/engine/mail/gmail-read";
 const logger = createScopedLogger("engine-mail");
 
 const QUIET_MS = 2 * MINUTE_MS;
+// The send-as look-up is made at most this often for a mailbox that has one
+// sent; a failed look-up is tried again at the next run.
+const OWN_ADDRESSES_EVERY_MS = 60 * MINUTE_MS;
+const ownAddressesChecked = new Map<string, number>();
 const WAITING_BATCHES_LIMIT = 20;
 
 type Outcome = "idle" | "more" | "waiting";
@@ -106,6 +110,7 @@ export async function runMailReader(connectionId: string, clock: RunClock) {
                 bccCursor: null,
                 bulkDone: false,
                 bulkCursor: null,
+                bulkSince: null,
                 ownAddresses: null,
               }),
         },
@@ -117,9 +122,19 @@ export async function runMailReader(connectionId: string, clock: RunClock) {
           bccCursor: null,
           bulkDone: false,
           bulkCursor: null,
+          bulkSince: null,
           ownAddresses: null,
         });
       }
+    }
+    if (bcc && !reader.bulkSince) {
+      // Mail read from now on carries the mark; only older mail needs the round.
+      const bulkSince = clock.now();
+      await prisma.engineMailReader.updateMany({
+        where: { connectionId, leaseUntil: lease.until },
+        data: { bulkSince },
+      });
+      reader.bulkSince = bulkSince;
     }
     const outcome = await new Pass({
       connectionId,
@@ -256,13 +271,28 @@ class Pass implements PassTools {
   // Queued at the start and when the list changes. When the look-up fails, the
   // list that stands is kept and the next run tries again.
   private async syncOwnAddresses(adapter: MailAdapter<unknown>) {
+    const sent = this.c.state.ownAddresses;
+    const checked = ownAddressesChecked.get(this.c.connectionId);
+    if (sent !== null) {
+      // Only the mailbox's own address is known for this provider.
+      if (!adapter.ownAddresses) return;
+      if (
+        checked !== undefined &&
+        this.c.clock.now().getTime() - checked < OWN_ADDRESSES_EVERY_MS
+      )
+        return;
+    }
     const account = await prisma.emailAccount.findUnique({
       where: { id: this.c.emailAccountId },
       select: { email: true },
     });
     if (!account) return;
     const others = (await adapter.ownAddresses?.()) ?? null;
-    const sent = this.c.state.ownAddresses;
+    if (others !== null)
+      ownAddressesChecked.set(
+        this.c.connectionId,
+        this.c.clock.now().getTime(),
+      );
     if (others === null && sent !== null) return;
     const list = [
       ...new Set(
@@ -520,7 +550,12 @@ class Pass implements PassTools {
             where: {
               ...where,
               messageId: { in: due.ids },
-              version: { not: null },
+              version: {
+                not: null,
+                ...(c.state.bulkSince
+                  ? { lt: BigInt(c.state.bulkSince.getTime()) }
+                  : {}),
+              },
               due: DUE.none,
               tries: { lt: GIVE_UP_TRIES },
             },

@@ -89,8 +89,10 @@ export class FakeMailbox {
         list: (params: any) =>
           this.call("list", params, async () => {
             const wanted = (params.labelIds ?? []) as string[];
+            const noSent = String(params.q ?? "").includes("-in:sent");
             const sorted = this.kept()
               .filter((m) => wanted.every((l) => m.labelIds.includes(l)))
+              .filter((m) => !noSent || !m.labelIds.includes("SENT"))
               .sort(
                 (a, b) =>
                   b.internalDate - a.internalDate || (a.id < b.id ? 1 : -1),

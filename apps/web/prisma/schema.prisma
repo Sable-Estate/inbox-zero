@@ -3615,6 +3615,7 @@ model EngineMailReader {
   bccOn         Boolean   @default(false) // the last sure answer: the engine takes the Bcc
   bulkCursor    String? // stored mail read once more for the bulk mark: where the list of it is
   bulkDone      Boolean   @default(false)
+  bulkSince     DateTime? // since when mail is read with the bulk mark; older stored mail is read once more
   ownAddresses  String? // the own addresses last queued for the engine, as a sorted JSON list
 
   connection EngineConnection @relation(fields: [connectionId], references: [id], onDelete: Cascade)

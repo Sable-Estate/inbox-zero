@@ -35,6 +35,7 @@ export type ReaderState = {
   bccOn: boolean;
   bulkCursor: string | null;
   bulkDone: boolean;
+  bulkSince: Date | null;
   ownAddresses: string | null;
 };
 
@@ -49,8 +50,8 @@ export type DueChange = {
   due: number;
   // Also for rows that exist: the message is read again, from its first try.
   force?: boolean;
-  // Only rows already sent and doing nothing: no row is made, none is taken
-  // from work it has.
+  // Only rows sent before the bulk mark was taken along and doing nothing: no
+  // row is made, none is taken from work it has.
   idleOnly?: boolean;
 };
 

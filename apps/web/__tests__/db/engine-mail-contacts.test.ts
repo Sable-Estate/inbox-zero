@@ -100,6 +100,7 @@ import { runEngineSync } from "@/utils/engine/run";
 import { forgetAddressBookSupport } from "@/utils/engine/address-books/support";
 
 const MINUTE = 60 * 1000;
+const HOUR = 60 * MINUTE;
 const user = "engine-a";
 let engine: FakeEngine;
 let clock: Date;
@@ -154,7 +155,7 @@ describe.skipIf(!process.env.RUN_DB_TESTS)("Engine mail: contacts", () => {
     expect(lists()).toHaveLength(1);
 
     world.sendAs = [...world.sendAs, "alias2@example.invalid"];
-    await step();
+    await step(HOUR);
     expect(lists()).toHaveLength(2);
     expect(lists()[1]).toEqual([
       "alias1@example.invalid",
@@ -164,7 +165,7 @@ describe.skipIf(!process.env.RUN_DB_TESTS)("Engine mail: contacts", () => {
 
     // The look-up fails: the longer list stands, the address alone is not sent.
     world.sendAsFails = true;
-    await step();
+    await step(HOUR);
     await step();
     expect(lists()).toHaveLength(2);
     expect((await readerOf()).ownAddresses).toBe(JSON.stringify(lists()[1]));

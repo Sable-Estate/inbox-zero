@@ -320,7 +320,8 @@ export function outlookAdapter(
           : {
               path: "/me/messages",
               select: "id",
-              filter: `receivedDateTime ge ${state.after.toISOString()}`,
+              filter: `receivedDateTime ge ${isoSeconds(state.after.getTime())}`,
+              orderby: "receivedDateTime desc",
               top: PAGE,
             },
       );
