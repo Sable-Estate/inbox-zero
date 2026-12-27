@@ -49,6 +49,10 @@ export const GET = withError(
           SupportsLocks: true,
           SupportsGetLock: true,
           SupportsUpdate: true,
+          // The free editor opens its welcome window for everyone except
+          // guests, and offers no setting to turn it off; the flag only
+          // matters to the editor's AI assistant, which is off.
+          UserExtraInfo: { is_guest: true },
           PostMessageOrigin: new URL(env.NEXT_PUBLIC_BASE_URL).origin,
         },
         { headers: { "Cache-Control": "private, no-store" } },

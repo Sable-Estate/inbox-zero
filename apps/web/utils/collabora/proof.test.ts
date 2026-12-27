@@ -26,12 +26,14 @@ function sign(
   const u = Buffer.from(url.toUpperCase(), "utf8");
   const head = Buffer.alloc(4);
   const mid = Buffer.alloc(4);
+  const tailLength = Buffer.alloc(4);
   const tail = Buffer.alloc(8);
+  tailLength.writeUInt32BE(8);
   head.writeUInt32BE(t.length);
   mid.writeUInt32BE(u.length);
   tail.writeBigUInt64BE(ticks);
   const signer = createSign("RSA-SHA256");
-  signer.update(Buffer.concat([head, t, mid, u, tail]));
+  signer.update(Buffer.concat([head, t, mid, u, tailLength, tail]));
   return signer.sign(privateKey).toString("base64");
 }
 
