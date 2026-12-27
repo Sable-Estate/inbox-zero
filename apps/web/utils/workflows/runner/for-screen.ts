@@ -99,22 +99,15 @@ export async function startWorkflowByHand({
   }
   if (open?.engineRunId) return { runId: open.engineRunId };
 
-  if (open && result !== "exists" && result !== null) {
-    // Made by this press and not started: not to be started later behind the
-    // person's back.
-    if (isStarting(open.state)) await dropUnstarted(open.id);
-    return {
-      problem: result === "not_started" ? "not_started" : "unreachable",
-    };
-  }
   if (!open) {
     return {
       problem: result === "not_started" ? "not_started" : "unreachable",
     };
   }
 
-  // A start that stopped on its way, or one still at work: take it over when
-  // nobody holds it, then wait for whoever does.
+  // A start that stopped on its way, one this press could not lease, or one
+  // still at work: take it over when nobody holds it, then wait for whoever
+  // does.
   const lease = await takeRunLease(open.id, now);
   if (lease) {
     try {
@@ -252,10 +245,6 @@ async function ownsMailbox(userId: string, emailAccountId: string) {
 function parseState(value: unknown): RunState | null {
   const parsed = runStateSchema.safeParse(value);
   return parsed.success ? parsed.data : null;
-}
-
-function isStarting(value: unknown) {
-  return parseState(value)?.phase === "starting";
 }
 
 function sleep(ms: number) {
