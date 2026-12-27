@@ -383,22 +383,27 @@ export function useThreadActions({
       const total = batch.targets.length;
       const failedCount = total - restored.length;
 
+      const restoredFully = restored.filter(
+        (target) => !partialKeys.has(target.key),
+      );
       if (restored.length) {
         const restoredKeys = restored.map((target) => target.key);
         const unknownPlace = restoredKeys.some((key) => broughtKeys.has(key));
         const stayed = restoredKeys.some((key) => stayedKeys.has(key));
-        toast.success(
-          unknownPlace
-            ? t(i18n)`Brought back to the inbox`
-            : stayed
-              ? t(
-                  i18n,
-                )`Restored. Mails whose folder isn't known stayed in Deleted Items.`
-              : t(i18n)`${plural(restored.length, {
-                  one: "Restored",
-                  other: "Restored # conversations",
-                })}`,
-        );
+        if (restoredFully.length) {
+          toast.success(
+            unknownPlace
+              ? t(i18n)`Brought back to the inbox`
+              : stayed
+                ? t(
+                    i18n,
+                  )`Restored. Mails whose folder isn't known stayed in Deleted Items.`
+                : t(i18n)`${plural(restoredFully.length, {
+                    one: "Restored",
+                    other: "Restored # conversations",
+                  })}`,
+          );
+        }
         if (batch.removesFromView) onRestore?.(restored);
       }
       if (partialKeys.size) {

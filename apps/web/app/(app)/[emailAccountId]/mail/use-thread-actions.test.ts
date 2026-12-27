@@ -412,7 +412,7 @@ describe("useThreadActions", () => {
     it("treats a lookup that already saw the delete as unknown", async () => {
       mail.client.cancelOperation.mockResolvedValue({ status: "too_late" });
       mail.client.observeConversation.mockImplementation(() =>
-        conversationHandle([{ id: "m1", roles: ["trash"], pending: ["op"] }]),
+        conversationHandle([{ id: "m1", roles: ["trash"] }]),
       );
       const { result } = renderActions();
       await act(() => result.current.trash(["thread"]));
@@ -452,6 +452,7 @@ describe("useThreadActions", () => {
       expect(notifications.error).toHaveBeenLastCalledWith(
         "Partly restored. Some mails are not back in their place.",
       );
+      expect(notifications.success.mock.calls).toEqual([]);
     });
   });
 
@@ -477,6 +478,47 @@ describe("useThreadActions", () => {
             { accountId: "account", messageId: "m201" },
           ],
         }),
+      );
+    });
+  });
+
+  describe("a lookup that can't be trusted", () => {
+    async function deleteAndUndo(
+      observe: (key: unknown, page: { after: string | null }) => unknown,
+    ) {
+      mail.client.cancelOperation.mockResolvedValue({ status: "too_late" });
+      mail.client.observeConversation.mockImplementation(observe);
+      const { result } = renderActions();
+      await act(() => result.current.trash(["thread"]));
+      mail.client.submitConversations.mockClear();
+      await act(() => result.current.undo());
+    }
+
+    it("asks for pages the desktop engine accepts", async () => {
+      await deleteAndUndo(() => conversationHandle(null));
+      for (const [, page] of mail.client.observeConversation.mock.calls) {
+        expect(page.pageSize).toBeLessThanOrEqual(100);
+      }
+    });
+
+    it("brings the mails back to the inbox when a later page already shows the delete", async () => {
+      await deleteAndUndo((_key, page) =>
+        page.after
+          ? conversationHandle([{ id: "m101", roles: ["trash"] }])
+          : conversationHandle([{ id: "m1", roles: ["inbox"] }], {
+              nextPage: "page-2",
+            }),
+      );
+      expect(mail.client.submitConversations).toHaveBeenCalledWith(
+        expect.objectContaining({ change: { kind: "restore_from_trash" } }),
+      );
+      expect(mail.client.submitMetadata).not.toHaveBeenCalled();
+    });
+
+    it("brings the mails back to the inbox when the store has none of them", async () => {
+      await deleteAndUndo(() => conversationHandle([]));
+      expect(mail.client.submitConversations).toHaveBeenCalledWith(
+        expect.objectContaining({ change: { kind: "restore_from_trash" } }),
       );
     });
   });
@@ -523,7 +565,7 @@ describe("useThreadActions", () => {
         { id: "m1", roles: ["inbox"], folderId: "inbox-id" },
         { id: "m2", roles: [], folderId: "folder-a" },
         { id: "m3", roles: [], folderId: "folder-b" },
-        { id: "m4", roles: ["sent"], folderId: "sent-id" },
+        { id: "m4", roles: ["sent"] },
         { id: "m5", roles: [], folderId: "folder-a" },
       ]);
       expect(mail.client.submitConversations).toHaveBeenCalledWith(
@@ -548,6 +590,20 @@ describe("useThreadActions", () => {
           [{ accountId: "account", messageId: "m3" }],
         ],
       ]);
+    });
+
+    it("puts a sent mail back in its folder, as the provider may not know it as sent", async () => {
+      await deleteAndUndo([
+        { id: "m1", roles: ["sent"], folderId: "sent-id" },
+        { id: "m2", roles: ["draft"], folderId: "drafts-id" },
+      ]);
+      expect(
+        mail.client.submitMetadata.mock.calls.map(([c]) => c.change),
+      ).toEqual([
+        { kind: "restore_from_trash", folderId: "sent-id" },
+        { kind: "restore_from_trash", folderId: "drafts-id" },
+      ]);
+      expect(notifications.success).toHaveBeenCalledWith("Restored");
     });
 
     it("says that a mail of unknown folder stayed in Deleted Items", async () => {

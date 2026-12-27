@@ -2767,7 +2767,7 @@ export class OutlookProvider implements EmailProvider {
   ): Promise<void> {
     const ids = [...new Set(messageIds)];
     if (options?.folderId) {
-      await this.moveMessageSnapshots(ids, options.folderId);
+      await this.moveToFolderOrInbox(ids, options.folderId);
       return;
     }
     const ownAddresses = await this.getOwnAddresses();
@@ -2805,6 +2805,35 @@ export class OutlookProvider implements EmailProvider {
         destination as keyof typeof destinations,
       );
     }
+  }
+
+  // A missing destination answers 404 like a missing message, so a mail that
+  // is still there is brought to the inbox instead of being left behind.
+  private async moveToFolderOrInbox(messageIds: string[], folderId: string) {
+    await mapWithConcurrency(messageIds, 4, async (messageId) => {
+      const graph = this.client.getClient();
+      try {
+        await withMicrosoftGraphWriteRetry(
+          () =>
+            graph
+              .api(`/me/messages/${messageId}/move`)
+              .post({ destinationId: folderId }),
+          this.logger,
+        );
+      } catch (error) {
+        if (extractErrorInfo(error).status !== 404) throw error;
+        try {
+          await withMicrosoftGraphRetry(
+            () => graph.api(`/me/messages/${messageId}`).select("id").get(),
+            this.logger,
+          );
+        } catch (lookupError) {
+          if (extractErrorInfo(lookupError).status === 404) return;
+          throw lookupError;
+        }
+        await this.moveMessageSnapshots([messageId], "inbox");
+      }
+    });
   }
 
   private async getOwnAddresses(): Promise<Set<string>> {

@@ -1,7 +1,8 @@
 import type { MailClient } from "@inboxzero/mail-core/engine";
 
-const PAGE_SIZE = 200;
-const MAX_PAGES = 50;
+// The desktop engine answers at most 100 messages a page.
+const PAGE_SIZE = 100;
+const MAX_PAGES = 100;
 // A lookup that never answers is let go, so its handle is released.
 const LOOKUP_CAP_MS = 10_000;
 
@@ -9,7 +10,7 @@ const LOOKUP_CAP_MS = 10_000;
 export type Placement = {
   /** Received messages that sat in the inbox. */
   inboxMessageIds: string[];
-  /** Received messages of any other folder, by that folder. */
+  /** Messages outside the inbox, by the folder they sat in. */
   folders: Array<{ folderId: string; messageIds: string[] }>;
   /** Received messages outside the inbox of which no folder is known. */
   unplacedCount: number;
@@ -19,7 +20,6 @@ type Page = {
   messages: Array<{
     key: { messageId: string };
     metadata: { roles: string[]; folderId: string | null };
-    pendingOperationIds?: string[];
   }>;
   nextPage: string | null;
 };
@@ -111,23 +111,21 @@ function readPage(
 
 function toPlacement(messages: Page["messages"]): Placement | null {
   // Once the delete is queued the store shows the mails as deleted, which says
-  // nothing of where they were.
-  const sawDelete = messages.some(
-    ({ metadata, pendingOperationIds }) =>
-      metadata.roles.includes("trash") && pendingOperationIds?.length,
-  );
-  if (sawDelete) return null;
+  // nothing of where they were. An empty answer says nothing either.
+  if (!messages.length) return null;
+  if (messages.some(({ metadata }) => metadata.roles.includes("trash"))) {
+    return null;
+  }
   const inboxMessageIds: string[] = [];
   const folders = new Map<string, string[]>();
   let unplacedCount = 0;
   for (const { key, metadata } of messages) {
     const { roles, folderId } = metadata;
-    if (roles.includes("sent") || roles.includes("draft")) continue;
-    if (roles.includes("inbox")) inboxMessageIds.push(key.messageId);
-    else if (roles.includes("trash")) continue;
+    const own = roles.includes("sent") || roles.includes("draft");
+    if (roles.includes("inbox") && !own) inboxMessageIds.push(key.messageId);
     else if (folderId) {
       folders.set(folderId, [...(folders.get(folderId) ?? []), key.messageId]);
-    } else unplacedCount++;
+    } else if (!own) unplacedCount++;
   }
   return {
     inboxMessageIds,

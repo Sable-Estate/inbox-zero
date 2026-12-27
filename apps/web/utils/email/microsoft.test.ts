@@ -986,6 +986,33 @@ describe("OutlookProvider snapshot mutations", () => {
       expect(reads).toEqual([]);
     });
 
+    it("brings a mail to the inbox when its folder is gone, and leaves a vanished mail alone", async () => {
+      const notFound = Object.assign(new Error("not found"), {
+        statusCode: 404,
+      });
+      const moves: Array<[string, string]> = [];
+      const api = vi.fn((path: string) => ({
+        select: () => ({
+          get: async () => {
+            if (path.endsWith("/vanished")) throw notFound;
+            return { id: "x" };
+          },
+        }),
+        post: async (body: { destinationId: string }) => {
+          if (body.destinationId === "folder-gone") throw notFound;
+          moves.push([path.split("/")[3], body.destinationId]);
+        },
+      }));
+      const provider = new OutlookProvider(
+        { getClient: () => ({ api }) } as never,
+        createTestLogger(),
+      );
+      await provider.untrashMessages(["kept", "vanished"], {
+        folderId: "folder-gone",
+      });
+      expect(moves).toEqual([["kept", "inbox"]]);
+    });
+
     it("skips a mail that is gone", async () => {
       const { provider, moves } = providerWith({
         ...mails,
