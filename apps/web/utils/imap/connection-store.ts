@@ -9,6 +9,7 @@ export async function loadImapAccount(emailAccountId: string) {
       email: true,
       timezone: true,
       imapConnection: true,
+      account: { select: { disconnectedAt: true } },
     },
   });
   const connection = emailAccount?.imapConnection;
@@ -28,6 +29,7 @@ export async function loadImapAccount(emailAccountId: string) {
     },
   };
   return {
+    disconnected: !!emailAccount.account?.disconnectedAt,
     ownerEmail: emailAccount.email,
     timeZone: emailAccount.timezone ?? undefined,
     settings,

@@ -88,10 +88,15 @@ export function classifyImapError(
       /TIMEDOUT|TIMEOUT/.test(code) ? "timeout" : undefined,
     );
   }
-  if (
-    e.authenticationFailed === true ||
-    /NO|BAD/.test(String(e.response ?? "").split(" ")[1] ?? "")
-  ) {
+  const status = String(e.response ?? "").split(" ")[1] ?? "";
+  const responseCode = String(e.serverResponseCode ?? "").toUpperCase();
+  if (status === "BAD" || /^(UNAVAILABLE|SERVERBUG)$/.test(responseCode)) {
+    return new ImapConnectionError("server_not_reached", server);
+  }
+  if (/^(LIMIT|INUSE)$/.test(responseCode)) {
+    return new ImapConnectionError("throttled", server);
+  }
+  if (e.authenticationFailed === true || status === "NO") {
     if (DISABLED_TEXT.test(serverText)) {
       return new ImapConnectionError("imap_disabled", server);
     }

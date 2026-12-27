@@ -66,12 +66,18 @@ export function createClientSource({
   network,
   logger,
   onThrottled,
+  isDisconnected,
+  onRefused,
 }: {
   emailAccountId: string;
   settings: ImapAccountSettings;
   network?: ImapNetwork;
   logger: Logger;
   onThrottled?: (until: Date) => void;
+  /** A disconnected mailbox is never signed in to with its stored password. */
+  isDisconnected?: () => Promise<boolean>;
+  /** Called when the server refused the password or has IMAP switched off. */
+  onRefused?: () => Promise<void>;
 }): ClientSource {
   let client: ImapFlow | null = null;
   let release: (() => void) | null = null;
@@ -90,6 +96,9 @@ export function createClientSource({
   const ensure = async (): Promise<ImapFlow> => {
     if (client?.usable) return client;
     if (client) await dispose();
+    if (await isDisconnected?.()) {
+      throw new ImapConnectionError("password_refused", "imap");
+    }
     if (isMailboxThrottled(emailAccountId)) {
       throw new ImapConnectionError("throttled", "imap");
     }
@@ -112,6 +121,14 @@ export function createClientSource({
         markMailboxThrottled(emailAccountId);
         onThrottled?.(new Date(throttledUntil.get(emailAccountId) ?? 0));
         logger.warn("Mail server asked to slow down; pausing this mailbox");
+      }
+      if (
+        error instanceof ImapConnectionError &&
+        (error.kind === "password_refused" || error.kind === "imap_disabled")
+      ) {
+        await onRefused?.().catch((cause) =>
+          logger.error("Could not disconnect the mailbox", { error: cause }),
+        );
       }
       throw error;
     }

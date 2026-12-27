@@ -77,7 +77,7 @@ export function ImapLinkDialog({
     if (data.ok) {
       setPassword("");
       onOpenChange(false);
-      router.push(`/${data.emailAccountId}`);
+      router.push(`/${data.emailAccountId}/automation`);
       router.refresh();
       return;
     }

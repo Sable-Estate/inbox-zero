@@ -6,6 +6,7 @@ import {
   linkImapMailboxBody,
   reconnectImapMailboxBody,
 } from "@/utils/actions/imap.validation";
+import { clearAccountDisconnectedErrorIfResolved } from "@/utils/error-messages";
 import { SafeError } from "@/utils/error";
 import {
   getImapServersForUser,
@@ -61,6 +62,7 @@ export const linkImapMailboxAction = actionClientUser
         await updateAccountSeats({ userId }).catch((error) => {
           logger.warn("Could not update account seats", { error });
         });
+        await clearAccountDisconnectedErrorIfResolved({ userId, logger });
         return { ok: true as const, emailAccountId: saved.emailAccountId };
       } catch (error) {
         if (error instanceof ImapAccountConflictError) {
@@ -113,6 +115,7 @@ export const reconnectImapMailboxAction = actionClientUser
         emailAccountId,
         settings: tested.settings,
       });
+      await clearAccountDisconnectedErrorIfResolved({ userId, logger });
       return { ok: true as const, emailAccountId };
     },
   );

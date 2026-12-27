@@ -24,6 +24,7 @@ export function PermissionsConsent() {
   const [isReconnecting, setIsReconnecting] = useState(false);
   const [imapOpen, setImapOpen] = useState(false);
   const isMicrosoft = provider === "microsoft";
+  const isImap = provider === "imap";
 
   const handleReconnect = async () => {
     if (provider === "imap") {
@@ -54,13 +55,19 @@ export function PermissionsConsent() {
   return (
     <div className="flex flex-col items-center justify-center">
       <PageHeading className="text-center">
-        <Trans>We are missing permissions 😔</Trans>
+        {isImap ? (
+          <Trans>This mailbox needs to be reconnected</Trans>
+        ) : (
+          <Trans>We are missing permissions 😔</Trans>
+        )}
       </PageHeading>
 
       <TypographyP className="mx-auto mt-4 max-w-prose text-center">
-        {isMicrosoft
-          ? t`Your Microsoft account is connected, but ${BRAND_NAME} is missing one or more required Microsoft 365 permissions.`
-          : t`You must sign in and give access to all permissions for ${BRAND_NAME} to work.`}
+        {isImap
+          ? t`The mail server no longer accepts the sign-in for this mailbox.`
+          : isMicrosoft
+            ? t`Your Microsoft account is connected, but ${BRAND_NAME} is missing one or more required Microsoft 365 permissions.`
+            : t`You must sign in and give access to all permissions for ${BRAND_NAME} to work.`}
       </TypographyP>
 
       {isMicrosoft && (
