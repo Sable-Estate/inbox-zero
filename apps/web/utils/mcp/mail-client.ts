@@ -343,6 +343,32 @@ function serializeMail(
       : "",
     unread,
     draftId: null as string | null,
+    ...(includeBody && {
+      attachments: [
+        ...(message.attachments ?? []).map((attachment) => ({
+          ...describeAttachment(attachment),
+          inline: false,
+        })),
+        ...(message.inline ?? []).map((attachment) => ({
+          ...describeAttachment(attachment),
+          inline: true,
+        })),
+      ],
+    }),
+  };
+}
+
+function describeAttachment(attachment: {
+  attachmentId: string;
+  filename: string;
+  mimeType: string;
+  size: number;
+}) {
+  return {
+    attachmentId: attachment.attachmentId,
+    filename: readableText(attachment.filename),
+    mimeType: attachment.mimeType,
+    size: attachment.size,
   };
 }
 

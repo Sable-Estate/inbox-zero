@@ -1,0 +1,56 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { createUndo } from "./undo";
+
+describe("undo", () => {
+  beforeEach(() => vi.useFakeTimers());
+  afterEach(() => vi.useRealTimers());
+
+  it("takes the last action back once", async () => {
+    const undo = createUndo(8000);
+    const revert = vi.fn();
+    undo.offer({ label: "Archived", revert });
+    expect(undo.state()).toEqual({ label: "Archived", busy: false });
+    expect(await undo.undo()).toBe(true);
+    expect(await undo.undo()).toBe(false);
+    expect(revert).toHaveBeenCalledTimes(1);
+    expect(undo.state()).toBeNull();
+  });
+
+  it("offers only the newest action", async () => {
+    const undo = createUndo();
+    const first = vi.fn();
+    const second = vi.fn();
+    undo.offer({ label: "A", revert: first });
+    undo.offer({ label: "B", revert: second });
+    await undo.undo();
+    expect(first).not.toHaveBeenCalled();
+    expect(second).toHaveBeenCalled();
+  });
+
+  it("ends the offer after the window", async () => {
+    const undo = createUndo(8000);
+    const revert = vi.fn();
+    undo.offer({ label: "Deleted", revert });
+    vi.advanceTimersByTime(8001);
+    expect(undo.state()).toBeNull();
+    expect(await undo.undo()).toBe(false);
+    expect(revert).not.toHaveBeenCalled();
+  });
+
+  it("does not start a second revert while one runs", async () => {
+    const undo = createUndo();
+    let finish: () => void = () => undefined;
+    const revert = vi.fn(
+      () =>
+        new Promise<void>((resolve) => {
+          finish = resolve;
+        }),
+    );
+    undo.offer({ label: "Archived", revert });
+    const first = undo.undo();
+    expect(await undo.undo()).toBe(false);
+    finish();
+    await first;
+    expect(revert).toHaveBeenCalledTimes(1);
+  });
+});

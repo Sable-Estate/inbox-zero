@@ -41,6 +41,8 @@ import {
   registerMailClient,
   getMailPermissions,
 } from "@/utils/mcp/mail-client-ui";
+import { registerViewer } from "@/utils/mcp/viewer";
+import { detectViewerHost } from "@/utils/mcp/viewer-host";
 import {
   createDraftForMcp,
   createDraftInputShape,
@@ -1760,7 +1762,9 @@ export async function handleMcpServerRequest(
     }),
   );
 
-  registerMailClient(server, session, toolLogger);
+  const viewerHost = detectViewerHost(request);
+  registerMailClient(server, session, toolLogger, { host: viewerHost });
+  registerViewer(server, session, toolLogger);
 
   const transport = new WebStandardStreamableHTTPServerTransport({
     sessionIdGenerator: undefined,

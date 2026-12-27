@@ -34,6 +34,7 @@ COPY packages/mail-core/package.json packages/mail-core/package.json
 COPY packages/mail-sqlite/package.json packages/mail-sqlite/package.json
 COPY packages/mail-react/package.json packages/mail-react/package.json
 COPY packages/mail-ui/package.json packages/mail-ui/package.json
+COPY packages/raven-viewer/package.json packages/raven-viewer/package.json
 COPY packages/image-proxy/package.json packages/image-proxy/package.json
 COPY packages/network/package.json packages/network/package.json
 COPY packages/loops/package.json packages/loops/package.json

@@ -26,11 +26,14 @@ import {
   readMailClientHtml,
 } from "@/utils/mcp/mail-client-bundle";
 import { BRAND_NAME } from "@/utils/branding";
+import { type ViewerHost, viewerResourceMeta } from "@/utils/mcp/viewer-host";
+import { fitToLimit } from "@/utils/mcp/viewer-size";
 
 export function registerMailClient(
   server: McpServer,
   session: { userId: string; scopes: string[] },
   logger: Logger,
+  options: { host: ViewerHost } = { host: "other" },
 ) {
   const resourceUri = getMailClientResourceUri();
   if (
@@ -52,12 +55,7 @@ export function registerMailClient(
             uri: resourceUri,
             mimeType: RESOURCE_MIME_TYPE,
             text: await readMailClientHtml(),
-            _meta: {
-              ui: {
-                prefersBorder: false,
-                csp: { connectDomains: [], resourceDomains: [] },
-              },
-            },
+            _meta: viewerResourceMeta(options.host),
           },
         ],
       };
@@ -100,7 +98,7 @@ export function registerMailClient(
           userId: session.userId,
           emailAccountId: args.emailAccountId,
         });
-      return result(args, session.scopes);
+      return result({ ...args, place: "emails" }, session.scopes);
     },
   );
 
@@ -247,10 +245,10 @@ const readMailOutputSchema = z.object({
 });
 
 function result(data: Record<string, unknown>, scopes: string[]) {
-  const payload = {
+  const payload = fitToLimit({
     ...data,
     permissions: getMailPermissions(scopes),
-  };
+  });
   // The screen reads the full payload; the text an AI reads has no html.
   const readable = readableData(payload, {
     dropKeys: ["html"],
