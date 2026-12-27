@@ -16,6 +16,18 @@ import type {
 import type { ThreadsQuery } from "@/utils/threads/validation";
 import { useEngineMailThreads } from "./use-engine-mail-threads";
 
+const { syncNow, accounts } = vi.hoisted(() => ({
+  syncNow: vi.fn(async () => ({ data: { status: "synced" } })),
+  accounts: {
+    current: [] as Array<{ id: string; account: { provider: string } }>,
+  },
+}));
+
+vi.mock("@/utils/actions/imap", () => ({ syncImapMailboxNowAction: syncNow }));
+vi.mock("@/hooks/useAccounts", () => ({
+  useAccounts: () => ({ data: { emailAccounts: accounts.current } }),
+}));
+
 function wrapper({ children }: { children: ReactNode }) {
   return (
     <TestMailEngineProvider client={null}>{children}</TestMailEngineProvider>
@@ -53,6 +65,38 @@ describe("useEngineMailThreads", () => {
       expect(result.current.isLoading).toBe(searchStatus === "loading");
       expect(Boolean(result.current.error)).toBe(searchStatus === "error");
     });
+  });
+
+  it("reads an IMAP mailbox at once when the list is refreshed", async () => {
+    syncNow.mockClear();
+    accounts.current = [
+      { id: "acc-1", account: { provider: "imap" } },
+      { id: "acc-2", account: { provider: "google" } },
+    ];
+    const requestSync = vi.fn(async () => ({ status: "scheduled" }));
+    const client = {
+      observeMailbox: () => staticMailboxHandle(mailboxSnapshot([])),
+      requestSync,
+    } as unknown as MailClient;
+    const { result } = renderHook(
+      () =>
+        useEngineMailThreads({
+          emailAccountId: "acc-1",
+          accountIds: ["acc-1", "acc-2"],
+          query: {},
+        }),
+      {
+        wrapper: ({ children }) => (
+          <TestMailEngineProvider client={client}>
+            {children}
+          </TestMailEngineProvider>
+        ),
+      },
+    );
+    await act(() => result.current.refetch());
+    expect(syncNow).toHaveBeenCalledTimes(1);
+    expect(syncNow).toHaveBeenCalledWith("acc-1");
+    accounts.current = [];
   });
 
   it("reopens a failed search when refetched", async () => {
