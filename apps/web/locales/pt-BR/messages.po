@@ -15904,6 +15904,10 @@ msgstr "O rascunho local será descartado. Um rascunho ainda pode existir na cai
 msgid "The mail is in another mailbox"
 msgstr "O e-mail está em outra caixa de correio"
 
+#: components/PermissionsConsent.tsx
+msgid "The mail server no longer accepts the sign-in for this mailbox."
+msgstr "O servidor de e-mail não aceita mais o login desta caixa de e-mail."
+
 #: app/(app)/[emailAccountId]/workflows/workflow-words.ts
 msgid "The mailbox isn't linked any more"
 msgstr "A caixa de correio não está mais vinculada"
@@ -16311,6 +16315,10 @@ msgstr "Esta chave só vai funcionar para a conta de e-mail selecionada."
 #: utils/email/sent-file-link/sent-file-link-page.ts
 msgid "This link doesn't work"
 msgstr "Este link não funciona"
+
+#: components/PermissionsConsent.tsx
+msgid "This mailbox needs to be reconnected"
+msgstr "Esta caixa de e-mail precisa ser reconectada"
 
 #: app/(app)/[emailAccountId]/assistant/settings/FollowUpRemindersSetting.tsx
 msgid "This may take a few minutes depending on how many emails need to be checked."

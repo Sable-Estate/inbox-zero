@@ -15904,6 +15904,10 @@ msgstr "La bozza locale verrà scartata. Potrebbe esistere ancora una bozza nell
 msgid "The mail is in another mailbox"
 msgstr "L'email è in un'altra casella di posta"
 
+#: components/PermissionsConsent.tsx
+msgid "The mail server no longer accepts the sign-in for this mailbox."
+msgstr "Il server di posta non accetta più l'accesso a questa casella."
+
 #: app/(app)/[emailAccountId]/workflows/workflow-words.ts
 msgid "The mailbox isn't linked any more"
 msgstr "La casella di posta non è più collegata"
@@ -16311,6 +16315,10 @@ msgstr "Questa chiave funzionerà solo per l'account email selezionato."
 #: utils/email/sent-file-link/sent-file-link-page.ts
 msgid "This link doesn't work"
 msgstr "Questo link non funziona"
+
+#: components/PermissionsConsent.tsx
+msgid "This mailbox needs to be reconnected"
+msgstr "Questa casella deve essere ricollegata"
 
 #: app/(app)/[emailAccountId]/assistant/settings/FollowUpRemindersSetting.tsx
 msgid "This may take a few minutes depending on how many emails need to be checked."

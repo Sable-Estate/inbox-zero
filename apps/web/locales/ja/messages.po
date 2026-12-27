@@ -15904,6 +15904,10 @@ msgstr "ローカルの下書きは破棄されます。メールボックスの
 msgid "The mail is in another mailbox"
 msgstr "メールは別のメールボックスにあります"
 
+#: components/PermissionsConsent.tsx
+msgid "The mail server no longer accepts the sign-in for this mailbox."
+msgstr "メールサーバーがこのメールボックスのサインインを受け付けなくなりました。"
+
 #: app/(app)/[emailAccountId]/workflows/workflow-words.ts
 msgid "The mailbox isn't linked any more"
 msgstr "メールボックスの連携が解除されています"
@@ -16311,6 +16315,10 @@ msgstr "このキーは、選択した受信トレイのアカウントでのみ
 #: utils/email/sent-file-link/sent-file-link-page.ts
 msgid "This link doesn't work"
 msgstr "このリンクは使えません"
+
+#: components/PermissionsConsent.tsx
+msgid "This mailbox needs to be reconnected"
+msgstr "このメールボックスの再接続が必要です"
 
 #: app/(app)/[emailAccountId]/assistant/settings/FollowUpRemindersSetting.tsx
 msgid "This may take a few minutes depending on how many emails need to be checked."

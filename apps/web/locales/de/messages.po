@@ -15904,6 +15904,10 @@ msgstr "Der lokale Entwurf wird verworfen. Im Postfach kann noch ein Entwurf exi
 msgid "The mail is in another mailbox"
 msgstr "Die Mail liegt in einem anderen Postfach"
 
+#: components/PermissionsConsent.tsx
+msgid "The mail server no longer accepts the sign-in for this mailbox."
+msgstr "Der Mailserver akzeptiert die Anmeldung für dieses Postfach nicht mehr."
+
 #: app/(app)/[emailAccountId]/workflows/workflow-words.ts
 msgid "The mailbox isn't linked any more"
 msgstr "Das Postfach ist nicht mehr verknüpft"
@@ -16311,6 +16315,10 @@ msgstr "Dieser Schlüssel funktioniert nur für das ausgewählte Posteingangskon
 #: utils/email/sent-file-link/sent-file-link-page.ts
 msgid "This link doesn't work"
 msgstr "Dieser Link funktioniert nicht"
+
+#: components/PermissionsConsent.tsx
+msgid "This mailbox needs to be reconnected"
+msgstr "Dieses Postfach muss neu verbunden werden"
 
 #: app/(app)/[emailAccountId]/assistant/settings/FollowUpRemindersSetting.tsx
 msgid "This may take a few minutes depending on how many emails need to be checked."

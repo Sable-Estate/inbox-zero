@@ -15904,6 +15904,10 @@ msgstr "로컬 초안은 삭제돼요. 메일함에 초안이 남아 있을 수 
 msgid "The mail is in another mailbox"
 msgstr "메일이 다른 메일함에 있습니다"
 
+#: components/PermissionsConsent.tsx
+msgid "The mail server no longer accepts the sign-in for this mailbox."
+msgstr "메일 서버가 이 메일함의 로그인을 더 이상 허용하지 않습니다."
+
 #: app/(app)/[emailAccountId]/workflows/workflow-words.ts
 msgid "The mailbox isn't linked any more"
 msgstr "메일함이 더 이상 연결되어 있지 않습니다"
@@ -16311,6 +16315,10 @@ msgstr "이 키는 선택한 받은편지함 계정에서만 작동해요."
 #: utils/email/sent-file-link/sent-file-link-page.ts
 msgid "This link doesn't work"
 msgstr "이 링크는 작동하지 않습니다"
+
+#: components/PermissionsConsent.tsx
+msgid "This mailbox needs to be reconnected"
+msgstr "이 메일함을 다시 연결해야 합니다"
 
 #: app/(app)/[emailAccountId]/assistant/settings/FollowUpRemindersSetting.tsx
 msgid "This may take a few minutes depending on how many emails need to be checked."

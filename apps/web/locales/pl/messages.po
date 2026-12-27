@@ -15904,6 +15904,10 @@ msgstr "Lokalna wersja robocza zostanie odrzucona. Wersja robocza w skrzynce mo�
 msgid "The mail is in another mailbox"
 msgstr "Mail jest w innej skrzynce"
 
+#: components/PermissionsConsent.tsx
+msgid "The mail server no longer accepts the sign-in for this mailbox."
+msgstr "Serwer poczty nie akceptuje już logowania do tej skrzynki."
+
 #: app/(app)/[emailAccountId]/workflows/workflow-words.ts
 msgid "The mailbox isn't linked any more"
 msgstr "Skrzynka nie jest już połączona"
@@ -16311,6 +16315,10 @@ msgstr "Ten klucz będzie działać tylko dla wybranego konta skrzynki."
 #: utils/email/sent-file-link/sent-file-link-page.ts
 msgid "This link doesn't work"
 msgstr "Ten link nie działa"
+
+#: components/PermissionsConsent.tsx
+msgid "This mailbox needs to be reconnected"
+msgstr "Ta skrzynka musi zostać połączona ponownie"
 
 #: app/(app)/[emailAccountId]/assistant/settings/FollowUpRemindersSetting.tsx
 msgid "This may take a few minutes depending on how many emails need to be checked."

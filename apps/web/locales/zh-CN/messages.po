@@ -15904,6 +15904,10 @@ msgstr "本地草稿将被丢弃。邮箱中可能仍存在草稿；请在 Gmail
 msgid "The mail is in another mailbox"
 msgstr "邮件在另一个邮箱中"
 
+#: components/PermissionsConsent.tsx
+msgid "The mail server no longer accepts the sign-in for this mailbox."
+msgstr "邮件服务器不再接受此邮箱的登录。"
+
 #: app/(app)/[emailAccountId]/workflows/workflow-words.ts
 msgid "The mailbox isn't linked any more"
 msgstr "邮箱已不再关联"
@@ -16311,6 +16315,10 @@ msgstr "此密钥仅适用于所选的收件箱账号。"
 #: utils/email/sent-file-link/sent-file-link-page.ts
 msgid "This link doesn't work"
 msgstr "此链接无法使用"
+
+#: components/PermissionsConsent.tsx
+msgid "This mailbox needs to be reconnected"
+msgstr "需要重新连接此邮箱"
 
 #: app/(app)/[emailAccountId]/assistant/settings/FollowUpRemindersSetting.tsx
 msgid "This may take a few minutes depending on how many emails need to be checked."

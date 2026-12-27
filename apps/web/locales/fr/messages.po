@@ -15904,6 +15904,10 @@ msgstr "Le brouillon local sera supprimé. Un brouillon peut encore exister dans
 msgid "The mail is in another mailbox"
 msgstr "Le mail se trouve dans une autre boîte mail"
 
+#: components/PermissionsConsent.tsx
+msgid "The mail server no longer accepts the sign-in for this mailbox."
+msgstr "Le serveur de messagerie n'accepte plus la connexion à cette boîte mail."
+
 #: app/(app)/[emailAccountId]/workflows/workflow-words.ts
 msgid "The mailbox isn't linked any more"
 msgstr "La boîte mail n'est plus liée"
@@ -16311,6 +16315,10 @@ msgstr "Cette clé ne fonctionnera que pour le compte de boîte de réception s�
 #: utils/email/sent-file-link/sent-file-link-page.ts
 msgid "This link doesn't work"
 msgstr "Ce lien ne fonctionne pas"
+
+#: components/PermissionsConsent.tsx
+msgid "This mailbox needs to be reconnected"
+msgstr "Cette boîte mail doit être reconnectée"
 
 #: app/(app)/[emailAccountId]/assistant/settings/FollowUpRemindersSetting.tsx
 msgid "This may take a few minutes depending on how many emails need to be checked."

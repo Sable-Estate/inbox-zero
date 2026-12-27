@@ -15904,6 +15904,10 @@ msgstr "Se descartará el borrador local. Puede que aún exista un borrador en e
 msgid "The mail is in another mailbox"
 msgstr "El correo está en otro buzón"
 
+#: components/PermissionsConsent.tsx
+msgid "The mail server no longer accepts the sign-in for this mailbox."
+msgstr "El servidor de correo ya no acepta el inicio de sesión de este buzón."
+
 #: app/(app)/[emailAccountId]/workflows/workflow-words.ts
 msgid "The mailbox isn't linked any more"
 msgstr "El buzón ya no está vinculado"
@@ -16311,6 +16315,10 @@ msgstr "Esta clave solo funcionará con la cuenta de correo seleccionada."
 #: utils/email/sent-file-link/sent-file-link-page.ts
 msgid "This link doesn't work"
 msgstr "Este enlace no funciona"
+
+#: components/PermissionsConsent.tsx
+msgid "This mailbox needs to be reconnected"
+msgstr "Este buzón debe volver a conectarse"
 
 #: app/(app)/[emailAccountId]/assistant/settings/FollowUpRemindersSetting.tsx
 msgid "This may take a few minutes depending on how many emails need to be checked."

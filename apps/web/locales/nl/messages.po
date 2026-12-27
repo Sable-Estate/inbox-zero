@@ -15904,6 +15904,10 @@ msgstr "Het lokale concept wordt verwijderd. Mogelijk bestaat er nog een concept
 msgid "The mail is in another mailbox"
 msgstr "De mail staat in een andere mailbox"
 
+#: components/PermissionsConsent.tsx
+msgid "The mail server no longer accepts the sign-in for this mailbox."
+msgstr "De mailserver accepteert de aanmelding voor deze mailbox niet meer."
+
 #: app/(app)/[emailAccountId]/workflows/workflow-words.ts
 msgid "The mailbox isn't linked any more"
 msgstr "De mailbox is niet meer gekoppeld"
@@ -16311,6 +16315,10 @@ msgstr "Deze sleutel werkt alleen voor het geselecteerde inboxaccount."
 #: utils/email/sent-file-link/sent-file-link-page.ts
 msgid "This link doesn't work"
 msgstr "Deze link werkt niet"
+
+#: components/PermissionsConsent.tsx
+msgid "This mailbox needs to be reconnected"
+msgstr "Deze mailbox moet opnieuw worden gekoppeld"
 
 #: app/(app)/[emailAccountId]/assistant/settings/FollowUpRemindersSetting.tsx
 msgid "This may take a few minutes depending on how many emails need to be checked."

@@ -15904,6 +15904,10 @@ msgstr "The local draft will be discarded. A mailbox draft may still exist; chec
 msgid "The mail is in another mailbox"
 msgstr "The mail is in another mailbox"
 
+#: components/PermissionsConsent.tsx
+msgid "The mail server no longer accepts the sign-in for this mailbox."
+msgstr "The mail server no longer accepts the sign-in for this mailbox."
+
 #: app/(app)/[emailAccountId]/workflows/workflow-words.ts
 msgid "The mailbox isn't linked any more"
 msgstr "The mailbox isn't linked any more"
@@ -16311,6 +16315,10 @@ msgstr "This key will only work for the selected inbox account."
 #: utils/email/sent-file-link/sent-file-link-page.ts
 msgid "This link doesn't work"
 msgstr "This link doesn't work"
+
+#: components/PermissionsConsent.tsx
+msgid "This mailbox needs to be reconnected"
+msgstr "This mailbox needs to be reconnected"
 
 #: app/(app)/[emailAccountId]/assistant/settings/FollowUpRemindersSetting.tsx
 msgid "This may take a few minutes depending on how many emails need to be checked."

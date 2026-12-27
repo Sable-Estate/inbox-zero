@@ -15904,6 +15904,10 @@ msgstr "Yerel taslak silinecek. Posta kutusunda bir taslak hâlâ bulunuyor olab
 msgid "The mail is in another mailbox"
 msgstr "E-posta başka bir posta kutusunda"
 
+#: components/PermissionsConsent.tsx
+msgid "The mail server no longer accepts the sign-in for this mailbox."
+msgstr "Posta sunucusu bu posta kutusu için oturum açmayı artık kabul etmiyor."
+
 #: app/(app)/[emailAccountId]/workflows/workflow-words.ts
 msgid "The mailbox isn't linked any more"
 msgstr "Posta kutusu artık bağlı değil"
@@ -16311,6 +16315,10 @@ msgstr "Bu anahtar yalnızca seçili gelen kutusu hesabı için çalışır."
 #: utils/email/sent-file-link/sent-file-link-page.ts
 msgid "This link doesn't work"
 msgstr "Bu bağlantı çalışmıyor"
+
+#: components/PermissionsConsent.tsx
+msgid "This mailbox needs to be reconnected"
+msgstr "Bu posta kutusunun yeniden bağlanması gerekiyor"
 
 #: app/(app)/[emailAccountId]/assistant/settings/FollowUpRemindersSetting.tsx
 msgid "This may take a few minutes depending on how many emails need to be checked."
