@@ -2,13 +2,14 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { createMemoryRedis } from "@/utils/__mocks__/memory-redis";
 import { createScopedLogger } from "@/utils/logger";
 import { wopiFileRef } from "@/utils/collabora/token";
-import { takeLock } from "@/utils/collabora/lock";
+import { getLock, takeLock } from "@/utils/collabora/lock";
 import { updateDriveFileForMcp } from "./drive-update-file";
 
 const h = vi.hoisted(() => ({
   memory: null as unknown,
   editor: true,
   calls: [] as { url: string; body?: Record<string, unknown> }[],
+  onCreate: null as null | (() => Promise<void>),
 }));
 vi.mock("@/utils/redis", () => ({
   get redis() {
@@ -49,6 +50,7 @@ vi.mock("@/utils/mcp/drive-folders", () => ({
           type: "file",
           parent_file_id: "folder-9",
         });
+      if (url.endsWith("/v2/file/create")) await h.onCreate?.();
       if (url.endsWith("/v2/file/create"))
         return Response.json({
           upload_id: "u",
@@ -67,6 +69,7 @@ const base = { userId: "u1", fileId: "f1", logger };
 describe("updateDriveFileForMcp", () => {
   beforeEach(() => {
     h.memory = createMemoryRedis();
+    h.onCreate = null;
     h.editor = true;
     h.calls = [];
   });
@@ -103,6 +106,20 @@ describe("updateDriveFileForMcp", () => {
     });
     expect(result.updated).toBe(false);
     expect(h.calls.some((c) => c.url === "/v2/file/create")).toBe(false);
+  });
+
+  it("holds a lock while it writes and lets go afterwards", async () => {
+    const ref = wopiFileRef("drive-1", "f1");
+    const seen: (string | null)[] = [];
+    h.onCreate = async () => {
+      seen.push(await getLock(ref));
+    };
+    await updateDriveFileForMcp({
+      ...base,
+      contentBase64: Buffer.from("hello").toString("base64"),
+    });
+    expect(seen[0]).toMatch(/^mcp-update:/);
+    expect(await getLock(ref)).toBeNull();
   });
 
   it("needs exactly one source", async () => {

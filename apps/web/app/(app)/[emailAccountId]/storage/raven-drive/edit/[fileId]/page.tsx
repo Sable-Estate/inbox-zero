@@ -9,7 +9,11 @@ import {
   isEditableFileName,
 } from "@/utils/collabora/config";
 import { getCollaboraDiscovery } from "@/utils/collabora/discovery";
-import { createWopiToken, wopiFileRef } from "@/utils/collabora/token";
+import {
+  createWopiToken,
+  WOPI_TOKEN_LIFETIME_MS,
+  wopiFileRef,
+} from "@/utils/collabora/token";
 import { resolveDriveSpace } from "@/utils/mcp/drive-folders";
 import { getDriveFileMetadata } from "@/utils/mcp/drive-read";
 import { EditorFrame } from "./EditorFrame";
@@ -24,8 +28,9 @@ export default async function EditDocumentPage(props: {
   if (!config) notFound();
 
   await checkUserOwnsEmailAccount({ emailAccountId });
-  const userId = (await auth())?.user.id;
-  if (!userId) notFound();
+  const session = await auth();
+  const userId = session?.user.id;
+  if (!userId || !session) notFound();
 
   const loaded = await loadFile({
     userId,
@@ -45,14 +50,19 @@ export default async function EditDocumentPage(props: {
     discovery?.actionUrl(ext, "edit");
   if (!editorUrl) notFound();
 
-  const accessToken = createWopiToken({
-    userId,
-    emailAccountId,
-    spaceId,
-    driveId: space.driveId,
-    fileId,
-    write: canWrite,
-  });
+  const now = Date.now();
+  const accessToken = createWopiToken(
+    {
+      userId,
+      sessionId: session.session.id,
+      emailAccountId,
+      spaceId,
+      driveId: space.driveId,
+      fileId,
+      write: canWrite,
+    },
+    { now },
+  );
   const wopiSource = `${new URL(env.NEXT_PUBLIC_BASE_URL).origin}/api/wopi/files/${wopiFileRef(space.driveId, fileId)}`;
   const joiner =
     editorUrl.endsWith("?") || editorUrl.endsWith("&")
@@ -72,6 +82,7 @@ export default async function EditDocumentPage(props: {
       fileName={meta.name}
       actionUrl={`${editorUrl}${joiner}WOPISrc=${encodeURIComponent(wopiSource)}`}
       accessToken={accessToken}
+      accessTokenExpiresAt={now + WOPI_TOKEN_LIFETIME_MS}
       editorOrigin={collaboraOrigin(config)}
       backHref={`${drive}?${spaceQuery}${folder}`}
       shareHref={`${drive}?${spaceQuery}${folder}&file=${encodeURIComponent(fileId)}`}

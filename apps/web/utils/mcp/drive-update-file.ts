@@ -1,10 +1,11 @@
+import { randomUUID } from "node:crypto";
 import { z } from "zod";
 import { toAbsoluteUrl } from "@/utils/branding";
 import {
   getCollaboraConfig,
   isEditableFileName,
 } from "@/utils/collabora/config";
-import { getLock } from "@/utils/collabora/lock";
+import { releaseLock, takeLock } from "@/utils/collabora/lock";
 import { wopiFileRef } from "@/utils/collabora/token";
 import { openUrlPartSource } from "@/utils/mcp/attach-draft";
 import { mcpAccountSelectorShape } from "@/utils/mcp/email-tools";
@@ -70,42 +71,45 @@ export async function updateDriveFileForMcp({
 
   const space = await resolveDriveSpace({ ...rest, spaceId });
   const ref = wopiFileRef(space.driveId, fileId);
-  const open = await getLock(ref).catch(() => null);
-  if (open) {
+  const holder = `mcp-update:${randomUUID()}`;
+  const taken = await takeLock(ref, holder);
+  if (!taken.ok) {
     logger.info("Did not update a drive file that is open in the editor");
     return { updated: false as const, message: UPDATE_OPEN_MESSAGE };
   }
 
-  const meta = await pdsCall<{
-    name?: string;
-    type?: string;
-    parent_file_id?: string;
-    trashed?: boolean;
-  }>(
-    space.driveConfig,
-    "/v2/file/get",
-    { drive_id: space.driveId, file_id: fileId },
-    space.fetchFn,
-  );
-  if (meta.trashed || meta.type === "folder") throw new Error("Not found.");
-
-  const source = contentBase64
-    ? bufferSource(Buffer.from(contentBase64, "base64"))
-    : await urlSource(url!);
-  if (source.size > PDS_MAX_FILE_BYTES)
-    throw new Error(
-      `Files must be ${PDS_MAX_FILE_BYTES / (1024 * 1024)} MB or smaller.`,
+  let meta: DriveMeta;
+  let source: Awaited<ReturnType<typeof urlSource>>;
+  let saved: { name?: string };
+  try {
+    meta = await pdsCall<DriveMeta>(
+      space.driveConfig,
+      "/v2/file/get",
+      { drive_id: space.driveId, file_id: fileId },
+      space.fetchFn,
     );
+    if (meta.trashed || meta.type === "folder") throw new Error("Not found.");
 
-  const saved = await saveNewVersion({
-    config: space.driveConfig,
-    driveId: space.driveId,
-    fileId,
-    size: source.size,
-    body: source.chunks,
-    fetchFn: space.fetchFn,
-    logger,
-  });
+    source = contentBase64
+      ? bufferSource(Buffer.from(contentBase64, "base64"))
+      : await urlSource(url!);
+    if (source.size > PDS_MAX_FILE_BYTES)
+      throw new Error(
+        `Files must be ${PDS_MAX_FILE_BYTES / (1024 * 1024)} MB or smaller.`,
+      );
+
+    saved = await saveNewVersion({
+      config: space.driveConfig,
+      driveId: space.driveId,
+      fileId,
+      size: source.size,
+      body: source.chunks,
+      fetchFn: space.fetchFn,
+      logger,
+    });
+  } finally {
+    await releaseLock(ref, holder).catch(() => undefined);
+  }
 
   const name = saved.name ?? meta.name ?? "file";
   const account = space.emailAccount.id;
@@ -155,3 +159,10 @@ async function urlSource(url: string) {
     })(),
   };
 }
+
+type DriveMeta = {
+  name?: string;
+  type?: string;
+  parent_file_id?: string;
+  trashed?: boolean;
+};

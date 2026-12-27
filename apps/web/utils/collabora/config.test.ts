@@ -1,15 +1,12 @@
+import { collaboraFrameSources } from "./frame-sources";
 import { describe, expect, it } from "vitest";
-import {
-  collaboraFrameSources,
-  getCollaboraConfig,
-  isEditableFileName,
-} from "./config";
+import { getCollaboraConfig, isEditableFileName } from "./config";
 
 describe("collabora config", () => {
   it("is off without COLLABORA_URL", () => {
     expect(getCollaboraConfig({})).toBeNull();
     expect(getCollaboraConfig({ COLLABORA_URL: "  " })).toBeNull();
-    expect(collaboraFrameSources(null, true)).toEqual([]);
+    expect(collaboraFrameSources(undefined, true)).toEqual([]);
   });
 
   it("uses the public address for the server too unless an internal one is set", () => {
@@ -28,13 +25,11 @@ describe("collabora config", () => {
   });
 
   it("lets pages embed exactly the editor address, and localhost in development", () => {
-    const config = getCollaboraConfig({
-      COLLABORA_URL: "https://editor.example.test/x",
-    });
-    expect(collaboraFrameSources(config, false)).toEqual([
+    const url = "https://editor.example.test/x";
+    expect(collaboraFrameSources(url, false)).toEqual([
       "https://editor.example.test",
     ]);
-    expect(collaboraFrameSources(config, true)).toContain("http://localhost:*");
+    expect(collaboraFrameSources(url, true)).toContain("http://localhost:*");
   });
 
   it("knows the editable file types", () => {

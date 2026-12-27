@@ -11,7 +11,7 @@ import type { Logger } from "@/utils/logger";
 type PartInfo = { part_number: number; upload_url?: string };
 
 export class SaveVersionError extends Error {
-  code: "empty" | "too_large" | "cut_off" | "too_long";
+  code: "empty" | "too_large" | "cut_off" | "too_long" | "conflict";
   constructor(code: SaveVersionError["code"], message: string) {
     super(message);
     this.name = "SaveVersionError";
@@ -35,6 +35,7 @@ export async function saveNewVersion({
   fetchFn = fetch,
   sleepFn = (ms) => new Promise<void>((resolve) => setTimeout(resolve, ms)),
   logger,
+  beforeComplete,
 }: {
   config: PdsConfig;
   driveId: string;
@@ -45,6 +46,8 @@ export async function saveNewVersion({
   fetchFn?: typeof fetch;
   sleepFn?: (ms: number) => Promise<void>;
   logger?: Logger;
+  /** Runs once all parts are up; throwing stops the save before it becomes visible. */
+  beforeComplete?: () => Promise<void>;
 }) {
   if (!Number.isSafeInteger(size) || size <= 0)
     throw new SaveVersionError("empty", "There is no content to save.");
@@ -146,6 +149,7 @@ export async function saveNewVersion({
       "The content was cut off; nothing was saved.",
     );
 
+  await beforeComplete?.();
   return pdsCall<{ name?: string; size?: number }>(
     config,
     "/v2/file/complete",

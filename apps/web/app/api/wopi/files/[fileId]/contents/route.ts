@@ -87,6 +87,13 @@ export const POST = withError("wopi/put-file", async (request, context) => {
       body: request.body,
       fetchFn: space.fetchFn,
       logger: request.logger,
+      beforeComplete: async () => {
+        if ((await getLock(ref)) !== sentLock)
+          throw new SaveVersionError(
+            "conflict",
+            "The lock changed while saving; nothing was saved.",
+          );
+      },
     });
     const after = await getDriveFileMetadata(lookup);
     return NextResponse.json(
@@ -97,7 +104,9 @@ export const POST = withError("wopi/put-file", async (request, context) => {
     );
   } catch (error) {
     if (error instanceof SaveVersionError)
-      return refuse(400, { error: error.code });
+      return error.code === "conflict"
+        ? conflict({ "X-WOPI-Lock": (await getLock(ref)) ?? "" })
+        : refuse(400, { error: error.code });
     if (error instanceof DriveFileError && error.code !== "upstream")
       return refuse(404);
     request.logger.warn("The editor could not save a drive file", {

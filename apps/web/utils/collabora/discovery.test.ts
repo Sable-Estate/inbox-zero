@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import { getCollaboraDiscovery } from "./discovery";
+import { getCollaboraDiscovery, refreshCollaboraDiscovery } from "./discovery";
 
 const xml = `<?xml version="1.0"?>
 <wopi-discovery>
@@ -62,5 +62,24 @@ describe("collabora discovery", () => {
       fresh: true,
     });
     expect(found.proofKey).toBeNull();
+  });
+
+  it("asks again for a changed key, but at most once a minute", async () => {
+    const fetchFn = vi.fn(async () => new Response(xml));
+    await getCollaboraDiscovery(config, {
+      fetchFn: fetchFn as never,
+      now: 0,
+      fresh: true,
+    });
+    await refreshCollaboraDiscovery(config, {
+      fetchFn: fetchFn as never,
+      now: 30_000,
+    });
+    expect(fetchFn).toHaveBeenCalledTimes(1);
+    await refreshCollaboraDiscovery(config, {
+      fetchFn: fetchFn as never,
+      now: 61_000,
+    });
+    expect(fetchFn).toHaveBeenCalledTimes(2);
   });
 });

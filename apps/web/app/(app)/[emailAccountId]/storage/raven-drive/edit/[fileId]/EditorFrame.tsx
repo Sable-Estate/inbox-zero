@@ -13,6 +13,7 @@ export function EditorFrame({
   fileName,
   actionUrl,
   accessToken,
+  accessTokenExpiresAt,
   editorOrigin,
   backHref,
   shareHref,
@@ -21,6 +22,7 @@ export function EditorFrame({
   fileName: string;
   actionUrl: string;
   accessToken: string;
+  accessTokenExpiresAt: number;
   editorOrigin: string;
   backHref: string;
   shareHref: string;
@@ -87,7 +89,11 @@ export function EditorFrame({
       </div>
       <form ref={form} action={actionUrl} method="post" target={FRAME_NAME}>
         <input type="hidden" name="access_token" value={accessToken} />
-        <input type="hidden" name="access_token_ttl" value="0" />
+        <input
+          type="hidden"
+          name="access_token_ttl"
+          value={String(accessTokenExpiresAt)}
+        />
       </form>
       <iframe
         ref={frame}

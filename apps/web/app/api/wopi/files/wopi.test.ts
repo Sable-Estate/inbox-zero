@@ -17,6 +17,11 @@ const h = vi.hoisted(() => ({
   memory: null as unknown,
   pdsCalls: [] as { url: string; body?: Record<string, unknown> }[],
   updatedAt: "2026-12-27T10:00:00.000Z",
+  refreshes: 0,
+  stealLock: false,
+  proofKeyAfterRefresh: null as null | {
+    current: { modulus: string; exponent: string };
+  },
 }));
 
 vi.mock("@/utils/prisma");
@@ -40,7 +45,15 @@ vi.mock("@/utils/collabora/discovery", () => ({
     actionUrl: () => null,
     proofKey: h.proofKey,
   }),
+  refreshCollaboraDiscovery: async () => {
+    h.refreshes++;
+    return {
+      actionUrl: () => null,
+      proofKey: h.proofKeyAfterRefresh ?? h.proofKey,
+    };
+  },
 }));
+
 vi.mock("@/utils/mcp/drive-folders", () => ({
   resolveDriveSpace: h.resolveDriveSpace,
 }));
@@ -52,6 +65,7 @@ const ids = { driveId: "drive-1", fileId: "file-1" };
 const ref = wopiFileRef(ids.driveId, ids.fileId);
 const claims = {
   userId: "user-1",
+  sessionId: "session-1",
   emailAccountId: "acct-1",
   ...ids,
   write: true,
@@ -62,6 +76,11 @@ function driveFetch() {
     const url = String(input);
     if (url.startsWith("https://upload.example.test")) {
       h.pdsCalls.push({ url: "PUT part" });
+      if (h.stealLock)
+        (h.memory as { store: Map<string, string> }).store.set(
+          `wopi-lock:${wopiFileRef("drive-1", "file-1")}`,
+          "lock-b",
+        );
       return new Response("");
     }
     const body = init?.body ? JSON.parse(String(init.body)) : {};
@@ -115,6 +134,9 @@ const ctx = (id = ref) => ({ params: Promise.resolve({ fileId: id }) });
 beforeEach(() => {
   h.collabora = true;
   h.proofKey = null;
+  h.proofKeyAfterRefresh = null;
+  h.refreshes = 0;
+  h.stealLock = false;
   h.pdsCalls = [];
   h.updatedAt = "2026-12-27T10:00:00.000Z";
   h.memory = createMemoryRedis();
@@ -176,6 +198,9 @@ describe("CheckFileInfo and GetFile", () => {
         )
       ).status,
     ).toBe(404);
+    expect((await lockCall(req(ref, { method: "POST" }), ctx())).status).toBe(
+      404,
+    );
   });
 });
 
@@ -212,6 +237,7 @@ describe("the access token", () => {
     const payload = Buffer.from(
       JSON.stringify({
         p: "login",
+        i: "session-1",
         u: "user-1",
         a: "acct-1",
         d: "drive-1",
@@ -244,6 +270,20 @@ describe("the access token", () => {
   it("stops working when the person is signed out everywhere", async () => {
     prisma.session.count.mockResolvedValue(0);
     expect((await checkFileInfo(req(ref), ctx())).status).toBe(401);
+  });
+
+  it("belongs to the sign-in it was made in, not to the person's other sign-ins", async () => {
+    await checkFileInfo(req(ref), ctx());
+    expect(prisma.session.count).toHaveBeenCalledWith({
+      where: expect.objectContaining({ id: "session-1", userId: "user-1" }),
+    });
+  });
+
+  it("answers 503, not 401, when the drive is only busy", async () => {
+    h.resolveDriveSpace.mockRejectedValue(
+      Object.assign(new Error("slow"), { status: 503 }),
+    );
+    expect((await checkFileInfo(req(ref), ctx())).status).toBe(503);
   });
 
   it("stops working when the person is unlinked from the drive", async () => {
@@ -329,6 +369,14 @@ describe("saving", () => {
       ctx(),
     );
     expect(res.status).toBeGreaterThanOrEqual(400);
+    expect(h.pdsCalls.some((c) => c.url === "/v2/file/complete")).toBe(false);
+  });
+
+  it("writes nothing when the lock is lost before the save is completed", async () => {
+    h.stealLock = true;
+    const res = await put();
+    expect(res.status).toBe(409);
+    expect(res.headers.get("x-wopi-lock")).toBe("lock-b");
     expect(h.pdsCalls.some((c) => c.url === "/v2/file/complete")).toBe(false);
   });
 
@@ -456,6 +504,26 @@ describe("the editor's proof signature", () => {
       (await checkFileInfo(req(ref, { token, headers: signed(token) }), ctx()))
         .status,
     ).toBe(200);
+  });
+
+  it("asks the editor again for its key before refusing, in case the key changed", async () => {
+    const stale = generateKeyPairSync("rsa", {
+      modulusLength: 2048,
+    }).publicKey.export({ format: "jwk" });
+    h.proofKey = {
+      current: {
+        modulus: Buffer.from(stale.n!, "base64url").toString("base64"),
+        exponent: Buffer.from(stale.e!, "base64url").toString("base64"),
+      },
+    };
+    h.proofKeyAfterRefresh = published;
+    const token = createWopiToken(claims);
+    const res = await checkFileInfo(
+      req(ref, { token, headers: signed(token) }),
+      ctx(),
+    );
+    expect(res.status).toBe(200);
+    expect(h.refreshes).toBe(1);
   });
 
   it("does not ask for a signature when no key is published", async () => {

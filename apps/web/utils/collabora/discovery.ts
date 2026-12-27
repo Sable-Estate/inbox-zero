@@ -39,6 +39,20 @@ export async function getCollaboraDiscovery(
   return value;
 }
 
+const REFRESH_GAP_MS = 60 * 1000;
+
+/**
+ * Asks the editor again, at most once a minute: for a proof signature that
+ * does not fit the key we hold (the editor may have a new key).
+ */
+export async function refreshCollaboraDiscovery(
+  config: CollaboraConfig,
+  { fetchFn, now = Date.now() }: { fetchFn?: typeof fetch; now?: number } = {},
+) {
+  if (cached && now - cached.at < REFRESH_GAP_MS) return cached.value;
+  return getCollaboraDiscovery(config, { fetchFn, now, fresh: true });
+}
+
 function parseDiscovery(
   xml: string,
   config: CollaboraConfig,

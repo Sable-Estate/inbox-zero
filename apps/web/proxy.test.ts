@@ -28,6 +28,12 @@ describe("proxy matcher", () => {
     expect(matchesProxy("/_next/image")).toBe(false);
   });
 
+  it("leaves the document editor's file calls alone", () => {
+    expect(matchesProxy("/api/wopi/files/abc")).toBe(false);
+    expect(matchesProxy("/api/wopi/files/abc/contents")).toBe(false);
+    expect(matchesProxy("/api/wopi")).toBe(true);
+  });
+
   it("still runs for misses that render not-found inside the root layout", () => {
     expect(matchesProxy("/missing.txt")).toBe(true);
     expect(matchesProxy("/llms.txt")).toBe(true);

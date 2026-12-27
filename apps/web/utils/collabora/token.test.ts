@@ -10,6 +10,7 @@ import {
 const secret = "test-secret-test-secret-test-secret";
 const claims = {
   userId: "user-1",
+  sessionId: "session-1",
   emailAccountId: "account-1",
   driveId: "drive-1",
   fileId: "file-1",
@@ -57,6 +58,7 @@ describe("wopi token", () => {
     const payload = Buffer.from(
       JSON.stringify({
         p: "something-else",
+        i: "session-1",
         u: "user-1",
         a: "account-1",
         d: "drive-1",

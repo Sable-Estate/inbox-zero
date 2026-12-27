@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { env } from "@/env";
+import { getCollaboraConfig } from "@/utils/collabora/config";
 import { withError } from "@/utils/middleware";
 import {
   getLock,
@@ -65,6 +66,7 @@ export const GET = withError(
 /** WOPI Lock, GetLock, RefreshLock, Unlock and UnlockAndRelock (X-WOPI-Override). */
 export const POST = withError("wopi/lock", async (request, context) => {
   const { fileId: ref } = await (context as Context).params;
+  if (!getCollaboraConfig()) return refuse(404);
   const override = request.headers.get("x-wopi-override")?.toUpperCase();
   if (
     !override ||

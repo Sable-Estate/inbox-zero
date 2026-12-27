@@ -36,18 +36,6 @@ export function collaboraOrigin(config: CollaboraConfig) {
   return new URL(config.publicUrl).origin;
 }
 
-/** The addresses a page may embed for the editor: exactly its own address, and local pages in development. */
-export function collaboraFrameSources(
-  config: CollaboraConfig | null,
-  isDevelopment: boolean,
-) {
-  if (!config) return [];
-  return [
-    collaboraOrigin(config),
-    ...(isDevelopment ? ["http://localhost:*"] : []),
-  ];
-}
-
 export function fileExtension(name: string) {
   const dot = name.lastIndexOf(".");
   return dot < 0 ? "" : name.slice(dot + 1).toLowerCase();

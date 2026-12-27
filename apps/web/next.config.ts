@@ -5,10 +5,7 @@ import { realpathSync } from "node:fs";
 import path from "node:path";
 import { env } from "./env";
 import { isIndexingAllowed } from "./utils/indexing";
-import {
-  collaboraFrameSources,
-  getCollaboraConfig,
-} from "./utils/collabora/config";
+import { collaboraFrameSources } from "./utils/collabora/frame-sources";
 import { LANDING_LOCALES } from "./utils/i18n/landing";
 import { SOURCE_REPOSITORY_URL } from "./utils/source-repository";
 import {
@@ -40,7 +37,7 @@ const linguiSwcPlugins: [string, Record<string, unknown>][] = [
 ];
 const indexingAllowed = isIndexingAllowed(env.NEXT_PUBLIC_BASE_URL);
 const collaboraFrameSrc = collaboraFrameSources(
-  getCollaboraConfig(),
+  env.COLLABORA_URL,
   isDevelopment,
 );
 const LANDING_LOCALE_PATTERN = LANDING_LOCALES.join("|");

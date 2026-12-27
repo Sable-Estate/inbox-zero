@@ -1,8 +1,15 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { env } from "@/env";
 import prisma from "@/utils/prisma";
-import { getCollaboraConfig } from "@/utils/collabora/config";
-import { getCollaboraDiscovery } from "@/utils/collabora/discovery";
+import {
+  getCollaboraConfig,
+  type CollaboraConfig,
+} from "@/utils/collabora/config";
+import {
+  getCollaboraDiscovery,
+  refreshCollaboraDiscovery,
+} from "@/utils/collabora/discovery";
+import type { ProofKey } from "@/utils/collabora/discovery";
 import { verifyWopiProof } from "@/utils/collabora/proof";
 import {
   parseWopiFileRef,
@@ -42,29 +49,24 @@ export async function authorizeWopi(
   if (!accessToken || !claims || !parsed) return refuse(401);
   if (wopiFileRef(claims.driveId, claims.fileId) !== ref) return refuse(401);
 
-  let proofKey: Awaited<ReturnType<typeof getCollaboraDiscovery>>["proofKey"];
   try {
-    proofKey = (await getCollaboraDiscovery(config)).proofKey;
+    if (!(await proofIsValid(request, accessToken, config))) return refuse(401);
   } catch {
     return refuse(503);
   }
-  if (
-    proofKey &&
-    !verifyWopiProof({
-      url: requestAddress(request),
-      accessToken,
-      timestamp: request.headers.get("x-wopi-timestamp") ?? undefined,
-      proof: request.headers.get("x-wopi-proof") ?? undefined,
-      proofOld: request.headers.get("x-wopi-proofold") ?? undefined,
-      key: proofKey,
-    })
-  )
-    return refuse(401);
 
-  const sessions = await prisma.session.count({
-    where: { userId: claims.userId, expires: { gt: new Date() } },
-  });
-  if (sessions === 0) return refuse(401);
+  try {
+    const sessions = await prisma.session.count({
+      where: {
+        id: claims.sessionId,
+        userId: claims.userId,
+        expires: { gt: new Date() },
+      },
+    });
+    if (sessions === 0) return refuse(401);
+  } catch {
+    return refuse(503);
+  }
 
   let space: Space;
   try {
@@ -74,8 +76,8 @@ export async function authorizeWopi(
       emailAccountId: claims.emailAccountId,
       spaceId: claims.spaceId,
     });
-  } catch {
-    return refuse(401);
+  } catch (error) {
+    return refuse(isTemporary(error) ? 503 : 401);
   }
   if (space.driveId !== claims.driveId) return refuse(401);
 
@@ -102,4 +104,45 @@ function readAccessToken(request: NextRequest) {
 function requestAddress(request: NextRequest) {
   const base = new URL(env.NEXT_PUBLIC_BASE_URL);
   return `${base.origin}${request.nextUrl.pathname}${request.nextUrl.search}`;
+}
+
+/**
+ * Whether the editor's proof signature fits. A key we hold that does not fit,
+ * or a signature when we hold no key, may mean the editor has a new key, so
+ * the answer is asked for again (at most once a minute) before refusing.
+ */
+async function proofIsValid(
+  request: NextRequest,
+  accessToken: string,
+  config: CollaboraConfig,
+) {
+  const signed = request.headers.has("x-wopi-proof");
+  const fits = (proofKey: ProofKey | null) =>
+    !proofKey ||
+    verifyWopiProof({
+      url: requestAddress(request),
+      accessToken,
+      timestamp: request.headers.get("x-wopi-timestamp") ?? undefined,
+      proof: request.headers.get("x-wopi-proof") ?? undefined,
+      proofOld: request.headers.get("x-wopi-proofold") ?? undefined,
+      key: proofKey,
+    });
+  let { proofKey } = await getCollaboraDiscovery(config);
+  if (fits(proofKey) && (proofKey || !signed)) return true;
+  ({ proofKey } = await refreshCollaboraDiscovery(config));
+  return fits(proofKey);
+}
+
+/** A drive or database that is only busy is not a lost right. */
+function isTemporary(error: unknown) {
+  if (!(error instanceof Error)) return false;
+  const status = (error as { status?: number }).status;
+  if (status === 429 || (typeof status === "number" && status >= 500))
+    return true;
+  return (
+    error.name.startsWith("Prisma") ||
+    error.name === "TypeError" ||
+    error.name === "TimeoutError" ||
+    error.name === "AbortError"
+  );
 }

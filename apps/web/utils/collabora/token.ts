@@ -3,10 +3,12 @@ import { env } from "@/env";
 import { secureCompare } from "@/utils/crypto-compare";
 
 const PURPOSE = "collabora-wopi:v1";
-const LIFETIME_MS = 10 * 60 * 60 * 1000;
+export const WOPI_TOKEN_LIFETIME_MS = 10 * 60 * 60 * 1000;
 
 export type WopiClaims = {
   userId: string;
+  /** The sign-in the token was made in; ending it ends the token. */
+  sessionId: string;
   emailAccountId: string;
   /** Set when the file is in a team space. */
   spaceId?: string;
@@ -26,12 +28,13 @@ export function createWopiToken(
     JSON.stringify({
       p: PURPOSE,
       u: claims.userId,
+      i: claims.sessionId,
       a: claims.emailAccountId,
       ...(claims.spaceId ? { s: claims.spaceId } : {}),
       d: claims.driveId,
       f: claims.fileId,
       w: claims.write ? 1 : 0,
-      exp: now + LIFETIME_MS,
+      exp: now + WOPI_TOKEN_LIFETIME_MS,
     }),
   ).toString("base64url");
   return `${payload}.${sign(secret, payload)}`;
@@ -50,6 +53,7 @@ export function verifyWopiToken(
       return null;
     if (
       typeof data.u !== "string" ||
+      typeof data.i !== "string" ||
       typeof data.a !== "string" ||
       typeof data.d !== "string" ||
       typeof data.f !== "string"
@@ -57,6 +61,7 @@ export function verifyWopiToken(
       return null;
     return {
       userId: data.u,
+      sessionId: data.i,
       emailAccountId: data.a,
       spaceId: typeof data.s === "string" ? data.s : undefined,
       driveId: data.d,
