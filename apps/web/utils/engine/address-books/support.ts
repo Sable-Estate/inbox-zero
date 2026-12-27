@@ -69,6 +69,9 @@ export function refusesContactFields(
   return refused;
 }
 
+// The list of own addresses the engine refused for a mailbox, until it changes.
+const refusedLists = new Map<string, string>();
+
 export function contactFieldsRefusedRecently(personId: string, now: number) {
   const at = refusals.get(personId);
   return at !== undefined && now - at < KEPT_MS;
@@ -78,7 +81,19 @@ export function rememberContactFieldsRefused(personId: string, now: number) {
   refusals.set(personId, now);
 }
 
+export function ownAddressesRefusedBefore(connectionId: string, list: string) {
+  return refusedLists.get(connectionId) === list;
+}
+
+export function rememberOwnAddressesRefused(
+  connectionId: string,
+  list: string,
+) {
+  refusedLists.set(connectionId, list);
+}
+
 export function forgetAddressBookSupport() {
+  refusedLists.clear();
   answers.clear();
   refusals.clear();
   unnamedLogged.clear();

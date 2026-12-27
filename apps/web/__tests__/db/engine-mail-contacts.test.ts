@@ -276,7 +276,7 @@ describe.skipIf(!process.env.RUN_DB_TESTS)("Engine mail: contacts", () => {
     expect(parked).toBe(1);
   });
 
-  it("a waiting older list is removed before a new list is sent; another 400 is logged with its code and asked again at once", async () => {
+  it("a waiting older list is removed before a new list is sent; another 400 is logged once with its code and the same list is not asked again until it changes", async () => {
     engine.noContactFields = true;
     await step();
     const link = await prisma.engineConnection.findFirstOrThrow({
@@ -314,8 +314,11 @@ describe.skipIf(!process.env.RUN_DB_TESTS)("Engine mail: contacts", () => {
       engine.requests.filter((r) => r.body?.own_addresses !== undefined).length;
     const first = asked();
     await step();
-    expect(asked()).toBeGreaterThan(first);
+    await step();
+    expect(asked()).toBe(first);
+    expect(logged.filter((l) => l.includes("bad_request"))).toHaveLength(1);
     engine.forced.length = 0;
+    world.sendAs = ["alias-probe@example.invalid"];
     await step();
     await prisma.engineConnection.update({
       where: { id: link.id },
@@ -323,6 +326,7 @@ describe.skipIf(!process.env.RUN_DB_TESTS)("Engine mail: contacts", () => {
     });
     await step();
     expect(engine.connections.get(link.id)?.ownAddresses).toEqual([
+      "alias-probe@example.invalid",
       "engine-a@example.invalid",
     ]);
     expect(JSON.stringify(engine.requests)).not.toContain("old@");
@@ -386,7 +390,7 @@ describe.skipIf(!process.env.RUN_DB_TESTS)("Engine mail: contacts", () => {
     await step();
     expect(
       engine.requests.filter((r) => r.body?.own_addresses !== undefined),
-    ).toHaveLength(3);
+    ).toHaveLength(2);
   });
 
   it("a refused list of own addresses stays as it was: logged once, not sent again every run, a changed list is sent", async () => {
