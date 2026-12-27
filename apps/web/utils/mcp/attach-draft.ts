@@ -14,7 +14,7 @@ const MAX_REDIRECTS = 3;
 const FETCH_TIMEOUT_MS = 60_000;
 const MAX_BYTES = EMAIL_ATTACHMENT_LIMITS.maxFileBytes;
 // Base64 is 4/3 the size of the file, plus a little slack for padding.
-const MAX_BASE64_LENGTH = Math.ceil((MAX_BYTES * 4) / 3) + 8;
+export const MAX_BASE64_LENGTH = Math.ceil((MAX_BYTES * 4) / 3) + 8;
 
 export const attachToDraftInputShape = {
   ...mcpAccountSelectorShape,

@@ -364,6 +364,12 @@ const parsedEnv = createEnv({
       .default(`${DEFAULT_BRAND_NAME} <no-reply@${getBrandHost()}>`),
     CRON_SECRET: z.string().optional(),
     PDS_TEAM_QUOTA_GB: z.coerce.number().positive().optional(),
+    COLLABORA_URL: z.preprocess(optionalEnvValue, z.string().url().optional()),
+    COLLABORA_ALLOW_UNSIGNED_CALLS: booleanString.optional().default(false),
+    COLLABORA_INTERNAL_URL: z.preprocess(
+      optionalEnvValue,
+      z.string().url().optional(),
+    ),
     INDEXNOW_KEY: z.preprocess(
       optionalEnvValue,
       z

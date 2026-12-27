@@ -5,6 +5,7 @@ import { realpathSync } from "node:fs";
 import path from "node:path";
 import { env } from "./env";
 import { isIndexingAllowed } from "./utils/indexing";
+import { collaboraFrameSources } from "./utils/collabora/frame-sources";
 import { LANDING_LOCALES } from "./utils/i18n/landing";
 import { SOURCE_REPOSITORY_URL } from "./utils/source-repository";
 import {
@@ -35,6 +36,10 @@ const linguiSwcPlugins: [string, Record<string, unknown>][] = [
   ["@lingui/swc-plugin", {}],
 ];
 const indexingAllowed = isIndexingAllowed(env.NEXT_PUBLIC_BASE_URL);
+const collaboraFrameSrc = collaboraFrameSources(
+  env.COLLABORA_URL,
+  isDevelopment,
+);
 const LANDING_LOCALE_PATTERN = LANDING_LOCALES.join("|");
 // Outlook uploads large attachments from the browser straight to Graph, which
 // is a plain-http origin when the app runs against the local emulator.
@@ -157,7 +162,7 @@ const nextConfig: NextConfig = {
             .filter(Boolean)
             .join(" "),
           // iframes for Mux player and PDF attachment previews
-          "frame-src 'self' https: blob:",
+          ["frame-src 'self' https: blob:", ...collaboraFrameSrc].join(" "),
           // Prevent embedding in iframes
           `frame-ancestors ${frameAncestors ?? "'none'"}`,
         ].join("; "),

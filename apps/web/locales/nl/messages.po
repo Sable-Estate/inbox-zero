@@ -2737,6 +2737,7 @@ msgstr "Gemiddelde reactietijd"
 #: app/(app)/[emailAccountId]/outputs/[outputId]/OutputDetail.tsx
 #: app/(app)/[emailAccountId]/projects/ProjectPage.tsx
 #: app/(app)/[emailAccountId]/storage/FileDetail.tsx
+#: app/(app)/[emailAccountId]/storage/raven-drive/edit/[fileId]/EditorFrame.tsx
 #: app/(app)/[emailAccountId]/storage/raven-drive/RavenDriveScreen.tsx
 #: app/(app)/[emailAccountId]/workflows/EditWorkflow.tsx
 #: app/(app)/[emailAccountId]/workflows/WorkflowPage.tsx
@@ -5766,6 +5767,7 @@ msgid "Docs and OneDrive"
 msgstr "Docs en OneDrive"
 
 #: app/(app)/[emailAccountId]/storage/FilesScreen.tsx
+#: app/(app)/[emailAccountId]/storage/raven-drive/RavenDriveEditorButtons.tsx
 msgid "Document"
 msgstr "Document"
 
@@ -6051,6 +6053,7 @@ msgstr "bewerken"
 #: app/(app)/[emailAccountId]/mail/MailboxItemContextMenu.tsx
 #: app/(app)/[emailAccountId]/smart-categories/page.tsx
 #: app/(app)/[emailAccountId]/smart-categories/setup/SetUpCategories.tsx
+#: app/(app)/[emailAccountId]/storage/raven-drive/RavenDriveEditorButtons.tsx
 #: app/(app)/[emailAccountId]/workflows/EditWorkflow.tsx
 #: app/(app)/[emailAccountId]/workflows/WorkflowPage.tsx
 #: app/(app)/organization/[organizationId]/rules/OrgRules.tsx
@@ -10719,6 +10722,7 @@ msgid "Never write meeting notes again"
 msgstr "Schrijf nooit meer vergadernotities"
 
 #: app/(app)/[emailAccountId]/calendars/BookingLinksSection.tsx
+#: app/(app)/[emailAccountId]/storage/raven-drive/RavenDriveEditorButtons.tsx
 msgid "New"
 msgstr "Nieuw"
 
@@ -11930,6 +11934,10 @@ msgstr "Microsoft-beheerdersgoedkeuring openen"
 msgid "Open navigation"
 msgstr "Navigatie openen"
 
+#: app/(app)/[emailAccountId]/storage/raven-drive/edit/[fileId]/EditorFrame.tsx
+msgid "Open only"
+msgstr "Alleen openen"
+
 #: app/(app)/[emailAccountId]/bulk-unsubscribe/hooks.ts
 #: app/(app)/[emailAccountId]/mail/use-unsubscribe-sender.ts
 msgid "Open page"
@@ -12428,6 +12436,7 @@ msgid "Preparing to move emails to trash..."
 msgstr "E-mails voorbereiden voor de prullenbak..."
 
 #: app/(app)/[emailAccountId]/storage/FilesScreen.tsx
+#: app/(app)/[emailAccountId]/storage/raven-drive/RavenDriveEditorButtons.tsx
 msgid "Presentation"
 msgstr "Presentatie"
 
@@ -13720,6 +13729,7 @@ msgstr "Fragment opslaan"
 msgid "Save up to 20%"
 msgstr "Bespaar tot 20%"
 
+#: app/(app)/[emailAccountId]/storage/raven-drive/edit/[fileId]/EditorFrame.tsx
 #: components/assistant-chat/save-reply-button.tsx
 #: components/assistant-chat/tools.tsx
 msgid "Saved"
@@ -13755,6 +13765,10 @@ msgstr "Herinnering opslaan..."
 #: components/BulkArchiveCards.tsx
 msgid "Saving..."
 msgstr "Opslaan..."
+
+#: app/(app)/[emailAccountId]/storage/raven-drive/edit/[fileId]/EditorFrame.tsx
+msgid "Saving…"
+msgstr "Opslaan…"
 
 #: app/(app)/[emailAccountId]/workflows/WorkflowEditor.tsx
 msgid "Say what this step should do"
@@ -14575,6 +14589,7 @@ msgstr "Installatie"
 msgid "Setup incomplete"
 msgstr "Installatie onvolledig"
 
+#: app/(app)/[emailAccountId]/storage/raven-drive/edit/[fileId]/EditorFrame.tsx
 #: app/(app)/[emailAccountId]/storage/raven-drive/RavenDriveScreen.tsx
 #: components/ReferralDialog.tsx
 #: components/team-comments/ShareConversationDialog.tsx
@@ -15082,6 +15097,7 @@ msgid "Splits you build yourself land here."
 msgstr "Tabbladen die je zelf bouwt, komen hier terecht."
 
 #: app/(app)/[emailAccountId]/storage/FilesScreen.tsx
+#: app/(app)/[emailAccountId]/storage/raven-drive/RavenDriveEditorButtons.tsx
 msgid "Spreadsheet"
 msgstr "Spreadsheet"
 

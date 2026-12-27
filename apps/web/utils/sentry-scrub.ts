@@ -29,6 +29,7 @@ const REDACT_KEYS = new Set<string>(
 export function scrubSentryEvent<T extends Event>(event: T): T {
   if (event.extra) event.extra = redactPii(event.extra);
   if (event.contexts) event.contexts = redactPii(event.contexts);
+  scrubEditorToken(event);
   if (event.request) {
     const { data, headers, cookies } = event.request;
     if (data) event.request.data = redactPii(data);
@@ -55,8 +56,36 @@ export const beforeSend = scrubSentryEvent;
 // data and spans hold their user agent and address, so the transaction is not
 // sent at all.
 export function beforeSendTransaction<T extends Event>(event: T): T | null {
-  if (isTrackingPictureTransaction(event)) return null;
+  if (isTrackingPictureTransaction(event) || isEditorFileCall(event))
+    return null;
   return scrubSentryEvent(event);
+}
+
+// The document editor sends its access token in the address of every file
+// call. Those addresses never leave with an event, and their transactions
+// (whose spans repeat the address) are not sent.
+const EDITOR_PATH = "/api/wopi/";
+
+function isEditorFileCall(event: Event) {
+  const traceData = event.contexts?.trace?.data;
+  return [
+    event.transaction,
+    event.request?.url,
+    ...TRACE_URL_KEYS.map((key) => traceData?.[key]),
+  ].some((value) => typeof value === "string" && value.includes(EDITOR_PATH));
+}
+
+function scrubEditorToken(event: Event) {
+  if (!isEditorFileCall(event)) return;
+  if (event.request) {
+    if (event.request.url) event.request.url = event.request.url.split("?")[0];
+    event.request.query_string = undefined;
+  }
+  const traceData = event.contexts?.trace?.data;
+  if (traceData)
+    for (const key of [...TRACE_URL_KEYS, "url.query", "http.query"])
+      if (typeof traceData[key] === "string")
+        traceData[key] = traceData[key].split("?")[0];
 }
 
 function isTrackingPictureTransaction(event: Event) {

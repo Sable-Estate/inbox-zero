@@ -65,8 +65,9 @@ export const config = {
   // Every request that can render the root layout. A miss such as
   // /_next/image/photo.png or bare /_next/static still renders not-found
   // inside that layout. Only the static-file prefix and the exact image
-  // optimizer path skip it.
-  matcher: ["/((?!_next/static/|_next/image$).*)"],
+  // optimizer path skip it, and so do the document editor's file calls: the
+  // proxy would cut their bodies at 10 MB and log the address with its token.
+  matcher: ["/((?!_next/static/|_next/image$|api/wopi/).*)"],
 };
 
 function withLandingLocale(request: NextRequest): Headers {
