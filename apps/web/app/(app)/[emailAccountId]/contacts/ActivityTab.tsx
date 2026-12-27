@@ -170,7 +170,14 @@ function Row({
         : row.direction === "with"
           ? t`With ${first}`
           : null;
-  const line = [way, row.inProject?.name, formatWhen(row.date)]
+  const when = formatWhen(row.date);
+  const comingMeeting =
+    row.kind === "event" && row.date && Date.parse(row.date) > Date.now();
+  const line = [
+    way,
+    row.inProject?.name,
+    comingMeeting ? t`Meeting ${when}` : when,
+  ]
     .filter(Boolean)
     .join(" · ");
   const className = cn(

@@ -39,7 +39,7 @@ export type ShortcutGroup = (typeof SHORTCUT_GROUPS)[number];
 
 export const SHORTCUT_GROUP_LABELS: Record<ShortcutGroup, MessageDescriptor> = {
   Navigate: msg`Navigate`,
-  Triage: msg`Triage`,
+  Triage: msg`Sort mail`,
   View: msg`View`,
   Compose: msg`Compose`,
   "Assistant & rules": msg`Assistant & rules`,
@@ -136,14 +136,14 @@ const SHORTCUT_DEFINITIONS = [
     keys: ["tab"],
     scope: "mail",
     group: "Navigate",
-    label: msg`Next split`,
+    label: msg`Next tab`,
   },
   {
     id: "previousSplit",
     keys: ["shift+tab"],
     scope: "mail",
     group: "Navigate",
-    label: msg`Previous split`,
+    label: msg`Previous tab`,
   },
   {
     id: "switchAccount",
@@ -398,7 +398,7 @@ const SHORTCUT_DEFINITIONS = [
     keys: ["shift+v"],
     scope: "mail",
     group: "View",
-    label: msg`List view / split view`,
+    label: msg`List view / tab view`,
   },
   {
     id: "togglePreview",

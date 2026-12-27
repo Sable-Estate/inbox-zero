@@ -32,8 +32,11 @@ test("requires client consent, enforces read-only access, and disconnects existi
     has: page.getByRole("heading", { name: "Account", exact: true }),
   });
   const developerSection = page.locator("section").filter({
-    has: page.getByRole("heading", { name: "Developer", exact: true }),
+    has: page.getByRole("button", { name: "For developers", exact: true }),
   });
+  await developerSection
+    .getByRole("button", { name: "For developers", exact: true })
+    .click();
   await expect(accountSection.getByText("MCP", { exact: true })).toBeVisible();
   await expect(developerSection.getByText("API Access")).toBeVisible();
   await expect(developerSection.getByText("MCP", { exact: true })).toBeHidden();

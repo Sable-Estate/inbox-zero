@@ -398,6 +398,33 @@ describe("a person's page", () => {
     expect(copy?.getAttribute("href")).toBe("/acc_1/projects/p1?item=s1");
   });
 
+  it("says Meeting in front of a coming date and only the date for one that has passed", async () => {
+    const event = (key: string, title: string, date: string) => ({
+      key,
+      kind: "event",
+      title,
+      date,
+      direction: "with",
+      conversation: null,
+      open: { type: "none" },
+      inProject: null,
+    });
+    mocks.answers["/api/user/people/c1"] = person();
+    mocks.answers["/api/user/people/c1/timeline"] = ok({
+      rows: [
+        event("e1", "Harbor review", "2099-03-01T10:00:00Z"),
+        event("e2", "Dock walk", "2020-03-01T10:00:00Z"),
+      ],
+      nextCursor: null,
+    });
+    renderIn(<ContactPage contactId="c1" />);
+    const coming = (await screen.findByText("Harbor review")).parentElement;
+    const past = screen.getByText("Dock walk").parentElement;
+    expect(coming?.textContent).toMatch(/With Ana · Meeting /);
+    expect(past?.textContent).toMatch(/With Ana · /);
+    expect(past?.textContent).not.toContain("Meeting");
+  });
+
   it("changes the address to the new id of a person joined into another", async () => {
     mocks.answers["/api/user/people/old"] = person({ id: "new" });
     mocks.answers["/api/user/people/new/timeline"] = ok({

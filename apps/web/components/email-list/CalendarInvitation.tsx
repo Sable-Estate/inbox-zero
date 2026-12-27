@@ -48,7 +48,7 @@ export function CalendarInvitation({ messageId }: { messageId: string }) {
   if (!isLoading && !error && !data?.invitation) return null;
   const invitation = data?.invitation;
   const response = submitted?.response ?? invitation?.response;
-  let status = t`No matching calendar event was verified. Your response will be emailed to the organizer.`;
+  let status = t`Not in your calendar yet. Your response will be emailed to the organizer.`;
   if (invitation?.calendarSynced)
     status = t`Your response will update your calendar and notify the organizer.`;
   if (submitted) {

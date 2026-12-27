@@ -709,6 +709,11 @@ describe("SearchScreen", () => {
   it("shows the empty prompt without a request when q is empty", () => {
     renderScreen("");
     expect(screen.getByText("Search everything")).toBeTruthy();
+    expect(
+      screen.getByText(
+        "Search your mail, messages and files. Try words like from:dana or in:work, and add has:file to a word to see only files.",
+      ),
+    ).toBeTruthy();
     expect(mocks.fetch).not.toHaveBeenCalled();
   });
 

@@ -416,8 +416,8 @@ export function SearchScreen({ emailAccountId }: { emailAccountId: string }) {
           </h1>
           <p className="mt-2 text-sm text-muted-foreground">
             <Trans>
-              Search your mail, messages and files. Try words like from:dana,
-              in:work or has:file.
+              Search your mail, messages and files. Try words like from:dana or
+              in:work, and add has:file to a word to see only files.
             </Trans>
           </p>
         </div>
