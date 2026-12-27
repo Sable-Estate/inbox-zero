@@ -433,8 +433,94 @@ describe("createEmailProviderOperationExecutor", () => {
       attemptId: "a-put-back",
       signal: new AbortController().signal,
     });
-    expect(untrashMessages).toHaveBeenCalledWith(["pb1"]);
+    expect(untrashMessages).toHaveBeenCalledWith(["pb1"], { toInbox: true });
     expect(result.status === "confirmed").toBe(outcome === "applied");
+  });
+
+  it.each([
+    [{ toInbox: false }, [], false],
+    [{ toInbox: false }, ["INBOX"], false],
+    [{}, ["SENT"], true],
+    [{}, ["DRAFT"], true],
+  ])("restoring from Trash with %j and labels %j asks the provider for the inbox: %s", async (change, labelIds, toInbox) => {
+    const untrashMessages = vi.fn();
+    const message = {
+      id: "pb1",
+      threadId: "thread-put-back",
+      headers: { from: "ada@example.com", to: "me@example.com" },
+      labelIds,
+      snippet: "pb1",
+    };
+    const executor = createEmailProviderOperationExecutor({
+      accountId: "acc-1",
+      provider: {
+        name: "google",
+        untrashMessages,
+        getMessagesBatch: vi.fn().mockResolvedValue([message]),
+        getMessage: vi.fn().mockResolvedValue(message),
+      } as unknown as EmailProvider,
+    });
+    const targets = [{ accountId: "acc-1", messageId: "pb1" }];
+    const result = await executor.execute({
+      operation: {
+        ...metadataOperation(targets),
+        intent: {
+          kind: "metadata",
+          targets,
+          change: { kind: "restore_from_trash", ...change },
+        },
+      },
+      attemptId: "a-restore",
+      signal: new AbortController().signal,
+    });
+    expect(untrashMessages).toHaveBeenCalledWith(["pb1"], { toInbox });
+    expect(result.status).toBe("confirmed");
+  });
+
+  it.each([
+    true,
+    false,
+  ])("sets spam=%s once per conversation also when it falls back to one message at a time", async (spam) => {
+    const call = vi
+      .fn()
+      .mockRejectedValueOnce(new Error("provider hiccup"))
+      .mockResolvedValue(undefined);
+    const executor = createEmailProviderOperationExecutor({
+      accountId: "acc-1",
+      provider: {
+        name: "google",
+        markSpam: call,
+        markNotSpam: call,
+        getMessagesBatch: vi.fn().mockResolvedValue([]),
+        async getMessage(id: string) {
+          return {
+            id,
+            threadId: "thread-spam",
+            headers: { from: "ada@example.com", to: "me@example.com" },
+            labelIds: spam ? ["SPAM"] : [],
+            snippet: id,
+          };
+        },
+      } as unknown as EmailProvider,
+    });
+    const targets = [
+      { accountId: "acc-1", messageId: "s1" },
+      { accountId: "acc-1", messageId: "s2" },
+    ];
+    await executor.execute({
+      operation: {
+        ...metadataOperation(targets),
+        intent: {
+          kind: "metadata",
+          targets,
+          change: { kind: "set_spam", spam },
+        },
+      },
+      attemptId: "a-spam-fallback",
+      signal: new AbortController().signal,
+    });
+    // One failed bulk call, then one call for the whole conversation.
+    expect(call).toHaveBeenCalledTimes(2);
   });
 
   it("discards a draft by its provider id and drops every copy it was saved as", async () => {

@@ -20,12 +20,15 @@ import type { MetadataChange } from "@inboxzero/mail-core/commands";
 import { submitConversationChanges } from "@/utils/mail-engine/submit-conversations";
 import { admissionRejectionCopy } from "@/utils/mail-engine/admission-notice";
 import { formatDayAtTime } from "@/utils/date";
+import { GmailLabel } from "@/utils/gmail/label";
 
 /** Engine changes queued in order; an action is undoable when every step has a compensation. */
 type UndoableAction = {
   steps: Array<{
     change: MetadataChange;
     compensation?: MetadataChange;
+    /** Undo also gives the inbox back to the messages that held it, once the compensation has run. */
+    restoresInbox?: boolean;
     /** Leaves out threads the change didn't alter, such as a label they already had. */
     compensates?: (target: ThreadActionTarget) => boolean;
   }>;
@@ -39,6 +42,8 @@ type UndoableAction = {
 type ThreadSnapshot = {
   emailAccountId: string;
   key: string;
+  /** Loaded messages of the thread that sit in the inbox and are not the user's own. */
+  inboxMessageIds: string[];
   /** Labels any of the thread's loaded messages carries. */
   labelIds: string[];
   messageIds: string[];
@@ -48,7 +53,11 @@ type ThreadSnapshot = {
 
 export type ThreadActionTarget = Omit<ThreadSnapshot, "mutationId">;
 
-type UndoStep = { compensation: MetadataChange; snapshots: ThreadSnapshot[] };
+type UndoStep = {
+  compensation: MetadataChange;
+  restoresInbox?: boolean;
+  snapshots: ThreadSnapshot[];
+};
 
 type UndoableBatch = {
   removesFromView: boolean;
@@ -94,6 +103,7 @@ export function useThreadActions({
       listTargetsByKey.current.set(key, {
         emailAccountId: getListThreadEmailAccountId(thread, emailAccountId),
         key,
+        inboxMessageIds: getInboxMessageIds(thread.messages),
         labelIds: [
           ...new Set(
             thread.messages.flatMap((message) => message.labelIds ?? []),
@@ -194,6 +204,22 @@ export function useThreadActions({
             if (admission.status === "rejected") {
               throw new Error(admission.code);
             }
+            const inboxMessageIds = step.restoresInbox
+              ? snapshots.flatMap((snapshot) => snapshot.inboxMessageIds)
+              : [];
+            if (!inboxMessageIds.length) return;
+            const inboxAdmission = await client.submitMetadata({
+              accountId: emailAccountId,
+              commandId: randomUuid(),
+              targets: inboxMessageIds.map((messageId) => ({
+                accountId: emailAccountId,
+                messageId,
+              })),
+              change: { kind: "unarchive" },
+            });
+            if (inboxAdmission.status === "rejected") {
+              throw new Error(inboxAdmission.code);
+            }
           }),
         );
         results.forEach((result, index) => {
@@ -269,6 +295,7 @@ export function useThreadActions({
         if (step.compensation) {
           steps.push({
             compensation: step.compensation,
+            restoresInbox: step.restoresInbox,
             snapshots: result.snapshots.filter(
               (snapshot) => step.compensates?.(snapshot) ?? true,
             ),
@@ -615,7 +642,10 @@ const TRASH: UndoableAction = {
   steps: [
     {
       change: { kind: "trash" },
-      compensation: { kind: "restore_from_trash" },
+      // Gmail only lifts the Trash label, so the inbox goes back to the
+      // messages that held it, not to the whole conversation.
+      compensation: { kind: "restore_from_trash", toInbox: false },
+      restoresInbox: true,
     },
   ],
   done: (i18n, count) =>
@@ -718,4 +748,19 @@ function getReadQueueFailedCopy(
 
 function enqueueFailureCopy(generic: string, rejectionCodes: string[]) {
   return admissionRejectionCopy(rejectionCodes[0]) ?? generic;
+}
+
+export function getInboxMessageIds(
+  messages: Array<{ id: string; labelIds?: string[] | null }>,
+) {
+  return messages
+    .filter((message) => {
+      const labels = message.labelIds ?? [];
+      return (
+        labels.includes(GmailLabel.INBOX) &&
+        !labels.includes(GmailLabel.SENT) &&
+        !labels.includes(GmailLabel.DRAFT)
+      );
+    })
+    .map((message) => message.id);
 }

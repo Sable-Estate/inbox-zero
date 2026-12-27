@@ -68,7 +68,12 @@ import {
   removeThreadLabel,
   unarchiveThread,
 } from "@/utils/gmail/label";
-import { trashMessage, trashThread, untrashThread } from "@/utils/gmail/trash";
+import {
+  isOwnMessage,
+  trashMessage,
+  trashThread,
+  untrashThread,
+} from "@/utils/gmail/trash";
 import { markNotSpam, markSpam } from "@/utils/gmail/spam";
 import { handlePreviousDraftDeletion } from "@/utils/ai/choose-rule/draft-management";
 import {
@@ -662,7 +667,10 @@ export class GmailProvider implements EmailProvider {
     );
   }
 
-  async untrashMessages(messageIds: string[]): Promise<void> {
+  async untrashMessages(
+    messageIds: string[],
+    options?: { toInbox?: boolean },
+  ): Promise<void> {
     const restoredIds: string[] = [];
     await mapWithConcurrency(
       [...new Set(messageIds)],
@@ -679,8 +687,27 @@ export class GmailProvider implements EmailProvider {
         }
       },
     );
-    // Gmail's untrash only lifts the Trash label; the inbox is added here.
-    await this.unarchiveMessages(restoredIds);
+    // Gmail's untrash only lifts the Trash label, so a mail put back from
+    // Trash gets the inbox here. Sent mails and drafts never do.
+    if (options?.toInbox === false) return;
+    const received: string[] = [];
+    await mapWithConcurrency(
+      restoredIds,
+      GMAIL_MESSAGE_WRITE_CONCURRENCY,
+      async (messageId) => {
+        try {
+          const { data } = await this.client.users.messages.get({
+            userId: "me",
+            id: messageId,
+            format: "minimal",
+          });
+          if (!isOwnMessage(data.labelIds)) received.push(messageId);
+        } catch (error) {
+          if (extractErrorInfo(error).status !== 404) throw error;
+        }
+      },
+    );
+    await this.unarchiveMessages(received);
   }
 
   async markMessagesStarredState(

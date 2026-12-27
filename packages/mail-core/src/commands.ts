@@ -13,7 +13,11 @@ export const metadataChangeSchema = z.discriminatedUnion("kind", [
   z.object({ kind: z.literal("set_read"), read: z.boolean() }),
   z.object({ kind: z.literal("set_starred"), starred: z.boolean() }),
   z.object({ kind: z.literal("trash") }),
-  z.object({ kind: z.literal("restore_from_trash") }),
+  z.object({
+    kind: z.literal("restore_from_trash"),
+    /** False lifts only the Trash label; the inbox is given back separately. */
+    toInbox: z.boolean().optional(),
+  }),
   z.object({ kind: z.literal("set_spam"), spam: z.boolean() }),
   z.object({ kind: z.literal("move"), folderId: z.string().min(1).max(256) }),
   z.object({

@@ -18,6 +18,7 @@ const mail = vi.hoisted(() => ({
     cancelOperation: vi.fn(),
     getDiagnostics: vi.fn(),
     submitConversations: vi.fn(),
+    submitMetadata: vi.fn(),
   },
 }));
 
@@ -37,6 +38,7 @@ describe("useThreadActions", () => {
     vi.clearAllMocks();
     mail.client.getDiagnostics.mockResolvedValue({ revision: 1 });
     mail.client.submitConversations.mockResolvedValue({ status: "queued" });
+    mail.client.submitMetadata.mockResolvedValue({ status: "queued" });
     mail.client.cancelOperation.mockResolvedValue({ status: "cancelled" });
   });
 
@@ -160,6 +162,69 @@ describe("useThreadActions", () => {
     expect(mail.client.submitConversations).toHaveBeenCalledWith(
       expect.objectContaining({ change: { kind: "trash" } }),
     );
+  });
+
+  describe("undo of a delete", () => {
+    async function deleteAndUndo(thread: ListThread) {
+      mail.client.cancelOperation.mockResolvedValue({ status: "too_late" });
+      const { result } = renderActions({ threads: [thread] });
+      await act(() => result.current.trash([thread.id]));
+      mail.client.submitConversations.mockClear();
+      await act(() => result.current.undo());
+    }
+
+    it("gives a mail that was in the inbox its place back", async () => {
+      await deleteAndUndo(createThread(["INBOX", "UNREAD"]));
+      expect(mail.client.submitConversations).toHaveBeenCalledWith(
+        expect.objectContaining({
+          change: { kind: "restore_from_trash", toInbox: false },
+        }),
+      );
+      expect(mail.client.submitMetadata).toHaveBeenCalledWith(
+        expect.objectContaining({
+          accountId: "account",
+          change: { kind: "unarchive" },
+          targets: [{ accountId: "account", messageId: "thread-message" }],
+        }),
+      );
+    });
+
+    it("leaves an archived mail out of the inbox", async () => {
+      await deleteAndUndo(createThread(["UNREAD"]));
+      expect(mail.client.submitConversations).toHaveBeenCalledWith(
+        expect.objectContaining({
+          change: { kind: "restore_from_trash", toInbox: false },
+        }),
+      );
+      expect(mail.client.submitMetadata).not.toHaveBeenCalled();
+    });
+
+    it("leaves a mail that only had a label out of the inbox", async () => {
+      await deleteAndUndo(createThread(["Label_1"]));
+      expect(mail.client.submitMetadata).not.toHaveBeenCalled();
+    });
+
+    it("returns only the inbox mails of a conversation, and never own mails", async () => {
+      const thread = createThread(["INBOX"]);
+      const base = thread.messages[0];
+      thread.messageIds = ["m1", "m2", "m3", "m4", "m5"];
+      thread.messages = [
+        { ...base, id: "m1", labelIds: ["INBOX"] },
+        { ...base, id: "m2", labelIds: ["Label_1"] },
+        { ...base, id: "m3", labelIds: ["INBOX", "SENT"] },
+        { ...base, id: "m4", labelIds: ["DRAFT"] },
+        { ...base, id: "m5", labelIds: ["INBOX", "UNREAD"] },
+      ];
+      await deleteAndUndo(thread);
+      expect(mail.client.submitMetadata).toHaveBeenCalledWith(
+        expect.objectContaining({
+          targets: [
+            { accountId: "account", messageId: "m1" },
+            { accountId: "account", messageId: "m5" },
+          ],
+        }),
+      );
+    });
   });
 
   it("puts a spam thread back into the inbox and undoes it by marking spam again", async () => {

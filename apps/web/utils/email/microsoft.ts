@@ -2756,6 +2756,8 @@ export class OutlookProvider implements EmailProvider {
     await this.moveMessageSnapshots(messageIds, "deleteditems");
   }
 
+  // The folder a message was deleted from isn't known here, so a restored
+  // message always goes to the inbox.
   async untrashMessages(messageIds: string[]): Promise<void> {
     await this.moveMessageSnapshots(messageIds, "inbox");
   }

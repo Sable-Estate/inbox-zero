@@ -163,9 +163,15 @@ async function executeMetadataPerTarget(
 ): Promise<ExecutionResult> {
   const targets: TargetOutcome[] = [];
   const observations: ProviderChange[] = [];
+  const spamThreadIds = new Set<string>();
   for (const target of operation.intent.targets) {
     try {
-      await applyChange(provider, operation.intent.change, [target.messageId]);
+      await applyChange(
+        provider,
+        operation.intent.change,
+        [target.messageId],
+        spamThreadIds,
+      );
       try {
         const message = await provider.getMessage(target.messageId);
         const patch = parsedMessagePatch(accountId, provider.name, message);
@@ -461,12 +467,15 @@ async function applyChange(
     read?: boolean;
     starred?: boolean;
     spam?: boolean;
+    toInbox?: boolean;
     folderId?: string;
     membership?: "label" | "category";
     id?: string;
     present?: boolean;
   },
   messageIds: string[],
+  // Shared across one-by-one calls so a conversation is marked once.
+  spamThreadIds = new Set<string>(),
 ) {
   switch (change.kind) {
     case "archive":
@@ -488,19 +497,20 @@ async function applyChange(
       await provider.trashMessages(messageIds);
       return;
     case "restore_from_trash":
-      await provider.untrashMessages(messageIds);
+      await provider.untrashMessages(messageIds, {
+        toInbox: change.toInbox !== false,
+      });
       return;
     case "set_spam": {
-      const threadIds = new Set<string>();
       for (const messageId of messageIds) {
         const message = await provider.getMessage(messageId);
-        if (threadIds.has(message.threadId)) continue;
-        threadIds.add(message.threadId);
+        if (spamThreadIds.has(message.threadId)) continue;
         if (change.spam) {
           await provider.markSpam(message.threadId);
         } else {
           await provider.markNotSpam(message.threadId);
         }
+        spamThreadIds.add(message.threadId);
       }
       return;
     }
@@ -1187,7 +1197,11 @@ function metadataChangeSatisfied(
       return metadata.roles.includes("trash");
     case "restore_from_trash":
       return (
-        !metadata.roles.includes("trash") && metadata.roles.includes("inbox")
+        !metadata.roles.includes("trash") &&
+        (change.toInbox === false ||
+          metadata.roles.includes("inbox") ||
+          metadata.roles.includes("sent") ||
+          metadata.roles.includes("draft"))
       );
     case "set_spam":
       return change.spam

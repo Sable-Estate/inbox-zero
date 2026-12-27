@@ -34,6 +34,19 @@ describe("applyMetadataChange", () => {
     expect(restored.roles).toEqual(["inbox"]);
   });
 
+  it("puts a trashed message back in the inbox unless only the Trash label is lifted", () => {
+    const trashed = applyMetadataChange(confirmed, { kind: "trash" });
+    expect(
+      applyMetadataChange(trashed, { kind: "restore_from_trash" }).roles,
+    ).toEqual(["inbox"]);
+    expect(
+      applyMetadataChange(trashed, {
+        kind: "restore_from_trash",
+        toInbox: false,
+      }).roles,
+    ).toEqual([]);
+  });
+
   it("applies read, star, trash, and spam changes", () => {
     expect(
       applyMetadataChange(confirmed, { kind: "set_read", read: true }).read,

@@ -71,7 +71,7 @@ export async function trashThread(options: {
 
 /**
  * Restores a trashed thread. Gmail only lifts the Trash label, so the inbox
- * is added besides the labels the thread held before.
+ * is added to the received mails; sent mails and drafts stay out of it.
  */
 export async function untrashThread(options: {
   gmail: gmail_v1.Gmail;
@@ -86,12 +86,30 @@ export async function untrashThread(options: {
     }),
   );
 
-  return withGmailRetry(() =>
-    gmail.users.threads.modify({
+  const thread = await withGmailRetry(() =>
+    gmail.users.threads.get({
       userId: "me",
       id: threadId,
-      requestBody: { addLabelIds: [GmailLabel.INBOX] },
+      format: "minimal",
     }),
+  );
+  const ids = (thread.data.messages ?? [])
+    .filter((message) => !isOwnMessage(message.labelIds))
+    .flatMap((message) => (message.id ? [message.id] : []));
+  if (!ids.length) return;
+
+  await withGmailRetry(() =>
+    gmail.users.messages.batchModify({
+      userId: "me",
+      requestBody: { ids, addLabelIds: [GmailLabel.INBOX] },
+    }),
+  );
+}
+
+export function isOwnMessage(labelIds?: string[] | null) {
+  return (
+    !!labelIds &&
+    (labelIds.includes(GmailLabel.SENT) || labelIds.includes(GmailLabel.DRAFT))
   );
 }
 

@@ -43,7 +43,10 @@ export function applyMetadataChange(
     case "restore_from_trash":
       return withRoles(
         metadata,
-        uniqueRoles([...withoutRole(metadata.roles, "trash"), "inbox"]),
+        uniqueRoles([
+          ...withoutRole(metadata.roles, "trash"),
+          ...(change.toInbox === false ? [] : (["inbox"] as const)),
+        ]),
       );
     case "set_spam":
       return change.spam
