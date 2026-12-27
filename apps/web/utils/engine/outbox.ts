@@ -16,9 +16,10 @@ import {
   type EngineLink,
 } from "@/utils/engine/identity";
 import {
+  refusesContactFields,
   rememberContactFieldsRefused,
-  UNKNOWN_FIELD_CODES,
 } from "@/utils/engine/address-books/support";
+import { claimReader } from "@/utils/engine/mail/lease";
 import { createRunClock, type RunClock } from "@/utils/engine/run-clock";
 import type { EngineItem, EngineSource } from "@/utils/engine/types";
 
@@ -179,7 +180,11 @@ async function sendRow(row: EngineOutbox, now: Date) {
     case "done": {
       // Taken without the fields what the engine refused with them.
       const { withdrawn } = bodyOf(row);
-      if (withdrawn && row.connectionId) await engineIsOlder(row, withdrawn);
+      if (withdrawn && row.connectionId) {
+        // The reader holds the mail now: the row waits and is sent again.
+        if (!(await engineIsOlder(row, withdrawn, now)))
+          return waitForReader(row, now);
+      }
       const { part, rest } = nextPart(row);
       if (rest.length === 0) {
         await finishRow(row);
@@ -203,12 +208,11 @@ async function sendRow(row: EngineOutbox, now: Date) {
       // An engine that went back to an older version does not know the
       // contact fields: the batch goes without them, before any halving or
       // parking.
-      if (
-        error?.status === 400 &&
-        row.kind === "batch" &&
-        (await resendWithoutContactFields(row, answer.code))
-      )
-        return true;
+      if (error?.status === 400 && row.kind === "batch") {
+        const resent = await resendWithoutContactFields(row, error, now);
+        if (resent === "waits") return waitForReader(row, now);
+        if (resent) return true;
+      }
       const { withdrawn } = bodyOf(row);
       if (withdrawn) {
         // Refused without the fields too: the cause is another one, and the
@@ -224,17 +228,13 @@ async function sendRow(row: EngineOutbox, now: Date) {
       }
       const { part, rest } = nextPart(row);
       if (part.length === 0) {
-        // A refused list of own addresses: the reader sends it again.
+        // A refused list of own addresses: the reader keeps its note of the
+        // list, so the same list is not sent again; a changed list is.
         logger.error("Engine refused the own addresses", {
           code: answer.code,
           status: error?.status,
         });
         await prisma.engineOutbox.deleteMany({ where: sentRow });
-        if (row.connectionId)
-          await prisma.engineMailReader.updateMany({
-            where: { connectionId: row.connectionId },
-            data: { ownAddresses: null },
-          });
         return true;
       }
       if (part.length > 1) {
@@ -315,11 +315,20 @@ function withoutBulk(items: EngineItem[]) {
 
 // The engine refused a batch with the contact fields. The batch goes again
 // without them, once, and only when the engine takes it so is it known to be
-// an older one: a refusal that persists has another cause.
-async function resendWithoutContactFields(row: EngineOutbox, code: string) {
+// an older one: a refusal that persists has another cause, and one that names
+// another property is not about the fields at all.
+async function resendWithoutContactFields(
+  row: EngineOutbox,
+  error: EngineHttpError,
+  now: Date,
+) {
   const body = bodyOf(row);
   const marked = markedIdsOf(row);
-  if (marked.length > 0 && !body.withdrawn) {
+  if (
+    marked.length > 0 &&
+    !body.withdrawn &&
+    refusesContactFields(error, { byCode: true })
+  ) {
     await prisma.engineOutbox.updateMany({
       where: { seq: row.seq, batchId: row.batchId },
       data: {
@@ -330,20 +339,62 @@ async function resendWithoutContactFields(row: EngineOutbox, code: string) {
     });
     return true;
   }
-  if (body.own_addresses && UNKNOWN_FIELD_CODES.has(code)) {
+  if (
+    body.own_addresses &&
+    row.connectionId &&
+    refusesContactFields(error, { byCode: false })
+  ) {
+    if (!(await engineIsOlder(row, [], now))) return "waits";
     await prisma.engineOutbox.deleteMany({ where: { seq: row.seq } });
-    await engineIsOlder(row, []);
     return true;
   }
+  return false;
+}
+
+// Asked again after the usual wait, without counting as a failure.
+async function waitForReader(row: EngineOutbox, now: Date) {
+  await prisma.engineOutbox.updateMany({
+    where: { seq: row.seq },
+    data: { nextTryAt: new Date(now.getTime() + retryDelayMs(1)) },
+  });
   return false;
 }
 
 // The mail that went out marked loses its stored mark, so that the round
 // sends it again once the engine knows the fields; the connection waits like
 // after a refused probe and then starts that round afresh. What still waits
-// in the outbox goes without the fields.
-async function engineIsOlder(row: EngineOutbox, withdrawn: string[]) {
+// in the outbox goes without the fields. Only while no reader pass holds the
+// mail: false means it did, and nothing was changed.
+async function engineIsOlder(
+  row: EngineOutbox,
+  withdrawn: string[],
+  now: Date,
+) {
   const connectionId = row.connectionId as string;
+  const hasReader = await prisma.engineMailReader.findUnique({
+    where: { connectionId },
+    select: { connectionId: true },
+  });
+  const lease = hasReader ? await claimReader(connectionId, now) : null;
+  if (hasReader && !lease) return false;
+  try {
+    await resetForOlderEngine(row, connectionId, withdrawn, now);
+  } finally {
+    if (lease)
+      await prisma.engineMailReader.updateMany({
+        where: { connectionId, leaseUntil: lease.until },
+        data: { leaseUntil: null },
+      });
+  }
+  return true;
+}
+
+async function resetForOlderEngine(
+  row: EngineOutbox,
+  connectionId: string,
+  withdrawn: string[],
+  now: Date,
+) {
   const waiting = (
     await prisma.engineOutbox.findMany({
       where: { connectionId, parkedCode: null, kind: "batch" },
@@ -377,7 +428,7 @@ async function engineIsOlder(row: EngineOutbox, withdrawn: string[]) {
         data: { body: { items }, batchId: randomUUID(), tries: 0 },
       });
   }
-  rememberContactFieldsRefused(row.personId, Date.now());
+  rememberContactFieldsRefused(row.personId, now.getTime());
 }
 
 async function attempt(row: EngineOutbox): Promise<EngineHttpError | null> {

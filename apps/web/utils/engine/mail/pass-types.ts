@@ -98,10 +98,11 @@ export type MailAdapter<M> = {
   // No list is asked while 20 batches wait to be sent.
   waitsForOutbox?: boolean;
   read(rows: EngineMailItem[], priority: Priority): Promise<MailRead<M>[]>;
-  mark(message: M): string;
+  // `stored`: the mark the row holds, for a message that cannot tell more.
+  mark(message: M, stored?: string | null): string;
   sentAt(message: M): number;
   keptOut(message: M): boolean | Promise<boolean>;
-  map(message: M, version: number): MappedMail;
+  map(message: M, version: number, stored?: string | null): MappedMail;
   changes(): Promise<void>;
   catchUpPage(): Promise<void>;
   // One page of the list of sent mail, to read it once more with its Bcc.

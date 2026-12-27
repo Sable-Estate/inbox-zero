@@ -367,6 +367,32 @@ describe.skipIf(!process.env.RUN_DB_TESTS)("startWorkflowByHand", () => {
     ).toEqual({ problem: "starting" });
   }, 40_000);
 
+  it("takes over a start whose lease runs out while the press waits", async () => {
+    const a = await seedPerson("a");
+    const engine = engineWith(a, "wf1");
+    await prisma.workflowRun.create({
+      data: {
+        personId: a.personId,
+        userId: a.userId,
+        workflowId: "wf1",
+        runKey: "hand:click-w",
+        byHand: true,
+        state: { phase: "starting", skip: null },
+        nextTryAt: new Date(),
+        leaseUntil: new Date(Date.now() + 1500),
+      },
+    });
+    const began = Date.now();
+    const result = await startWorkflowByHand({
+      userId: a.userId,
+      workflowId: "wf1",
+      clickId: "click-w",
+    });
+    expect(result).toMatchObject({ runId: expect.any(String) });
+    expect(Date.now() - began).toBeLessThan(10_000);
+    expect(engine.runsOf(a.personId)).toHaveLength(1);
+  }, 40_000);
+
   it("starts nothing when the engine is switched off", async () => {
     const a = await seedPerson("a");
     const engine = engineWith(a, "wf1");
