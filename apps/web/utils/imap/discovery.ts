@@ -104,8 +104,8 @@ const KNOWN_PROVIDERS: KnownProvider[] = [
   },
   {
     id: "yahoo",
-    domains: ["yahoo.com", "ymail.com"],
-    mxSuffixes: [],
+    domains: ["yahoo.com", "ymail.com", "rocketmail.com"],
+    mxSuffixes: ["yahoodns.net"],
     candidates: [
       {
         imap: tls("imap.mail.yahoo.com", 993),

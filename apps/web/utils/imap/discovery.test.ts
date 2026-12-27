@@ -30,6 +30,19 @@ describe("finding the servers", () => {
     ]);
   });
 
+  it("knows Yahoo by its rocketmail.com domain and by its MX names", async () => {
+    const byDomain = await discoverMailServers("someone@rocketmail.com", none);
+    expect(byDomain).toMatchObject({ source: "known", provider: "yahoo" });
+    const byMx = await discoverMailServers("someone@company.example", {
+      ...none,
+      resolveMx: async () => [
+        { exchange: "mta5.am0.yahoodns.net.", priority: 1 },
+      ],
+    });
+    expect(byMx).toMatchObject({ source: "mx", provider: "yahoo" });
+    expect(byMx.candidates[0]?.imap.host).toBe("imap.mail.yahoo.com");
+  });
+
   it("recognises a company domain on 263 by its MX record", async () => {
     const result = await discoverMailServers("someone@company.example", {
       ...none,
