@@ -1,10 +1,12 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { redis } from "@/utils/redis";
 import {
+  addCompletedUploadPart,
   clearUploadLedgerEntry,
   contentHashOf,
   getUploadLedgerEntry,
   markCreating,
+  markUploadUploaded,
   reserveUploadSlot,
   saveUploadLedgerEntry,
   uploadLedgerKey,
@@ -89,6 +91,49 @@ describe("the ledger round-trip", () => {
     };
     await saveUploadLedgerEntry(key, entry);
     expect(await getUploadLedgerEntry(key)).toEqual(entry);
+  });
+});
+
+describe("atomic upload progress", () => {
+  const key = "pds-upload:atomic-progress";
+
+  beforeEach(async () => {
+    await saveUploadLedgerEntry(key, {
+      fileId: "f1",
+      uploadId: "up1",
+      size: 10,
+      completedParts: [],
+      status: "uploading",
+    });
+  });
+
+  it("keeps no-part records as lists and adds a one-part record", async () => {
+    expect(await markUploadUploaded(key)).toMatchObject({ completedParts: [] });
+    expect(await addCompletedUploadPart(key, 1)).toMatchObject({
+      completedParts: [1],
+      status: "uploaded",
+    });
+  });
+
+  it("keeps both parts when they finish together", async () => {
+    await Promise.all([
+      addCompletedUploadPart(key, 1),
+      addCompletedUploadPart(key, 2),
+    ]);
+    expect(await getUploadLedgerEntry(key)).toMatchObject({
+      completedParts: [1, 2],
+    });
+  });
+
+  it("keeps a late part when it races completion", async () => {
+    await Promise.all([
+      markUploadUploaded(key),
+      addCompletedUploadPart(key, 1),
+    ]);
+    expect(await getUploadLedgerEntry(key)).toMatchObject({
+      completedParts: [1],
+      status: "uploaded",
+    });
   });
 });
 

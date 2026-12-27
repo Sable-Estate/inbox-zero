@@ -66,8 +66,9 @@ export async function addCompletedUploadPart(
   key: string,
   partNumber: number,
 ): Promise<UploadLedgerEntry | null> {
-  const result = await redis.eval<string[], string | null>(
-    `local value = redis.call("GET", KEYS[1])
+  const result = await redis.eval<string[], UploadLedgerEntry | string | null>(
+    `-- op: upload-part
+local value = redis.call("GET", KEYS[1])
 if not value then return nil end
 local entry = cjson.decode(value)
 if entry["status"] == "creating" then return nil end
@@ -82,14 +83,15 @@ return cjson.encode(entry)`,
     [key],
     [String(partNumber), String(TTL_SECONDS)],
   );
-  return result ? JSON.parse(result) : null;
+  return parseLedgerEntry(result);
 }
 
 export async function markUploadUploaded(
   key: string,
 ): Promise<UploadLedgerEntry | null> {
-  const result = await redis.eval<string[], string | null>(
-    `local value = redis.call("GET", KEYS[1])
+  const result = await redis.eval<string[], UploadLedgerEntry | string | null>(
+    `-- op: upload-finish
+local value = redis.call("GET", KEYS[1])
 if not value then return nil end
 local entry = cjson.decode(value)
 if entry["status"] == "creating" then return nil end
@@ -99,7 +101,20 @@ return cjson.encode(entry)`,
     [key],
     [String(TTL_SECONDS)],
   );
-  return result ? JSON.parse(result) : null;
+  return parseLedgerEntry(result);
+}
+
+function parseLedgerEntry(
+  result: UploadLedgerEntry | string | null,
+): UploadLedgerEntry | null {
+  if (!result) return null;
+  const entry = typeof result === "string" ? JSON.parse(result) : result;
+  return {
+    ...entry,
+    completedParts: Array.isArray(entry.completedParts)
+      ? entry.completedParts
+      : [],
+  };
 }
 
 /** Reserves the key for a fresh create; false when someone else already holds it. */

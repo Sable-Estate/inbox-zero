@@ -58,6 +58,28 @@ export function createMemoryRedis() {
           }
           return 1;
         }
+        case "upload-part": {
+          const current = parseStored(store.get(key));
+          if (!current || current.status === "creating") return null;
+          const part = Number(args[0]);
+          current.completedParts = Array.isArray(current.completedParts)
+            ? current.completedParts
+            : [];
+          if (!current.completedParts.includes(part))
+            current.completedParts.push(part);
+          current.completedParts.sort((a: number, b: number) => a - b);
+          store.set(key, JSON.stringify(current));
+          ttls.set(key, Number(args[1]));
+          return current;
+        }
+        case "upload-finish": {
+          const current = parseStored(store.get(key));
+          if (!current || current.status === "creating") return null;
+          current.status = "uploaded";
+          store.set(key, JSON.stringify(current));
+          ttls.set(key, Number(args[0]));
+          return current;
+        }
         case "wopi-lock-refresh":
         case "wopi-lock-release":
         case "wopi-lock-swap": {

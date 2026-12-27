@@ -47,12 +47,12 @@ vi.mock("@/utils/redis", () => ({
             partNumber,
           ].sort((a, b) => a - b);
         redisStore.set(key, current);
-        return JSON.stringify(current);
+        return current;
       }
       if (script.includes('entry["status"] = "uploaded"')) {
         current.status = "uploaded";
         redisStore.set(key, current);
-        return JSON.stringify(current);
+        return current;
       }
       if (current.status !== "uploaded") return 0;
       redisStore.set(key, JSON.parse(args[0]));
