@@ -16,6 +16,7 @@ import {
 import { useIntegrations } from "@/hooks/useIntegrations";
 import type { GetIntegrationsResponse } from "@/app/api/mcp/integrations/route";
 import { IntegrationRow } from "@/app/(app)/[emailAccountId]/integrations/IntegrationRow";
+import { SalesforceRow } from "@/app/(app)/[emailAccountId]/integrations/SalesforceRow";
 import { Card } from "@/components/ui/card";
 import { toastError, toastInfo, toastSuccess } from "@/components/Toast";
 import { useProductAnalytics } from "@/hooks/useProductAnalytics";
@@ -44,13 +45,21 @@ export function Integrations() {
           </TableHeader>
           <TableBody>
             {integrations.length ? (
-              integrations.map((integration) => (
-                <IntegrationRow
-                  key={integration.name}
-                  integration={integration}
-                  onConnectionChange={mutate}
-                />
-              ))
+              integrations.map((integration) =>
+                integration.direct ? (
+                  <SalesforceRow
+                    key={integration.name}
+                    integration={integration}
+                    onConnectionChange={mutate}
+                  />
+                ) : (
+                  <IntegrationRow
+                    key={integration.name}
+                    integration={integration}
+                    onConnectionChange={mutate}
+                  />
+                ),
+              )
             ) : (
               <TableRow>
                 <TableCell colSpan={3}>

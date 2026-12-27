@@ -9,6 +9,9 @@ import prisma from "@/utils/prisma";
 
 const logger = createScopedLogger("salesforce-link");
 
+export const SALESFORCE_STATE_COOKIE = "salesforce_oauth_state";
+export const SALESFORCE_PKCE_COOKIE = "salesforce_pkce_verifier";
+
 const ASSUMED_TOKEN_LIFE_MS = 30 * 60_000;
 
 export type SalesforceLinkStatus =

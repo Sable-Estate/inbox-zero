@@ -3,16 +3,20 @@ import { withEmailAccount } from "@/utils/middleware";
 import { MCP_INTEGRATIONS } from "@/utils/mcp/integrations";
 import { fromDbAuthType } from "@/utils/mcp/resolve-integration";
 import { getIntegrationProvider } from "@/utils/mcp/providers/registry";
+import { isSalesforceConfigured } from "@/utils/crm/salesforce/api";
+import { getLinkStatus } from "@/utils/crm/salesforce/link";
 import prisma from "@/utils/prisma";
+
+const SALESFORCE_ROW = "salesforce-direct";
 
 export type GetIntegrationsResponse = Awaited<ReturnType<typeof getData>>;
 
 export const GET = withEmailAccount("mcp/integrations", async (request) => {
-  const emailAccountId = request.auth.emailAccountId;
-  return NextResponse.json(await getData(emailAccountId));
+  const { emailAccountId, userId } = request.auth;
+  return NextResponse.json(await getData(emailAccountId, userId));
 });
 
-async function getData(emailAccountId: string) {
+async function getData(emailAccountId: string, userId: string) {
   const [connections, customIntegrations] = await Promise.all([
     prisma.mcpConnection.findMany({
       where: { emailAccountId },
@@ -45,8 +49,9 @@ async function getData(emailAccountId: string) {
   const builtIn = Object.values(MCP_INTEGRATIONS)
     .filter(
       (integration) =>
-        !integration.provider ||
-        getIntegrationProvider(integration.provider.id).isConfigured(),
+        (!integration.legacy || findConnection(integration.name)) &&
+        (!integration.provider ||
+          getIntegrationProvider(integration.provider.id).isConfigured()),
     )
     .map((integration) => ({
       name: integration.name,
@@ -57,8 +62,27 @@ async function getData(emailAccountId: string) {
       comingSoon: integration.comingSoon,
       authType: integration.authType,
       isCustom: false,
+      direct: undefined,
       connection: findConnection(integration.name),
     }));
+
+  const salesforce = {
+    name: SALESFORCE_ROW,
+    displayName: "Salesforce",
+    shortName: undefined,
+    description: undefined,
+    url: "salesforce.com",
+    comingSoon: undefined,
+    authType: "oauth" as const,
+    isCustom: false,
+    direct: {
+      app: "salesforce" as const,
+      state: isSalesforceConfigured()
+        ? await getLinkStatus(userId)
+        : ("not_set_up" as const),
+    },
+    connection: undefined,
+  };
 
   const custom = customIntegrations.map((integration) => {
     const host = getHostname(integration.serverUrl);
@@ -74,11 +98,12 @@ async function getData(emailAccountId: string) {
         ? fromDbAuthType(integration.authType)
         : ("oauth" as const),
       isCustom: true,
+      direct: undefined,
       connection: findConnection(integration.name),
     };
   });
 
-  return { integrations: [...builtIn, ...custom] };
+  return { integrations: [salesforce, ...builtIn, ...custom] };
 }
 
 function getHostname(serverUrl: string | null) {
