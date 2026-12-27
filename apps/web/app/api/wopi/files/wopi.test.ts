@@ -191,6 +191,13 @@ describe("CheckFileInfo and GetFile", () => {
     });
   });
 
+  it("keeps the editor's welcome window from opening", async () => {
+    const res = await checkFileInfo(req(ref), ctx());
+    expect(await res.json()).toMatchObject({
+      UserExtraInfo: { is_guest: true },
+    });
+  });
+
   it("sends the content", async () => {
     const res = await getFile(req(`${ref}/contents`), ctx());
     expect(await res.text()).toBe("hello world");
