@@ -419,7 +419,8 @@ describe("the editor's proof signature", () => {
 
   function signed(token: string, key = privateKey) {
     const url = `http://localhost:3000/api/wopi/files/${ref}?access_token=${token}`;
-    const ticks = BigInt(Date.now()) * 10_000n + 621_355_968_000_000_000n;
+    const ticks =
+      BigInt(Date.now()) * BigInt(10_000) + BigInt("621355968000000000");
     const t = Buffer.from(token);
     const u = Buffer.from(url.toUpperCase());
     const a = Buffer.alloc(4);

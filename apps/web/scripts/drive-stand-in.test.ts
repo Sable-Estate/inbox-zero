@@ -2,7 +2,6 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { createScopedLogger } from "@/utils/logger";
 import type { PdsConfig } from "@/utils/mcp/pds";
 import { saveNewVersion } from "@/utils/mcp/pds-overwrite";
-// @ts-expect-error the stand-in is a plain script
 import { startDriveStandIn } from "./drive-stand-in.mjs";
 
 type Stand = Awaited<ReturnType<typeof startDriveStandIn>>;

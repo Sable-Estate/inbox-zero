@@ -53,7 +53,11 @@ export const GET = withError(
         { headers: { "Cache-Control": "private, no-store" } },
       );
     } catch (error) {
-      return failed(error, request.logger);
+      if (isMissing(error)) return refuse(404);
+      request.logger.warn("The editor could not read a drive file", {
+        errorName: error instanceof Error ? error.name : typeof error,
+      });
+      return refuse(500);
     }
   },
 );
@@ -108,15 +112,7 @@ function toIso(value: string | undefined) {
     : new Date(time).toISOString();
 }
 
-function failed(
-  error: unknown,
-  logger: { warn: (m: string, c?: object) => void },
-) {
-  if (error instanceof DriveFileError && error.code !== "upstream")
-    return refuse(404);
-  if ((error as { status?: number })?.status === 404) return refuse(404);
-  logger.warn("The editor could not read a drive file", {
-    errorName: error instanceof Error ? error.name : typeof error,
-  });
-  return refuse(500);
+function isMissing(error: unknown) {
+  if (error instanceof DriveFileError) return error.code !== "upstream";
+  return (error as { status?: number })?.status === 404;
 }

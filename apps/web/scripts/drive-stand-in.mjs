@@ -29,6 +29,9 @@ import { fileURLToPath } from "node:url";
 const DRIVE_ID = "stand-in-drive";
 const USER_ID = "stand-in-user";
 
+/**
+ * @param {{ port?: number, tls?: boolean, publicBase?: string, email?: string }} [options]
+ */
 export async function startDriveStandIn({
   port = 0,
   tls = false,

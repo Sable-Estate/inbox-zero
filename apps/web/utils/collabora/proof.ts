@@ -2,7 +2,7 @@ import { createPublicKey, createVerify } from "node:crypto";
 import type { ProofKey } from "./discovery";
 
 const MAX_AGE_MS = 20 * 60 * 1000;
-const EPOCH_TICKS = 621_355_968_000_000_000n;
+const EPOCH_TICKS = BigInt("621355968000000000");
 
 /**
  * Checks the editor's proof signature of a request (the WOPI proof): the
@@ -28,7 +28,7 @@ export function verifyWopiProof({
 }) {
   if (!proof || !timestamp || !/^\d+$/.test(timestamp)) return false;
   const ticks = BigInt(timestamp);
-  const sentAt = Number((ticks - EPOCH_TICKS) / 10_000n);
+  const sentAt = Number((ticks - EPOCH_TICKS) / BigInt(10_000));
   if (Math.abs(now - sentAt) > MAX_AGE_MS) return false;
 
   const signed = signedText(accessToken, url, ticks);

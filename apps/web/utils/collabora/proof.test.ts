@@ -36,7 +36,7 @@ function sign(
 }
 
 const now = Date.UTC(2026, 11, 27, 12, 0, 0);
-const ticks = BigInt(now) * 10_000n + 621_355_968_000_000_000n;
+const ticks = BigInt(now) * BigInt(10_000) + BigInt("621355968000000000");
 const url = "https://app.example.test/api/wopi/files/abc?access_token=tok";
 
 describe("verifyWopiProof", () => {
