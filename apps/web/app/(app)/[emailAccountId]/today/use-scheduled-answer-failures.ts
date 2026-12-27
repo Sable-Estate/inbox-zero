@@ -43,5 +43,5 @@ export function useScheduledAnswerFailures(emailAccountId: string) {
     }
     // watched is rebuilt from the store on every render
     // biome-ignore lint/correctness/useExhaustiveDependencies: keyed by the data
-  }, [data, emailAccountId, watched]);
+  }, [data, emailAccountId]);
 }

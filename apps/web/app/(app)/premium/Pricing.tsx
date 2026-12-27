@@ -126,6 +126,7 @@ export default function Pricing(props: PricingProps) {
     });
   }, [
     chosenFrequency,
+    defaultFrequency.value,
     displayedTiers,
     frequency.value,
     hasExistingSubscription,

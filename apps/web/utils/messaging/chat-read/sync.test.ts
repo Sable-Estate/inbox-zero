@@ -182,7 +182,7 @@ describe("syncSlackChatRead", () => {
     const connection = await connect();
     const { fetchImpl, calls } = createSlackFetch({
       ...baseSlackRoutes,
-      "conversations.list": (_params, callIndex) =>
+      "conversations.list": (params, callIndex) =>
         callIndex === 1
           ? slackJson({
               channels: [{ id: "C_ONE", name: "one", is_channel: true }],
@@ -192,7 +192,7 @@ describe("syncSlackChatRead", () => {
               channels: [{ id: "D_TWO", user: "U_OTHER", is_im: true }],
               response_metadata: { next_cursor: "" },
             }),
-      "conversations.history": (_params) =>
+      "conversations.history": (params) =>
         slackJson({
           messages: [
             {
