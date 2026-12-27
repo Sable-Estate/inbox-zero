@@ -1,31 +1,9 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import prisma from "@/utils/prisma";
-import { redis } from "@/utils/redis";
 import { createPdsShareLink, getPdsConfig, pdsCall } from "@/utils/mcp/pds";
 import { resolveDriveSpace } from "@/utils/mcp/drive-folders";
 
-const uncertainShares = vi.hoisted(() => new Map<string, unknown>());
-
 vi.mock("@/utils/prisma");
-vi.mock("@/utils/redis", () => ({
-  redis: {
-    get: vi.fn(async (key: string) => uncertainShares.get(key) ?? null),
-    set: vi.fn(
-      async (
-        key: string,
-        value: unknown,
-        options?: { nx?: boolean; ex?: number },
-      ) => {
-        if (options?.nx && uncertainShares.has(key)) return null;
-        uncertainShares.set(key, value);
-        return "OK";
-      },
-    ),
-    del: vi.fn(async (key: string) => {
-      uncertainShares.delete(key);
-    }),
-  },
-}));
 vi.mock("@/utils/mcp/pds", () => ({
   createPdsShareLink: vi.fn(),
   getPdsConfig: vi.fn(),
@@ -59,7 +37,6 @@ const teamSpace = {
 };
 
 beforeEach(() => {
-  uncertainShares.clear();
   vi.clearAllMocks();
   vi.useFakeTimers();
   vi.setSystemTime(new Date("2026-12-26T12:00:00Z"));
@@ -121,30 +98,40 @@ describe("Raven Drive sharing", () => {
     );
   });
 
-  it("makes no second link while the first is still being created", async () => {
-    let finishFirst!: (link: {
-      shareId: string;
-      url: string;
-      expiresAt: string;
-    }) => void;
-    vi.mocked(createPdsShareLink).mockReturnValueOnce(
-      new Promise((resolve) => {
-        finishFirst = resolve;
-      }) as never,
-    );
+  it("records and stops both links made at the same moment", async () => {
+    vi.mocked(createPdsShareLink)
+      .mockResolvedValueOnce({
+        shareId: "share-one",
+        url: "https://links.invalid/share-one",
+        password: undefined,
+        expiresAt: "2027-01-02T12:00:00.000Z",
+      })
+      .mockResolvedValueOnce({
+        shareId: "share-two",
+        url: "https://links.invalid/share-two",
+        password: undefined,
+        expiresAt: "2027-01-02T12:00:00.000Z",
+      });
     const input = { ...base, itemId: "item-one", expiresAt: "2027-01-02" };
-    const first = createDriveShare(input);
-    await vi.waitFor(() => expect(createPdsShareLink).toHaveBeenCalledTimes(1));
-    await expect(createDriveShare(input)).rejects.toThrow(
-      "A link is being made. Try again in a moment.",
-    );
-    finishFirst({
-      shareId: "share-one",
-      url: "https://links.invalid/share-one",
-      expiresAt: "2027-01-02T12:00:00.000Z",
-    });
-    await expect(first).resolves.toMatchObject({ shareId: "share-one" });
-    expect(createPdsShareLink).toHaveBeenCalledTimes(1);
+    await expect(
+      Promise.all([createDriveShare(input), createDriveShare(input)]),
+    ).resolves.toMatchObject([
+      { shareId: "share-one" },
+      { shareId: "share-two" },
+    ]);
+    expect(prisma.ravenDriveLink.create).toHaveBeenCalledTimes(2);
+
+    for (const shareId of ["share-one", "share-two"]) {
+      vi.mocked(prisma.ravenDriveLink.findFirst).mockResolvedValueOnce({
+        userId: "person-one",
+        shareId,
+        spaceId: "own-space",
+      } as never);
+      await expect(stopDriveShare({ ...base, shareId })).resolves.toEqual({
+        stopped: true,
+      });
+    }
+    expect(prisma.ravenDriveLink.deleteMany).toHaveBeenCalledTimes(2);
   });
 
   it("lists team links without an admin key", async () => {
@@ -193,93 +180,6 @@ describe("Raven Drive sharing", () => {
     ).resolves.toMatchObject({ shareId: "share-one" });
     expect(pdsCall).not.toHaveBeenCalled();
     expect(prisma.ravenDriveLink.create).toHaveBeenCalledTimes(2);
-  });
-
-  it("keeps a recorded link when marker cleanup fails", async () => {
-    vi.mocked(redis.del).mockRejectedValueOnce(
-      new Error("made-up redis error"),
-    );
-    await expect(
-      createDriveShare({
-        ...base,
-        itemId: "item-one",
-        expiresAt: "2027-01-02",
-      }),
-    ).resolves.toMatchObject({ shareId: "share-one" });
-    expect(prisma.ravenDriveLink.create).toHaveBeenCalledTimes(1);
-    expect(pdsCall).not.toHaveBeenCalled();
-  });
-
-  it("reports an uncertain link when its marker cannot be refreshed", async () => {
-    vi.mocked(prisma.ravenDriveLink.create).mockRejectedValue(
-      new Error("made-up database failure"),
-    );
-    vi.mocked(pdsCall).mockRejectedValue(new Error("made-up network failure"));
-    vi.mocked(redis.set)
-      .mockImplementationOnce(async () => "OK")
-      .mockRejectedValueOnce(new Error("made-up redis error"));
-    await expect(
-      createDriveShare({
-        ...base,
-        itemId: "item-one",
-        expiresAt: "2027-01-02",
-      }),
-    ).rejects.toThrow("A share link may exist");
-  });
-
-  it("reports an uncertain link and does not create another on retry", async () => {
-    vi.mocked(prisma.ravenDriveLink.create).mockRejectedValue(
-      new Error("made-up database failure"),
-    );
-    vi.mocked(pdsCall).mockRejectedValue(new Error("made-up network failure"));
-    const attempt = () =>
-      createDriveShare({
-        ...base,
-        itemId: "item-one",
-        expiresAt: "2027-01-02",
-      });
-    await expect(attempt()).rejects.toThrow(
-      "A share link may exist, but nobody else has received it",
-    );
-    expect(prisma.ravenDriveLink.create).toHaveBeenCalledTimes(3);
-    expect(pdsCall).toHaveBeenCalledTimes(3);
-    await expect(attempt()).rejects.toThrow(
-      "A link is being made. Try again in a moment.",
-    );
-    expect(createPdsShareLink).toHaveBeenCalledTimes(1);
-    expect(prisma.ravenDriveLink.create).toHaveBeenCalledTimes(3);
-  });
-
-  it("lists and stops a live link whose record could not be saved", async () => {
-    vi.mocked(prisma.ravenDriveLink.create).mockRejectedValue(
-      new Error("made-up database failure"),
-    );
-    vi.mocked(pdsCall).mockRejectedValue(new Error("made-up network failure"));
-    await expect(
-      createDriveShare({
-        ...base,
-        itemId: "item-one",
-        expiresAt: "2027-01-02",
-      }),
-    ).rejects.toThrow("A share link may exist");
-    vi.mocked(prisma.ravenDriveLink.findMany).mockResolvedValue([]);
-    await expect(
-      listDriveShares({ ...base, itemId: "item-one" }),
-    ).resolves.toEqual([
-      {
-        shareId: "share-one",
-        expiresAt: "2027-01-02T12:00:00.000Z",
-        url: "https://links.invalid/share-one",
-      },
-    ]);
-    vi.mocked(prisma.ravenDriveLink.findFirst).mockResolvedValue(null);
-    vi.mocked(pdsCall).mockResolvedValue({} as never);
-    await expect(
-      stopDriveShare({ ...base, shareId: "share-one" }),
-    ).resolves.toEqual({ stopped: true });
-    await expect(
-      listDriveShares({ ...base, itemId: "item-one" }),
-    ).resolves.toEqual([]);
   });
 
   it("uses the maker's drive user id in a team space and hides sharing without one", async () => {

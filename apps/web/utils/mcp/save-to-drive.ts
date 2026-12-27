@@ -29,11 +29,7 @@ import {
 } from "@/utils/mcp/pds";
 import type { Logger } from "@/utils/logger";
 import prisma from "@/utils/prisma";
-import {
-  claimDriveShare,
-  DriveShareUncertainError,
-  recordDriveShare,
-} from "@/utils/mcp/share-recovery";
+import { recordDriveShare } from "@/utils/mcp/share-recovery";
 
 const { fromMessageId, attachmentId, url, contentBase64, filename, mimeType } =
   attachToDraftInputShape;
@@ -300,13 +296,6 @@ export async function saveToDriveForMcp({
     try {
       if (spaceId && !driveConfig.userId)
         throw new Error("Sharing needs your Raven Drive user to be set up.");
-      const claimed = await claimDriveShare({
-        userId,
-        driveId: file.driveId,
-        itemId: file.fileId,
-      });
-      if (!claimed)
-        throw new Error("A link is being made. Try again in a moment.");
       const providerLink = await createPdsShareLink({
         config: driveConfig,
         fileId: file.fileId,
@@ -344,9 +333,7 @@ export async function saveToDriveForMcp({
             : undefined,
       });
       linkError =
-        err instanceof DriveShareUncertainError
-          ? "The file was saved. A share link may exist, but nobody else has received it. Try again with the same file; a new link will not be made while this one is uncertain."
-          : "The file was saved, but the share link could not be created. Call save_to_drive again with the same details to create just the link.";
+        "The file was saved, but the share link could not be created. Call save_to_drive again with the same details to create just the link.";
     }
   }
 

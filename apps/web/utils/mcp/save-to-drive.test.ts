@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { EMAIL_ATTACHMENT_LIMITS } from "@inboxzero/email-editor/core";
+import { Prisma } from "@/generated/prisma/client";
 import prisma from "@/utils/__mocks__/prisma";
 import {
   resolveUserDriveConfig,
@@ -261,7 +262,7 @@ describe("saveToDriveForMcp links", () => {
     expect(prisma.ravenDriveLink.create).toHaveBeenCalledTimes(2);
   });
 
-  it("reports an uncertain link without saying creation failed", async () => {
+  it("makes a working link on retry after the record and cancellation both fail", async () => {
     mockSource(10);
     prisma.ravenDriveLink.create.mockRejectedValue(
       new Error("made-up database failure"),
@@ -271,10 +272,48 @@ describe("saveToDriveForMcp links", () => {
         throw new Error("made-up network failure");
       return { items: [{ drive_id: "d1" }] } as never;
     });
+    const first = await save({ createLink: true });
+    expect(first.link).toBeUndefined();
+    expect(first.linkError).toMatch(/could not be created/i);
+    expect(prisma.ravenDriveLink.create).toHaveBeenCalledTimes(3);
+    expect(
+      vi
+        .mocked(pdsCall)
+        .mock.calls.filter(([, path]) => path === "/v2/share_link/cancel"),
+    ).toHaveLength(3);
+
+    prisma.ravenDriveLink.create.mockResolvedValue({} as never);
+    vi.mocked(createPdsShareLink).mockResolvedValue({
+      shareId: "s2",
+      url: "https://drive.example.com/s/s2",
+      password: undefined,
+      expiresAt: "2027-01-01T00:00:00.000Z",
+    });
+    const second = await save({ createLink: true });
+    expect(second.link?.url).toContain("/s/s2");
+    expect(second.linkError).toBeUndefined();
+    expect(createPdsShareLink).toHaveBeenCalledTimes(2);
+  });
+
+  it("returns a link whose row was written before the reply was lost", async () => {
+    mockSource(10);
+    prisma.ravenDriveLink.create
+      .mockRejectedValueOnce(new Error("made-up database failure"))
+      .mockRejectedValueOnce(
+        new Prisma.PrismaClientKnownRequestError("duplicate", {
+          code: "P2002",
+          clientVersion: "test",
+          meta: { target: ["shareId"] },
+        }),
+      );
     const result = await save({ createLink: true });
-    expect(result.linkError).toMatch(/share link may exist/i);
-    expect(result.linkError).toMatch(/nobody else has received it/i);
-    expect(result.linkError).not.toMatch(/could not be created/i);
+    expect(result.link?.url).toContain("/s/s1");
+    expect(result.linkError).toBeUndefined();
+    expect(
+      vi
+        .mocked(pdsCall)
+        .mock.calls.filter(([, path]) => path === "/v2/share_link/cancel"),
+    ).toHaveLength(0);
   });
 
   it("logs only the error's name and status for a failed share link, never its message (outcome 5)", async () => {
