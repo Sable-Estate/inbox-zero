@@ -15,6 +15,8 @@ import {
   Reasoning,
   ReasoningContent,
 } from "@/components/ai-elements/reasoning";
+import { Streamdown } from "streamdown";
+import { UNCHANGED_BODIES } from "@/__tests__/unchanged-bodies";
 import { AiText } from "@/components/ai-elements/ai-text";
 import { Response } from "@/components/ai-elements/response";
 import { AssistantInlineEmailResponse } from "@/components/assistant-chat/assistant-inline-email-response";
@@ -68,6 +70,14 @@ vi.mock("@/components/assistant-chat/inline-rule-suggestion-card", () => ({
 }));
 
 const OUTSIDE = "outside.example";
+
+// Links ask first, and ids are made per text, so these draw differently from
+// Streamdown by design.
+const DRAWN_DIFFERENTLY = new Set([
+  "tel link",
+  "class and id attributes",
+  "footnote",
+]);
 
 const withAlt: [string, string, string][] = [
   [
@@ -403,6 +413,30 @@ describe("text written by an AI", () => {
         link.closest("div[class*='size-full']"),
       );
     }
+  });
+
+  describe("nothing else changes", () => {
+    it("has at least 30 bodies", () => {
+      expect(UNCHANGED_BODIES.length).toBeGreaterThanOrEqual(30);
+    });
+
+    it.each(
+      UNCHANGED_BODIES.filter(
+        ({ name }) => !DRAWN_DIFFERENTLY.has(name),
+      ).flatMap(({ name, html, markdown }) => [
+        [`${name} as html`, html],
+        [`${name} as markdown`, markdown],
+      ]),
+    )("draws %s as Streamdown does", async (_name, text) => {
+      const plain = render(<Streamdown>{text}</Streamdown>);
+      await waitFor(() => expect(plain.container.innerHTML).not.toBe(""));
+      const expected = plain.container.innerHTML;
+      cleanup();
+
+      const own = render(<AiText>{text}</AiText>);
+      await waitFor(() => expect(own.container.innerHTML).not.toBe(""));
+      expect(own.container.innerHTML).toBe(expected);
+    });
   });
 
   it.each([

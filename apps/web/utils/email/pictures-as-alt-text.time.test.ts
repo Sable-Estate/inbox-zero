@@ -73,9 +73,9 @@ describe("picturesAsAltText time", () => {
     }
   });
 
-  it("returns a text nested too deep to read as it was", () => {
+  it("replaces a picture in a text with a deeply nested quote after it", () => {
     const input = `![a](u)\n\n${">".repeat(2000)}`;
 
-    expect(picturesAsAltText(input)).toBeTypeOf("string");
+    expect(picturesAsAltText(input)).toBe(`a\n\n${">".repeat(2000)}`);
   });
 });
