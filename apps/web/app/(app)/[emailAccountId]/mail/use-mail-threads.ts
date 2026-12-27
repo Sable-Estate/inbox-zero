@@ -43,10 +43,11 @@ export function useMailThreads({
     accountIds: [emailAccountId],
     folder: serverFolder ?? "trash",
     enabled: enabled && Boolean(serverFolder),
+    tagMessageIds: query.tagMessageIds ?? undefined,
   });
   return serverFolder
     ? { ...engineState, ...folderState, isSyncing: false }
-    : engineState;
+    : { ...engineState, removeRows: undefined, restoreRows: undefined };
 }
 
 function getServerFolder(query: ThreadsQuery) {

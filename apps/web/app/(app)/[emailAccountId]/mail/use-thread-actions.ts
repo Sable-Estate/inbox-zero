@@ -59,11 +59,14 @@ type UndoableBatch = {
 
 export function useThreadActions({
   emailAccountId,
+  onRemoved,
   onRestore,
   readerTarget,
   threads,
 }: {
   emailAccountId: string;
+  /** Conversations an action took out of the view, for lists the engine doesn't hold. */
+  onRemoved?: (threadKeys: string[]) => void;
   onRestore?: (targets: ThreadActionTarget[]) => void;
   readerTarget?: ThreadActionTarget;
   threads: ListThread[];
@@ -340,9 +343,11 @@ export function useThreadActions({
           ),
         );
       }
+      if (action.removesFromView)
+        onRemoved?.(queued.map((target) => target.key));
       return queued.map((target) => target.key);
     },
-    [enqueueTargets, i18n, resolveTargets, revertSteps, undoBatch],
+    [enqueueTargets, i18n, onRemoved, resolveTargets, revertSteps, undoBatch],
   );
 
   const runUndoable = useCallback(
@@ -489,9 +494,10 @@ export function useThreadActions({
           ),
         );
       }
+      onRemoved?.(snapshots.map((snapshot) => snapshot.key));
       return snapshots.map((snapshot) => snapshot.key);
     },
-    [enqueueTargets, i18n, resolveTargets],
+    [enqueueTargets, i18n, onRemoved, resolveTargets],
   );
 
   return {

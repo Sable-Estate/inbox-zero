@@ -77,6 +77,7 @@ export function useCombinedMailThreads({
     accounts: accountsById,
     folder: serverFolder ?? "trash",
     enabled: enabled && Boolean(serverFolder),
+    tagMessageIds,
   });
   const engineState = useEngineMailThreads({
     emailAccountId,
@@ -91,7 +92,7 @@ export function useCombinedMailThreads({
   });
   const state = serverFolder
     ? { ...engineState, ...folderState, isSyncing: false }
-    : engineState;
+    : { ...engineState, removeRows: undefined, restoreRows: undefined };
   return {
     ...state,
     labelsByAccount,

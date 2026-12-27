@@ -64,6 +64,8 @@ export type ThreadListProps = {
   /** Until when each thread is snoozed, by `accountId:threadId`; set only in the Snoozed list. */
   snoozedUntilByKey?: Map<string, Date>;
   onRowAction?: (action: ThreadRowAction, thread: ListThread) => void;
+  /** The view is Trash or Spam, where every row can only be put back. */
+  putBackView?: boolean;
   onToggleSelect: (index: number) => void;
   onSelectRangeTo: (index: number) => void;
   showLoadMore: boolean;
@@ -93,6 +95,7 @@ export const ThreadList = memo(function ThreadList({
   onOpenThread,
   onHoverThread,
   onRowAction,
+  putBackView = false,
   snoozedUntilByKey,
   onToggleSelect,
   onSelectRangeTo,
@@ -254,6 +257,7 @@ export const ThreadList = memo(function ThreadList({
               layout={layout}
               onOpen={row.onOpen}
               onRowAction={onRowAction}
+              putBackView={putBackView}
               snoozedUntil={snoozedUntilByKey?.get(getListThreadKey(row.item))}
               onSelectRangeTo={row.onSelectRangeTo}
               onToggleSelect={row.onToggleSelect}

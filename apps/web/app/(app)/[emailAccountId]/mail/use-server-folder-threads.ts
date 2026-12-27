@@ -1,10 +1,13 @@
 "use client";
 
-import { useMemo } from "react";
+import { useCallback, useMemo, useState } from "react";
 import { useLingui } from "@lingui/react/macro";
 import useSWRInfinite from "swr/infinite";
 import { useSWRConfig } from "swr";
-import type { ListThread } from "@/app/(app)/[emailAccountId]/mail/types";
+import {
+  getListThreadKey,
+  type ListThread,
+} from "@/app/(app)/[emailAccountId]/mail/types";
 import type { ThreadsListResponse } from "@/app/api/threads/route";
 import type { CombinedListThread } from "@/utils/threads/load-combined";
 import { getThreadTimestamp } from "@/utils/threads/sort";
@@ -29,16 +32,42 @@ export function useServerFolderThreads({
   accounts,
   folder,
   enabled,
+  tagMessageIds,
 }: {
   accountIds: string[];
   accounts?: Record<string, CombinedListThread["account"]>;
   folder: "trash" | "spam";
   enabled: boolean;
+  /** Only mail that carries the chosen tag is listed. */
+  tagMessageIds?: string[];
 }) {
   const { t } = useLingui();
   const { fetcher } = useSWRConfig();
   const accountsKey = accountIds.join(",");
-  const { data, error, isLoading, size, setSize, mutate } =
+  // Rows acted on stay out of the list: the engine changes the mailbox, not
+  // this server read. Kept per folder, so another folder starts clean.
+  const viewKey = `${folder}:${accountsKey}`;
+  const [removed, setRemoved] = useState<{ viewKey: string; keys: string[] }>({
+    viewKey,
+    keys: [],
+  });
+  const removeRows = useCallback(
+    (keys: string[]) =>
+      setRemoved((current) => ({
+        viewKey,
+        keys: [...(current.viewKey === viewKey ? current.keys : []), ...keys],
+      })),
+    [viewKey],
+  );
+  const restoreRows = useCallback(
+    (keys: string[]) =>
+      setRemoved((current) => ({
+        viewKey,
+        keys: current.keys.filter((key) => !keys.includes(key)),
+      })),
+    [viewKey],
+  );
+  const { data, error, isLoading, isValidating, size, setSize, mutate } =
     useSWRInfinite<FolderPage>(
       (index, previous: FolderPage | null) => {
         if (!enabled || !fetcher || !accountIds.length) return null;
@@ -101,22 +130,31 @@ export function useServerFolderThreads({
         }
         return { threads, nextTokens, failedAccountIds };
       },
-      { revalidateOnFocus: false, revalidateFirstPage: false },
+      { revalidateOnFocus: false },
     );
 
   const threads = useMemo(() => {
     if (!data) return EMPTY_THREADS;
     const seen = new Set<string>();
+    const hidden = new Set(
+      removed.viewKey === viewKey ? removed.keys : undefined,
+    );
+    const tagged = tagMessageIds ? new Set(tagMessageIds) : undefined;
     return data
       .flatMap((page) => page.threads)
       .filter((thread) => {
-        const key = `${"account" in thread ? thread.account.id : ""}:${thread.id}`;
-        if (seen.has(key)) return false;
+        const key = getListThreadKey(thread);
+        if (seen.has(key) || hidden.has(key)) return false;
         seen.add(key);
-        return true;
+        return (
+          !tagged ||
+          (thread.messageIds ?? thread.messages.map((m) => m.id)).some((id) =>
+            tagged.has(id),
+          )
+        );
       })
       .sort((a, b) => getThreadTimestamp(b) - getThreadTimestamp(a));
-  }, [data]);
+  }, [data, removed, tagMessageIds, viewKey]);
 
   const failedAccountIds = useMemo(
     () => [...new Set(data?.flatMap((page) => page.failedAccountIds))],
@@ -128,18 +166,27 @@ export function useServerFolderThreads({
   return {
     threads,
     failedAccountIds,
-    isLoading: enabled && isLoading,
-    error: error
-      ? {
-          error: t`Couldn't load this folder.`,
-          info: { error: error.message },
-        }
-      : undefined,
+    // Mailboxes not known yet, or an old answer being checked while it is empty.
+    isLoading:
+      enabled &&
+      (accountIds.length === 0 ||
+        isLoading ||
+        (isValidating && threads.length === 0)),
+    // Rows already loaded stay; a failed later page is tried again by scrolling.
+    error:
+      error && !data
+        ? {
+            error: t`Couldn't load this folder.`,
+            info: { error: error.message },
+          }
+        : undefined,
     hasMore,
     isLoadingMore: data !== undefined && size > data.length,
     loadMore: () => {
       if (hasMore) setSize(size + 1);
     },
+    removeRows,
+    restoreRows,
     refetch: async () => {
       await mutate();
     },

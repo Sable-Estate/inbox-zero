@@ -639,6 +639,14 @@ export function MailShell() {
     loadMore,
     refetch: refetchThreadList,
   } = isAllAccounts ? combinedThreadState : accountThreadState;
+  const { removeRows, restoreRows } = isAllAccounts
+    ? combinedThreadState
+    : accountThreadState;
+  // Trash and Spam list what the server has, and every row there goes back.
+  const viewFolder =
+    !searchQuery && !scopeLabelId && !scopeFolderId && isFolderType(scopeType)
+      ? scopeType
+      : undefined;
   const { isSyncing } = isAllAccounts
     ? combinedThreadState
     : accountThreadState;
@@ -1109,6 +1117,7 @@ export function MailShell() {
       const wasOpen = targets.find(
         (target) => target.key === removedOpenThreadKeyRef.current,
       );
+      restoreRows?.(targets.map((restored) => restored.key));
       const target = wasOpen ?? targets[0];
       if (!target) return;
       const selection = {
@@ -1148,6 +1157,7 @@ export function MailShell() {
     waitForPendingUndoable,
   } = useThreadActions({
     emailAccountId,
+    onRemoved: removeRows,
     onRestore: focusRestoredThread,
     readerTarget,
     // Collapsed bundles hide their threads from the rows, not from actions.
@@ -1489,7 +1499,8 @@ export function MailShell() {
     actionTargets.every((target) => isThreadArchived(target.messages));
   // Mail in Trash or Spam has one way out: back into the inbox.
   const targetsFolder = actionTargets.length
-    ? getSharedFolder(actionTargets.map((target) => target.messages))
+    ? (viewFolder ??
+      getSharedFolder(actionTargets.map((target) => target.messages)))
     : undefined;
   const putBackTargets = useCallback(async () => {
     if (targetsFolder)
@@ -1535,7 +1546,7 @@ export function MailShell() {
     : openMessages;
   const readerStarred = isThreadStarred(readerMessages);
   const readerArchived = isThreadArchived(readerMessages);
-  const readerFolder = getThreadFolder(readerMessages);
+  const readerFolder = viewFolder ?? getThreadFolder(readerMessages);
   const readerActions = useMemo(() => {
     const run = (
       action: (ids: string[]) => Promise<string[]>,
@@ -1627,7 +1638,7 @@ export function MailShell() {
           key,
         );
       else if (action === "putBack") {
-        const folder = getThreadFolder(thread.messages);
+        const folder = viewFolder ?? getThreadFolder(thread.messages);
         if (folder) putBack([key], folder);
       } else if (action === "archive") archive([key]);
       else if (action === "trash") trash([key]);
@@ -1800,10 +1811,13 @@ export function MailShell() {
             ? () =>
                 window.open(openExternalUrl, "_blank", "noopener,noreferrer")
             : undefined,
-        snooze: { targets: currentThreadTargets, run: snoozeTargets },
-        readerSnooze: openThreadSelection
-          ? { targets: [openThreadSelection], run: readerActions.snooze }
-          : undefined,
+        snooze: targetsFolder
+          ? undefined
+          : { targets: currentThreadTargets, run: snoozeTargets },
+        readerSnooze:
+          openThreadSelection && !readerFolder
+            ? { targets: [openThreadSelection], run: readerActions.snooze }
+            : undefined,
         translate: isReaderTarget ? translateOpenThread : undefined,
         copyEmail: isReaderTarget ? copyOpenThread : undefined,
         comment: isReaderTarget ? openTeamComments : undefined,
@@ -1831,6 +1845,7 @@ export function MailShell() {
       archiveTargets,
       moveToInboxTargets,
       putBackTargets,
+      readerFolder,
       targetsFolder,
       targetsArchived,
       actionTargets,
@@ -2806,7 +2821,7 @@ export function MailShell() {
                         type="button"
                         onClick={goToInbox}
                         aria-label={t`Go to inbox`}
-                        className="flex size-7 shrink-0 items-center justify-center rounded-lg text-muted-foreground transition-colors hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                        className="flex size-7 shrink-0 items-center justify-center rounded-lg text-muted-foreground transition-colors hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring max-sm:min-h-11 max-sm:min-w-11"
                       >
                         <ChevronLeftIcon className="size-4" />
                       </button>
@@ -2918,6 +2933,7 @@ export function MailShell() {
                         <MailboxDisplayProvider value={mailboxDisplays}>
                           <ThreadList
                             onRowAction={onRowAction}
+                            putBackView={Boolean(viewFolder)}
                             snoozedUntilByKey={snoozedData?.until}
                             threads={threads}
                             emptyMessage={emptyListMessage}
@@ -3178,4 +3194,8 @@ function getSharedFolder(
 ) {
   const folders = new Set(threads.map(getThreadFolder));
   return folders.size === 1 ? [...folders][0] : undefined;
+}
+
+function isFolderType(type: string | null): type is "trash" | "spam" {
+  return type === "trash" || type === "spam";
 }

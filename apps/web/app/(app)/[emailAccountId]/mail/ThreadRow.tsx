@@ -67,6 +67,7 @@ export type ThreadRowProps = {
   /** Set in the Snoozed list: the row says until when and offers Back to inbox now. */
   snoozedUntil?: Date;
   onRowAction?: (action: ThreadRowAction, thread: ListThread) => void;
+  putBackView?: boolean;
   /** This tab, or another, holds an unsent reply for the thread. */
   hasLocalDraft?: boolean;
   sentMessageOpen?: {
@@ -97,6 +98,7 @@ export const ThreadRow = memo(function ThreadRow({
   onSelectRangeTo,
   rowRef,
   onRowAction,
+  putBackView = false,
   snoozedUntil,
   hasLocalDraft = false,
   sentMessageOpen,
@@ -198,7 +200,7 @@ export const ThreadRow = memo(function ThreadRow({
           <ThreadRowActions
             onAction={(action) => onRowAction(action, thread)}
             snoozed={Boolean(snoozedUntil)}
-            putBack={Boolean(getThreadFolder(thread.messages))}
+            putBack={putBackView || Boolean(getThreadFolder(thread.messages))}
           />
         ) : undefined
       }
