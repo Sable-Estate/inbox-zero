@@ -136,6 +136,11 @@ export async function lookAtFirstMails({
     return;
   }
 
+  const emailAccount = await getEmailAccountForRuleExecution({
+    emailAccountId,
+  });
+  if (!emailAccount) return;
+
   const markedAt = await markStarted(emailAccountId);
   if (!markedAt) return;
 
@@ -147,11 +152,6 @@ export async function lookAtFirstMails({
     );
   };
   signal?.addEventListener("abort", unmark, { once: true });
-
-  const emailAccount = await getEmailAccountForRuleExecution({
-    emailAccountId,
-  });
-  if (!emailAccount) return;
 
   try {
     await bulkProcessInboxEmails({

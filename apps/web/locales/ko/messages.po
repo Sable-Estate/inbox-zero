@@ -4590,6 +4590,10 @@ msgstr "음성 받아쓰기를 마치지 못했어요."
 msgid "Could not load activity."
 msgstr "활동을 불러오지 못했어요."
 
+#: app/(app)/[emailAccountId]/storage/raven-drive/FileVersions.tsx
+msgid "Could not load earlier versions."
+msgstr "이전 버전을 불러오지 못했습니다."
+
 #. placeholder {0}: error.error
 #: components/assistant-chat/inline-email-card.tsx
 msgid "Could not load email content: {0}"
@@ -4644,6 +4648,10 @@ msgstr "{0}을(를) 제거하지 못했어요."
 msgid "Could not remove the attachment."
 msgstr "첨부 파일을 제거하지 못했어요."
 
+#: app/(app)/[emailAccountId]/storage/raven-drive/FileVersions.tsx
+msgid "Could not restore this version."
+msgstr "이 버전을 복원하지 못했습니다."
+
 #: app/(app)/[emailAccountId]/compose/compose-error-messages.ts
 msgid "Could not save this email on the device."
 msgstr "이 이메일을 기기에 저장하지 못했어요."
@@ -4679,6 +4687,10 @@ msgstr "연결을 시작할 수 없습니다"
 #: components/voice/VoiceInput.tsx
 msgid "Could not start the microphone."
 msgstr "마이크를 시작하지 못했어요."
+
+#: app/(app)/[emailAccountId]/storage/raven-drive/FileVersions.tsx
+msgid "Could not undo."
+msgstr "실행 취소하지 못했습니다."
 
 #. placeholder {0}: item.name
 #: app/(app)/[emailAccountId]/bulk-unsubscribe/hooks.ts
@@ -5144,6 +5156,7 @@ msgstr "{accountName}의 크레딧 및 사용량"
 msgid "Cron expression in UTC"
 msgstr "UTC 기준 Cron 표현식"
 
+#: app/(app)/[emailAccountId]/storage/raven-drive/FileVersions.tsx
 #: app/(app)/[emailAccountId]/workflows/WorkflowVersions.tsx
 msgid "Current"
 msgstr "현재"
@@ -5816,6 +5829,7 @@ msgstr "완료했지만 메일 한 통이 아직 발송될 수 있습니다. 되
 
 #: app/(app)/[emailAccountId]/mail/MessageSourceDialog.tsx
 #: app/(app)/[emailAccountId]/projects/ItemReader.tsx
+#: app/(app)/[emailAccountId]/storage/raven-drive/FileVersions.tsx
 #: app/(app)/[emailAccountId]/storage/raven-drive/RavenDriveScreen.tsx
 #: components/email-list/AttachmentPreview.tsx
 msgid "Download"
@@ -6001,6 +6015,7 @@ msgstr "이전 로그인 및 앱"
 msgid "Earlier this month"
 msgstr "이번 달 초"
 
+#: app/(app)/[emailAccountId]/storage/raven-drive/FileVersions.tsx
 #: app/(app)/[emailAccountId]/workflows/WorkflowPage.tsx
 #: app/(app)/[emailAccountId]/workflows/WorkflowVersions.tsx
 msgid "Earlier versions"
@@ -9839,6 +9854,7 @@ msgstr "불러오는 중..."
 #: app/(app)/[emailAccountId]/projects/ItemReader.tsx
 #: app/(app)/[emailAccountId]/projects/ProjectList.tsx
 #: app/(app)/[emailAccountId]/projects/ProjectPage.tsx
+#: app/(app)/[emailAccountId]/storage/raven-drive/FileVersions.tsx
 msgid "Loading…"
 msgstr "불러오는 중…"
 
@@ -10981,6 +10997,10 @@ msgstr "Drive 파일을 찾을 수 없어요"
 msgid "No due date"
 msgstr "마감일 없음"
 
+#: app/(app)/[emailAccountId]/storage/raven-drive/FileVersions.tsx
+msgid "No earlier versions yet."
+msgstr "아직 이전 버전이 없습니다."
+
 #: components/assistant-chat/inline-email-card.tsx
 msgid "No email content found."
 msgstr "이메일 내용을 찾을 수 없어요."
@@ -11822,6 +11842,7 @@ msgstr "나만 볼 수 있습니다"
 
 #: app/(app)/[emailAccountId]/setup/SetupContent.tsx
 #: app/(app)/[emailAccountId]/storage/FileDetail.tsx
+#: app/(app)/[emailAccountId]/storage/raven-drive/FileVersions.tsx
 #: app/(app)/[emailAccountId]/storage/raven-drive/RavenDriveScreen.tsx
 #: app/(app)/settings/SettingsContent.tsx
 #: components/assistant-chat/save-reply-button.tsx
@@ -13375,6 +13396,7 @@ msgid "Restart to update"
 msgstr "다시 시작하여 업데이트"
 
 #: app/(app)/[emailAccountId]/mail/chats/ChatInbox.tsx
+#: app/(app)/[emailAccountId]/storage/raven-drive/FileVersions.tsx
 #: app/(app)/[emailAccountId]/storage/raven-drive/RavenDriveScreen.tsx
 msgid "Restore"
 msgstr "복원"
@@ -13386,6 +13408,10 @@ msgstr "작성 내용 복원"
 #: app/(app)/[emailAccountId]/settings/ResetLabelColorsSection.tsx
 msgid "Restore the default colors for {BRAND_NAME} labels like To Reply and Newsletter"
 msgstr "To Reply, Newsletter 등 {BRAND_NAME} 라벨의 기본 색상을 복원해요"
+
+#: app/(app)/[emailAccountId]/storage/raven-drive/FileVersions.tsx
+msgid "Restored"
+msgstr "복원됨"
 
 #: app/(app)/[emailAccountId]/bulk-unsubscribe/common.tsx
 msgid "Resubscribe"
@@ -14691,6 +14717,7 @@ msgstr "일치하는 이메일을 요약에 표시해요."
 #: app/(app)/[emailAccountId]/contacts/ActivityTab.tsx
 #: app/(app)/[emailAccountId]/contacts/ContactList.tsx
 #: app/(app)/[emailAccountId]/outputs/OutputsList.tsx
+#: app/(app)/[emailAccountId]/storage/raven-drive/FileVersions.tsx
 #: app/(app)/[emailAccountId]/storage/raven-drive/RavenDriveScreen.tsx
 #: app/(app)/[emailAccountId]/workflows/WorkflowPage.tsx
 #: app/(app)/settings/devices/DevicesHistory.tsx
@@ -15681,6 +15708,10 @@ msgstr "이전 사본을 프로젝트에서 회수하지 못했습니다."
 msgid "The email account has been deleted successfully."
 msgstr "이메일 계정을 삭제했어요."
 
+#: app/(app)/[emailAccountId]/storage/raven-drive/FileVersions.tsx
+msgid "The file changed, so nothing was restored. Try again."
+msgstr "파일이 변경되어 아무것도 복원되지 않았습니다. 다시 시도하세요."
+
 #: app/(app)/[emailAccountId]/workflows/WorkflowPage.tsx
 msgid "The first press is still at work. Nothing is started twice."
 msgstr "첫 번째 누름이 아직 처리 중입니다. 두 번 시작되지 않습니다."
@@ -16240,6 +16271,10 @@ msgstr "이 태그는 필터링할 수 있는 수보다 많은 대화에 붙어 
 msgid "This tag is on more emails than can be filtered. Showing the first 10,000."
 msgstr "이 태그는 필터링할 수 있는 수보다 많은 이메일에 붙어 있습니다. 처음 10,000개를 표시합니다."
 
+#: app/(app)/[emailAccountId]/storage/raven-drive/FileVersions.tsx
+msgid "This version is already current."
+msgstr "이 버전이 이미 현재 버전입니다."
+
 #: app/(app)/[emailAccountId]/mail/snooze-command-palette.ts
 msgid "This weekend"
 msgstr "이번 주말"
@@ -16750,6 +16785,7 @@ msgstr "Understand your email statistics"
 #: app/(app)/[emailAccountId]/assistant/group/ViewLearnedPatterns.tsx
 #: app/(app)/[emailAccountId]/clean/EmailFirehoseItem.tsx
 #: app/(app)/[emailAccountId]/mail/use-end-snooze.ts
+#: app/(app)/[emailAccountId]/storage/raven-drive/FileVersions.tsx
 #: app/(app)/[emailAccountId]/storage/raven-drive/RavenDriveScreen.tsx
 #: app/(app)/[emailAccountId]/workflows/WorkflowPage.tsx
 #: app/(app)/settings/devices/DevicesAndApps.tsx

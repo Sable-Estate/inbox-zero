@@ -51,6 +51,7 @@ import {
 import { formatFileSize, formatWhen, type StorageFileItem } from "../file-list";
 import { FileRow } from "../FileRow";
 import { useIsPhone } from "../use-is-phone";
+import { FileVersions } from "./FileVersions";
 import { uploadFiles } from "./upload-client";
 import { EditDocumentButton, NewDocumentMenu } from "./RavenDriveEditorButtons";
 
@@ -914,7 +915,7 @@ function RavenDriveInner() {
                     {formatFileSize(openItem.size ?? null)} ·{" "}
                     {formatWhen(openItem.updatedAt ?? null)}
                   </p>
-                  <div className="flex gap-2">
+                  <div className="flex flex-wrap gap-2">
                     {spaceData?.editor && (
                       <EditDocumentButton
                         space={space}
@@ -941,6 +942,14 @@ function RavenDriveInner() {
                         <Trans>Download</Trans>
                       </a>
                     </Button>
+                    <FileVersions
+                      fileId={openItem.id}
+                      name={openItem.name}
+                      mimeType={mimeOf(openItem)}
+                      emailAccountId={space.emailAccountId}
+                      spaceId={space.kind === "team" ? space.id : undefined}
+                      onRestored={refresh}
+                    />
                   </div>
                 </div>
               </>

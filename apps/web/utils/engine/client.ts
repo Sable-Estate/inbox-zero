@@ -62,12 +62,15 @@ const INGEST_TIMEOUT_MS = 60_000;
 export class EngineHttpError extends Error {
   readonly status: number;
   readonly code: string;
+  // The property a 400 refused, when the engine names it.
+  readonly field: string | undefined;
 
-  constructor(status: number, code: string) {
+  constructor(status: number, code: string, field?: string) {
     super(`engine answered ${status} ${code}`);
     this.name = "EngineHttpError";
     this.status = status;
     this.code = code;
+    this.field = field;
   }
 }
 
@@ -726,7 +729,8 @@ async function call<T>({
   }
 
   if (!response.ok) {
-    throw new EngineHttpError(response.status, await readErrorCode(response));
+    const { code, field } = await readError(response);
+    throw new EngineHttpError(response.status, code, field);
   }
   return answer as T;
 }
@@ -745,14 +749,26 @@ function headers(config: EngineConfig, subject?: EngineClaimSubject) {
   return result;
 }
 
-// Only a short code made of lowercase letters is ever kept.
-async function readErrorCode(response: Response) {
+// Only a short code and a short property name made of lowercase letters are
+// ever kept.
+async function readError(response: Response) {
   try {
-    const parsed = (await response.json()) as { error?: { code?: unknown } };
-    const code = parsed?.error?.code;
-    if (typeof code === "string" && /^[a-z0-9_]{1,64}$/.test(code)) return code;
+    const parsed = (await response.json()) as {
+      error?: { code?: unknown; field?: unknown };
+    };
+    const { code, field } = parsed?.error ?? {};
+    return {
+      code:
+        typeof code === "string" && /^[a-z0-9_]{1,64}$/.test(code)
+          ? code
+          : "unknown",
+      field:
+        typeof field === "string" && /^[a-z0-9_]{1,64}$/.test(field)
+          ? field
+          : undefined,
+    };
   } catch {
     // not JSON
   }
-  return "unknown";
+  return { code: "unknown", field: undefined };
 }

@@ -6,7 +6,7 @@ import { MAX_READ_BYTES, readContent } from "@/utils/mcp/read-attachment";
 
 const DEFAULT_CHARS = 20_000;
 const MAX_CHARS = 50_000;
-const TOO_LARGE_MESSAGE =
+export const TOO_LARGE_MESSAGE =
   "That file is over 100 MB and is too large to open here.";
 
 export const readDriveFileInputShape = {
@@ -35,6 +35,13 @@ export const readDriveFileInputShape = {
     .describe(
       "For zip, tar, tar.gz and gzip files: the path of one file inside the archive to open.",
     ),
+  version: z
+    .string()
+    .trim()
+    .min(1)
+    .max(256)
+    .optional()
+    .describe("Version ID from list_file_versions; leave out for the current."),
   maxChars: z
     .number()
     .int()
@@ -173,35 +180,12 @@ export async function openDriveFile({
     );
   }
 
-  let response: Response;
-  try {
-    response = signal
-      ? await fetchFn(download.url, { signal })
-      : await fetchFn(download.url);
-  } catch {
-    throw new DriveFileError(
-      "upstream",
-      "Raven Drive could not send the file.",
-    );
-  }
-  if (!response.ok) {
-    await response.body?.cancel().catch(() => undefined);
-    throw new DriveFileError(
-      "upstream",
-      `Raven Drive could not send the file (${response.status}).`,
-      response.status,
-    );
-  }
-
-  const contentLength = parseContentLength(
-    response.headers.get("content-length"),
-  );
-  if (contentLength !== null && contentLength > maxBytes) {
-    await response.body?.cancel().catch(() => undefined);
-    throw new DriveFileError("too_large", TOO_LARGE_MESSAGE, 413);
-  }
-
-  const stream = await createBoundedStream(response, maxBytes);
+  const stream = await fetchBoundedDownload({
+    fetchFn,
+    url: download.url,
+    signal,
+    maxBytes,
+  });
   return {
     emailAccount,
     file: {
@@ -271,6 +255,47 @@ export async function readDriveFileForMcp({
     readable: result.readable,
   });
   return { emailAccount, file, ...result };
+}
+
+/** Fetches a short-lived download address and returns a size-bounded stream; the address never appears in errors. */
+export async function fetchBoundedDownload({
+  fetchFn,
+  url,
+  signal,
+  maxBytes,
+}: {
+  fetchFn: typeof fetch;
+  url: string;
+  signal?: AbortSignal;
+  maxBytes: number;
+}) {
+  let response: Response;
+  try {
+    response = signal ? await fetchFn(url, { signal }) : await fetchFn(url);
+  } catch {
+    throw new DriveFileError(
+      "upstream",
+      "Raven Drive could not send the file.",
+    );
+  }
+  if (!response.ok) {
+    await response.body?.cancel().catch(() => undefined);
+    throw new DriveFileError(
+      "upstream",
+      `Raven Drive could not send the file (${response.status}).`,
+      response.status,
+    );
+  }
+
+  const contentLength = parseContentLength(
+    response.headers.get("content-length"),
+  );
+  if (contentLength !== null && contentLength > maxBytes) {
+    await response.body?.cancel().catch(() => undefined);
+    throw new DriveFileError("too_large", TOO_LARGE_MESSAGE, 413);
+  }
+
+  return createBoundedStream(response, maxBytes);
 }
 
 function parseContentLength(header: string | null) {
