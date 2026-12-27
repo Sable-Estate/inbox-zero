@@ -123,6 +123,13 @@ import {
   readDriveFileInputShape,
 } from "@/utils/mcp/drive-read";
 import {
+  listFileVersions,
+  listFileVersionsInputShape,
+  readDriveFileVersionForMcp,
+  restoreFileVersion,
+  restoreFileVersionInputShape,
+} from "@/utils/mcp/pds-versions";
+import {
   cancelScheduledEmailForMcp,
   cancelScheduledEmailInputShape,
   commentOnThreadForMcp,
@@ -1302,12 +1309,12 @@ export async function handleMcpServerRequest(
       "read_drive_file",
       {
         title: "Read drive file",
-        description: `Open a file already saved in the signed-in person's own Raven Drive space, or in one of their Raven Drive team spaces when spaceId is given (from list_drive_spaces), and read it: PDF, Word, Excel, PowerPoint, CSV/text files, pictures (up to 4 MB) and zip/tar archives (pass entryPath to open one file inside). Get itemId from list_drive_files. Files over 100 MB cannot be opened. ${CONTENT_OF_OTHERS_NOTICE}`,
+        description: `Open a file already saved in the signed-in person's own Raven Drive space, or in one of their Raven Drive team spaces when spaceId is given (from list_drive_spaces), and read it: PDF, Word, Excel, PowerPoint, CSV/text files, pictures (up to 4 MB) and zip/tar archives (pass entryPath to open one file inside). Get itemId from list_drive_files. Pass version (an ID from list_file_versions) to read an earlier version instead of the current one. Files over 100 MB cannot be opened. ${CONTENT_OF_OTHERS_NOTICE}`,
         inputSchema: readDriveFileInputShape,
         annotations: { ...mailboxReadAnnotations, title: "Read drive file" },
       },
-      runTool("read_drive_file", "mcp:read", async (args) =>
-        readDriveFileForMcp({
+      runTool("read_drive_file", "mcp:read", async (args) => {
+        const read = {
           userId,
           spaceId: str(args.spaceId),
           itemId: String(args.itemId),
@@ -1316,8 +1323,12 @@ export async function handleMcpServerRequest(
             typeof args.maxChars === "number" ? args.maxChars : undefined,
           ...accountSelector(args),
           logger: toolLogger,
-        }),
-      ),
+        };
+        const versionId = str(args.version);
+        return versionId
+          ? readDriveFileVersionForMcp({ ...read, versionId })
+          : readDriveFileForMcp(read);
+      }),
     );
     server.registerTool(
       "list_recycle_bin",
@@ -1359,6 +1370,48 @@ export async function handleMcpServerRequest(
           taskId: str(args.taskId),
           ...accountSelector(args),
           logger: toolLogger,
+        }),
+      ),
+    );
+    server.registerTool(
+      "list_file_versions",
+      {
+        title: "List file versions",
+        description:
+          "List the saved versions of a file in the signed-in person's own Raven Drive space, or in one of their Raven Drive team spaces when spaceId is given, newest first with date, size and who saved it. Get itemId from list_drive_files; pass nextMarker back as marker for more.",
+        inputSchema: listFileVersionsInputShape,
+        annotations: { ...mailboxReadAnnotations, title: "List file versions" },
+      },
+      runTool("list_file_versions", "mcp:read", async (args) =>
+        listFileVersions({
+          userId,
+          spaceId: str(args.spaceId),
+          itemId: String(args.itemId),
+          marker: str(args.marker),
+          limit: typeof args.limit === "number" ? args.limit : undefined,
+          ...accountSelector(args),
+        }),
+      ),
+    );
+    server.registerTool(
+      "restore_file_version",
+      {
+        title: "Restore file version",
+        description:
+          "Make an earlier version of a file the current one, in the signed-in person's own Raven Drive space or one of their team spaces (spaceId); the newer version is kept in the list. Get versionId from list_file_versions. The result says which version is current afterwards; restored is false with a message when that version was already current or the file changed meanwhile.",
+        inputSchema: restoreFileVersionInputShape,
+        annotations: {
+          ...mailboxWriteAnnotations,
+          title: "Restore file version",
+        },
+      },
+      runTool("restore_file_version", "mcp:write", async (args) =>
+        restoreFileVersion({
+          userId,
+          spaceId: str(args.spaceId),
+          itemId: String(args.itemId),
+          versionId: String(args.versionId),
+          ...accountSelector(args),
         }),
       ),
     );
