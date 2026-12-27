@@ -11,7 +11,10 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { ThreadMessage } from "@/components/email-list/types";
 import { EmailMessage } from "@/components/email-list/EmailMessage";
 import { useMessageHeaderActions } from "@/components/email-list/message-header-actions";
-import { expectPhoneReadyButtons } from "@/components/email-list/touch-target.test-utils";
+import {
+  expectPhoneReadyButtons,
+  isShownAtWidth,
+} from "@/components/email-list/touch-target.test-utils";
 import type { AssistantDraftStatus } from "@/hooks/useAssistantDraftStatus";
 import { rememberReplacedDraftMessage } from "@/utils/mail-engine/reply-drafts";
 
@@ -934,7 +937,7 @@ describe("EmailMessage header on a phone", () => {
         menu={
           <button
             aria-label="More message actions"
-            className="max-sm:min-h-11 max-sm:min-w-11"
+            className="max-md:min-h-11 max-md:min-w-11"
             type="button"
           />
         }
@@ -949,11 +952,25 @@ describe("EmailMessage header on a phone", () => {
 
   it("gives each button of an open message a name and 44 px, with the rare ones under More", () => {
     const { container } = renderMessage({ expanded: true });
-    const names = expectPhoneReadyButtons(container);
+    const names = expectPhoneReadyButtons(container, "md");
     expect(names).toContain("Reply");
     expect(names).toContain("More message actions");
     expect(names).not.toContain("Reply all");
     expect(names).not.toContain("Forward");
+  });
+
+  it("changes over at the phone width of the app: Reply all and Forward move to More at 700 px", () => {
+    const { container } = renderMessage({ expanded: true });
+    const headerButtons = [
+      ...container.querySelectorAll<HTMLElement>("button"),
+    ].filter((button) =>
+      ["Reply all", "Forward"].includes(button.textContent?.trim() ?? ""),
+    );
+    expect(headerButtons).toHaveLength(2);
+    for (const button of headerButtons) {
+      expect(isShownAtWidth(button, 700)).toBe(false);
+      expect(isShownAtWidth(button, 768)).toBe(true);
+    }
   });
 
   it.each([
@@ -991,7 +1008,7 @@ describe("EmailMessage header on a phone", () => {
 
   it("shows no icon row on a closed message, so its text has room", () => {
     const { container } = renderMessage({ expanded: false });
-    const names = expectPhoneReadyButtons(container);
+    const names = expectPhoneReadyButtons(container, "md");
     expect(names).not.toContain("Reply");
     expect(names).not.toContain("More message actions");
   });

@@ -3,7 +3,10 @@
 import React from "react";
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { expectPhoneReadyButtons } from "@/components/email-list/touch-target.test-utils";
+import {
+  expectPhoneReadyButtons,
+  isShownAtWidth,
+} from "@/components/email-list/touch-target.test-utils";
 import { ListToolbar, type ListToolbarProps } from "./ListToolbar";
 
 (globalThis as { React?: typeof React }).React = React;
@@ -70,7 +73,7 @@ describe("ListToolbar on a phone", () => {
   it("lets its buttons wrap so the search field keeps its own row", () => {
     const { container } = render(toolbar({ selectedCount: 0 }));
     expect(container.querySelector(".mail-list-toolbar")?.className).toContain(
-      "max-sm:flex-wrap",
+      "max-md:flex-wrap",
     );
   });
 });
@@ -78,7 +81,7 @@ describe("ListToolbar on a phone", () => {
 describe("ListToolbar touch areas", () => {
   it("gives every button a name and 44 px on a phone, with nothing selected", () => {
     const { container } = render(toolbar({ selectedCount: 0 }));
-    expectPhoneReadyButtons(container);
+    expectPhoneReadyButtons(container, "md");
   });
 
   it("does the same for a selection, with the rare actions under one More button", () => {
@@ -89,10 +92,32 @@ describe("ListToolbar touch areas", () => {
         onTagsSelected: () => {},
       }),
     );
-    const names = expectPhoneReadyButtons(container);
+    const names = expectPhoneReadyButtons(container, "md");
     expect(names).toContain("More selection actions");
     for (const rare of ["Star", "Label", "Tags"]) {
       expect(names).not.toContain(rare);
+    }
+  });
+
+  it("loses no action at 700 px: what leaves the bar is in the More menu", () => {
+    render(
+      toolbar({
+        onLabelSelected: () => {},
+        onTagsSelected: () => {},
+      }),
+    );
+    const more = screen.getByRole("button", { name: "More selection actions" });
+    expect(isShownAtWidth(more, 700)).toBe(true);
+    const barButtons = ["Star", "Label", "Tags"].map((name) =>
+      screen.getByRole("button", { name }),
+    );
+    fireEvent.keyDown(more, { key: "Enter" });
+    for (const [index, name] of ["Star", "Label", "Tags"].entries()) {
+      expect(isShownAtWidth(barButtons[index], 700)).toBe(false);
+      expect(isShownAtWidth(barButtons[index], 768)).toBe(true);
+      const item = screen.getByRole("menuitem", { name });
+      expect(isShownAtWidth(item, 700)).toBe(true);
+      expect(isShownAtWidth(item, 768)).toBe(false);
     }
   });
 });
