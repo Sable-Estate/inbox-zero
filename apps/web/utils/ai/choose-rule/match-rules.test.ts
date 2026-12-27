@@ -30,6 +30,7 @@ import { isColdEmail } from "@/utils/cold-email/is-cold-email";
 import { decisionModelChooseRule } from "@/utils/decision-model/choose-rule";
 import { getDecisionModelConfig } from "@/utils/decision-model/decision-model";
 import { checkSenderReplyHistory } from "@/utils/reply-tracker/check-sender-reply-history";
+import { CONVERSATION_TRACKING_META_RULE_ID } from "@/utils/reply-tracker/conversation-status-config";
 import { getClassificationFeedback } from "@/utils/rule/classification-feedback";
 
 const logger = createTestLogger();
@@ -3518,4 +3519,523 @@ function getStaticRule(
     body: null,
     ...rule,
   };
+}
+
+describe("findMatchingRules - labels carried along a conversation", () => {
+  const emailAccount = getEmailAccount();
+  const acme = "Ann <ann@acme.test>";
+  const acmeToo = "Bob <bob@acme.test>";
+
+  beforeEach(() => {
+    vi.clearAllMocks();
+    vi.mocked(getColdEmailRule).mockResolvedValue(null);
+    vi.mocked(getDecisionModelConfig).mockResolvedValue(null);
+    vi.mocked(aiChooseRule).mockResolvedValue({ rules: [], reason: "" });
+    prisma.group.findMany.mockResolvedValue([]);
+    prisma.executedRule.findFirst.mockResolvedValue(null);
+  });
+
+  it("a reply gets the label of the AI-labelled mail before it", async () => {
+    const newsletter = getLabelRule({ id: "newsletter" });
+    const db = useFakeDb({
+      executed: [{ ruleId: "newsletter", messageId: "m1", matchMetadata: [{ type: "AI" }] }],
+    });
+    const thread = getThread(db, [["m1", acme], ["m2", acmeToo]]);
+
+    const result = await run([newsletter], "m2", acmeToo, thread);
+
+    expect(result.matches.map((m) => m.rule.id)).toEqual(["newsletter"]);
+    expect(result.matches[0].matchReasons).toEqual([{ type: "CONVERSATION" }]);
+    expect(result.reasoning).toBe("Same conversation as before");
+    expect(aiChooseRule).not.toHaveBeenCalled();
+  });
+
+  it("carries from an older mail when the newest has another rule and another company", async () => {
+    const newsletter = getLabelRule({ id: "newsletter" });
+    const fyi = getLabelRule({ id: "fyi" });
+    useFakeDb({
+      executed: [
+        { ruleId: "newsletter", messageId: "m1", matchMetadata: [{ type: "AI" }] },
+        { ruleId: "fyi", messageId: "m2", matchMetadata: [{ type: "AI" }] },
+      ],
+    });
+    const thread = getThread(null, [
+      ["m1", acme],
+      ["m2", "Zed <zed@other.test>"],
+      ["m3", acmeToo],
+    ]);
+
+    const result = await run([newsletter, fyi], "m3", acmeToo, thread);
+
+    expect(result.matches.map((m) => m.rule.id)).toEqual(["newsletter"]);
+  });
+
+  it("carries with runOnThreads off, from NULL metadata, when isReplyInThread is false", async () => {
+    const rule = getLabelRule({ id: "r", runOnThreads: false });
+    useFakeDb({
+      executed: [{ ruleId: "r", messageId: "m1", matchMetadata: null }],
+    });
+    const thread = getThread(null, [["m1", acme], ["m2", acme]]);
+
+    const result = await run([rule], "m2", acme, thread, { isThread: false });
+
+    expect(result.matches.map((m) => m.rule.id)).toEqual(["r"]);
+  });
+
+  it("keeps the label over three mails while the AI adds Urgent on the second", async () => {
+    const newsletter = getLabelRule({ id: "newsletter" });
+    const urgent = getLabelRule({
+      id: "urgent",
+      instructions: "Urgent mail",
+      actions: [getAction("LABEL", { label: "Urgent" }), getAction("STAR")],
+    });
+    const db = useFakeDb({
+      executed: [{ ruleId: "newsletter", messageId: "m1", matchMetadata: [{ type: "AI" }] }],
+    });
+    const thread = getThread(null, [["m1", acme], ["m2", acme], ["m3", acme]]);
+    vi.mocked(aiChooseRule).mockResolvedValueOnce({
+      rules: [{ rule: { ...urgent, instructions: "Urgent mail" } }],
+      reason: "urgent",
+    });
+
+    const second = await run([newsletter, urgent], "m2", acme, thread);
+    expect(second.matches.map((m) => m.rule.id).sort()).toEqual([
+      "newsletter",
+      "urgent",
+    ]);
+    expect(
+      second.matches.find((m) => m.rule.id === "urgent")?.rule.actions,
+    ).toHaveLength(2);
+
+    // the second mail's run: copy of newsletter, AI row for urgent
+    db.executed.push(
+      { ruleId: "newsletter", messageId: "m2", matchMetadata: [{ type: "CONVERSATION" }] },
+      { ruleId: "urgent", messageId: "m2", matchMetadata: [{ type: "AI" }] },
+    );
+    vi.mocked(aiChooseRule).mockResolvedValueOnce({ rules: [], reason: "" });
+    const third = await run([newsletter, urgent], "m3", acme, thread);
+    expect(third.matches.map((m) => m.rule.id)).toEqual(["newsletter"]);
+  });
+
+  describe("not carried", () => {
+    const base = [{ ruleId: "r", messageId: "m1", matchMetadata: [{ type: "AI" }] }];
+
+    it.each([
+      ["only another company's mail", [["m1", "Zed <zed@other.test>"], ["m2", acme]]],
+      ["two addresses on a public domain", [["m1", "a@gmail.com"], ["m2", "b@gmail.com"]]],
+    ])("%s", async (_name, mails) => {
+      useFakeDb({ executed: base });
+      const thread = getThread(null, mails as [string, string][]);
+      const result = await run(
+        [getLabelRule({ id: "r" })],
+        "m2",
+        (mails as [string, string][])[1][1],
+        thread,
+      );
+      expect(result.matches).toEqual([]);
+    });
+
+    it.each([
+      ["forwards", [getAction("LABEL", { label: "X" }), getAction("FORWARD")]],
+      ["has no actions", []],
+      ["only moves", [getAction("MOVE_FOLDER")]],
+      ["has a variable in the label", [getAction("LABEL", { label: "{{name}}" })]],
+    ])("a rule that %s", async (_name, actions) => {
+      useFakeDb({ executed: base });
+      const thread = getThread(null, [["m1", acme], ["m2", acme]]);
+      const result = await run(
+        [getLabelRule({ id: "r", actions: actions as any })],
+        "m2",
+        acme,
+        thread,
+      );
+      expect(result.matches).toEqual([]);
+    });
+
+    it.each([
+      ["a status rule", { systemType: SystemType.TO_REPLY }],
+      ["a disabled rule", { enabled: false }],
+    ])("%s", async (_name, overrides) => {
+      useFakeDb({ executed: base });
+      const thread = getThread(null, [["m1", acme], ["m2", acme]]);
+      const result = await run(
+        [getLabelRule({ id: "r", ...overrides })],
+        "m2",
+        acme,
+        thread,
+      );
+      expect(result.matches).toEqual([]);
+    });
+
+    it("after the label was removed in the conversation", async () => {
+      useFakeDb({
+        executed: base,
+        feedback: [{ ruleId: "r", messageId: "m1", eventType: "LABEL_REMOVED" }],
+      });
+      const thread = getThread(null, [["m1", acme], ["m2", acme]]);
+      const result = await run([getLabelRule({ id: "r" })], "m2", acme, thread);
+      expect(result.matches).toEqual([]);
+    });
+
+    it("for an excluded sender, also with runOnThreads off", async () => {
+      const rule = getLabelRule({ id: "r", groupId: "g", runOnThreads: false });
+      useFakeDb({ executed: base });
+      prisma.group.findMany.mockResolvedValue([
+        getGroup({
+          id: "g",
+          items: [
+            getGroupItem({
+              type: GroupItemType.FROM,
+              value: "ann@acme.test",
+              exclude: true,
+            }),
+          ],
+          rule,
+        }),
+      ]);
+      const thread = getThread(null, [["m1", acme], ["m2", acme]]);
+      const result = await run([rule], "m2", acme, thread);
+      expect(result.matches).toEqual([]);
+    });
+
+    it("when a learned pattern matched", async () => {
+      const rule = getLabelRule({ id: "r", groupId: "g" });
+      const other = getLabelRule({ id: "other" });
+      useFakeDb({
+        executed: [...base, { ruleId: "other", messageId: "m1", matchMetadata: null }],
+      });
+      prisma.group.findMany.mockResolvedValue([
+        getGroup({
+          id: "g",
+          items: [getGroupItem({ type: GroupItemType.FROM, value: "ann@acme.test" })],
+          rule,
+        }),
+      ]);
+      const thread = getThread(null, [["m1", acme], ["m2", acme]]);
+      const result = await run([rule, other], "m2", acme, thread);
+      expect(result.matches.map((m) => m.rule.id)).toEqual(["r"]);
+    });
+
+    it("when the thread cannot be read, so the AI decides", async () => {
+      useFakeDb({ executed: base });
+      const result = await run([getLabelRule({ id: "r" })], "m2", acme, {
+        getThreadMessages: vi.fn().mockRejectedValue(new Error("down")),
+      });
+      expect(result.matches).toEqual([]);
+      expect(aiChooseRule).toHaveBeenCalled();
+    });
+  });
+
+  describe("a copy never hides a mail", () => {
+    const rule = getLabelRule({
+      id: "r",
+      actions: [
+        getAction("LABEL", { label: "News" }),
+        getAction("ARCHIVE"),
+        getAction("MOVE_FOLDER"),
+        getAction("MARK_READ"),
+      ],
+    });
+
+    it("applies only the label unless the AI picks the rule", async () => {
+      useFakeDb({
+        executed: [{ ruleId: "r", messageId: "m1", matchMetadata: [{ type: "AI" }] }],
+      });
+      const thread = getThread(null, [["m1", acme], ["m2", acme]]);
+
+      const copy = await run([rule], "m2", acme, thread);
+      expect(copy.matches[0].rule.actions.map((a) => a.type)).toEqual(["LABEL"]);
+      expect(rule.actions).toHaveLength(4);
+
+      vi.mocked(aiChooseRule).mockResolvedValueOnce({
+        rules: [{ rule: { ...rule, instructions: "" } }],
+        reason: "yes",
+      });
+      const picked = await run([rule], "m2", acme, thread);
+      expect(picked.matches[0].rule.actions).toHaveLength(4);
+      expect(picked.matches[0].matchReasons).toEqual([
+        { type: "CONVERSATION" },
+        { type: "AI" },
+      ]);
+    });
+
+    it("applies only the label when the source is the user's own label", async () => {
+      useFakeDb({
+        feedback: [{ ruleId: "r", messageId: "m1", eventType: "LABEL_ADDED" }],
+      });
+      const thread = getThread(null, [["m1", acme], ["m2", acme]]);
+      const result = await run([rule], "m2", acme, thread);
+      expect(result.matches[0].rule.actions.map((a) => a.type)).toEqual(["LABEL"]);
+    });
+
+    it("keeps ARCHIVE on a static match", async () => {
+      const staticRule = { ...rule, from: "ann@acme.test" };
+      useFakeDb({});
+      const result = await run([staticRule], "m2", acme, getThread(null, []));
+      expect(result.matches[0].rule.actions).toHaveLength(4);
+    });
+
+    it("a copy does not count for the runOnThreads guard on the next reply", async () => {
+      const guarded = { ...rule, runOnThreads: false, from: "ann@acme.test" };
+      useFakeDb({
+        feedback: [{ ruleId: "r", messageId: "m1", eventType: "LABEL_ADDED" }],
+        executed: [
+          { ruleId: "r", messageId: "m2", matchMetadata: [{ type: "CONVERSATION" }] },
+        ],
+      });
+      const thread = getThread(null, [["m1", acme], ["m2", acme], ["m3", acme]]);
+      const result = await run([guarded], "m3", acme, thread, { isThread: true });
+      // carried (labels only), the static match is skipped by the guard
+      expect(result.matches[0].matchReasons).toEqual([{ type: "CONVERSATION" }]);
+      expect(result.matches[0].rule.actions.map((a) => a.type)).toEqual(["LABEL"]);
+    });
+  });
+
+  describe("a label the user took off stays off", () => {
+    const rule = getLabelRule({ id: "r", instructions: "Newsletters" });
+    const removed = [{ ruleId: "r", messageId: "m1", eventType: "LABEL_REMOVED" }];
+
+    it.each(["llm", "decision-model"])("on the %s path", async (path) => {
+      useFakeDb({ feedback: removed });
+      const pick = { rules: [{ rule: { ...rule, instructions: "Newsletters" } }], reason: "news" };
+      if (path === "llm") {
+        vi.mocked(aiChooseRule).mockResolvedValue(pick);
+      } else {
+        vi.mocked(getDecisionModelConfig).mockResolvedValue({} as any);
+        vi.mocked(decisionModelChooseRule).mockResolvedValue({
+          type: "rules",
+          ...pick,
+        } as any);
+      }
+      const result = await run([rule], "m2", acme, getThread(null, []));
+      expect(result.matches).toEqual([]);
+      expect(result.reasoning).toBe("");
+    });
+
+    it("a removed rule with a label and a forward only forwards", async () => {
+      const forwarding = getLabelRule({
+        id: "r",
+        instructions: "x",
+        actions: [getAction("LABEL", { label: "X" }), getAction("FORWARD")],
+      });
+      useFakeDb({ feedback: removed });
+      vi.mocked(aiChooseRule).mockResolvedValue({
+        rules: [{ rule: { ...forwarding, instructions: "x" } }],
+        reason: "r",
+      });
+      const result = await run([forwarding], "m2", acme, getThread(null, []));
+      expect(result.matches[0].rule.actions.map((a) => a.type)).toEqual(["FORWARD"]);
+    });
+
+    it("a removed rule that matches by its static condition applies", async () => {
+      useFakeDb({ feedback: removed });
+      const result = await run(
+        [{ ...rule, from: "ann@acme.test" }],
+        "m2",
+        acme,
+        getThread(null, []),
+      );
+      expect(result.matches.map((m) => m.rule.id)).toEqual(["r"]);
+    });
+  });
+
+  describe("when the AI is asked after a carry", () => {
+    const source = [{ ruleId: "r", messageId: "m1", matchMetadata: [{ type: "AI" }] }];
+    const thread = () => getThread(null, [["m1", acme], ["m2", acme]]);
+
+    it("is not asked when only an AI rule's label is carried and a status rule came first", async () => {
+      const aiRule = getLabelRule({ id: "r", instructions: "News" });
+      const meta = getLabelRule({
+        id: CONVERSATION_TRACKING_META_RULE_ID,
+        instructions: "Conversations",
+      });
+      useFakeDb({ executed: source });
+      prisma.executedRule.findFirst.mockResolvedValue({ id: "s" } as any);
+      const result = await run([aiRule, meta], "m2", acme, thread());
+      expect(aiChooseRule).not.toHaveBeenCalled();
+      expect(result.matches.map((m) => m.rule.id)).toEqual(["r"]);
+    });
+
+    it("is asked with today's full list when no status rule came first", async () => {
+      const aiRule = getLabelRule({ id: "r", instructions: "News" });
+      const meta = getLabelRule({
+        id: CONVERSATION_TRACKING_META_RULE_ID,
+        instructions: "Conversations",
+      });
+      useFakeDb({ executed: source });
+      await run([aiRule, meta], "m2", acme, thread());
+      const asked = vi.mocked(aiChooseRule).mock.calls[0][0].rules;
+      expect(asked.map((r) => r.id)).toEqual(["r", CONVERSATION_TRACKING_META_RULE_ID]);
+    });
+
+    it("is asked when a carried candidate has ARCHIVE", async () => {
+      const archiving = getLabelRule({
+        id: "r",
+        instructions: "News",
+        actions: [getAction("LABEL", { label: "N" }), getAction("ARCHIVE")],
+      });
+      useFakeDb({ executed: source });
+      await run([archiving], "m2", acme, thread());
+      expect(aiChooseRule).toHaveBeenCalled();
+    });
+
+    it("lets the AI pick an uncarried custom rule beside the label", async () => {
+      const carried = getLabelRule({ id: "r" });
+      const urgent = getLabelRule({
+        id: "urgent",
+        instructions: "Urgent",
+        actions: [getAction("LABEL", { label: "Urgent" }), getAction("STAR")],
+      });
+      useFakeDb({ executed: source });
+      vi.mocked(aiChooseRule).mockResolvedValue({
+        rules: [{ rule: { ...urgent, instructions: "Urgent" } }],
+        reason: "u",
+      });
+      const result = await run([carried, urgent], "m2", acme, thread());
+      expect(result.matches.map((m) => m.rule.id)).toEqual(["r", "urgent"]);
+      expect(result.matches[1].rule.actions).toHaveLength(2);
+    });
+
+    it("runs a picked forwarding rule beside the label", async () => {
+      const carried = getLabelRule({ id: "r" });
+      const fwd = getLabelRule({
+        id: "fwd",
+        instructions: "Forward",
+        actions: [getAction("FORWARD")],
+      });
+      useFakeDb({ executed: source });
+      vi.mocked(aiChooseRule).mockResolvedValue({
+        rules: [{ rule: { ...fwd, instructions: "Forward" } }],
+        reason: "f",
+      });
+      const result = await run([carried, fwd], "m2", acme, thread());
+      expect(result.matches.map((m) => m.rule.id)).toEqual(["r", "fwd"]);
+    });
+
+    it.each([
+      ["a carried system rule closes", SystemType.NEWSLETTER, SystemType.RECEIPT, false],
+      ["a carried custom rule leaves open", null, SystemType.RECEIPT, true],
+    ])("%s other system picks", async (_n, carriedType, otherType, kept) => {
+      const carried = getLabelRule({ id: "r", systemType: carriedType });
+      const other = getLabelRule({
+        id: "other",
+        systemType: otherType,
+        instructions: "Receipts",
+        actions: [getAction("LABEL", { label: "R" }), getAction("DIGEST")],
+      });
+      useFakeDb({ executed: source });
+      vi.mocked(aiChooseRule).mockResolvedValue({
+        rules: [{ rule: { ...other, instructions: "Receipts" } }],
+        reason: "receipt",
+      });
+      const result = await run([carried, other], "m2", acme, thread());
+      expect(result.matches.some((m) => m.rule.id === "other")).toBe(kept);
+      if (!kept) expect(result.reasoning).toBe("Same conversation as before");
+    });
+  });
+
+  it("a copy is no source: LABEL_ADDED feedback on a mail where the rule ran", async () => {
+    useFakeDb({
+      feedback: [{ ruleId: "r", messageId: "m1", eventType: "LABEL_ADDED" }],
+      executed: [
+        { ruleId: "r", messageId: "m1", matchMetadata: [{ type: "CONVERSATION" }] },
+      ],
+    });
+    const thread = getThread(null, [["m1", acme], ["m2", acme]]);
+    const result = await run([getLabelRule({ id: "r" })], "m2", acme, thread);
+    expect(result.matches).toEqual([]);
+  });
+
+  function run(
+    rules: RuleWithActions[],
+    messageId: string,
+    from: string,
+    threadProvider: Partial<EmailProvider>,
+    { isThread = true }: { isThread?: boolean } = {},
+  ) {
+    return findMatchingRules({
+      rules,
+      message: getMessage({
+        id: messageId,
+        threadId: "t1",
+        headers: getHeaders({ from }),
+      }),
+      emailAccount,
+      provider: {
+        ...getProvider({ isThread }),
+        ...threadProvider,
+      } as unknown as EmailProvider,
+      modelType: "default",
+      logger,
+    });
+  }
+});
+
+type FakeExecuted = {
+  ruleId: string;
+  messageId: string;
+  status?: string;
+  matchMetadata?: unknown;
+};
+type FakeFeedback = { ruleId: string; messageId: string; eventType: string };
+
+function useFakeDb({
+  executed = [],
+  feedback = [],
+}: {
+  executed?: FakeExecuted[];
+  feedback?: FakeFeedback[];
+}) {
+  const db = { executed, feedback };
+  const rowsWith = (rows: object[]) =>
+    rows.map((row) => ({ emailAccountId: "emailAccountId", threadId: "t1", ...row }));
+
+  prisma.executedRule.findMany.mockImplementation((async (args: any) =>
+    filterRows(
+      rowsWith(db.executed.map((row) => ({ status: "APPLIED", ...row }))),
+      args.where,
+    )) as any);
+  prisma.classificationFeedback.findMany.mockImplementation((async (args: any) =>
+    filterRows(rowsWith(db.feedback), args.where)) as any);
+
+  return db;
+}
+
+function filterRows(rows: Record<string, any>[], where: Record<string, any>) {
+  return rows.filter((row) =>
+    Object.entries(where).every(([key, condition]) => {
+      if (condition && typeof condition === "object") {
+        if ("in" in condition) return condition.in.includes(row[key]);
+        if ("not" in condition) return row[key] !== condition.not;
+        return true;
+      }
+      return row[key] === condition;
+    }),
+  );
+}
+
+function getThread(_db: unknown, mails: [string, string][]) {
+  return {
+    getThreadMessages: vi.fn().mockResolvedValue(
+      mails.map(([id, from], index) =>
+        getMessage({
+          id,
+          threadId: "t1",
+          internalDate: String(1_700_000_000_000 + index * 1000),
+          headers: getHeaders({ from }),
+        }),
+      ),
+    ),
+  };
+}
+
+function getAction(type: string, overrides: Record<string, unknown> = {}) {
+  return { id: `a-${type}`, type, label: null, labelId: null, ...overrides } as any;
+}
+
+function getLabelRule(overrides: Partial<RuleWithActions> = {}) {
+  return getRule({
+    actions: [getAction("LABEL", { label: "Label" })],
+    ...overrides,
+  });
 }
