@@ -16251,6 +16251,10 @@ msgstr "Cette étiquette est sur plus de conversations qu'il n'est possible de f
 msgid "This tag is on more emails than can be filtered. Showing the first 10,000."
 msgstr "Cette étiquette est sur plus d'e-mails qu'il n'est possible de filtrer. Les 10 000 premiers sont affichés."
 
+#: app/(app)/[emailAccountId]/storage/raven-drive/FileVersions.tsx
+msgid "This version is already current."
+msgstr "Cette version est déjà la version actuelle."
+
 #: app/(app)/[emailAccountId]/mail/snooze-command-palette.ts
 msgid "This weekend"
 msgstr "Ce week-end"

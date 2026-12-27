@@ -90,7 +90,9 @@ export function FileVersions({
       onRestored();
       const before = answer.previous;
       toastSuccess({
-        description: t`Restored`,
+        description: answer.restored
+          ? t`Restored`
+          : t`This version is already current.`,
         action:
           answer.restored && before
             ? {

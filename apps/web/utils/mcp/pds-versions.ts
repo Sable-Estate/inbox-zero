@@ -12,6 +12,7 @@ const PAGE_SIZE_MAX = 100;
 const MAX_SCAN_PAGES = 50;
 const DEFAULT_CHARS = 20_000;
 const RESTORE_LOCK_SECONDS = 5;
+const ALREADY_CURRENT = "This version is already current.";
 
 export const listFileVersionsInputShape = {
   ...mcpAccountSelectorShape,
@@ -74,6 +75,7 @@ const inFlightRestores = new Map<string, Promise<RestoreResult>>();
 
 type RestoreResult = {
   restored: boolean;
+  message?: string;
   current?: DriveFileVersion;
   previous?: DriveFileVersion;
 };
@@ -209,21 +211,37 @@ async function doRestore({
   const newest = await readNewest(space, rest.itemId);
   const previous = newest ? toVersion(newest, new Map()) : undefined;
   if (wanted.is_latest_version || newest?.revision_id === versionId)
-    return { restored: false, current: previous, previous };
+    return {
+      restored: false,
+      message: ALREADY_CURRENT,
+      current: previous,
+      previous,
+    };
 
   const lockKey = `drive-version-restore:${space.driveId}:${rest.itemId}:${versionId}`;
   // Without Redis the in-process guard in restoreFileVersion still applies.
   const claimed = await redis
     .set(lockKey, "1", { nx: true, ex: RESTORE_LOCK_SECONDS })
     .catch(() => "OK");
-  if (!claimed) return { restored: false, current: previous, previous };
+  if (!claimed)
+    return {
+      restored: false,
+      message: ALREADY_CURRENT,
+      current: previous,
+      previous,
+    };
 
   try {
     // Another server may have saved a newer version while this one waited for the lock.
     const latest = await readNewest(space, rest.itemId);
     if (latest?.revision_id !== newest?.revision_id) {
       const current = latest ? toVersion(latest, new Map()) : undefined;
-      return { restored: false, current, previous: current };
+      return {
+        restored: false,
+        message: ALREADY_CURRENT,
+        current,
+        previous: current,
+      };
     }
     await pdsCall(
       space.driveConfig,

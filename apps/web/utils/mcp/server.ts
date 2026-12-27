@@ -1398,7 +1398,7 @@ export async function handleMcpServerRequest(
       {
         title: "Restore file version",
         description:
-          "Make an earlier version of a file the current one, in the signed-in person's own Raven Drive space or one of their team spaces (spaceId); the newer version is kept in the list. Get versionId from list_file_versions. The result says which version is current afterwards.",
+          "Make an earlier version of a file the current one, in the signed-in person's own Raven Drive space or one of their team spaces (spaceId); the newer version is kept in the list. Get versionId from list_file_versions. The result says which version is current afterwards; restored is false with a message when that version was already current.",
         inputSchema: restoreFileVersionInputShape,
         annotations: {
           ...mailboxWriteAnnotations,

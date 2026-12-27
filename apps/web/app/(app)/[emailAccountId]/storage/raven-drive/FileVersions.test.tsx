@@ -146,6 +146,24 @@ describe("Earlier versions panel", () => {
     expect(posts()[1][0]).toContain("/versions/v3/restore");
   });
 
+  it("says the version is already current when nothing was restored", async () => {
+    mocks.fetch.mockImplementation(async (_url: string, init?: RequestInit) =>
+      init?.method === "POST"
+        ? Response.json({ restored: false, previous: THREE[0] })
+        : Response.json({ versions: THREE }),
+    );
+    mount();
+    fireEvent.click(screen.getByRole("button", { name: "Earlier versions" }));
+    const dialog = await screen.findByRole("dialog");
+    fireEvent.click(
+      (await within(dialog).findAllByRole("button", { name: "Restore" }))[0],
+    );
+    await waitFor(() => expect(mocks.toastSuccess).toHaveBeenCalled());
+    const toast = mocks.toastSuccess.mock.calls[0][0];
+    expect(toast.description).toBe("This version is already current.");
+    expect(toast.action).toBeUndefined();
+  });
+
   it("uses real buttons that take focus, and Escape closes the panel", async () => {
     serve(THREE);
     mount();

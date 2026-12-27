@@ -72,8 +72,13 @@ vi.mock("@/utils/mcp/mail-client-bundle", () => ({
   mailClientSupportsTwoCallSend: vi.fn(() => true),
   readMailClientHtml: vi.fn(),
 }));
+vi.mock("@/utils/mcp/drive-read", async (importActual) => ({
+  ...(await importActual<typeof import("@/utils/mcp/drive-read")>()),
+  readDriveFileForMcp: vi.fn(async () => ({ readable: true })),
+}));
 vi.mock("@/utils/mcp/pds-versions", async (importActual) => ({
   ...(await importActual<typeof import("@/utils/mcp/pds-versions")>()),
+  readDriveFileVersionForMcp: vi.fn(async () => ({ readable: true })),
   listFileVersions: vi.fn(async () => ({ versions: [] })),
   restoreFileVersion: vi.fn(async () => ({ restored: true })),
 }));
@@ -120,7 +125,12 @@ import {
 } from "@/utils/mcp/account-selection";
 import prisma from "@/utils/__mocks__/prisma";
 import { handleMcpServerRequest } from "@/utils/mcp/server";
-import { listFileVersions, restoreFileVersion } from "@/utils/mcp/pds-versions";
+import { readDriveFileForMcp } from "@/utils/mcp/drive-read";
+import {
+  listFileVersions,
+  readDriveFileVersionForMcp,
+  restoreFileVersion,
+} from "@/utils/mcp/pds-versions";
 import { isMcpServerEnabledForUser } from "@/utils/mcp/access";
 import { getMailClientResourceUri } from "@/utils/mcp/mail-client-bundle";
 import { env } from "@/env";
@@ -985,6 +995,21 @@ describe("file version tools", () => {
         spaceId: "t1",
       }),
     );
+  });
+
+  it("read_drive_file with a version goes to the version reader in the same space", async () => {
+    const read = await getTool("read_drive_file", ["mcp:read"]);
+    await read({ itemId: "f1", spaceId: "t1", version: "r1", maxChars: 500 });
+    expect(readDriveFileVersionForMcp).toHaveBeenCalledWith(
+      expect.objectContaining({
+        userId: "user_1",
+        itemId: "f1",
+        spaceId: "t1",
+        versionId: "r1",
+        maxChars: 500,
+      }),
+    );
+    expect(readDriveFileForMcp).not.toHaveBeenCalled();
   });
 
   it("describes in one sentence that restoring keeps the newer version", async () => {

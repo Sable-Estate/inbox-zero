@@ -331,7 +331,10 @@ describe("file versions", () => {
       itemId: "f1",
       versionId: "f1-r3",
     });
-    expect(result).toMatchObject({ restored: false });
+    expect(result).toMatchObject({
+      restored: false,
+      message: "This version is already current.",
+    });
     expect(calls.some((c) => c.url.endsWith("/restore_revision"))).toBe(false);
   });
 

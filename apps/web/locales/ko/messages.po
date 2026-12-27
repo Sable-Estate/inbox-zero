@@ -16251,6 +16251,10 @@ msgstr "이 태그는 필터링할 수 있는 수보다 많은 대화에 붙어 
 msgid "This tag is on more emails than can be filtered. Showing the first 10,000."
 msgstr "이 태그는 필터링할 수 있는 수보다 많은 이메일에 붙어 있습니다. 처음 10,000개를 표시합니다."
 
+#: app/(app)/[emailAccountId]/storage/raven-drive/FileVersions.tsx
+msgid "This version is already current."
+msgstr "이 버전이 이미 현재 버전입니다."
+
 #: app/(app)/[emailAccountId]/mail/snooze-command-palette.ts
 msgid "This weekend"
 msgstr "이번 주말"

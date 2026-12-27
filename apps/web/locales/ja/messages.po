@@ -16251,6 +16251,10 @@ msgstr "このタグは、絞り込める件数を超える会話に付いてい
 msgid "This tag is on more emails than can be filtered. Showing the first 10,000."
 msgstr "このタグは、絞り込める件数を超えるメールに付いています。最初の10,000件を表示しています。"
 
+#: app/(app)/[emailAccountId]/storage/raven-drive/FileVersions.tsx
+msgid "This version is already current."
+msgstr "このバージョンはすでに最新です。"
+
 #: app/(app)/[emailAccountId]/mail/snooze-command-palette.ts
 msgid "This weekend"
 msgstr "今週末"

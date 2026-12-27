@@ -144,6 +144,29 @@ describe("raven drive version routes", () => {
     }
   });
 
+  it("answers 404 like a missing file to a removed member of a team space", async () => {
+    const calls = stubDrive();
+    prisma.orgTeamMember.findMany.mockResolvedValue([] as never);
+    const query = "spaceId=team-drive-1";
+    const answers = [
+      await listVersions(request("file-1/versions", "GET", query), {
+        params: Promise.resolve({ fileId: "file-1" }),
+      }),
+      await openVersion(request("file-1/versions/r1", "GET", query), {
+        params: Promise.resolve({ fileId: "file-1", versionId: "r1" }),
+      }),
+      await restoreVersion(
+        request("file-1/versions/r1/restore", "POST", query),
+        { params: Promise.resolve({ fileId: "file-1", versionId: "r1" }) },
+      ),
+    ];
+    for (const response of answers) {
+      expect(response.status).toBe(404);
+      expect(await response.json()).toEqual({ error: "Not found." });
+    }
+    expect(calls.some((c) => c.includes("team-drive-1"))).toBe(false);
+  });
+
   it("answers off and not set up like the file route", async () => {
     stubDrive();
     prisma.user.findUnique.mockResolvedValue({
