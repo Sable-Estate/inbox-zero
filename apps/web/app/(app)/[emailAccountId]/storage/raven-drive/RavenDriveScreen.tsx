@@ -1128,13 +1128,13 @@ function MoveDialog({
   const [createError, setCreateError] = useState("");
   const [loadingMore, setLoadingMore] = useState(false);
   const requestSequence = useRef(0);
-  const paging = useRef(false);
+  const paging = useRef<string | null>(null);
   const load = useCallback(
     async (marker?: string) => {
-      if (marker && paging.current) return;
+      if (marker && paging.current === folder) return;
       const requestId = ++requestSequence.current;
       if (marker) {
-        paging.current = true;
+        paging.current = folder;
         setLoadingMore(true);
       }
       try {
@@ -1159,7 +1159,7 @@ function MoveDialog({
             : page,
         );
       } finally {
-        if (marker) paging.current = false;
+        if (marker && paging.current === folder) paging.current = null;
         if (requestId === requestSequence.current) setLoadingMore(false);
       }
     },

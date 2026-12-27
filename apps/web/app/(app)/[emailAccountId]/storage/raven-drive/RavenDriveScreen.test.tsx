@@ -406,6 +406,43 @@ describe("Raven Drive screen", () => {
     );
   });
 
+  it("loads more in the current folder while another folder's page is slow", async () => {
+    let finishRootPage!: (response: Response) => void;
+    mocks.fetch.mockImplementation(async (url: string) => {
+      if (url.includes("/spaces")) return Response.json(spaces);
+      if (url.includes("marker=root-page"))
+        return new Promise<Response>((resolve) => {
+          finishRootPage = resolve;
+        });
+      if (url.includes("folderId=folder-b"))
+        return Response.json({
+          ...files,
+          folderId: "folder-b",
+          path: [{ id: "folder-b", name: "Beta" }],
+          items: url.includes("marker=b-page")
+            ? [{ id: "folder-c", name: "Gamma", kind: "folder" }]
+            : [],
+          nextMarker: url.includes("marker=b-page") ? null : "b-page",
+        });
+      return Response.json({ ...files, nextMarker: "root-page" });
+    });
+    renderScreen();
+    fireEvent.click(
+      await screen.findByRole("checkbox", { name: "Select Zed.html" }),
+    );
+    fireEvent.click(screen.getByRole("button", { name: "Move" }));
+    const dialog = await screen.findByRole("dialog");
+    fireEvent.click(
+      await within(dialog).findByRole("button", { name: "Show more" }),
+    );
+    fireEvent.click(within(dialog).getByRole("button", { name: "Beta" }));
+    fireEvent.click(
+      await within(dialog).findByRole("button", { name: "Show more" }),
+    );
+    expect(await within(dialog).findByText("Gamma")).not.toBeNull();
+    finishRootPage(Response.json({ ...files, items: [], nextMarker: null }));
+  });
+
   it("loads another page with a keyboard-accessible button", async () => {
     mocks.fetch.mockImplementation(async (url: string) => {
       if (url.includes("/spaces")) return Response.json(spaces);
