@@ -1,5 +1,10 @@
 import prisma from "@/utils/prisma";
-import { createPdsShareLink, getPdsConfig, pdsCall } from "@/utils/mcp/pds";
+import {
+  createPdsShareLink,
+  getPdsConfig,
+  pdsCall,
+  type PdsConfig,
+} from "@/utils/mcp/pds";
 import { resolveDriveSpace, type Base } from "@/utils/mcp/drive-folders";
 import { getShareExpiry } from "@/utils/mcp/save-to-drive";
 import {
@@ -117,29 +122,60 @@ export async function stopDriveShare(input: Base & { shareId: string }) {
       });
   if (!row && !uncertain) throw new Error("Share link not found.");
   const driveId = row?.spaceId ?? uncertain!.driveId;
-  const space = serverDriveSpace(driveId);
+  let callerSpace: Awaited<ReturnType<typeof resolveDriveSpace>> | null = null;
+  try {
+    callerSpace = await resolveDriveSpace({ ...input, spaceId: driveId });
+  } catch {}
+  let cancelled = false;
+  if (callerSpace) {
+    try {
+      await cancelShare({ input, driveId, config: callerSpace.driveConfig });
+      cancelled = true;
+    } catch {}
+  }
+  if (!cancelled) {
+    const space = serverDriveSpace(driveId);
+    await cancelShare({ input, driveId, config: space.driveConfig });
+  }
+  await removeStoppedShare();
+  input.logger.info("Stopped Raven Drive share link");
+  return { stopped: true };
+
+  async function removeStoppedShare() {
+    if (row)
+      await prisma.ravenDriveLink.deleteMany({
+        where: { userId: input.userId, shareId: row.shareId },
+      });
+    if (uncertain) await clearUncertainDriveShare(uncertain);
+  }
+}
+
+async function cancelShare({
+  input,
+  driveId,
+  config,
+}: {
+  input: Base & { shareId: string };
+  driveId: string;
+  config: PdsConfig;
+}): Promise<void> {
   try {
     await pdsCall(
-      space.driveConfig,
+      config,
       "/v2/share_link/cancel",
-      { drive_id: space.driveId, share_id: input.shareId },
+      { drive_id: driveId, share_id: input.shareId },
       input.fetchFn ?? fetch,
       { retryable: false, logger: input.logger },
     );
+    return;
   } catch (error) {
     const status =
       error instanceof Error
         ? (error as { status?: number }).status
         : undefined;
-    if (status !== 404 && status !== 410) throw error;
+    if (status === 404 || status === 410) return;
+    throw error;
   }
-  if (row)
-    await prisma.ravenDriveLink.deleteMany({
-      where: { userId: input.userId, shareId: row.shareId },
-    });
-  if (uncertain) await clearUncertainDriveShare(uncertain);
-  input.logger.info("Stopped Raven Drive share link");
-  return { stopped: true };
 }
 
 function serverDriveSpace(driveId: string) {

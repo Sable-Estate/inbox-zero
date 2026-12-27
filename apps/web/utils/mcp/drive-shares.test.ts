@@ -348,7 +348,9 @@ describe("Raven Drive sharing", () => {
       spaceId: "team-space",
     } as never);
     await stopDriveShare({ ...base, shareId: "share-one" });
-    expect(resolveDriveSpace).not.toHaveBeenCalled();
+    expect(resolveDriveSpace).toHaveBeenCalledWith(
+      expect.objectContaining({ spaceId: "team-space" }),
+    );
     expect(pdsCall).toHaveBeenCalledWith(
       expect.objectContaining({ accessKeyId: "server-key", apiKey: undefined }),
       "/v2/share_link/cancel",
@@ -372,13 +374,43 @@ describe("Raven Drive sharing", () => {
     ).resolves.toEqual({ stopped: true });
     expect(prisma.ravenDriveLink.deleteMany).toHaveBeenCalledTimes(1);
 
-    vi.mocked(pdsCall).mockRejectedValueOnce(
-      Object.assign(new Error("made-up refusal"), { status: 500 }),
-    );
+    vi.mocked(pdsCall)
+      .mockRejectedValueOnce(
+        Object.assign(new Error("made-up refusal"), { status: 500 }),
+      )
+      .mockRejectedValueOnce(
+        Object.assign(new Error("made-up refusal"), { status: 500 }),
+      );
     await expect(
       stopDriveShare({ ...base, shareId: "share-one" }),
     ).rejects.toThrow("made-up refusal");
     expect(prisma.ravenDriveLink.deleteMany).toHaveBeenCalledTimes(1);
+  });
+
+  it("stops a shared-key link with the caller's drive settings", async () => {
+    vi.mocked(resolveDriveSpace).mockResolvedValue({
+      ...ownSpace,
+      driveConfig: { shareBaseUrl: "https://links.invalid/", apiKey: "shared" },
+    } as never);
+    vi.mocked(getPdsConfig).mockReturnValue({
+      shareBaseUrl: "https://links.invalid/",
+    } as never);
+    vi.mocked(prisma.ravenDriveLink.findFirst).mockResolvedValue({
+      userId: "person-one",
+      shareId: "share-one",
+      spaceId: "own-space",
+    } as never);
+    await expect(
+      stopDriveShare({ ...base, shareId: "share-one" }),
+    ).resolves.toEqual({ stopped: true });
+    expect(pdsCall).toHaveBeenCalledWith(
+      expect.objectContaining({ apiKey: "shared" }),
+      "/v2/share_link/cancel",
+      { drive_id: "own-space", share_id: "share-one" },
+      expect.anything(),
+      expect.anything(),
+    );
+    expect(getPdsConfig).not.toHaveBeenCalled();
   });
 
   it("stops only a share id belonging to the caller", async () => {
