@@ -61,6 +61,8 @@ import { LlmUseCase } from "@/utils/llms/use-cases";
 import { isIntegrationActionEnabledForUserId } from "@/utils/integration-action.server";
 import { setAnthropicCacheBreakpoints } from "@/utils/ai/assistant/cache-breakpoints";
 import { trimStaleToolResults } from "@/utils/ai/assistant/trim-stale-tool-results";
+import { findInSalesforceTool } from "@/utils/ai/assistant/chat-salesforce-tool";
+import { isSalesforceConfigured } from "@/utils/crm/salesforce/api";
 import { guardChatTools } from "@/utils/ai/assistant/chat-tool-guards";
 import { BRAND_NAME } from "@/utils/branding";
 
@@ -376,6 +378,9 @@ export async function aiProcessAssistantChat({
       : {}),
     ...(mailScreen
       ? { controlMailScreen: controlMailScreenTool(toolOptions) }
+      : {}),
+    ...(isSalesforceConfigured()
+      ? { findInSalesforce: findInSalesforceTool(toolOptions) }
       : {}),
   };
 
