@@ -25,6 +25,11 @@ describe("what each engine answer means for a queued row", () => {
     ["batch", answer(409, "retired_epoch"), { action: "drop" }],
     ["batch", answer(409, "connection_removed"), { action: "drop" }],
     ["batch", answer(409, "person_removed"), { action: "drop" }],
+    [
+      "batch",
+      answer(413, "body_too_large"),
+      { action: "park", code: "body_too_large" },
+    ],
     ["batch", answer(401), { action: "pause" }],
     ["batch", answer(403), { action: "pause" }],
     ["batch", answer(503, "storage_unavailable"), { action: "retry" }],

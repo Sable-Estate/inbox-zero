@@ -20,6 +20,7 @@ type Conn = {
   items: Map<string, Item>;
   batches: Map<string, string>;
   generation: number;
+  ownAddresses?: string[];
   hidden: boolean;
   runs: Map<string, { generation: number; seen: Map<string, number> }>;
 };
@@ -40,6 +41,7 @@ const ITEM_FIELDS = [
   "size",
   "mime",
   "labels",
+  "bulk",
   "url",
   "last_verified_at",
 ];
@@ -86,6 +88,7 @@ const KNOWN_FIELDS: { route: RegExp; method: string; fields: string[] }[] = [
       "epoch",
       "batch_id",
       "items",
+      "own_addresses",
     ],
   },
   {
@@ -533,6 +536,7 @@ export class FakeEngine {
         indexed_through: new Date().toISOString(),
       });
     }
+    if (Array.isArray(b.own_addresses)) c.ownAddresses = b.own_addresses;
     let applied = 0;
     for (const item of b.items as Item[]) {
       const current = c.items.get(item.item_id);
