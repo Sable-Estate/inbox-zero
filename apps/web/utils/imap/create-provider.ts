@@ -1,0 +1,84 @@
+import { createHash } from "node:crypto";
+import type { EmailProvider } from "@/utils/email/types";
+import type { Logger } from "@/utils/logger";
+import prisma from "@/utils/prisma";
+import {
+  type ClientSource,
+  createClientSource,
+} from "@/utils/imap/client-source";
+import { loadImapAccount } from "@/utils/imap/connection-store";
+import { ImapMailbox } from "@/utils/imap/mailbox";
+import type { ImapNetwork } from "@/utils/imap/network";
+import { createPrismaStore } from "@/utils/imap/prisma-store";
+import { ImapProvider } from "@/utils/imap/provider";
+
+const sources = new Map<string, { signature: string; source: ClientSource }>();
+
+/**
+ * One connection source per mailbox is shared by every provider made for it,
+ * so the limit of connections per mailbox holds across requests. A changed
+ * password or server replaces the source.
+ */
+export async function createImapProvider({
+  emailAccountId,
+  logger,
+  network,
+}: {
+  emailAccountId: string;
+  logger: Logger;
+  network?: ImapNetwork;
+}): Promise<EmailProvider> {
+  const account = await loadImapAccount(emailAccountId);
+  if (!account) throw new Error("This mailbox has no IMAP connection");
+  const { settings } = account;
+
+  const signature = createHash("sha256")
+    .update(
+      JSON.stringify([
+        settings.username,
+        settings.password,
+        settings.imap,
+        settings.smtp,
+      ]),
+    )
+    .digest("hex");
+  let entry = sources.get(emailAccountId);
+  if (!entry || entry.signature !== signature) {
+    await entry?.source.close().catch(() => {});
+    entry = {
+      signature,
+      source: createClientSource({
+        emailAccountId,
+        settings,
+        network,
+        logger,
+        onThrottled: (until) => {
+          prisma.imapConnection
+            .update({
+              where: { emailAccountId },
+              data: { syncBackoffUntil: until },
+            })
+            .catch(() => {});
+        },
+      }),
+    };
+    sources.set(emailAccountId, entry);
+  }
+
+  const store = createPrismaStore(emailAccountId);
+  return new ImapProvider({
+    mailbox: new ImapMailbox({ source: entry.source, store, logger }),
+    store,
+    settings,
+    network,
+    logger,
+    ownerEmail: account.ownerEmail,
+    timeZone: account.timeZone,
+  });
+}
+
+export async function closeImapSource(emailAccountId: string) {
+  const entry = sources.get(emailAccountId);
+  sources.delete(emailAccountId);
+  await entry?.source.close();
+}

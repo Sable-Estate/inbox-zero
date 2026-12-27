@@ -1,0 +1,117 @@
+"use server";
+
+import { actionClientUser } from "@/utils/actions/safe-action";
+import {
+  discoverImapBody,
+  linkImapMailboxBody,
+  reconnectImapMailboxBody,
+} from "@/utils/actions/imap.validation";
+import { SafeError } from "@/utils/error";
+import {
+  getImapServersForUser,
+  ImapAccountConflictError,
+  saveImapMailbox,
+  updateImapConnection,
+} from "@/utils/imap/connection-store";
+import { discoverMailServers } from "@/utils/imap/discovery";
+import { testAndResolveMailbox } from "@/utils/imap/link-mailbox";
+import { updateAccountSeats } from "@/utils/premium/seats";
+
+export const discoverImapServersAction = actionClientUser
+  .metadata({ name: "discoverImapServers" })
+  .inputSchema(discoverImapBody)
+  .action(async ({ parsedInput: { email } }) => {
+    const discovery = await discoverMailServers(email);
+    return {
+      needsServerSettings: discovery.candidates.length === 0,
+      note: discovery.note ?? null,
+      provider: discovery.provider ?? null,
+    };
+  });
+
+export const linkImapMailboxAction = actionClientUser
+  .metadata({ name: "linkImapMailbox" })
+  .inputSchema(linkImapMailboxBody)
+  .action(
+    async ({
+      ctx: { userId, logger },
+      parsedInput: { email, password, servers },
+    }) => {
+      const tested = await testAndResolveMailbox({
+        email,
+        password,
+        servers,
+        logger,
+      });
+      if (!tested.ok) {
+        return {
+          ok: false as const,
+          failed: tested.failed,
+          server: tested.server ?? null,
+          note: tested.discovery.note ?? null,
+        };
+      }
+      try {
+        const saved = await saveImapMailbox({
+          userId,
+          email,
+          settings: tested.settings,
+        });
+        await updateAccountSeats({ userId }).catch((error) => {
+          logger.warn("Could not update account seats", { error });
+        });
+        return { ok: true as const, emailAccountId: saved.emailAccountId };
+      } catch (error) {
+        if (error instanceof ImapAccountConflictError) {
+          throw new SafeError(
+            "This address is already linked to another account.",
+          );
+        }
+        throw error;
+      }
+    },
+  );
+
+export const reconnectImapMailboxAction = actionClientUser
+  .metadata({ name: "reconnectImapMailbox" })
+  .inputSchema(reconnectImapMailboxBody)
+  .action(
+    async ({
+      ctx: { userId, logger },
+      parsedInput: { emailAccountId, password, servers },
+    }) => {
+      // The address and servers come from what was saved; only the password is asked again.
+      const current = await getImapServersForUser({ userId, emailAccountId });
+      if (!current) throw new SafeError("Mailbox not found");
+      const tested = await testAndResolveMailbox({
+        email: current.username,
+        password,
+        servers: servers ?? {
+          imap: {
+            host: current.imapHost,
+            port: current.imapPort,
+            security: current.imapSecurity as "tls" | "starttls",
+          },
+          smtp: {
+            host: current.smtpHost,
+            port: current.smtpPort,
+            security: current.smtpSecurity as "tls" | "starttls",
+          },
+        },
+        logger,
+      });
+      if (!tested.ok) {
+        return {
+          ok: false as const,
+          failed: tested.failed,
+          server: tested.server ?? null,
+        };
+      }
+      await updateImapConnection({
+        userId,
+        emailAccountId,
+        settings: tested.settings,
+      });
+      return { ok: true as const, emailAccountId };
+    },
+  );
