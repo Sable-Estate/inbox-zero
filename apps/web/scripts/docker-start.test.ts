@@ -150,7 +150,7 @@ function start({
 
   const result = spawnSync("sh", [path.join(scripts, script)], {
     cwd: root,
-    env: { PATH: `${bin}:/usr/bin:/bin`, ...env },
+    env: { PATH: `${bin}:/usr/bin:/bin`, ...env } as NodeJS.ProcessEnv,
     encoding: "utf8",
     timeout: 30_000,
   });
