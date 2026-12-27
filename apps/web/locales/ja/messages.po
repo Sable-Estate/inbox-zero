@@ -18169,3 +18169,12 @@ msgstr "あなたの文体"
 #: app/(app)/[emailAccountId]/calendars/CreateBookingLinkDialog.tsx
 msgid "your-name"
 msgstr "your-name"
+
+#~ msgid "Move to the top of {0}, or enter a folder ID."
+#~ msgstr "{0}の最上位へ移動するか、フォルダーIDを入力してください。"
+
+#~ msgid "Only a part was saved. It may be suggested again."
+#~ msgstr "一部のみ保存されました。再び提案される場合があります。"
+
+#~ msgid "Only a part was undone."
+#~ msgstr "一部のみ元に戻されました。"

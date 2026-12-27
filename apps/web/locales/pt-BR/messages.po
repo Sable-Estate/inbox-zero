@@ -18169,3 +18169,12 @@ msgstr "Sua voz"
 #: app/(app)/[emailAccountId]/calendars/CreateBookingLinkDialog.tsx
 msgid "your-name"
 msgstr "seu-nome"
+
+#~ msgid "Move to the top of {0}, or enter a folder ID."
+#~ msgstr "Mover para a raiz de {0} ou inserir um ID de pasta."
+
+#~ msgid "Only a part was saved. It may be suggested again."
+#~ msgstr "Apenas uma parte foi salva. Isso pode ser sugerido novamente."
+
+#~ msgid "Only a part was undone."
+#~ msgstr "Apenas uma parte foi desfeita."

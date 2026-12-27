@@ -18169,3 +18169,12 @@ msgstr "내 말투"
 #: app/(app)/[emailAccountId]/calendars/CreateBookingLinkDialog.tsx
 msgid "your-name"
 msgstr "your-name"
+
+#~ msgid "Move to the top of {0}, or enter a folder ID."
+#~ msgstr "{0}의 최상위로 이동하거나 폴더 ID를 입력하세요."
+
+#~ msgid "Only a part was saved. It may be suggested again."
+#~ msgstr "일부만 저장되었습니다. 다시 제안될 수 있습니다."
+
+#~ msgid "Only a part was undone."
+#~ msgstr "일부만 되돌려졌습니다."
