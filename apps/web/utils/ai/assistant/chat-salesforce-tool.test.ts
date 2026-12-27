@@ -16,7 +16,7 @@ describe("Iris find in Salesforce", () => {
     });
     const answer = await tool.execute?.(
       { query: "ada@northwind.example" },
-      { toolCallId: "t", messages: [] },
+      { toolCallId: "t", messages: [], context: undefined as never },
     );
     expect(findInSalesforce).toHaveBeenCalledWith(
       "user-1",

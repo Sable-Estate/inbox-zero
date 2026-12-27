@@ -297,7 +297,7 @@ function search(
         searchRecords.push({
           attributes: { type: object },
           ...shapeRow(person, object, row, fields),
-        } as Row);
+        } as unknown as Row);
       }
     }
   }

@@ -66,7 +66,7 @@ export function SalesforceRow({
       });
       return;
     }
-    toastSuccess({ title: t`Disconnected successfully` });
+    toastSuccess({ description: t`Disconnected successfully` });
     onConnectionChange();
   };
 
