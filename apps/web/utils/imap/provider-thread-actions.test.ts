@@ -103,3 +103,44 @@ describe("thread actions move only the copies in the source folder", () => {
     expect(t.count("Drafts")).toBe(1);
   });
 });
+
+describe("a server without MOVE and UIDPLUS", () => {
+  it("shows a moved mail once, in its new folder, with its label", async () => {
+    server = await startFakeMailServer({
+      switches: { noMove: true, noUidPlus: true },
+    });
+    const test = createTestProvider(server);
+    closers.push(test.source);
+    server.addMessage(
+      "INBOX",
+      rawMessage({ subject: "Plan", messageId: "<a@x>" }),
+    );
+    const [message] = await test.provider.getInboxMessages(10);
+    if (!message) throw new Error("no message");
+    const label = await test.provider.createLabel("Clients");
+    await test.provider.labelMessage({
+      messageId: message.id,
+      labelId: label.id,
+      labelName: label.name,
+    });
+
+    await test.provider.archiveMessage(message.id);
+
+    expect(await test.provider.getInboxMessages(10)).toEqual([]);
+    const archived = await test.mailbox.listFolder("Archive", {
+      limit: 10,
+      format: "metadata",
+    });
+    expect(archived.messages).toHaveLength(1);
+    expect(archived.messages[0]?.labelIds).toContain(label.id);
+    expect(test.store.rows.size).toBe(1);
+    const row = [...test.store.rows.values()][0];
+    expect(row?.folder).toBe("Archive");
+    const search = await test.provider.getMessagesWithPagination({
+      query: "Plan",
+      folderId: "Archive",
+      maxResults: 10,
+    });
+    expect(search.messages).toHaveLength(1);
+  });
+});

@@ -251,7 +251,10 @@ async function newUids(source: ClientSource, folder: string, fromUid: number) {
       const lock = await client.getMailboxLock(folder);
       try {
         return (
-          (await client.search({ uid: `${fromUid}:*` }, { uid: true })) || []
+          (await client.search(
+            { uid: `${fromUid}:*`, deleted: false },
+            { uid: true },
+          )) || []
         );
       } finally {
         lock.release();
@@ -298,7 +301,7 @@ async function dropRemoved({
     await source.use(async (client) => {
       const lock = await client.getMailboxLock(folder);
       try {
-        return (await client.search({ all: true }, { uid: true })) || [];
+        return (await client.search({ deleted: false }, { uid: true })) || [];
       } finally {
         lock.release();
       }

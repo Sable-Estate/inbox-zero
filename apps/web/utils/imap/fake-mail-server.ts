@@ -960,9 +960,10 @@ class ImapSession {
       );
       copies.push([message.uid, copy.uid]);
     }
-    const copyUid = copies.length
-      ? `[COPYUID ${target.uidValidity} ${copies.map((c) => c[0]).join(",")} ${copies.map((c) => c[1]).join(",")}] `
-      : "";
+    const copyUid =
+      copies.length && !this.server.switches.noUidPlus
+        ? `[COPYUID ${target.uidValidity} ${copies.map((c) => c[0]).join(",")} ${copies.map((c) => c[1]).join(",")}] `
+        : "";
     if (command === "MOVE") {
       let out = `* OK ${copyUid}\r\n`;
       for (const message of messages) {

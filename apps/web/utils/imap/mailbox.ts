@@ -313,9 +313,12 @@ export class ImapMailbox {
       if (!lock) return { validity: 0, uids: [] as number[] };
       try {
         const uids =
-          (await client.search(options.criteria ?? { all: true }, {
-            uid: true,
-          })) || [];
+          (await client.search(
+            { deleted: false, ...options.criteria },
+            {
+              uid: true,
+            },
+          )) || [];
         return {
           validity: Number(client.mailbox ? client.mailbox.uidValidity : 0),
           uids,
@@ -393,8 +396,26 @@ export class ImapMailbox {
             .map((r) => r.uid);
           if (uids.length === 0) return null;
           const range = uids.join(",");
+          // Without UIDPLUS the server names no new numbers; keep the
+          // Message-IDs to find the copies in the target afterwards.
+          const headerIds = new Map<number, string>();
+          if (!client.capabilities.has("UIDPLUS")) {
+            for await (const m of client.fetch(
+              range,
+              { uid: true, headers: ["message-id"] },
+              { uid: true },
+            )) {
+              const found = /^message-id:\s*(\S+)/im.exec(
+                m.headers?.toString("utf8") ?? "",
+              );
+              if (found?.[1]) headerIds.set(m.uid, found[1]);
+            }
+          }
           if (client.capabilities.has("MOVE")) {
-            return await client.messageMove(range, target, { uid: true });
+            const moveResult = await client.messageMove(range, target, {
+              uid: true,
+            });
+            return moveResult && { ...moveResult, headerIds };
           }
           const copied = await client.messageCopy(range, target, { uid: true });
           if (copied) {
@@ -403,14 +424,23 @@ export class ImapMailbox {
               await client.messageDelete(range, { uid: true });
             }
           }
-          return copied;
+          return copied && { ...copied, headerIds };
         } finally {
           lock.release();
         }
       });
-      const uidMap = result ? result.uidMap : undefined;
-      if (!(result && uidMap)) continue;
-      for (const [from, to] of uidMap) {
+      if (!result) continue;
+      if (!result.uidMap) {
+        // The server named no new numbers: read the target to find them.
+        for (const ref of refs) {
+          const headerId = result.headerIds.get(ref.uid);
+          if (!headerId) continue;
+          const found = await this.findByHeaderMessageId(target, headerId);
+          if (found) moved.set(encodeMessageId({ folder, ...ref }), found);
+        }
+        continue;
+      }
+      for (const [from, to] of result.uidMap) {
         moved.set(
           encodeMessageId({
             folder,
@@ -483,7 +513,7 @@ export class ImapMailbox {
       try {
         const uids =
           (await client.search(
-            { header: { "message-id": headerMessageId } },
+            { header: { "message-id": headerMessageId }, deleted: false },
             { uid: true },
           )) || [];
         const uid = uids.at(-1);
