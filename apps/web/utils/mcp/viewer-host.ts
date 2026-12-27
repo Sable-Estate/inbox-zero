@@ -17,32 +17,32 @@ export function claudeViewerDomain(serverUrl: string) {
   return `${createHash("sha256").update(serverUrl).digest("hex").slice(0, 32)}.claudemcpcontent.com`;
 }
 
-/** The public addresses of this server: the setting and any listed in MCP_PUBLIC_ADDRESSES. */
+/** The public addresses of this server by host: the setting and any listed in MCP_PUBLIC_ADDRESSES. */
 function publicOrigins() {
   const listed = (env.MCP_PUBLIC_ADDRESSES ?? "").split(",");
-  return new Set(
-    [env.NEXT_PUBLIC_BASE_URL, ...listed]
-      .map((address) => originOf(address))
-      .filter((origin): origin is string => Boolean(origin)),
-  );
+  const byHost = new Map<string, string>();
+  for (const address of [env.NEXT_PUBLIC_BASE_URL, ...listed]) {
+    const url = parsed(address);
+    if (url) byHost.set(url.host, url.origin);
+  }
+  return byHost;
 }
 
-function originOf(address: string | null | undefined) {
+function parsed(address: string | null | undefined) {
   try {
-    return address?.trim() ? new URL(address.trim()).origin : null;
+    return address?.trim() ? new URL(address.trim()) : null;
   } catch {
     return null;
   }
 }
 
-/** The address a request came to, as a proxy in front of the server reports it. */
-function requestOrigin(request: Request) {
-  const host = request.headers.get("x-forwarded-host")?.split(",")[0]?.trim();
-  if (!host) return originOf(request.url);
-  const protocol =
-    request.headers.get("x-forwarded-proto")?.split(",")[0]?.trim() ||
-    new URL(request.url).protocol.replace(":", "");
-  return originOf(`${protocol}://${host}`);
+/** The host a request came to, as a proxy in front of the server reports it. */
+function requestHost(request: Request) {
+  const forwarded = request.headers
+    .get("x-forwarded-host")
+    ?.split(",")[0]
+    ?.trim();
+  return forwarded || parsed(request.url)?.host || null;
 }
 
 const warned = new Set<string>();
@@ -52,20 +52,26 @@ const warned = new Set<string>();
  * that is one of our public addresses, else the setting.
  */
 export function viewerServerAddress(request?: Request, logger?: Logger) {
-  const setting =
-    originOf(env.NEXT_PUBLIC_BASE_URL) ?? env.NEXT_PUBLIC_BASE_URL;
-  const asked = request ? requestOrigin(request) : null;
-  const origin = asked && publicOrigins().has(asked) ? asked : setting;
-  if (asked && asked !== setting) {
-    const pair = `${asked} ${setting}`;
-    if (!warned.has(pair)) {
-      warned.add(pair);
+  const setting = parsed(env.NEXT_PUBLIC_BASE_URL);
+  const settingOrigin = setting?.origin ?? env.NEXT_PUBLIC_BASE_URL;
+  const asked = request ? requestHost(request) : null;
+  const matched = asked ? publicOrigins().get(asked) : undefined;
+  const origin = matched ?? settingOrigin;
+  if (asked && asked !== setting?.host) {
+    // One line for each public address, and one for all the others.
+    const once = matched ? asked : "other";
+    if (!warned.has(once)) {
+      warned.add(once);
       logger?.warn(
         "The MCP request came to a different address than NEXT_PUBLIC_BASE_URL",
-        { used: origin, setting },
+        {
+          usedAddress: origin,
+          settingAddress: settingOrigin,
+          public: Boolean(matched),
+        },
       );
     }
   }
-  const base = origin === setting ? env.NEXT_PUBLIC_BASE_URL : origin;
+  const base = origin === settingOrigin ? env.NEXT_PUBLIC_BASE_URL : origin;
   return `${base.replace(/\/$/, "")}/mcp`;
 }

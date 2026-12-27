@@ -109,6 +109,17 @@ describe("the viewer on the real SDK server", () => {
     expect(warn).toHaveBeenCalledTimes(1);
   });
 
+  it("matches a listed public address by host when the proxy sends no protocol", async () => {
+    const claude = await connect(
+      asHost("Claude-User", "http://127.0.0.1:3000/mcp", {
+        "x-forwarded-host": "elite.raven.test",
+      }),
+    );
+    expect((await claude.read())._meta?.ui?.domain).toBe(
+      claudeViewerDomain("https://elite.raven.test/mcp"),
+    );
+  });
+
   it("falls back to the setting for an address that is not ours, and warns once", async () => {
     const warn = vi.fn();
     const logger = { ...createTestLogger(), warn } as never;

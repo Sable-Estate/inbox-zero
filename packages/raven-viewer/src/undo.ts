@@ -30,13 +30,17 @@ export function createUndo(windowMs = 8000, now: () => number = Date.now) {
     if (timer) clearTimeout(timer);
     emit();
   };
+  // The offer ends with its window, but never while its action is being taken back.
+  const expire = () => {
+    if (!busy) clear();
+  };
   return {
     offer(action: UndoAction) {
       if (timer) clearTimeout(timer);
       current = { ...action, until: now() + windowMs };
       busy = false;
       failed = false;
-      timer = setTimeout(clear, windowMs);
+      timer = setTimeout(expire, windowMs);
       emit();
     },
     async undo() {
@@ -48,12 +52,17 @@ export function createUndo(windowMs = 8000, now: () => number = Date.now) {
       try {
         await action.revert();
       } catch {
-        busy = false;
-        failed = true;
-        emit();
+        // A newer action has its own offer by now; this one's end is not its.
+        if (current === action) {
+          busy = false;
+          failed = true;
+          if (timer) clearTimeout(timer);
+          timer = setTimeout(expire, windowMs);
+          emit();
+        }
         return false;
       }
-      clear();
+      if (current === action) clear();
       return true;
     },
     dismiss: clear,

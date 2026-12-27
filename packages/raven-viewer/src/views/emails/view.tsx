@@ -15,7 +15,9 @@ import { Composer } from "./composer";
 import {
   finishDraft,
   hasContent,
+  loadAttempt,
   loadDraft,
+  loadKeptDraft,
   removeMailboxDraft,
 } from "./draft-store";
 import { Reader, type ThreadAction } from "./reader";
@@ -150,6 +152,9 @@ function EmailsFull() {
   const [composer, setComposer] = useState<ComposeSeed | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const stored = useRef(loadDraft());
+  const listKey = `${nav.query}:${nav.folder}:${nav.labelId}`;
+  const listKeyNow = useRef(listKey);
+  listKeyNow.current = listKey;
 
   const load = useLoad<ViewerInboxPage>(async () => {
     const page = await callData<ViewerInboxPage>(
@@ -208,13 +213,15 @@ function EmailsFull() {
     const same = (item: ViewerInboxThread) =>
       item.id === thread.id && item.emailAccountId === thread.accountId;
     const before = threads.find(same);
+    const listThen = listKey;
     setThreads((current) => applyLocal(current, thread, action));
     if (action === "archive") viewer.go({ itemId: null });
     // Only this conversation is put back, and in its place by date; other
     // changes made since stay as they are.
     const putBack = (undoneAs: ThreadAction) =>
       setThreads((current) => {
-        if (!before) return current;
+        // Another list (a search, a folder) is on screen now: it loads afresh.
+        if (!before || listKeyNow.current !== listThen) return current;
         if (undoneAs === "unarchive")
           return current.some(same)
             ? current
@@ -299,10 +306,13 @@ function EmailsFull() {
                 </Button>
                 <Button
                   kind="quiet"
+                  disabled={Boolean(loadAttempt(stored.current.key))}
                   onClick={() => {
                     if (stored.current) {
-                      finishDraft(stored.current.key, "discarded");
-                      removeMailboxDraft(host, stored.current);
+                      const current =
+                        loadKeptDraft(stored.current.key) ?? stored.current;
+                      finishDraft(current.key, "discarded");
+                      removeMailboxDraft(host, current);
                     }
                     stored.current = loadDraft();
                     load.reload();

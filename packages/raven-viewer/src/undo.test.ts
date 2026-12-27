@@ -75,4 +75,44 @@ describe("undo", () => {
     expect(await undo.undo()).toBe(true);
     expect(undo.state()).toBeNull();
   });
+
+  it("does not end the offer while its action is being taken back", async () => {
+    const undo = createUndo(8000);
+    let finish: () => void = () => undefined;
+    undo.offer({
+      label: "Deleted",
+      revert: () =>
+        new Promise<void>((resolve) => {
+          finish = resolve;
+        }),
+    });
+    const running = undo.undo();
+    vi.advanceTimersByTime(20_000);
+    expect(undo.state()?.busy).toBe(true);
+    finish();
+    expect(await running).toBe(true);
+    expect(undo.state()).toBeNull();
+  });
+
+  it("keeps a failed take-back visible past its window, and a late end does not remove a newer offer", async () => {
+    const undo = createUndo(8000);
+    let fail: (error: Error) => void = () => undefined;
+    undo.offer({
+      label: "Deleted",
+      revert: () =>
+        new Promise<void>((_, reject) => {
+          fail = reject;
+        }),
+    });
+    const running = undo.undo();
+    vi.advanceTimersByTime(12_000);
+    undo.offer({ label: "Archived", revert: vi.fn() });
+    fail(new Error("refused"));
+    expect(await running).toBe(false);
+    expect(undo.state()).toEqual({
+      label: "Archived",
+      busy: false,
+      failed: false,
+    });
+  });
 });

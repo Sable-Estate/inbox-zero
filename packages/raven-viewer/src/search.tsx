@@ -51,7 +51,12 @@ export function SearchResults({ query }: { query: string }) {
       });
     const url = hit.open.permalink ?? hit.open.url;
     if (url) return viewer.openLink(url);
-    viewer.openLink(viewer.ravenUrl(hit.open.emailAccountId, "/today"));
+    viewer.openLink(
+      viewer.ravenUrl(
+        hit.open.emailAccountId,
+        hit.kind === "chat" ? "/mail/chats" : "/today",
+      ),
+    );
   };
 
   return (

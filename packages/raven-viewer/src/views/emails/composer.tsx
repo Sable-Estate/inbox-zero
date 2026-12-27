@@ -12,6 +12,7 @@ import {
   loadAttempt,
   loadFinished,
   loadKeptDraft,
+  reopenDraft,
   removeMailboxDraft,
   settleAttempt,
   updateAttempt,
@@ -42,10 +43,26 @@ export function Composer({
   onSent: () => void;
 }) {
   const { host, t, permissions } = useViewer();
-  const left = useRef(loadAttempt(seed.key));
-  const [fields, setFields] = useState(seed);
+  const start = useRef<{ attempt: SendAttempt | null; fields: ComposeSeed }>(
+    null as never,
+  );
+  if (!start.current) {
+    // A draft of this key that ended before starts clean; one still kept or
+    // still being sent carries on from what it holds.
+    reopenDraft(seed.key);
+    const left = loadAttempt(seed.key);
+    start.current = {
+      attempt: left,
+      fields: left
+        ? { ...seed, ...left.mail }
+        : (loadKeptDraft(seed.key) ?? seed),
+    };
+  }
+  const left = useRef(start.current.attempt);
+  const [fields, setFields] = useState(start.current.fields);
+  // An attempt that is still stored is not settled: it is checked, not repeated.
   const [phase, setPhase] = useState<Phase>(
-    left.current?.unclear
+    left.current
       ? {
           name: "unclear",
           confirmationId: left.current.confirmationId,
@@ -53,9 +70,9 @@ export function Composer({
         }
       : { name: "editing" },
   );
-  const latest = useRef(seed);
+  const latest = useRef(start.current.fields);
   const attempt = useRef<SendAttempt | null>(left.current);
-  const saved = useRef(signatureOf(seed));
+  const saved = useRef(signatureOf(start.current.fields));
   const queue = useRef<Promise<unknown>>(Promise.resolve());
   const finished = useRef(false);
   const canSend = permissions.send;
@@ -95,8 +112,11 @@ export function Composer({
           draftId: current.draftId,
         },
       );
-      // A draft made while Discard ran is still known, so Discard removes it.
+      // A draft made while Discard ran is still known, so Discard removes it;
+      // one that another view discarded meanwhile is removed here.
       latest.current = { ...latest.current, draftId: result.draftId };
+      if (!finished.current && loadFinished(seed.key) === "discarded")
+        await removeMailboxDraft(host, latest.current);
       if (finished.current) return;
       saved.current = signatureOf(current);
       setFields(latest.current);
@@ -182,6 +202,15 @@ export function Composer({
       finishDraft(seed.key, "sent");
       setPhase({ name: "sent", again: outcome.alreadySent });
       onSent();
+    } else if (
+      outcome.phase === "failed" &&
+      loadFinished(seed.key) === "sent"
+    ) {
+      // Another view's send of the same mail went out; this call was only a repeat.
+      finished.current = true;
+      attempt.current = null;
+      setPhase({ name: "sent", again: true });
+      onSent();
     } else if (outcome.phase === "failed") {
       // The server says nothing was sent, so the next press is a new send.
       attempt.current = null;
@@ -194,7 +223,7 @@ export function Composer({
         message: outcome.message,
       };
       attempt.current = { ...made, ...next };
-      updateAttempt(seed.key, made.mutationId, next);
+      updateAttempt(seed.key, made, next);
       setPhase({
         name: "unclear",
         confirmationId: outcome.confirmationId,
@@ -203,7 +232,7 @@ export function Composer({
     }
   };
 
-  const payloadOf = (current: ComposeSeed, mutationId: string) => ({
+  const payloadOf = (current: SendAttempt["mail"], mutationId: string) => ({
     emailAccountId: current.emailAccountId,
     to: current.to,
     cc: current.cc || undefined,
@@ -230,11 +259,18 @@ export function Composer({
       setPhase({ name: "failed", message: messageOf(error) });
       return;
     }
+    if (loadFinished(seed.key) === "sent") {
+      finished.current = true;
+      setPhase({ name: "sent", again: true });
+      onSent();
+      return;
+    }
     const current = latest.current;
     const signature = signatureOf(current);
     const made = claimAttempt(seed.key, () => ({
       mutationId: newMutationId(),
       signature,
+      mail: mailOf(current),
       confirmationId: null,
       unclear: false,
     }));
@@ -257,7 +293,7 @@ export function Composer({
     const made = attempt.current;
     setPhase({ name: "sending" });
     finish(
-      await sendTwoCall(host, payloadOf(latest.current, made.mutationId), {
+      await sendTwoCall(host, payloadOf(made.mail, made.mutationId), {
         confirmationId,
       }),
       made,
@@ -288,9 +324,9 @@ export function Composer({
         </Button>
       </div>
       {fields.note ? <Notice>{t(fields.note)}</Notice> : null}
-      {from ? (
+      {(from ?? fields.from) ? (
         <p className="field-from">
-          <span>{t("fromMailbox")}</span> <strong>{from}</strong>
+          <span>{t("fromMailbox")}</span> <strong>{from ?? fields.from}</strong>
         </p>
       ) : null}
       <label className="field">
@@ -397,6 +433,18 @@ function nextOnEnter(event: KeyboardEvent<HTMLInputElement>) {
     ) ?? [],
   ).filter((field) => !(field as HTMLInputElement).disabled);
   fields[fields.indexOf(event.currentTarget) + 1]?.focus();
+}
+
+function mailOf(seed: ComposeSeed): SendAttempt["mail"] {
+  return {
+    emailAccountId: seed.emailAccountId,
+    to: seed.to,
+    cc: seed.cc,
+    subject: seed.subject,
+    body: seed.body,
+    replyToMessageId: seed.replyToMessageId,
+    draftId: seed.draftId,
+  };
 }
 
 function signatureOf(seed: ComposeSeed) {

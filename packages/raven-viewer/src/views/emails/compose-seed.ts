@@ -9,6 +9,8 @@ export type ComposeSeed = {
   body: string;
   replyToMessageId?: string;
   draftId?: string;
+  /** The address of the mailbox the mail leaves from, for showing. */
+  from?: string;
   /** A line to show with the draft, by the name of its word. */
   note?: "forwardNoAttachments";
 };
@@ -66,11 +68,13 @@ export function replySeed(
   let recipients = [sender];
   if (fromMe) recipients = splitAddresses(message.to);
   else if (all) recipients = [sender, ...others(message.to)];
-  const to = recipients.filter(
+  let to = recipients.filter(
     (address, index, array) =>
       bare(address) !== mine &&
       array.findIndex((other) => bare(other) === bare(address)) === index,
   );
+  // A mail sent only to oneself is answered to oneself.
+  if (!to.length) to = [sender];
   const cc = all
     ? others(message.cc).filter(
         (address) => !to.some((target) => bare(target) === bare(address)),
@@ -79,6 +83,7 @@ export function replySeed(
   return {
     key: `${all ? "all" : "reply"}:${message.id}`,
     emailAccountId: own.id,
+    from: own.email,
     to: to.join(", "),
     cc: cc.join(", "),
     subject: withPrefix(message.subject, "Re"),
@@ -89,7 +94,7 @@ export function replySeed(
 
 export function forwardSeed(
   message: MailMessage,
-  own: { id: string },
+  own: { id: string; email: string },
 ): ComposeSeed {
   const header = [
     "---------- Forwarded message ----------",
@@ -101,6 +106,7 @@ export function forwardSeed(
   return {
     key: `forward:${message.id}`,
     emailAccountId: own.id,
+    from: own.email,
     to: "",
     cc: "",
     subject: withPrefix(message.subject, "Fwd"),

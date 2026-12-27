@@ -296,4 +296,83 @@ describe("the composer", () => {
       draftId: "draft-9",
     });
   });
+
+  it("reopens an unclear reply with the text that was sent, and a check asks about that mail", async () => {
+    const host = fakeHost({
+      send_mail: (args) =>
+        args.confirmationId
+          ? new HostError("timeout", "no answer")
+          : ok({ sent: false, confirmationId: "c" }),
+    });
+    const first = mount(host);
+    fireEvent.change(screen.getByLabelText("Message"), {
+      target: { value: "Noon works. See you there." },
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Send" }));
+    await screen.findByText(/could not confirm/i);
+    first.unmount();
+
+    // Reply on the same mail makes a fresh seed with the same key.
+    mount(host);
+    await screen.findByText(/could not confirm/i);
+    expect(
+      (screen.getByLabelText("Message") as HTMLTextAreaElement).value,
+    ).toBe("Noon works. See you there.");
+    host.calls.length = 0;
+    fireEvent.click(screen.getByRole("button", { name: "Check again" }));
+    await waitFor(() => expect(host.count("send_mail")).toBeGreaterThan(0));
+    expect(
+      host.calls.every(
+        (call) => call.args.body === "Noon works. See you there.",
+      ),
+    ).toBe(true);
+  });
+
+  it("starts a second reply to the same mail clean after the first was sent", async () => {
+    const host = fakeHost({
+      send_mail: (args) =>
+        args.confirmationId
+          ? ok({ sent: true, status: "sent" })
+          : ok({ sent: false, confirmationId: "c" }),
+    });
+    const first = mount(host);
+    fireEvent.click(screen.getByRole("button", { name: "Send" }));
+    await screen.findByText("Sent");
+    first.unmount();
+    mount(host);
+    expect(screen.queryByText("Sent")).toBeNull();
+    expect((screen.getByLabelText("To") as HTMLInputElement).disabled).toBe(
+      false,
+    );
+  });
+
+  it("follows a Sent that another view stored, through the storage event", async () => {
+    const host = fakeHost({});
+    const onSent = vi.fn();
+    const Wrapper = viewerFor(host);
+    render(
+      <Wrapper>
+        <Composer seed={seed} onClose={() => undefined} onSent={onSent} />
+      </Wrapper>,
+    );
+    window.localStorage.setItem(
+      "raven-viewer.drafts.v3",
+      JSON.stringify({
+        drafts: {},
+        attempts: {},
+        finished: { "reply:m1": { how: "sent", at: Date.now() } },
+        last: null,
+      }),
+    );
+    act(() => {
+      window.dispatchEvent(
+        new StorageEvent("storage", { key: "raven-viewer.drafts.v3" }),
+      );
+    });
+    await screen.findByText("Sent");
+    expect(onSent).toHaveBeenCalled();
+    expect((screen.getByLabelText("To") as HTMLInputElement).disabled).toBe(
+      true,
+    );
+  });
 });

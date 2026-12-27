@@ -222,4 +222,34 @@ describe("two-call send", () => {
     });
     expect((await sendTwoCall(unreadable, payload)).phase).toBe("unclear");
   });
+
+  it("does not call a refusal 'nothing was sent' after an earlier call went unanswered", async () => {
+    let confirmed = 0;
+    const host = fakeHost({
+      send_mail: (args) => {
+        if (!args.confirmationId)
+          return ok({ sent: false, confirmationId: "c" });
+        confirmed += 1;
+        return confirmed === 1
+          ? new HostError("timeout", "no answer")
+          : new Error("The mailbox could not be read.");
+      },
+    });
+    const outcome = await sendTwoCall(host, payload);
+    expect(outcome.phase).toBe("unclear");
+    // A check after a lost answer is unclear too when the server refuses it.
+    const check = await sendTwoCall(host, payload, { confirmationId: "c" });
+    expect(check.phase).toBe("unclear");
+  });
+
+  it("keeps a check without a confirmation unclear when even the preview fails", async () => {
+    const host = fakeHost({ send_mail: () => new HostError("closed", "gone") });
+    expect(
+      (await sendTwoCall(host, payload, { confirmationId: null })).phase,
+    ).toBe("unclear");
+    const refused = fakeHost({ send_mail: () => new Error("offline") });
+    expect(
+      (await sendTwoCall(refused, payload, { confirmationId: null })).phase,
+    ).toBe("unclear");
+  });
 });

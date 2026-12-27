@@ -5,7 +5,7 @@ import {
   render,
   screen,
 } from "@testing-library/react";
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { App } from "../src/app";
 import { webAddress } from "../src/links";
 import { fakeHost, ok, permissions } from "./fake-host";
@@ -44,7 +44,10 @@ const page = (
 });
 
 describe("links the viewer opens", () => {
-  afterEach(cleanup);
+  afterEach(() => {
+    cleanup();
+    vi.unstubAllGlobals();
+  });
 
   it("accepts http and https addresses only", () => {
     expect(webAddress("https://example.test/a")).toBe("https://example.test/a");
@@ -119,5 +122,44 @@ describe("links the viewer opens", () => {
     await screen.findByText("Menu.txt");
     expect(screen.queryByRole("button", { name: "Delete" })).toBeNull();
     expect(screen.queryByRole("button", { name: "Rename" })).toBeNull();
+  });
+
+  it("keeps the first address for the links it opens to Raven Elite", async () => {
+    // The inline card measures itself; jsdom has no ResizeObserver.
+    vi.stubGlobal(
+      "ResizeObserver",
+      class {
+        observe() {}
+        unobserve() {}
+        disconnect() {}
+      },
+    );
+    const host = fakeHost(
+      {
+        viewer_today: () =>
+          ok({
+            permissions,
+            appUrl: "https://elsewhere.test",
+            answer: [],
+            answerMore: false,
+            meetings: [],
+            waiting: [],
+            failedAccounts: [],
+          }),
+      },
+      { displayMode: "inline" },
+    );
+    render(<App host={host} />);
+    await act(async () => {
+      host.emitResult(
+        ok({ place: "today", permissions, appUrl: "https://raven.test" }),
+      );
+    });
+    fireEvent.click(
+      await screen.findByRole("button", { name: /Open in Raven Elite/ }),
+    );
+    await act(async () => undefined);
+    expect(host.links).toHaveLength(1);
+    expect(host.links[0].startsWith("https://raven.test/")).toBe(true);
   });
 });

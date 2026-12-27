@@ -3,12 +3,24 @@ import type { Host } from "../../host";
 import type { ComposeSeed } from "./compose-seed";
 
 const KEY = "raven-viewer.drafts.v3";
+const OLD_KEY = "raven-viewer.drafts.v2";
 const KEEP_MS = 7 * 24 * 60 * 60 * 1000;
 
 /** What one press of Send left behind, so a new view of the same draft cannot send it a second time. */
 export type SendAttempt = {
   mutationId: string;
   signature: string;
+  /** The mail exactly as that press sent it; a check of the send asks about this, whatever the fields say now. */
+  mail: Pick<
+    ComposeSeed,
+    | "emailAccountId"
+    | "to"
+    | "cc"
+    | "subject"
+    | "body"
+    | "replyToMessageId"
+    | "draftId"
+  >;
   confirmationId: string | null;
   unclear: boolean;
   message?: string;
@@ -34,20 +46,32 @@ function empty(): Kept {
 
 /** Every call reads again, so what another view stored is never lost. */
 function read(now = Date.now()): Kept {
+  // A write the storage refused is kept in memory until one succeeds.
+  if (fallback) return expire(fallback, now);
   let kept: Kept;
   try {
     const raw = window.localStorage.getItem(KEY);
     kept = raw ? { ...empty(), ...(JSON.parse(raw) as Kept) } : empty();
-    fallback = null;
   } catch {
-    kept = fallback ?? empty();
+    return expire(empty(), now);
   }
-  return expire(kept, now);
+  const fresh = expire(kept, now);
+  if (countOf(fresh) !== countOf(kept)) write(fresh);
+  return fresh;
+}
+
+function countOf(kept: Kept) {
+  return (
+    Object.keys(kept.drafts).length +
+    Object.keys(kept.attempts).length +
+    Object.keys(kept.finished).length
+  );
 }
 
 function write(next: Kept) {
   try {
     window.localStorage.setItem(KEY, JSON.stringify(next));
+    window.localStorage.removeItem(OLD_KEY);
     fallback = null;
   } catch {
     fallback = next;
@@ -91,6 +115,14 @@ export function loadDraft(): ComposeSeed | null {
 
 export function loadKeptDraft(key: string): ComposeSeed | null {
   return read().drafts[key]?.seed ?? null;
+}
+
+/** A new draft of a key that ended before starts clean. */
+export function reopenDraft(key: string) {
+  const kept = read();
+  if (!kept.finished[key]) return;
+  const { [key]: _ended, ...finished } = kept.finished;
+  write({ ...kept, finished });
 }
 
 /** How a draft ended in some view, if it did. */
@@ -157,21 +189,24 @@ export function claimAttempt(
   return attempt;
 }
 
-/** Records how an attempt stands; only the attempt that is stored can be changed. */
+/**
+ * Records how an attempt stands. A view whose send is still going keeps its
+ * attempt stored even when another view settled it meanwhile.
+ */
 export function updateAttempt(
   key: string,
-  mutationId: string,
+  made: SendAttempt,
   patch: Partial<SendAttempt>,
   now = Date.now(),
 ) {
   const kept = read(now);
   const entry = kept.attempts[key];
-  if (!entry || entry.attempt.mutationId !== mutationId) return;
+  if (entry && entry.attempt.mutationId !== made.mutationId) return;
   write({
     ...kept,
     attempts: {
       ...kept.attempts,
-      [key]: { attempt: { ...entry.attempt, ...patch }, at: now },
+      [key]: { attempt: { ...(entry?.attempt ?? made), ...patch }, at: now },
     },
   });
 }

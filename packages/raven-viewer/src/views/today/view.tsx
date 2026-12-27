@@ -56,6 +56,11 @@ function openRow(
   viewer.go(patch);
 }
 
+function ravenPathOf(row: ViewerTodayRow) {
+  if (row.kind === "chat" && row.link) return row.link;
+  return row.threadId ? `/mail?thread-id=${row.threadId}` : "/today";
+}
+
 function TodayInline() {
   const viewer = useViewer();
   const { t, locale, timeZone } = viewer;
@@ -67,7 +72,7 @@ function TodayInline() {
     primary: row.title,
     secondary: row.subject,
     meta: formatWhen(row.at, locale, timeZone),
-    ravenPath: row.threadId ? `/mail?thread-id=${row.threadId}` : "/today",
+    ravenPath: ravenPathOf(row),
     accountId: row.emailAccountId,
     onOpen: () => openRow(viewer, row, true),
   }));

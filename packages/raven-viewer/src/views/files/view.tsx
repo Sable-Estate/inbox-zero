@@ -290,6 +290,8 @@ function without(set: Set<string>, key: string) {
 
 type MoveAnswer = { completed?: boolean; item?: { taskId?: string } };
 
+// The drive may work for up to half a minute before it answers that a move is still going.
+const MOVE_CALL = { timeoutMs: 90_000 };
 const MOVE_CHECK_MS = 1500;
 const MOVE_CHECKS = 40;
 
@@ -303,12 +305,17 @@ async function finishMove(
   tool: "delete_drive_item" | "restore_drive_item",
   base: Record<string, unknown>,
 ) {
-  let answer = await callData<MoveAnswer>(host, tool, base);
+  let answer = await callData<MoveAnswer>(host, tool, base, MOVE_CALL);
   for (let check = 0; !answer.completed; check += 1) {
     const taskId = answer.item?.taskId;
     if (!taskId || check >= MOVE_CHECKS)
       throw new Error("The move did not finish");
     await new Promise((resolve) => setTimeout(resolve, MOVE_CHECK_MS));
-    answer = await callData<MoveAnswer>(host, tool, { ...base, taskId });
+    answer = await callData<MoveAnswer>(
+      host,
+      tool,
+      { ...base, taskId },
+      MOVE_CALL,
+    );
   }
 }

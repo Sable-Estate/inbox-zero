@@ -43,22 +43,41 @@ export async function sendTwoCall(
   payload: SendPayload,
   resume?: { confirmationId: string | null },
 ): Promise<SendOutcome> {
+  // A resume follows a call whose answer is not known, so no later answer can
+  // say that nothing was sent.
+  const unanswered = Boolean(resume);
   if (resume?.confirmationId)
-    return confirm(host, payload, resume.confirmationId, NEW_CONFIRMATIONS);
+    return confirm(
+      host,
+      payload,
+      resume.confirmationId,
+      NEW_CONFIRMATIONS,
+      unanswered,
+    );
 
   let preview: SendAnswer;
   try {
     preview = await callData<SendAnswer>(host, "send_mail", payload, SEND_CALL);
   } catch (error) {
-    // The first call sends nothing, so a failure here is plain.
-    return { phase: "failed", message: messageOf(error) };
+    // The first call of a new press sends nothing, so a failure there is plain.
+    return unanswered
+      ? { phase: "unclear", confirmationId: null, message: messageOf(error) }
+      : { phase: "failed", message: messageOf(error) };
   }
   const early = earlierSend(preview);
   if (early) return early;
   if (preview.sent) return outcomeOf(preview);
   if (!preview.confirmationId)
-    return { phase: "failed", message: preview.message ?? "No preview" };
-  return confirm(host, payload, preview.confirmationId, NEW_CONFIRMATIONS);
+    return unanswered
+      ? { phase: "unclear", confirmationId: null, message: preview.message }
+      : { phase: "failed", message: preview.message ?? "No preview" };
+  return confirm(
+    host,
+    payload,
+    preview.confirmationId,
+    NEW_CONFIRMATIONS,
+    unanswered,
+  );
 }
 
 async function confirm(
@@ -66,8 +85,10 @@ async function confirm(
   payload: SendPayload,
   confirmationId: string,
   newConfirmations: number,
+  earlierUnanswered: boolean,
 ): Promise<SendOutcome> {
   const confirmed = { ...payload, confirmationId };
+  let unanswered = earlierUnanswered;
   for (let attempt = 0; attempt < 2; attempt += 1) {
     let answer: SendAnswer;
     try {
@@ -78,25 +99,30 @@ async function confirm(
         SEND_CALL,
       );
     } catch (error) {
-      // Only a clear refusal from the server says nothing was sent. Anything
-      // else (no answer, a closed channel, an unreadable answer) can hide a send.
-      if (error instanceof ToolRefused)
+      // A clear refusal says that call sent nothing, but an earlier call whose
+      // answer is missing may have sent the mail. Anything else (no answer, a
+      // closed channel, an unreadable answer) can hide a send.
+      if (error instanceof ToolRefused && !unanswered)
         return { phase: "failed", message: messageOf(error) };
+      unanswered = true;
       continue;
     }
     if (answer.sent) return outcomeOf(answer);
     const early = earlierSend(answer);
     if (early) return early;
-    // The confirmation ran out or the mail changed: nothing was sent, and the
-    // same mutationId makes one more confirmation safe.
+    // The confirmation ran out or the mail changed: this call sent nothing, and
+    // the same mutationId makes one more confirmation safe.
     if (answer.confirmationId && newConfirmations > 0)
       return confirm(
         host,
         payload,
         answer.confirmationId,
         newConfirmations - 1,
+        unanswered,
       );
-    return { phase: "failed", message: answer.message ?? "Nothing was sent" };
+    return unanswered
+      ? { phase: "unclear", confirmationId, message: answer.message }
+      : { phase: "failed", message: answer.message ?? "Nothing was sent" };
   }
   return { phase: "unclear", confirmationId };
 }
