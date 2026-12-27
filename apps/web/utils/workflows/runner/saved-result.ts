@@ -36,6 +36,7 @@ export async function saveResult({
     text,
     appName,
     madeAt: new Date(),
+    restore: false,
     sources: await sourcesOf(person, items),
   });
 }
