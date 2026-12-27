@@ -1,0 +1,325 @@
+// A made-up Salesforce org for tests: one org, two people with different
+// rights. It answers the few REST calls the client makes.
+import { SALESFORCE_API_VERSION } from "@/utils/crm/salesforce/api-version";
+
+type Row = Record<string, string | number | boolean | null>;
+
+export type FakePerson = {
+  accessToken: string;
+  refreshToken: string;
+  // Fields hidden from this person, as "Object.Field".
+  hiddenFields: string[];
+  refusedObjects: string[];
+};
+
+export const FAKE_INSTANCE = "https://made-up.my.salesforce.com";
+
+const ROWS: Record<string, Row[]> = {
+  Account: [
+    {
+      Id: "001A",
+      Name: "Northwind Made-Up",
+      Website: "https://northwind.example",
+      Industry: "Retail",
+      OwnerId: "005O",
+      "Owner.Name": "Olive Owner",
+    },
+  ],
+  Contact: [
+    {
+      Id: "003A",
+      Name: "Ada O'Neil",
+      Email: "ada@northwind.example",
+      Title: "Buyer",
+      Phone: "000-0000",
+      AccountId: "001A",
+      OwnerId: "005O",
+      "Owner.Name": "Olive Owner",
+    },
+  ],
+  Lead: [
+    {
+      Id: "00QA",
+      Name: "Lee Lead",
+      Email: "lee@leads.example",
+      Company: "Leads Made-Up",
+      Status: "Open",
+      OwnerId: "005O",
+      "Owner.Name": "Olive Owner",
+    },
+  ],
+  Opportunity: [
+    {
+      Id: "006A",
+      Name: "Spring renewal",
+      StageName: "Negotiation",
+      Amount: 12_000,
+      CurrencyIsoCode: "EUR",
+      CloseDate: "2027-03-01",
+      IsClosed: false,
+      AccountId: "001A",
+      OwnerId: "005O",
+      "Owner.Name": "Olive Owner",
+    },
+    {
+      Id: "006B",
+      Name: "Old deal",
+      StageName: "Closed Won",
+      Amount: 5,
+      CurrencyIsoCode: "EUR",
+      CloseDate: "2025-01-01",
+      IsClosed: true,
+      AccountId: "001A",
+      OwnerId: "005O",
+      "Owner.Name": "Olive Owner",
+    },
+  ],
+  Case: [
+    {
+      Id: "500A",
+      CaseNumber: "00001",
+      Subject: "Late delivery",
+      Status: "Working",
+      IsClosed: false,
+      AccountId: "001A",
+      OwnerId: "005O",
+      "Owner.Name": "Olive Owner",
+    },
+  ],
+};
+
+export function createFakeSalesforce(people: Record<string, FakePerson>) {
+  // access token → person key; a renewed token replaces the old one
+  const validTokens = new Map<string, string>();
+  const refreshTokens = new Map<string, string>();
+  for (const [key, person] of Object.entries(people)) {
+    validTokens.set(person.accessToken, key);
+    refreshTokens.set(person.refreshToken, key);
+  }
+  const state = {
+    refreshCalls: 0,
+    refuseRefresh: false,
+    limit: null as null | 403 | 429,
+    hang: false,
+    calls: [] as { path: string; token: string; query?: string }[],
+    expire(accessToken: string) {
+      validTokens.delete(accessToken);
+    },
+  };
+  let counter = 0;
+
+  const json = (status: number, body: unknown, headers: HeadersInit = {}) =>
+    new Response(JSON.stringify(body), {
+      status,
+      headers: { "content-type": "application/json", ...headers },
+    });
+
+  const fetchFake: typeof fetch = async (input, init) => {
+    const url = new URL(typeof input === "string" ? input : input.toString());
+    const signal = init?.signal;
+    if (state.hang) {
+      await new Promise((_, reject) =>
+        signal?.addEventListener("abort", () =>
+          reject(new DOMException("aborted", "AbortError")),
+        ),
+      );
+    }
+
+    if (url.pathname === "/services/oauth2/token") {
+      const body = new URLSearchParams(String(init?.body ?? ""));
+      if (body.get("grant_type") === "refresh_token") {
+        state.refreshCalls++;
+        await Promise.resolve();
+        const key = refreshTokens.get(body.get("refresh_token") ?? "");
+        if (state.refuseRefresh || !key) {
+          return json(400, { error: "invalid_grant" });
+        }
+        const next = `renewed-token-${++counter}`;
+        validTokens.set(next, key);
+        return json(200, { access_token: next, instance_url: FAKE_INSTANCE });
+      }
+      if (body.get("grant_type") === "authorization_code") {
+        return json(200, {
+          access_token: "code-access-token",
+          refresh_token: "code-refresh-token",
+          instance_url: FAKE_INSTANCE,
+        });
+      }
+    }
+    if (url.pathname === "/services/oauth2/revoke") {
+      return new Response(null, { status: 200 });
+    }
+
+    const auth = new Headers(init?.headers).get("authorization") ?? "";
+    const token = auth.replace(/^Bearer /, "");
+    state.calls.push({
+      path: url.pathname,
+      token,
+      query: url.searchParams.get("q") ?? undefined,
+    });
+    const key = validTokens.get(token);
+    if (!key) {
+      return json(401, [{ errorCode: "INVALID_SESSION_ID", message: "x" }]);
+    }
+    const person = people[key];
+    if (state.limit === 429) return json(429, [], { "retry-after": "120" });
+    if (state.limit === 403) {
+      return json(403, [{ errorCode: "REQUEST_LIMIT_EXCEEDED", message: "x" }]);
+    }
+
+    const prefix = `/services/data/${SALESFORCE_API_VERSION}`;
+    const describe = url.pathname.match(
+      new RegExp(`^${prefix}/sobjects/(\\w+)/describe$`),
+    );
+    if (describe) {
+      const object = describe[1];
+      if (person.refusedObjects.includes(object)) {
+        return json(403, [{ errorCode: "INSUFFICIENT_ACCESS", message: "x" }]);
+      }
+      return json(200, {
+        fields: visibleFields(person, object).map((name) => ({ name })),
+      });
+    }
+
+    if (url.pathname === `${prefix}/query`) {
+      return query(person, url.searchParams.get("q") ?? "", json);
+    }
+    if (url.pathname === `${prefix}/search`) {
+      return search(person, url.searchParams.get("q") ?? "", json);
+    }
+    const record = url.pathname.match(
+      new RegExp(`^${prefix}/sobjects/(\\w+)/(\\w+)$`),
+    );
+    if (record) {
+      const [, object, id] = record;
+      if (person.refusedObjects.includes(object)) {
+        return json(403, [{ errorCode: "INSUFFICIENT_ACCESS", message: "x" }]);
+      }
+      const row = (ROWS[object] ?? []).find((r) => r.Id === id);
+      if (!row) return json(404, [{ errorCode: "NOT_FOUND", message: "x" }]);
+      return json(200, shapeRow(person, object, row, allFields(object)));
+    }
+    return json(404, []);
+  };
+
+  return { fetch: fetchFake, state, rows: ROWS };
+}
+
+function allFields(object: string): string[] {
+  const keys = new Set<string>();
+  for (const row of ROWS[object] ?? []) {
+    for (const key of Object.keys(row)) if (!key.includes(".")) keys.add(key);
+  }
+  return [...keys];
+}
+
+function visibleFields(person: FakePerson, object: string) {
+  return allFields(object).filter(
+    (f) => !person.hiddenFields.includes(`${object}.${f}`),
+  );
+}
+
+function shapeRow(
+  person: FakePerson,
+  object: string,
+  row: Row,
+  wanted: string[],
+): Row {
+  const out: Row = {};
+  for (const field of wanted) {
+    if (field.includes(".")) {
+      if (row[field] !== undefined) out.Owner = { Name: row[field] } as never;
+      continue;
+    }
+    if (person.hiddenFields.includes(`${object}.${field}`)) continue;
+    if (field in row) out[field] = row[field];
+  }
+  return out;
+}
+
+function unquote(literal: string) {
+  return literal.replace(/\\(.)/g, "$1");
+}
+
+function query(
+  person: FakePerson,
+  soql: string,
+  json: (status: number, body: unknown) => Response,
+) {
+  const match = soql.match(
+    /^SELECT (.+?) FROM (\w+)(?: WHERE (.*?))?(?: ORDER BY .*?)?(?: LIMIT \d+)?$/,
+  );
+  if (!match)
+    return json(400, [{ errorCode: "MALFORMED_QUERY", message: "x" }]);
+  const [, fieldList, object, where] = match;
+  if (person.refusedObjects.includes(object)) {
+    return json(403, [{ errorCode: "INSUFFICIENT_ACCESS", message: "x" }]);
+  }
+  const fields = fieldList.split(", ");
+  const visible = visibleFields(person, object);
+  for (const field of fields) {
+    const base = field.split(".")[0] === "Owner" ? "OwnerId" : field;
+    if (!visible.includes(base)) {
+      return json(400, [{ errorCode: "INVALID_FIELD", message: "x" }]);
+    }
+  }
+  let rows = ROWS[object] ?? [];
+  const literal = "((?:[^'\\\\]|\\\\.)*)";
+  for (const clause of (where ?? "").split(" AND ").filter(Boolean)) {
+    const next = applyClause(rows, clause, literal);
+    if (!next) {
+      return json(400, [{ errorCode: "MALFORMED_QUERY", message: "x" }]);
+    }
+    rows = next;
+  }
+  const records = rows.map((r) => shapeRow(person, object, r, fields));
+  return json(200, { totalSize: records.length, done: true, records });
+}
+
+function search(
+  person: FakePerson,
+  sosl: string,
+  json: (status: number, body: unknown) => Response,
+) {
+  const m = sosl.match(
+    /^FIND \{([^{}]*)\} IN ALL FIELDS RETURNING (.+) LIMIT \d+$/,
+  );
+  if (!m) return json(400, [{ errorCode: "MALFORMED_SEARCH", message: "x" }]);
+  const words = m[1].toLowerCase();
+  const searchRecords: Row[] = [];
+  for (const part of m[2].split(/\), /)) {
+    const [object, fieldList] = part.replace(/\)$/, "").split("(");
+    if (person.refusedObjects.includes(object)) continue;
+    const fields = fieldList.split(", ");
+    for (const row of ROWS[object] ?? []) {
+      const text = Object.values(row).join(" ").toLowerCase();
+      if (words && text.includes(words)) {
+        searchRecords.push({
+          attributes: { type: object },
+          ...shapeRow(person, object, row, fields),
+        } as Row);
+      }
+    }
+  }
+  return json(200, { searchRecords });
+}
+
+function applyClause(rows: Row[], clause: string, literal: string) {
+  const email = clause.match(new RegExp(`^Email = '${literal}'$`));
+  if (email) return rows.filter((r) => r.Email === unquote(email[1]));
+  const name = clause.match(new RegExp(`^Name LIKE '%${literal}%'$`));
+  if (name) {
+    const v = unquote(name[1]).toLowerCase();
+    return rows.filter((r) => String(r.Name).toLowerCase().includes(v));
+  }
+  const site = clause.match(new RegExp(`^Website LIKE '%${literal}%'$`));
+  if (site) {
+    const v = unquote(site[1]);
+    return rows.filter((r) => String(r.Website ?? "").includes(v));
+  }
+  const account = clause.match(new RegExp(`^AccountId = '${literal}'$`));
+  if (account) return rows.filter((r) => r.AccountId === unquote(account[1]));
+  if (clause === "IsClosed = false")
+    return rows.filter((r) => r.IsClosed === false);
+  return null;
+}
