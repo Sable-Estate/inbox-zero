@@ -56,7 +56,7 @@ async function threadIn(from: string) {
 describe("thread actions move only the copies in the source folder", () => {
   it("unarchiveThread", async () => {
     const t = await threadIn("Archive");
-    await t.provider.unarchiveThread(t.threadId, "person@example.test");
+    await t.provider.unarchiveThread(t.threadId);
     expect(t.count("INBOX")).toBe(1);
     expect(t.count("Archive")).toBe(0);
     expect(t.count("Sent")).toBe(1);

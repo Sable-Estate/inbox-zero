@@ -9,15 +9,13 @@ vi.mock("@/utils/auth", () => ({
   })),
 }));
 
-type FindUnique = Awaited<ReturnType<typeof prisma.emailAccount.findUnique>>;
-
 function mockImapAccount(disconnectedAt: Date | null) {
   prisma.emailAccount.findUnique
     .mockResolvedValueOnce({
       email: "me@example.test",
       account: { userId: "user-1", provider: "imap" },
-    } as FindUnique)
-    .mockResolvedValueOnce({ account: { disconnectedAt } } as FindUnique);
+    } as never)
+    .mockResolvedValueOnce({ account: { disconnectedAt } } as never);
 }
 
 describe("checkPermissionsAction for IMAP", () => {
