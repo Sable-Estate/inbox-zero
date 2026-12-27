@@ -1,0 +1,170 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import prisma from "@/utils/__mocks__/prisma";
+import { encryptToken } from "@/utils/encryption";
+import { clearCrmCache } from "@/utils/crm/cache";
+import { resetSalesforceSessions } from "@/utils/crm/salesforce/api";
+import {
+  FAKE_INSTANCE,
+  type FakePerson,
+  createFakeSalesforce,
+} from "@/utils/crm/salesforce/fake-salesforce";
+import { readContactPart, readProjectPart } from "@/utils/crm/part";
+
+vi.mock("server-only", () => ({}));
+vi.mock("@/utils/prisma");
+vi.mock("@/env", async (importOriginal) => {
+  const original = await importOriginal<typeof import("@/env")>();
+  return {
+    ...original,
+    env: {
+      ...original.env,
+      SALESFORCE_CLIENT_ID: "made-up-app-id",
+      SALESFORCE_CLIENT_SECRET: "made-up-app-secret",
+      EMAIL_ENCRYPT_SECRET: "made-up-secret-for-tests-0123456789",
+      EMAIL_ENCRYPT_SALT: "made-up-salt",
+    },
+  };
+});
+
+const ada: FakePerson = {
+  accessToken: "tok-a",
+  refreshToken: "ref-a",
+  hiddenFields: [],
+  refusedObjects: [],
+};
+const bob: FakePerson = {
+  accessToken: "tok-b",
+  refreshToken: "ref-b",
+  hiddenFields: ["Opportunity.Amount"],
+  refusedObjects: ["Case"],
+};
+
+let fake: ReturnType<typeof createFakeSalesforce>;
+const rows = new Map<string, Record<string, unknown>>();
+
+function link(userId: string, person: FakePerson, needsReconnect = false) {
+  rows.set(userId, {
+    userId,
+    isSandbox: false,
+    instanceUrl: FAKE_INSTANCE,
+    accessToken: encryptToken(person.accessToken),
+    refreshToken: encryptToken(person.refreshToken),
+    expiresAt: new Date(Date.now() + 3_600_000),
+    needsReconnect,
+  });
+}
+
+beforeEach(() => {
+  rows.clear();
+  fake = createFakeSalesforce({ ada, bob });
+  vi.stubGlobal("fetch", fake.fetch);
+  prisma.salesforceConnection.findUnique.mockImplementation(
+    (async ({ where }: { where: { userId: string } }) =>
+      rows.get(where.userId) ?? null) as never,
+  );
+  link("ada", ada);
+  link("bob", bob);
+});
+afterEach(() => {
+  vi.unstubAllGlobals();
+  vi.useRealTimers();
+  clearCrmCache();
+  resetSalesforceSessions();
+});
+
+describe("the Salesforce part of a contact page", () => {
+  it("shows contact, account, open deals, open cases and the owner", async () => {
+    const part = await readContactPart("ada", ["ada@northwind.example"]);
+    if (part.status !== "ok") throw new Error(part.status);
+    const [view] = part.views;
+    expect(view.match).toBe("email");
+    expect(view.person?.name).toBe("Ada O'Neil");
+    expect(view.account?.name).toBe("Northwind Made-Up");
+    expect(view.deals.map((d) => d.name)).toEqual(["Spring renewal"]);
+    expect(view.cases).toHaveLength(1);
+    expect(view.ownerName).toBe("Olive Owner");
+    expect(view.person?.url).toContain("Contact/003A");
+  });
+
+  it("matches a lead by its address", async () => {
+    const part = await readContactPart("ada", ["lee@leads.example"]);
+    if (part.status !== "ok") throw new Error(part.status);
+    expect(part.views[0].person?.kind).toBe("lead");
+    expect(part.views[0].account).toBeNull();
+  });
+
+  it("matches by domain only the account, marked as the same company", async () => {
+    const part = await readContactPart("ada", ["new.person@northwind.example"]);
+    if (part.status !== "ok") throw new Error(part.status);
+    expect(part.views[0].match).toBe("domain");
+    expect(part.views[0].person).toBeNull();
+    expect(part.views[0].account?.id).toBe("001A");
+  });
+
+  it("does not match a public mail domain", async () => {
+    expect(await readContactPart("ada", ["someone@gmail.com"])).toEqual({
+      status: "none",
+    });
+  });
+
+  it("says nothing was found", async () => {
+    expect(await readContactPart("ada", ["x@unknown.example"])).toEqual({
+      status: "none",
+    });
+  });
+
+  it("answers for a person who is not linked, a lost link, a pause and a hang", async () => {
+    expect(
+      (await readContactPart("nobody", ["ada@northwind.example"])).status,
+    ).toBe("not_linked");
+    link("bob", bob, true);
+    expect(
+      (await readContactPart("bob", ["ada@northwind.example"])).status,
+    ).toBe("reconnect");
+    fake.state.limit = 403;
+    expect((await readContactPart("ada", ["a@northwind.example"])).status).toBe(
+      "busy",
+    );
+    fake.state.limit = null;
+    resetSalesforceSessions();
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+    fake.state.hang = true;
+    const pending = readContactPart("ada", ["b@northwind.example"]);
+    await vi.advanceTimersByTimeAsync(30_000);
+    expect((await pending).status).toBe("slow");
+  });
+});
+
+describe("the Salesforce part of a project page", () => {
+  const people = ["ada@northwind.example", "other@northwind.example"];
+
+  it("lists each account once", async () => {
+    const part = await readProjectPart("ada", people);
+    if (part.status !== "ok") throw new Error(part.status);
+    expect(part.views).toHaveLength(1);
+  });
+
+  it("shows every member only what their own link shows", async () => {
+    const forAda = await readProjectPart("ada", people);
+    const forBob = await readProjectPart("bob", people);
+    if (forAda.status !== "ok" || forBob.status !== "ok") throw new Error("x");
+    expect(forAda.views[0].deals[0].fields.Amount).toBe(12_000);
+    expect(forBob.views[0].deals[0].fields).not.toHaveProperty("Amount");
+    expect(forBob.views[0].cases).toEqual([]);
+  });
+
+  it("tells a member without a link to link, with no one else's data", async () => {
+    await readProjectPart("ada", people);
+    const part = await readProjectPart("nobody", people);
+    expect(part).toEqual({ status: "not_linked" });
+  });
+
+  it("shows at most five accounts", async () => {
+    const part = await readProjectPart(
+      "ada",
+      Array.from({ length: 12 }, (_, i) => `p${i}@northwind.example`),
+    );
+    if (part.status !== "ok") throw new Error(part.status);
+    expect(part.views.length).toBeLessThanOrEqual(5);
+  });
+});
