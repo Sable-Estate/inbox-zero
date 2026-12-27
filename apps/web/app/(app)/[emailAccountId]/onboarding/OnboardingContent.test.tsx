@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { act, cleanup, render } from "@testing-library/react";
+import { act, cleanup, render, screen } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { OnboardingContent } from "./OnboardingContent";
 
@@ -10,6 +10,11 @@ const mocks = vi.hoisted(() => ({
 }));
 
 vi.mock("next/navigation", () => ({ useRouter: () => ({ push: vi.fn() }) }));
+vi.mock("@lingui/react/macro", () => ({
+  useLingui: () => ({
+    t: (strings: TemplateStringsArray) => strings.join(""),
+  }),
+}));
 vi.mock("@/hooks/usePersona", () => ({
   usePersona: () => ({ data: undefined, mutate: mocks.mutate }),
 }));
@@ -70,5 +75,13 @@ describe("onboarding persona analysis", () => {
     await act(async () => analysis.resolve());
 
     expect(mocks.mutate).toHaveBeenCalledOnce();
+  });
+});
+
+describe("onboarding tour", () => {
+  it("has a close button that leaves for the mailbox", () => {
+    render(<OnboardingContent signupIntent={null} />);
+    const close = screen.getByRole("link", { name: "Close" });
+    expect(close.getAttribute("href")).toBe("/account-test/mail");
   });
 });

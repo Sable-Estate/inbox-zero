@@ -1,16 +1,14 @@
 import { Suspense } from "react";
 import { t } from "@lingui/core/macro";
+import Link from "next/link";
 import { SparklesIcon } from "lucide-react";
-import { cookies } from "next/headers";
-import { redirect } from "next/navigation";
-import prisma from "@/utils/prisma";
 import { initLingui } from "@/utils/i18n/server";
 import { PermissionsCheck } from "@/app/(app)/[emailAccountId]/PermissionsCheck";
 import { EmailLabelsProvider } from "@/providers/EmailLabelsProvider";
-import { ASSISTANT_ONBOARDING_COOKIE } from "@/utils/cookies";
 import { checkUserOwnsEmailAccount } from "@/utils/email-account";
 import { AIChatButton } from "@/app/(app)/[emailAccountId]/assistant/AIChatButton";
 import { AllRulesDisabledBanner } from "@/app/(app)/[emailAccountId]/assistant/AllRulesDisabledBanner";
+import { Button } from "@/components/ui/button";
 import { PageWrapper } from "@/components/PageWrapper";
 import { PageHeader } from "@/components/PageHeader";
 import { DismissibleVideoCard } from "@/components/VideoCard";
@@ -29,22 +27,6 @@ export default async function AutomationPage({
 }) {
   const { emailAccountId } = await params;
   await checkUserOwnsEmailAccount({ emailAccountId });
-
-  // onboarding redirect
-  const cookieStore = await cookies();
-  const viewedOnboarding =
-    cookieStore.get(ASSISTANT_ONBOARDING_COOKIE)?.value === "true";
-
-  if (!viewedOnboarding) {
-    const hasRule = await prisma.rule.findFirst({
-      where: { emailAccountId },
-      select: { id: true },
-    });
-
-    if (!hasRule) {
-      redirect(getOnboardingStepHref(emailAccountId, STEP_KEYS.LABELS));
-    }
-  }
 
   const i18n = await initLingui();
 
@@ -69,7 +51,14 @@ export default async function AutomationPage({
               />
             </div>
 
-            <div className="ml-4">
+            <div className="ml-4 flex items-center gap-2">
+              <Button variant="outline" asChild>
+                <Link
+                  href={getOnboardingStepHref(emailAccountId, STEP_KEYS.LABELS)}
+                >
+                  {t(i18n)`Set up with a tour`}
+                </Link>
+              </Button>
               <AIChatButton />
             </div>
           </div>

@@ -1,7 +1,11 @@
 "use client";
 
 import { useCallback, useEffect, useRef } from "react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
+import { XIcon } from "lucide-react";
+import { useLingui } from "@lingui/react/macro";
+import { prefixPath } from "@/utils/path";
 import { StepWho } from "@/app/(app)/[emailAccountId]/onboarding/StepWho";
 import { StepWelcome } from "@/app/(app)/[emailAccountId]/onboarding/StepWelcome";
 import { StepChat } from "@/app/(app)/[emailAccountId]/onboarding/StepChat";
@@ -45,6 +49,7 @@ export function OnboardingContent({
   step,
   signupIntent,
 }: OnboardingContentProps) {
+  const { t } = useLingui();
   const { emailAccountId, provider, isLoading } = useAccount();
   const { data: rules, isLoading: isRulesLoading } = useRules(emailAccountId);
 
@@ -225,6 +230,13 @@ export function OnboardingContent({
       {/* Start ingesting provider email stats into the database early so the
           bulk-unsubscribe step's stats query has data by the time it runs */}
       <EmailStatsPreloader />
+      <Link
+        href={prefixPath(emailAccountId, "/mail")}
+        aria-label={t`Close`}
+        className="fixed right-4 top-4 z-50 rounded-md p-2 text-muted-foreground hover:bg-accent hover:text-foreground"
+      >
+        <XIcon className="size-5" />
+      </Link>
       {renderStep ? renderStep() : null}
     </>
   );
