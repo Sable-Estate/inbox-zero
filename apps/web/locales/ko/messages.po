@@ -1127,6 +1127,7 @@ msgid "> 7 days"
 msgstr "7일 초과"
 
 #: app/(app)/[emailAccountId]/integrations/IntegrationRow.tsx
+#: app/(app)/[emailAccountId]/integrations/SalesforceRow.tsx
 msgid "✓ Connected"
 msgstr "✓ 연결됨"
 
@@ -2481,6 +2482,10 @@ msgstr "“{0}” 규칙을 삭제할까요?"
 #: components/assistant-chat/tools.tsx
 msgid "Are you sure you want to delete this rule?"
 msgstr "이 규칙을 삭제할까요?"
+
+#: app/(app)/[emailAccountId]/integrations/SalesforceRow.tsx
+msgid "Are you sure you want to disconnect Salesforce?"
+msgstr "Salesforce 연결을 해제하시겠습니까?"
 
 #: app/(app)/[emailAccountId]/calendars/CalendarConnectionCard.tsx
 msgid "Are you sure you want to disconnect this calendar? This will remove all associated calendars."
@@ -4131,6 +4136,7 @@ msgstr "저장 확인"
 #: app/(app)/[emailAccountId]/channels/Channels.tsx
 #: app/(app)/[emailAccountId]/drive/ConnectDrive.tsx
 #: app/(app)/[emailAccountId]/integrations/IntegrationRow.tsx
+#: app/(app)/[emailAccountId]/integrations/SalesforceRow.tsx
 #: app/(app)/[emailAccountId]/settings/McpSection.tsx
 #: app/(app)/[emailAccountId]/setup/SetupContent.tsx
 #: components/assistant-chat/messaging-channel-hint.tsx
@@ -4311,6 +4317,7 @@ msgstr "연결됨. {toolsCount, plural, one {사용 가능한 도구 #개.} othe
 #: app/(app)/[emailAccountId]/calendars/ConnectCalendar.tsx
 #: app/(app)/[emailAccountId]/drive/ConnectDrive.tsx
 #: app/(app)/[emailAccountId]/integrations/IntegrationRow.tsx
+#: app/(app)/[emailAccountId]/integrations/SalesforceRow.tsx
 #: app/(app)/[emailAccountId]/settings/ConnectedAppsSection.tsx
 #: components/assistant-chat/messaging-channel-hint.tsx
 msgid "Connecting..."
@@ -5671,6 +5678,7 @@ msgstr "초안 삭제"
 #: app/(app)/[emailAccountId]/calendars/CalendarConnectionCard.tsx
 #: app/(app)/[emailAccountId]/drive/DriveConnectionCard.tsx
 #: app/(app)/[emailAccountId]/integrations/IntegrationRow.tsx
+#: app/(app)/[emailAccountId]/integrations/SalesforceRow.tsx
 #: app/(app)/[emailAccountId]/settings/ConnectedAppsSection.tsx
 #: app/(app)/[emailAccountId]/settings/McpSection.tsx
 #: app/(app)/settings/devices/DevicesAndApps.tsx
@@ -5705,6 +5713,7 @@ msgid "Disconnected from {0}"
 msgstr "{0} 연결이 해제되었어요"
 
 #: app/(app)/[emailAccountId]/integrations/IntegrationRow.tsx
+#: app/(app)/[emailAccountId]/integrations/SalesforceRow.tsx
 msgid "Disconnected successfully"
 msgstr "연결을 해제했어요"
 
@@ -6490,6 +6499,7 @@ msgstr "콜드 이메일인지 확인하는 중 오류가 발생했어요."
 
 #. placeholder {0}: integration.displayName
 #: app/(app)/[emailAccountId]/integrations/IntegrationRow.tsx
+#: app/(app)/[emailAccountId]/integrations/SalesforceRow.tsx
 msgid "Error connecting to {0}"
 msgstr "{0}에 연결하는 중 오류가 발생했어요"
 
@@ -6559,6 +6569,7 @@ msgid "Error deleting team"
 msgstr "팀 삭제 중 오류가 발생했습니다"
 
 #: app/(app)/[emailAccountId]/integrations/IntegrationRow.tsx
+#: app/(app)/[emailAccountId]/integrations/SalesforceRow.tsx
 msgid "Error disconnecting"
 msgstr "연결을 해제하는 중 오류가 발생했어요"
 
@@ -8721,6 +8732,7 @@ msgid "Instructions:"
 msgstr "지침:"
 
 #: app/(app)/[emailAccountId]/integrations/IntegrationRow.tsx
+#: app/(app)/[emailAccountId]/integrations/SalesforceRow.tsx
 msgid "Integration actions"
 msgstr "연동 작업"
 
@@ -9638,6 +9650,10 @@ msgstr "링크 복사됨"
 #: app/(app)/[emailAccountId]/bulk-unsubscribe/UnsubscribeCelebrationDialog.tsx
 msgid "Link copied to clipboard!"
 msgstr "링크를 클립보드에 복사했어요!"
+
+#: components/SalesforcePart.tsx
+msgid "Link Salesforce to see this"
+msgstr "이 내용을 보려면 Salesforce를 연결하세요"
 
 #. placeholder {0}: existingWorkspace.teamName
 #: app/(app)/[emailAccountId]/settings/ConnectedAppsSection.tsx
@@ -11487,6 +11503,10 @@ msgstr "아직 실행하지 않음"
 msgid "Not set up"
 msgstr "설정되지 않음"
 
+#: app/(app)/[emailAccountId]/integrations/SalesforceRow.tsx
+msgid "Not set up yet"
+msgstr "아직 설정되지 않음"
+
 #: components/team-comments/CommentComposer.tsx
 msgid "Not shared yet"
 msgstr "아직 공유되지 않음"
@@ -11832,9 +11852,17 @@ msgstr "드라이브에서 {filename} 열기"
 msgid "Open booking link"
 msgstr "예약 링크 열기"
 
+#: components/SalesforcePart.tsx
+msgid "Open cases"
+msgstr "진행 중인 케이스"
+
 #: components/email-list/EmailDetails.tsx
 msgid "Open contact"
 msgstr "연락처 열기"
+
+#: components/SalesforcePart.tsx
+msgid "Open deals"
+msgstr "진행 중인 거래"
 
 #: app/(app)/[emailAccountId]/drive/DriveSetup.tsx
 #: components/assistant-chat/inline-email-card.tsx
@@ -11876,6 +11904,10 @@ msgstr "이메일에서 열기"
 #: app/(app)/[emailAccountId]/mail/MailPreviewOverlay.tsx
 msgid "Open in reader"
 msgstr "리더에서 열기"
+
+#: components/SalesforcePart.tsx
+msgid "Open in Salesforce"
+msgstr "Salesforce에서 열기"
 
 #: app/(app)/[emailAccountId]/mail/chats/ChatInbox.tsx
 msgid "Open in Slack"
@@ -12054,6 +12086,7 @@ msgstr "아웃리치"
 
 #: app/(app)/[emailAccountId]/projects/PeopleTab.tsx
 #: app/(app)/organization/[organizationId]/Members.tsx
+#: components/SalesforcePart.tsx
 msgid "Owner"
 msgstr "소유자"
 
@@ -12308,6 +12341,7 @@ msgstr "다시 시도하거나 지원팀에 문의해 주세요"
 
 #: app/(app)/[emailAccountId]/integrations/AddCustomMcpServerDialog.tsx
 #: app/(app)/[emailAccountId]/integrations/IntegrationRow.tsx
+#: app/(app)/[emailAccountId]/integrations/SalesforceRow.tsx
 msgid "Please try again or contact support if the issue persists."
 msgstr "다시 시도해 주세요. 문제가 계속되면 지원팀에 문의해 주세요."
 
@@ -12902,6 +12936,8 @@ msgstr "수신자"
 
 #: app/(app)/[emailAccountId]/compose/ComposeContactRecipientField.tsx
 #: app/(app)/[emailAccountId]/integrations/IntegrationRow.tsx
+#: app/(app)/[emailAccountId]/integrations/SalesforceRow.tsx
+#: components/SalesforcePart.tsx
 msgid "Reconnect"
 msgstr "다시 연결"
 
@@ -13610,6 +13646,28 @@ msgstr "보관해도 안전"
 #: app/(app)/[emailAccountId]/onboarding/StepWho.tsx
 msgid "Sales"
 msgstr "영업"
+
+#: app/(app)/[emailAccountId]/search/SalesforceSearchGroup.tsx
+#: components/SalesforcePart.tsx
+msgid "Salesforce"
+msgstr "Salesforce"
+
+#: components/SalesforcePart.tsx
+msgid "Salesforce asked for a pause."
+msgstr "Salesforce에서 잠시 멈춤을 요청했습니다."
+
+#: app/(app)/[emailAccountId]/search/SalesforceSearchGroup.tsx
+#: components/SalesforcePart.tsx
+msgid "Salesforce didn't answer."
+msgstr "Salesforce가 응답하지 않았습니다."
+
+#: components/SalesforcePart.tsx
+msgid "Same company"
+msgstr "같은 회사"
+
+#: app/(app)/[emailAccountId]/integrations/SalesforceRow.tsx
+msgid "Sandbox org"
+msgstr "샌드박스 조직"
 
 #: app/(app)/[emailAccountId]/calendars/availability-schedule.ts
 #: app/(app)/[emailAccountId]/settings/DigestSettingsForm.tsx
@@ -15701,6 +15759,11 @@ msgstr "메일이 아직 발송될 수 있습니다."
 msgid "The limit for today was reached"
 msgstr "오늘의 한도에 도달했습니다"
 
+#: app/(app)/[emailAccountId]/search/SalesforceSearchGroup.tsx
+#: components/SalesforcePart.tsx
+msgid "The link to Salesforce was lost."
+msgstr "Salesforce 연결이 끊어졌습니다."
+
 #: app/(app)/[emailAccountId]/compose/useComposeDraft.ts
 msgid "The local draft will be discarded. A mailbox draft may still exist; check Drafts in Gmail or Outlook."
 msgstr "로컬 초안은 삭제돼요. 메일함에 초안이 남아 있을 수 있으니 Gmail 또는 Outlook의 임시보관함을 확인하세요."
@@ -16561,6 +16624,7 @@ msgstr "다른 필터나 기간을 시도해 보세요."
 #: app/(app)/[emailAccountId]/projects/ItemRow.tsx
 #: app/(app)/[emailAccountId]/projects/ProjectList.tsx
 #: app/(app)/[emailAccountId]/projects/ProjectPage.tsx
+#: app/(app)/[emailAccountId]/search/SalesforceSearchGroup.tsx
 #: app/(app)/[emailAccountId]/storage/FilesScreen.tsx
 #: app/(app)/[emailAccountId]/storage/RavenDriveUploadPanel.tsx
 #: app/(app)/[emailAccountId]/today/TodayBlock.tsx
@@ -16571,6 +16635,7 @@ msgstr "다른 필터나 기간을 시도해 보세요."
 #: app/(app)/[emailAccountId]/workflows/WorkflowsList.tsx
 #: app/(app)/[emailAccountId]/workflows/WorkflowVersions.tsx
 #: components/AddToProject.tsx
+#: components/SalesforcePart.tsx
 msgid "Try again"
 msgstr "다시 시도"
 

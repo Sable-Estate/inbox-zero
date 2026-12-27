@@ -1127,6 +1127,7 @@ msgid "> 7 days"
 msgstr "7日超"
 
 #: app/(app)/[emailAccountId]/integrations/IntegrationRow.tsx
+#: app/(app)/[emailAccountId]/integrations/SalesforceRow.tsx
 msgid "✓ Connected"
 msgstr "✓ 接続済み"
 
@@ -2481,6 +2482,10 @@ msgstr "ルール「{0}」を削除してもよろしいですか？"
 #: components/assistant-chat/tools.tsx
 msgid "Are you sure you want to delete this rule?"
 msgstr "このルールを削除してもよろしいですか？"
+
+#: app/(app)/[emailAccountId]/integrations/SalesforceRow.tsx
+msgid "Are you sure you want to disconnect Salesforce?"
+msgstr "Salesforce の接続を解除してもよろしいですか？"
 
 #: app/(app)/[emailAccountId]/calendars/CalendarConnectionCard.tsx
 msgid "Are you sure you want to disconnect this calendar? This will remove all associated calendars."
@@ -4131,6 +4136,7 @@ msgstr "保存を確認"
 #: app/(app)/[emailAccountId]/channels/Channels.tsx
 #: app/(app)/[emailAccountId]/drive/ConnectDrive.tsx
 #: app/(app)/[emailAccountId]/integrations/IntegrationRow.tsx
+#: app/(app)/[emailAccountId]/integrations/SalesforceRow.tsx
 #: app/(app)/[emailAccountId]/settings/McpSection.tsx
 #: app/(app)/[emailAccountId]/setup/SetupContent.tsx
 #: components/assistant-chat/messaging-channel-hint.tsx
@@ -4311,6 +4317,7 @@ msgstr "接続済み。{toolsCount, plural, other {利用可能なツール # �
 #: app/(app)/[emailAccountId]/calendars/ConnectCalendar.tsx
 #: app/(app)/[emailAccountId]/drive/ConnectDrive.tsx
 #: app/(app)/[emailAccountId]/integrations/IntegrationRow.tsx
+#: app/(app)/[emailAccountId]/integrations/SalesforceRow.tsx
 #: app/(app)/[emailAccountId]/settings/ConnectedAppsSection.tsx
 #: components/assistant-chat/messaging-channel-hint.tsx
 msgid "Connecting..."
@@ -5671,6 +5678,7 @@ msgstr "下書きを破棄"
 #: app/(app)/[emailAccountId]/calendars/CalendarConnectionCard.tsx
 #: app/(app)/[emailAccountId]/drive/DriveConnectionCard.tsx
 #: app/(app)/[emailAccountId]/integrations/IntegrationRow.tsx
+#: app/(app)/[emailAccountId]/integrations/SalesforceRow.tsx
 #: app/(app)/[emailAccountId]/settings/ConnectedAppsSection.tsx
 #: app/(app)/[emailAccountId]/settings/McpSection.tsx
 #: app/(app)/settings/devices/DevicesAndApps.tsx
@@ -5705,6 +5713,7 @@ msgid "Disconnected from {0}"
 msgstr "{0} の接続を解除しました"
 
 #: app/(app)/[emailAccountId]/integrations/IntegrationRow.tsx
+#: app/(app)/[emailAccountId]/integrations/SalesforceRow.tsx
 msgid "Disconnected successfully"
 msgstr "接続を解除しました"
 
@@ -6490,6 +6499,7 @@ msgstr "コールドメールかどうかの確認中にエラーが発生しま
 
 #. placeholder {0}: integration.displayName
 #: app/(app)/[emailAccountId]/integrations/IntegrationRow.tsx
+#: app/(app)/[emailAccountId]/integrations/SalesforceRow.tsx
 msgid "Error connecting to {0}"
 msgstr "{0} への接続中にエラーが発生しました"
 
@@ -6559,6 +6569,7 @@ msgid "Error deleting team"
 msgstr "チームの削除中にエラーが発生しました"
 
 #: app/(app)/[emailAccountId]/integrations/IntegrationRow.tsx
+#: app/(app)/[emailAccountId]/integrations/SalesforceRow.tsx
 msgid "Error disconnecting"
 msgstr "接続の解除中にエラーが発生しました"
 
@@ -8721,6 +8732,7 @@ msgid "Instructions:"
 msgstr "手順:"
 
 #: app/(app)/[emailAccountId]/integrations/IntegrationRow.tsx
+#: app/(app)/[emailAccountId]/integrations/SalesforceRow.tsx
 msgid "Integration actions"
 msgstr "連携アクション"
 
@@ -9638,6 +9650,10 @@ msgstr "リンクをコピーしました"
 #: app/(app)/[emailAccountId]/bulk-unsubscribe/UnsubscribeCelebrationDialog.tsx
 msgid "Link copied to clipboard!"
 msgstr "リンクをクリップボードにコピーしました!"
+
+#: components/SalesforcePart.tsx
+msgid "Link Salesforce to see this"
+msgstr "これを表示するには Salesforce を連携してください"
 
 #. placeholder {0}: existingWorkspace.teamName
 #: app/(app)/[emailAccountId]/settings/ConnectedAppsSection.tsx
@@ -11487,6 +11503,10 @@ msgstr "まだ実行されていません"
 msgid "Not set up"
 msgstr "未設定"
 
+#: app/(app)/[emailAccountId]/integrations/SalesforceRow.tsx
+msgid "Not set up yet"
+msgstr "まだ設定されていません"
+
 #: components/team-comments/CommentComposer.tsx
 msgid "Not shared yet"
 msgstr "まだ共有されていません"
@@ -11832,9 +11852,17 @@ msgstr "{filename}をドライブで開く"
 msgid "Open booking link"
 msgstr "予約リンクを開く"
 
+#: components/SalesforcePart.tsx
+msgid "Open cases"
+msgstr "未解決のケース"
+
 #: components/email-list/EmailDetails.tsx
 msgid "Open contact"
 msgstr "連絡先を開く"
+
+#: components/SalesforcePart.tsx
+msgid "Open deals"
+msgstr "進行中の商談"
 
 #: app/(app)/[emailAccountId]/drive/DriveSetup.tsx
 #: components/assistant-chat/inline-email-card.tsx
@@ -11876,6 +11904,10 @@ msgstr "メールで開く"
 #: app/(app)/[emailAccountId]/mail/MailPreviewOverlay.tsx
 msgid "Open in reader"
 msgstr "リーダーで開く"
+
+#: components/SalesforcePart.tsx
+msgid "Open in Salesforce"
+msgstr "Salesforce で開く"
 
 #: app/(app)/[emailAccountId]/mail/chats/ChatInbox.tsx
 msgid "Open in Slack"
@@ -12054,6 +12086,7 @@ msgstr "アウトリーチ"
 
 #: app/(app)/[emailAccountId]/projects/PeopleTab.tsx
 #: app/(app)/organization/[organizationId]/Members.tsx
+#: components/SalesforcePart.tsx
 msgid "Owner"
 msgstr "オーナー"
 
@@ -12308,6 +12341,7 @@ msgstr "もう一度お試しいただくか、サポートにお問い合わせ
 
 #: app/(app)/[emailAccountId]/integrations/AddCustomMcpServerDialog.tsx
 #: app/(app)/[emailAccountId]/integrations/IntegrationRow.tsx
+#: app/(app)/[emailAccountId]/integrations/SalesforceRow.tsx
 msgid "Please try again or contact support if the issue persists."
 msgstr "問題が解決しない場合は、もう一度お試しいただくか、サポートにお問い合わせください。"
 
@@ -12902,6 +12936,8 @@ msgstr "宛先"
 
 #: app/(app)/[emailAccountId]/compose/ComposeContactRecipientField.tsx
 #: app/(app)/[emailAccountId]/integrations/IntegrationRow.tsx
+#: app/(app)/[emailAccountId]/integrations/SalesforceRow.tsx
+#: components/SalesforcePart.tsx
 msgid "Reconnect"
 msgstr "再接続"
 
@@ -13610,6 +13646,28 @@ msgstr "アーカイブして安全"
 #: app/(app)/[emailAccountId]/onboarding/StepWho.tsx
 msgid "Sales"
 msgstr "営業"
+
+#: app/(app)/[emailAccountId]/search/SalesforceSearchGroup.tsx
+#: components/SalesforcePart.tsx
+msgid "Salesforce"
+msgstr "Salesforce"
+
+#: components/SalesforcePart.tsx
+msgid "Salesforce asked for a pause."
+msgstr "Salesforce から一時停止の要求がありました。"
+
+#: app/(app)/[emailAccountId]/search/SalesforceSearchGroup.tsx
+#: components/SalesforcePart.tsx
+msgid "Salesforce didn't answer."
+msgstr "Salesforce から応答がありませんでした。"
+
+#: components/SalesforcePart.tsx
+msgid "Same company"
+msgstr "同じ会社"
+
+#: app/(app)/[emailAccountId]/integrations/SalesforceRow.tsx
+msgid "Sandbox org"
+msgstr "サンドボックス組織"
 
 #: app/(app)/[emailAccountId]/calendars/availability-schedule.ts
 #: app/(app)/[emailAccountId]/settings/DigestSettingsForm.tsx
@@ -15701,6 +15759,11 @@ msgstr "メールがまだ送信される可能性があります。"
 msgid "The limit for today was reached"
 msgstr "本日の上限に達しました"
 
+#: app/(app)/[emailAccountId]/search/SalesforceSearchGroup.tsx
+#: components/SalesforcePart.tsx
+msgid "The link to Salesforce was lost."
+msgstr "Salesforce との連携が失われました。"
+
 #: app/(app)/[emailAccountId]/compose/useComposeDraft.ts
 msgid "The local draft will be discarded. A mailbox draft may still exist; check Drafts in Gmail or Outlook."
 msgstr "ローカルの下書きは破棄されます。メールボックスの下書きが残っている場合があります。Gmail または Outlook の下書きを確認してください。"
@@ -16561,6 +16624,7 @@ msgstr "別のフィルターまたは期間をお試しください。"
 #: app/(app)/[emailAccountId]/projects/ItemRow.tsx
 #: app/(app)/[emailAccountId]/projects/ProjectList.tsx
 #: app/(app)/[emailAccountId]/projects/ProjectPage.tsx
+#: app/(app)/[emailAccountId]/search/SalesforceSearchGroup.tsx
 #: app/(app)/[emailAccountId]/storage/FilesScreen.tsx
 #: app/(app)/[emailAccountId]/storage/RavenDriveUploadPanel.tsx
 #: app/(app)/[emailAccountId]/today/TodayBlock.tsx
@@ -16571,6 +16635,7 @@ msgstr "別のフィルターまたは期間をお試しください。"
 #: app/(app)/[emailAccountId]/workflows/WorkflowsList.tsx
 #: app/(app)/[emailAccountId]/workflows/WorkflowVersions.tsx
 #: components/AddToProject.tsx
+#: components/SalesforcePart.tsx
 msgid "Try again"
 msgstr "もう一度試す"
 

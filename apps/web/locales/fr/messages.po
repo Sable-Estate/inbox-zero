@@ -1127,6 +1127,7 @@ msgid "> 7 days"
 msgstr "> 7 jours"
 
 #: app/(app)/[emailAccountId]/integrations/IntegrationRow.tsx
+#: app/(app)/[emailAccountId]/integrations/SalesforceRow.tsx
 msgid "✓ Connected"
 msgstr "✓ Connecté"
 
@@ -2481,6 +2482,10 @@ msgstr "Tu veux vraiment supprimer la règle « {0} » ?"
 #: components/assistant-chat/tools.tsx
 msgid "Are you sure you want to delete this rule?"
 msgstr "Tu veux vraiment supprimer cette règle ?"
+
+#: app/(app)/[emailAccountId]/integrations/SalesforceRow.tsx
+msgid "Are you sure you want to disconnect Salesforce?"
+msgstr "Voulez-vous vraiment déconnecter Salesforce ?"
 
 #: app/(app)/[emailAccountId]/calendars/CalendarConnectionCard.tsx
 msgid "Are you sure you want to disconnect this calendar? This will remove all associated calendars."
@@ -4131,6 +4136,7 @@ msgstr "Confirmer l’enregistrement"
 #: app/(app)/[emailAccountId]/channels/Channels.tsx
 #: app/(app)/[emailAccountId]/drive/ConnectDrive.tsx
 #: app/(app)/[emailAccountId]/integrations/IntegrationRow.tsx
+#: app/(app)/[emailAccountId]/integrations/SalesforceRow.tsx
 #: app/(app)/[emailAccountId]/settings/McpSection.tsx
 #: app/(app)/[emailAccountId]/setup/SetupContent.tsx
 #: components/assistant-chat/messaging-channel-hint.tsx
@@ -4311,6 +4317,7 @@ msgstr "Connecté. {toolsCount, plural, one {# outil disponible.} other {# outil
 #: app/(app)/[emailAccountId]/calendars/ConnectCalendar.tsx
 #: app/(app)/[emailAccountId]/drive/ConnectDrive.tsx
 #: app/(app)/[emailAccountId]/integrations/IntegrationRow.tsx
+#: app/(app)/[emailAccountId]/integrations/SalesforceRow.tsx
 #: app/(app)/[emailAccountId]/settings/ConnectedAppsSection.tsx
 #: components/assistant-chat/messaging-channel-hint.tsx
 msgid "Connecting..."
@@ -5671,6 +5678,7 @@ msgstr "Supprimer le brouillon"
 #: app/(app)/[emailAccountId]/calendars/CalendarConnectionCard.tsx
 #: app/(app)/[emailAccountId]/drive/DriveConnectionCard.tsx
 #: app/(app)/[emailAccountId]/integrations/IntegrationRow.tsx
+#: app/(app)/[emailAccountId]/integrations/SalesforceRow.tsx
 #: app/(app)/[emailAccountId]/settings/ConnectedAppsSection.tsx
 #: app/(app)/[emailAccountId]/settings/McpSection.tsx
 #: app/(app)/settings/devices/DevicesAndApps.tsx
@@ -5705,6 +5713,7 @@ msgid "Disconnected from {0}"
 msgstr "Déconnecté de {0}"
 
 #: app/(app)/[emailAccountId]/integrations/IntegrationRow.tsx
+#: app/(app)/[emailAccountId]/integrations/SalesforceRow.tsx
 msgid "Disconnected successfully"
 msgstr "Déconnexion réussie"
 
@@ -6490,6 +6499,7 @@ msgstr "Erreur lors de la vérification de l’e-mail de prospection."
 
 #. placeholder {0}: integration.displayName
 #: app/(app)/[emailAccountId]/integrations/IntegrationRow.tsx
+#: app/(app)/[emailAccountId]/integrations/SalesforceRow.tsx
 msgid "Error connecting to {0}"
 msgstr "Erreur de connexion à {0}"
 
@@ -6559,6 +6569,7 @@ msgid "Error deleting team"
 msgstr "Erreur lors de la suppression de l'équipe"
 
 #: app/(app)/[emailAccountId]/integrations/IntegrationRow.tsx
+#: app/(app)/[emailAccountId]/integrations/SalesforceRow.tsx
 msgid "Error disconnecting"
 msgstr "Erreur lors de la déconnexion"
 
@@ -8721,6 +8732,7 @@ msgid "Instructions:"
 msgstr "Instructions :"
 
 #: app/(app)/[emailAccountId]/integrations/IntegrationRow.tsx
+#: app/(app)/[emailAccountId]/integrations/SalesforceRow.tsx
 msgid "Integration actions"
 msgstr "Actions d’intégration"
 
@@ -9638,6 +9650,10 @@ msgstr "Lien copié"
 #: app/(app)/[emailAccountId]/bulk-unsubscribe/UnsubscribeCelebrationDialog.tsx
 msgid "Link copied to clipboard!"
 msgstr "Lien copié dans le presse-papiers !"
+
+#: components/SalesforcePart.tsx
+msgid "Link Salesforce to see this"
+msgstr "Reliez Salesforce pour voir ceci"
 
 #. placeholder {0}: existingWorkspace.teamName
 #: app/(app)/[emailAccountId]/settings/ConnectedAppsSection.tsx
@@ -11487,6 +11503,10 @@ msgstr "Pas encore exécuté"
 msgid "Not set up"
 msgstr "Non configuré"
 
+#: app/(app)/[emailAccountId]/integrations/SalesforceRow.tsx
+msgid "Not set up yet"
+msgstr "Pas encore configuré"
+
 #: components/team-comments/CommentComposer.tsx
 msgid "Not shared yet"
 msgstr "Pas encore partagée"
@@ -11832,9 +11852,17 @@ msgstr "Ouvrir {filename} dans le stockage"
 msgid "Open booking link"
 msgstr "Ouvrir le lien de réservation"
 
+#: components/SalesforcePart.tsx
+msgid "Open cases"
+msgstr "Requêtes ouvertes"
+
 #: components/email-list/EmailDetails.tsx
 msgid "Open contact"
 msgstr "Ouvrir le contact"
+
+#: components/SalesforcePart.tsx
+msgid "Open deals"
+msgstr "Opportunités ouvertes"
 
 #: app/(app)/[emailAccountId]/drive/DriveSetup.tsx
 #: components/assistant-chat/inline-email-card.tsx
@@ -11876,6 +11904,10 @@ msgstr "Ouvrir dans E-mails"
 #: app/(app)/[emailAccountId]/mail/MailPreviewOverlay.tsx
 msgid "Open in reader"
 msgstr "Ouvrir dans le lecteur"
+
+#: components/SalesforcePart.tsx
+msgid "Open in Salesforce"
+msgstr "Ouvrir dans Salesforce"
 
 #: app/(app)/[emailAccountId]/mail/chats/ChatInbox.tsx
 msgid "Open in Slack"
@@ -12054,6 +12086,7 @@ msgstr "Prospection"
 
 #: app/(app)/[emailAccountId]/projects/PeopleTab.tsx
 #: app/(app)/organization/[organizationId]/Members.tsx
+#: components/SalesforcePart.tsx
 msgid "Owner"
 msgstr "Propriétaire"
 
@@ -12308,6 +12341,7 @@ msgstr "Réessaie ou contacte le support"
 
 #: app/(app)/[emailAccountId]/integrations/AddCustomMcpServerDialog.tsx
 #: app/(app)/[emailAccountId]/integrations/IntegrationRow.tsx
+#: app/(app)/[emailAccountId]/integrations/SalesforceRow.tsx
 msgid "Please try again or contact support if the issue persists."
 msgstr "Réessaie ou contacte le support si le problème persiste."
 
@@ -12902,6 +12936,8 @@ msgstr "destinataires"
 
 #: app/(app)/[emailAccountId]/compose/ComposeContactRecipientField.tsx
 #: app/(app)/[emailAccountId]/integrations/IntegrationRow.tsx
+#: app/(app)/[emailAccountId]/integrations/SalesforceRow.tsx
+#: components/SalesforcePart.tsx
 msgid "Reconnect"
 msgstr "Reconnecter"
 
@@ -13610,6 +13646,28 @@ msgstr "Peut être archivé"
 #: app/(app)/[emailAccountId]/onboarding/StepWho.tsx
 msgid "Sales"
 msgstr "Ventes"
+
+#: app/(app)/[emailAccountId]/search/SalesforceSearchGroup.tsx
+#: components/SalesforcePart.tsx
+msgid "Salesforce"
+msgstr "Salesforce"
+
+#: components/SalesforcePart.tsx
+msgid "Salesforce asked for a pause."
+msgstr "Salesforce a demandé une pause."
+
+#: app/(app)/[emailAccountId]/search/SalesforceSearchGroup.tsx
+#: components/SalesforcePart.tsx
+msgid "Salesforce didn't answer."
+msgstr "Salesforce n'a pas répondu."
+
+#: components/SalesforcePart.tsx
+msgid "Same company"
+msgstr "Même entreprise"
+
+#: app/(app)/[emailAccountId]/integrations/SalesforceRow.tsx
+msgid "Sandbox org"
+msgstr "Org sandbox"
 
 #: app/(app)/[emailAccountId]/calendars/availability-schedule.ts
 #: app/(app)/[emailAccountId]/settings/DigestSettingsForm.tsx
@@ -15701,6 +15759,11 @@ msgstr "L'e-mail peut encore être envoyé."
 msgid "The limit for today was reached"
 msgstr "La limite d'aujourd'hui a été atteinte"
 
+#: app/(app)/[emailAccountId]/search/SalesforceSearchGroup.tsx
+#: components/SalesforcePart.tsx
+msgid "The link to Salesforce was lost."
+msgstr "Le lien avec Salesforce a été perdu."
+
 #: app/(app)/[emailAccountId]/compose/useComposeDraft.ts
 msgid "The local draft will be discarded. A mailbox draft may still exist; check Drafts in Gmail or Outlook."
 msgstr "Le brouillon local sera supprimé. Un brouillon peut encore exister dans ta messagerie ; vérifie les brouillons dans Gmail ou Outlook."
@@ -16561,6 +16624,7 @@ msgstr "Essaie un autre filtre ou une autre période."
 #: app/(app)/[emailAccountId]/projects/ItemRow.tsx
 #: app/(app)/[emailAccountId]/projects/ProjectList.tsx
 #: app/(app)/[emailAccountId]/projects/ProjectPage.tsx
+#: app/(app)/[emailAccountId]/search/SalesforceSearchGroup.tsx
 #: app/(app)/[emailAccountId]/storage/FilesScreen.tsx
 #: app/(app)/[emailAccountId]/storage/RavenDriveUploadPanel.tsx
 #: app/(app)/[emailAccountId]/today/TodayBlock.tsx
@@ -16571,6 +16635,7 @@ msgstr "Essaie un autre filtre ou une autre période."
 #: app/(app)/[emailAccountId]/workflows/WorkflowsList.tsx
 #: app/(app)/[emailAccountId]/workflows/WorkflowVersions.tsx
 #: components/AddToProject.tsx
+#: components/SalesforcePart.tsx
 msgid "Try again"
 msgstr "Réessayer"
 

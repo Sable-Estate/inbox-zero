@@ -1127,6 +1127,7 @@ msgid "> 7 days"
 msgstr "> 7 gün"
 
 #: app/(app)/[emailAccountId]/integrations/IntegrationRow.tsx
+#: app/(app)/[emailAccountId]/integrations/SalesforceRow.tsx
 msgid "✓ Connected"
 msgstr "✓ Bağlandı"
 
@@ -2481,6 +2482,10 @@ msgstr "“{0}” kuralını silmek istediğinizden emin misiniz?"
 #: components/assistant-chat/tools.tsx
 msgid "Are you sure you want to delete this rule?"
 msgstr "Bu kuralı silmek istediğinizden emin misiniz?"
+
+#: app/(app)/[emailAccountId]/integrations/SalesforceRow.tsx
+msgid "Are you sure you want to disconnect Salesforce?"
+msgstr "Salesforce bağlantısını kesmek istediğinize emin misiniz?"
 
 #: app/(app)/[emailAccountId]/calendars/CalendarConnectionCard.tsx
 msgid "Are you sure you want to disconnect this calendar? This will remove all associated calendars."
@@ -4131,6 +4136,7 @@ msgstr "Kaydetmeyi onayla"
 #: app/(app)/[emailAccountId]/channels/Channels.tsx
 #: app/(app)/[emailAccountId]/drive/ConnectDrive.tsx
 #: app/(app)/[emailAccountId]/integrations/IntegrationRow.tsx
+#: app/(app)/[emailAccountId]/integrations/SalesforceRow.tsx
 #: app/(app)/[emailAccountId]/settings/McpSection.tsx
 #: app/(app)/[emailAccountId]/setup/SetupContent.tsx
 #: components/assistant-chat/messaging-channel-hint.tsx
@@ -4311,6 +4317,7 @@ msgstr "Bağlandı. {toolsCount, plural, one {# araç kullanılabilir.} other {#
 #: app/(app)/[emailAccountId]/calendars/ConnectCalendar.tsx
 #: app/(app)/[emailAccountId]/drive/ConnectDrive.tsx
 #: app/(app)/[emailAccountId]/integrations/IntegrationRow.tsx
+#: app/(app)/[emailAccountId]/integrations/SalesforceRow.tsx
 #: app/(app)/[emailAccountId]/settings/ConnectedAppsSection.tsx
 #: components/assistant-chat/messaging-channel-hint.tsx
 msgid "Connecting..."
@@ -5671,6 +5678,7 @@ msgstr "Taslağı at"
 #: app/(app)/[emailAccountId]/calendars/CalendarConnectionCard.tsx
 #: app/(app)/[emailAccountId]/drive/DriveConnectionCard.tsx
 #: app/(app)/[emailAccountId]/integrations/IntegrationRow.tsx
+#: app/(app)/[emailAccountId]/integrations/SalesforceRow.tsx
 #: app/(app)/[emailAccountId]/settings/ConnectedAppsSection.tsx
 #: app/(app)/[emailAccountId]/settings/McpSection.tsx
 #: app/(app)/settings/devices/DevicesAndApps.tsx
@@ -5705,6 +5713,7 @@ msgid "Disconnected from {0}"
 msgstr "{0} bağlantısı kesildi"
 
 #: app/(app)/[emailAccountId]/integrations/IntegrationRow.tsx
+#: app/(app)/[emailAccountId]/integrations/SalesforceRow.tsx
 msgid "Disconnected successfully"
 msgstr "Bağlantı başarıyla kesildi"
 
@@ -6490,6 +6499,7 @@ msgstr "Soğuk e-posta olup olmadığı kontrol edilirken hata oluştu."
 
 #. placeholder {0}: integration.displayName
 #: app/(app)/[emailAccountId]/integrations/IntegrationRow.tsx
+#: app/(app)/[emailAccountId]/integrations/SalesforceRow.tsx
 msgid "Error connecting to {0}"
 msgstr "{0} hesabına bağlanırken hata oluştu"
 
@@ -6559,6 +6569,7 @@ msgid "Error deleting team"
 msgstr "Ekip silinirken hata oluştu"
 
 #: app/(app)/[emailAccountId]/integrations/IntegrationRow.tsx
+#: app/(app)/[emailAccountId]/integrations/SalesforceRow.tsx
 msgid "Error disconnecting"
 msgstr "Bağlantı kesilirken hata oluştu"
 
@@ -8721,6 +8732,7 @@ msgid "Instructions:"
 msgstr "Talimatlar:"
 
 #: app/(app)/[emailAccountId]/integrations/IntegrationRow.tsx
+#: app/(app)/[emailAccountId]/integrations/SalesforceRow.tsx
 msgid "Integration actions"
 msgstr "Entegrasyon eylemleri"
 
@@ -9638,6 +9650,10 @@ msgstr "Bağlantı kopyalandı"
 #: app/(app)/[emailAccountId]/bulk-unsubscribe/UnsubscribeCelebrationDialog.tsx
 msgid "Link copied to clipboard!"
 msgstr "Bağlantı panoya kopyalandı!"
+
+#: components/SalesforcePart.tsx
+msgid "Link Salesforce to see this"
+msgstr "Bunu görmek için Salesforce hesabınızı bağlayın"
 
 #. placeholder {0}: existingWorkspace.teamName
 #: app/(app)/[emailAccountId]/settings/ConnectedAppsSection.tsx
@@ -11487,6 +11503,10 @@ msgstr "Henüz çalıştırılmadı"
 msgid "Not set up"
 msgstr "Kurulmadı"
 
+#: app/(app)/[emailAccountId]/integrations/SalesforceRow.tsx
+msgid "Not set up yet"
+msgstr "Henüz kurulmadı"
+
 #: components/team-comments/CommentComposer.tsx
 msgid "Not shared yet"
 msgstr "Henüz paylaşılmadı"
@@ -11832,9 +11852,17 @@ msgstr "Drive'da aç: {filename}"
 msgid "Open booking link"
 msgstr "Rezervasyon bağlantısını aç"
 
+#: components/SalesforcePart.tsx
+msgid "Open cases"
+msgstr "Açık destek kayıtları"
+
 #: components/email-list/EmailDetails.tsx
 msgid "Open contact"
 msgstr "Kişiyi aç"
+
+#: components/SalesforcePart.tsx
+msgid "Open deals"
+msgstr "Açık fırsatlar"
 
 #: app/(app)/[emailAccountId]/drive/DriveSetup.tsx
 #: components/assistant-chat/inline-email-card.tsx
@@ -11876,6 +11904,10 @@ msgstr "E-postalar'da aç"
 #: app/(app)/[emailAccountId]/mail/MailPreviewOverlay.tsx
 msgid "Open in reader"
 msgstr "Okuyucuda aç"
+
+#: components/SalesforcePart.tsx
+msgid "Open in Salesforce"
+msgstr "Salesforce'ta aç"
 
 #: app/(app)/[emailAccountId]/mail/chats/ChatInbox.tsx
 msgid "Open in Slack"
@@ -12054,6 +12086,7 @@ msgstr "Tanıtım"
 
 #: app/(app)/[emailAccountId]/projects/PeopleTab.tsx
 #: app/(app)/organization/[organizationId]/Members.tsx
+#: components/SalesforcePart.tsx
 msgid "Owner"
 msgstr "Sahip"
 
@@ -12308,6 +12341,7 @@ msgstr "Lütfen tekrar deneyin veya destekle iletişime geçin"
 
 #: app/(app)/[emailAccountId]/integrations/AddCustomMcpServerDialog.tsx
 #: app/(app)/[emailAccountId]/integrations/IntegrationRow.tsx
+#: app/(app)/[emailAccountId]/integrations/SalesforceRow.tsx
 msgid "Please try again or contact support if the issue persists."
 msgstr "Lütfen tekrar deneyin veya sorun devam ederse destekle iletişime geçin."
 
@@ -12902,6 +12936,8 @@ msgstr "alıcılar"
 
 #: app/(app)/[emailAccountId]/compose/ComposeContactRecipientField.tsx
 #: app/(app)/[emailAccountId]/integrations/IntegrationRow.tsx
+#: app/(app)/[emailAccountId]/integrations/SalesforceRow.tsx
+#: components/SalesforcePart.tsx
 msgid "Reconnect"
 msgstr "Yeniden bağlan"
 
@@ -13610,6 +13646,28 @@ msgstr "Arşivlemek güvenli"
 #: app/(app)/[emailAccountId]/onboarding/StepWho.tsx
 msgid "Sales"
 msgstr "Satış"
+
+#: app/(app)/[emailAccountId]/search/SalesforceSearchGroup.tsx
+#: components/SalesforcePart.tsx
+msgid "Salesforce"
+msgstr "Salesforce"
+
+#: components/SalesforcePart.tsx
+msgid "Salesforce asked for a pause."
+msgstr "Salesforce bir duraklama istedi."
+
+#: app/(app)/[emailAccountId]/search/SalesforceSearchGroup.tsx
+#: components/SalesforcePart.tsx
+msgid "Salesforce didn't answer."
+msgstr "Salesforce yanıt vermedi."
+
+#: components/SalesforcePart.tsx
+msgid "Same company"
+msgstr "Aynı şirket"
+
+#: app/(app)/[emailAccountId]/integrations/SalesforceRow.tsx
+msgid "Sandbox org"
+msgstr "Sandbox organizasyonu"
 
 #: app/(app)/[emailAccountId]/calendars/availability-schedule.ts
 #: app/(app)/[emailAccountId]/settings/DigestSettingsForm.tsx
@@ -15701,6 +15759,11 @@ msgstr "E-posta hâlâ gönderilebilir."
 msgid "The limit for today was reached"
 msgstr "Bugünün sınırına ulaşıldı"
 
+#: app/(app)/[emailAccountId]/search/SalesforceSearchGroup.tsx
+#: components/SalesforcePart.tsx
+msgid "The link to Salesforce was lost."
+msgstr "Salesforce bağlantısı kayboldu."
+
 #: app/(app)/[emailAccountId]/compose/useComposeDraft.ts
 msgid "The local draft will be discarded. A mailbox draft may still exist; check Drafts in Gmail or Outlook."
 msgstr "Yerel taslak silinecek. Posta kutusunda bir taslak hâlâ bulunuyor olabilir; Gmail veya Outlook'taki Taslaklar klasörünü kontrol edin."
@@ -16561,6 +16624,7 @@ msgstr "Farklı bir filtre veya tarih aralığı deneyin."
 #: app/(app)/[emailAccountId]/projects/ItemRow.tsx
 #: app/(app)/[emailAccountId]/projects/ProjectList.tsx
 #: app/(app)/[emailAccountId]/projects/ProjectPage.tsx
+#: app/(app)/[emailAccountId]/search/SalesforceSearchGroup.tsx
 #: app/(app)/[emailAccountId]/storage/FilesScreen.tsx
 #: app/(app)/[emailAccountId]/storage/RavenDriveUploadPanel.tsx
 #: app/(app)/[emailAccountId]/today/TodayBlock.tsx
@@ -16571,6 +16635,7 @@ msgstr "Farklı bir filtre veya tarih aralığı deneyin."
 #: app/(app)/[emailAccountId]/workflows/WorkflowsList.tsx
 #: app/(app)/[emailAccountId]/workflows/WorkflowVersions.tsx
 #: components/AddToProject.tsx
+#: components/SalesforcePart.tsx
 msgid "Try again"
 msgstr "Tekrar dene"
 
