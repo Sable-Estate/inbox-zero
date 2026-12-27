@@ -9,6 +9,8 @@ type Mail = {
   to: string;
   cc?: string;
   bcc?: string;
+  // Extra headers, by name.
+  headers?: Record<string, string>;
   attachments: { name: string; inline?: boolean; mime?: string }[];
   // Planted: never to be asked for, stored, sent or logged.
   bodyText: string;
@@ -87,8 +89,10 @@ export class FakeMailbox {
         list: (params: any) =>
           this.call("list", params, async () => {
             const wanted = (params.labelIds ?? []) as string[];
+            const noSent = String(params.q ?? "").includes("-in:sent");
             const sorted = this.kept()
               .filter((m) => wanted.every((l) => m.labelIds.includes(l)))
+              .filter((m) => !noSent || !m.labelIds.includes("SENT"))
               .sort(
                 (a, b) =>
                   b.internalDate - a.internalDate || (a.id < b.id ? 1 : -1),
@@ -200,6 +204,10 @@ export class FakeMailbox {
       ...(mail.cc ? [{ name: "Cc", value: mail.cc }] : []),
       { name: "Bcc", value: mail.bcc ?? "hidden@example.invalid" },
       { name: "Message-ID", value: `<${mail.id}@example.invalid>` },
+      ...Object.entries(mail.headers ?? {}).map(([name, value]) => ({
+        name,
+        value,
+      })),
     ];
     return {
       id: mail.id,

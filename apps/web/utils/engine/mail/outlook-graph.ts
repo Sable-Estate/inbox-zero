@@ -5,8 +5,8 @@ import { extractErrorInfo } from "@/utils/outlook/retry";
 import type { Priority } from "@/utils/engine/mail/pass-types";
 
 // Only what the engine item has a field for. Never body, bodyPreview,
-// contentBytes or other headers. The Bcc is added by `listSelect` only while
-// the engine takes it.
+// contentBytes. The Bcc and the headers are added by `listSelect` only while
+// the engine takes them.
 export const LIST_SELECT = [
   "id",
   "conversationId",
@@ -22,8 +22,14 @@ export const LIST_SELECT = [
   "categories",
   "parentFolderId",
 ].join(",");
-export function listSelect(bcc: boolean) {
-  return bcc ? `${LIST_SELECT},bccRecipients` : LIST_SELECT;
+// Graph returns the headers only when asked for them by name, in the same list
+// request; they are read for the bulk mark and never sent on.
+export function listSelect({ bcc, bulk }: { bcc: boolean; bulk: boolean }) {
+  return [
+    LIST_SELECT,
+    ...(bcc ? ["bccRecipients"] : []),
+    ...(bulk ? ["internetMessageHeaders"] : []),
+  ].join(",");
 }
 export const LIST_EXPAND = [
   "attachments($select=id,name,contentType,size,isInline)",
@@ -49,6 +55,9 @@ export type GraphMessage = {
   isDraft?: boolean | null;
   categories?: string[] | null;
   parentFolderId?: string | null;
+  internetMessageHeaders?:
+    | { name?: string | null; value?: string | null }[]
+    | null;
   attachments?:
     | {
         id?: string;

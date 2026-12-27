@@ -42,6 +42,8 @@ export type EngineItem = {
   size?: number;
   mime?: string;
   labels?: string[];
+  // Mail only: a mailing-list or bulk header was seen. Never the headers.
+  bulk?: boolean;
   url?: string;
   last_verified_at?: string;
 };
@@ -60,6 +62,8 @@ export type IngestRequest = {
   epoch: string;
   batch_id: string;
   items: EngineItem[];
+  // Replaces the list of this connection; `[]` clears it; absent leaves it.
+  own_addresses?: string[];
 };
 
 export type IngestResponse = {

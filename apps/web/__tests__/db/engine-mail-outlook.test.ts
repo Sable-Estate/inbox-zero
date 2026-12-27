@@ -296,6 +296,136 @@ describe.skipIf(!process.env.RUN_DB_TESTS)(
       expect([reads("s1"), reads("r1")]).toEqual([2, 1]);
     });
 
+    it("bulk mark: stored mail is listed again with its headers and only marked mail is sent again; an engine without the fields gets none", async () => {
+      engine.noContactFields = true;
+      a.add({
+        id: "n1",
+        headers: { "List-Unsubscribe": "<mailto:u@n.invalid>" },
+      });
+      a.add({
+        id: "g1",
+        headers: {
+          "List-Id": "<g.invalid>",
+          "List-Post": "<mailto:g@g.invalid>",
+        },
+      });
+      a.add({ id: "p1" });
+      await step();
+      await step();
+      expect(JSON.stringify(engine.requests)).not.toContain('"bulk"');
+      const sends = (id: string) =>
+        engine
+          .ingestRequests()
+          .flatMap((r) => r.body.items)
+          .filter((i: { item_id: string }) => i.item_id === id).length;
+      expect([sends("n1"), sends("g1"), sends("p1")]).toEqual([1, 1, 1]);
+
+      engine.noContactFields = false;
+      forgetAddressBookSupport();
+      for (let i = 0; i < 4; i++) await step();
+      const stored = engine.visibleItems((await link()).id);
+      const bulk = (id: string) =>
+        stored.find((i) => i.item_id === id)?.bulk === true;
+      expect([bulk("n1"), bulk("g1"), bulk("p1")]).toEqual([
+        true,
+        false,
+        false,
+      ]);
+      expect([sends("n1"), sends("g1"), sends("p1")]).toEqual([2, 1, 1]);
+      expect((await readerOf("engine-a")).bulkDone).toBe(true);
+
+      for (let i = 0; i < 3; i++) await step();
+      expect([sends("n1"), sends("g1"), sends("p1")]).toEqual([2, 1, 1]);
+    });
+
+    it("bulk mark: mail from before and after the first reading, all stored without a mark, is marked once; nothing else is sent", async () => {
+      engine.noContactFields = true;
+      const news = { "List-Unsubscribe": "<mailto:u@n.invalid>" };
+      a.add({ id: "n-old", headers: news });
+      a.add({ id: "p-old" });
+      await step();
+      // The first reading looks 30 days ahead; the new mail is later than that.
+      await step(31 * 24 * 60 * MINUTE);
+      a.add({ id: "n-new", headers: news, received: clock.getTime() });
+      a.add({ id: "p-new", received: clock.getTime() });
+      await step();
+      // Later mail moves the changes list past the new mail.
+      await step(60 * MINUTE);
+      a.add({ id: "p-later", received: clock.getTime() });
+      await step();
+      await step();
+      expect(engine.visibleItems((await link()).id)).toHaveLength(5);
+      expect(JSON.stringify(engine.requests)).not.toContain('"bulk"');
+      const sends = (id: string) =>
+        engine
+          .ingestRequests()
+          .flatMap((r) => r.body.items)
+          .filter((i: { item_id: string }) => i.item_id === id).length;
+      expect(
+        ["n-old", "n-new", "p-old", "p-new", "p-later"].map(sends),
+      ).toEqual([1, 1, 1, 1, 1]);
+
+      engine.noContactFields = false;
+      forgetAddressBookSupport();
+      for (let i = 0; i < 5; i++) await step();
+      const stored = engine.visibleItems((await link()).id);
+      expect(
+        stored
+          .filter((i) => i.bulk === true)
+          .map((i) => i.item_id)
+          .sort(),
+      ).toEqual(["n-new", "n-old"]);
+      expect(
+        ["n-old", "n-new", "p-old", "p-new", "p-later"].map(sends),
+      ).toEqual([2, 2, 1, 1, 1]);
+      expect((await readerOf("engine-a")).bulkDone).toBe(true);
+      for (let i = 0; i < 3; i++) await step();
+      expect(
+        ["n-old", "n-new", "p-old", "p-new", "p-later"].map(sends),
+      ).toEqual([2, 2, 1, 1, 1]);
+    });
+
+    it("bulk mark: a page of mail that came without any headers is not done; it is logged once and read again at the next run", async () => {
+      engine.noContactFields = true;
+      a.add({
+        id: "n1",
+        headers: { "List-Unsubscribe": "<mailto:u@n.invalid>" },
+      });
+      a.add({ id: "p1" });
+      await step();
+      await step();
+      engine.noContactFields = false;
+      forgetAddressBookSupport();
+      a.withholdHeaders = true;
+      logged.length = 0;
+      await step();
+      await step();
+      const warnings = () =>
+        logged.filter((l) => l.includes("came without headers")).length;
+      expect(warnings()).toBe(1);
+      expect((await readerOf("engine-a")).bulkDone).toBe(false);
+      expect(JSON.stringify(engine.requests)).not.toContain('"bulk"');
+      expect(logged.join("\n")).not.toContain("n.invalid");
+
+      a.withholdHeaders = false;
+      for (let i = 0; i < 4; i++) await step();
+      const stored = engine.visibleItems((await link()).id);
+      expect(stored.find((i) => i.item_id === "n1")?.bulk).toBe(true);
+      expect((await readerOf("engine-a")).bulkDone).toBe(true);
+    });
+
+    it("bulk mark: a page of drafts only does not stop the round", async () => {
+      engine.noContactFields = true;
+      a.add({ id: "d1", isDraft: true });
+      await step();
+      await step();
+      engine.noContactFields = false;
+      forgetAddressBookSupport();
+      a.withholdHeaders = true;
+      for (let i = 0; i < 4; i++) await step();
+      expect((await readerOf("engine-a")).bulkDone).toBe(true);
+    });
+
     it("an engine that blips does not take the Bcc of sent mail away", async () => {
       const sentFolder = a.folderId("sentitems");
       a.add({

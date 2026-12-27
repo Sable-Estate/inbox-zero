@@ -37,8 +37,25 @@ export async function addressBooksSupported(
   return (await addressBookSupport(subject, now)).supported;
 }
 
+// An engine that answered 400 to the batch with the contact fields does not
+// know them; it is not asked again for a while.
+const refusals = new Map<string, number>();
+
+// The engine's answer to a field it does not know.
+export const UNKNOWN_FIELD_CODES = new Set(["invalid_ingest", "unknown_field"]);
+
+export function contactFieldsRefusedRecently(personId: string, now: number) {
+  const at = refusals.get(personId);
+  return at !== undefined && now - at < KEPT_MS;
+}
+
+export function rememberContactFieldsRefused(personId: string, now: number) {
+  refusals.set(personId, now);
+}
+
 export function forgetAddressBookSupport() {
   answers.clear();
+  refusals.clear();
 }
 
 function remember(

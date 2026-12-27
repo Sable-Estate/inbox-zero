@@ -1,4 +1,5 @@
 import prisma from "@/utils/prisma";
+import { createScopedLogger } from "@/utils/logger";
 import type { OutlookClient } from "@/utils/outlook/client-types";
 import {
   CHECK_PAGE,
@@ -25,6 +26,7 @@ import {
   mapOutlookMessage,
   outlookMark,
   outlookSentAt,
+  withoutBulkMark,
 } from "@/utils/engine/mail/outlook-map";
 import {
   BEFORE_MARGIN_MS,
@@ -40,6 +42,10 @@ import {
   type PassTools,
   type Priority,
 } from "@/utils/engine/mail/pass-types";
+
+const logger = createScopedLogger("engine-mail-outlook");
+// One line per mailbox until a page comes with headers again.
+const headerlessLogged = new Set<string>();
 
 const CHANGES_OVERLAP_MS = 2 * MINUTE_MS;
 const CHECK_EVERY_MS = 6 * HOUR_MS;
@@ -75,6 +81,7 @@ export function outlookAdapter(
     catchup: {} as { link?: string },
     changes: {} as { link?: string },
     check: {} as { link?: string },
+    bulk: {} as { link?: string },
   };
   const graph = (p: Priority): GraphContext => ({
     client,
@@ -85,10 +92,11 @@ export function outlookAdapter(
     source: "microsoft_mail",
     waitsForOutbox: true,
     mark: (message) =>
-      outlookMark(
-        message,
-        pass.bcc && folderOf.get(message)?.folder === "sent",
-      ),
+      outlookMark(message, {
+        bcc: pass.bcc,
+        bulk: pass.bulk,
+        sent: folderOf.get(message)?.folder === "sent",
+      }),
     sentAt: outlookSentAt,
     async keptOut(message) {
       if (message.isDraft) return true;
@@ -102,6 +110,7 @@ export function outlookAdapter(
         folder: folderOf.get(message) as FolderInfo,
         version,
         bcc: pass.bcc,
+        bulk: pass.bulk,
       }),
 
     async read(rows, p) {
@@ -114,7 +123,7 @@ export function outlookAdapter(
         try {
           const message = await graphGet<GraphMessage>(graph(p), {
             path: `/me/messages/${encodeURIComponent(id)}`,
-            select: listSelect(pass.bcc),
+            select: listSelect(pass),
             expand: LIST_EXPAND,
           });
           if (message.id !== id)
@@ -171,7 +180,7 @@ export function outlookAdapter(
           prop: "lastModifiedDateTime",
           direction: "asc",
           size: PAGE,
-          select: listSelect(pass.bcc),
+          select: listSelect(pass),
           expand: LIST_EXPAND,
           priority: "current",
         });
@@ -221,7 +230,7 @@ export function outlookAdapter(
         direction: "desc",
         lowest: state.after.getTime(),
         size: PAGE,
-        select: listSelect(pass.bcc),
+        select: listSelect(pass),
         expand: LIST_EXPAND,
         priority: "backfill",
       });
@@ -296,6 +305,61 @@ export function outlookAdapter(
       Object.assign(state, reader);
     },
 
+    // The mailbox is listed again, with the headers, like the catch-up; a
+    // message is sent again only when its mark changes.
+    async bulkPage() {
+      priority = "backfill";
+      // From the present: mail that came after the first reading is stored too.
+      const position = state.bulkCursor
+        ? (JSON.parse(state.bulkCursor) as Position)
+        : { t: pass.clock.now().getTime() + CHECK_MARGIN_MS, skip: 0 };
+      const page = await listPage(graph("backfill"), walks.bulk, position, {
+        prop: "receivedDateTime",
+        direction: "desc",
+        lowest: state.after.getTime(),
+        size: PAGE,
+        select: listSelect(pass),
+        expand: LIST_EXPAND,
+        priority: "backfill",
+      });
+      if (
+        !page.idsOnly &&
+        // Drafts come without headers; they say nothing about the page.
+        page.items.some((m) => !m.isDraft) &&
+        !page.items.some((m) => !m.isDraft && m.internetMessageHeaders?.length)
+      ) {
+        // Graph sent no headers: the page is not marked as seen, the next
+        // round reads it again.
+        if (!headerlessLogged.has(pass.connectionId)) {
+          headerlessLogged.add(pass.connectionId);
+          logger.warn("A page of mail came without headers; tried again later");
+        }
+        return false;
+      }
+      headerlessLogged.delete(pass.connectionId);
+      const bulkCursor = page.end ? null : JSON.stringify(page.next);
+      const reader = { bulkCursor, bulkDone: page.end };
+      if (page.idsOnly) {
+        await pass.commit({
+          reader,
+          due: [
+            {
+              ids: page.items.map((m) => m.id as string),
+              due: DUE.again,
+              idleOnly: true,
+            },
+          ],
+        });
+      } else {
+        await pass.applyMessages(
+          adapter,
+          page.items.map((m) => ({ id: m.id as string, message: m })),
+          { reader },
+        );
+      }
+      Object.assign(state, reader);
+    },
+
     // The check for permanent deletions, one page at a time.
     async more() {
       const now = pass.clock.now();
@@ -347,7 +411,12 @@ export function outlookAdapter(
         } else if (
           page.idsOnly ||
           keptOut !== false ||
-          row.mark !== outlookMark(item, pass.bcc && folder?.folder === "sent")
+          // The check lists without headers, so it cannot see the bulk mark.
+          withoutBulkMark(row.mark) !==
+            outlookMark(item, {
+              bcc: pass.bcc,
+              sent: folder?.folder === "sent",
+            })
         ) {
           promote.push(id);
         } else {
