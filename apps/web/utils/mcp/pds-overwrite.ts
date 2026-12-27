@@ -7,7 +7,11 @@ import {
   type PdsConfig,
 } from "@/utils/mcp/pds";
 import { PDS_PART_BYTES } from "@/utils/mcp/pds-browser";
+import { wopiFileRef } from "@/utils/collabora/token";
+import { redis } from "@/utils/redis";
 import type { Logger } from "@/utils/logger";
+
+const LAST_SAVE_SECONDS = 60 * 60;
 
 type PartInfo = { part_number: number; upload_url?: string };
 
@@ -29,9 +33,12 @@ export class SaveVersionError extends Error {
  *
  * Right before complete the file's time is read again. If it is not the one
  * the caller checked at the start (`expectedUpdatedAt`, by default the time
- * read here), somebody else changed the file during the upload: nothing is
- * written and the save fails with code "changed", unless the file now holds
- * exactly this content, which is answered as saved (`unchanged`).
+ * read here), or either time is missing, somebody else may have changed the
+ * file during the upload: nothing is written and the save fails with code
+ * "changed", unless the file now holds exactly this content, which is
+ * answered as saved (`unchanged`). That is known from the drive's SHA-1, or
+ * from the size and hash of the last save, which are kept for an hour so a
+ * repeated save after a lost answer works without a SHA-1.
  */
 export async function saveNewVersion({
   config,
@@ -177,11 +184,14 @@ export async function saveNewVersion({
     fetchFn,
     { logger, sleepFn },
   );
-  if (
-    instantOf(now.updated_at) !==
-    instantOf(expectedUpdatedAt ?? meta.updated_at)
-  ) {
-    if (storedContentIs(now, digest.digest("hex")))
+  const sha1 = digest.digest("hex");
+  const before = instantOf(expectedUpdatedAt ?? meta.updated_at);
+  const after = instantOf(now.updated_at);
+  if (!before || !after || before !== after) {
+    if (
+      storedContentIs(now, sha1) ||
+      (await lastSaveWas({ driveId, fileId, size, sha1 }, now.size))
+    )
       return { name: now.name, size: now.size, unchanged: true };
     throw new SaveVersionError(
       "changed",
@@ -189,6 +199,7 @@ export async function saveNewVersion({
     );
   }
 
+  await rememberSave({ driveId, fileId, size, sha1 });
   return pdsCall<{ name?: string; size?: number; unchanged?: boolean }>(
     config,
     "/v2/file/complete",
@@ -227,6 +238,29 @@ export async function measureBody(
     length += chunk.length;
   }
   return { length, sha1: digest.digest("hex") };
+}
+
+type SaveMark = { driveId: string; fileId: string; size: number; sha1: string };
+
+async function rememberSave({ driveId, fileId, size, sha1 }: SaveMark) {
+  await redis
+    .set(saveKey(driveId, fileId), `${size}:${sha1}`, { ex: LAST_SAVE_SECONDS })
+    .catch(() => undefined);
+}
+
+async function lastSaveWas(
+  { driveId, fileId, size, sha1 }: SaveMark,
+  sizeNow: number | undefined,
+) {
+  if (sizeNow !== size) return false;
+  const kept = await redis
+    .get<string>(saveKey(driveId, fileId))
+    .catch(() => null);
+  return kept === `${size}:${sha1}`;
+}
+
+function saveKey(driveId: string, fileId: string) {
+  return `wopi-last-save:${wopiFileRef(driveId, fileId)}`;
 }
 
 function instantOf(value: string | undefined) {
