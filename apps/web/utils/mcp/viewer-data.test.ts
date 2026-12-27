@@ -3,11 +3,13 @@ import { createTestLogger } from "@/__tests__/helpers";
 import { getConnectedEmailAccounts } from "@/utils/email/connected-accounts";
 import { createDriveShare } from "@/utils/mcp/drive-shares";
 import { downloadDriveFile } from "@/utils/mcp/drive-read";
+import { searchChatsForMcp } from "@/utils/mcp/chat-tools";
 import { createMcpEmailProvider } from "@/utils/mcp/mailbox-budget";
 import {
   FILE_CHUNK_BYTES,
   loadViewerFileChunk,
   loadViewerInbox,
+  loadViewerMessages,
   shareViewerFile,
 } from "./viewer-data";
 import { fitToLimit, MAX_ANSWER_CHARS } from "./viewer-size";
@@ -35,7 +37,7 @@ vi.mock("@/utils/projects/read", () => ({ listProjectsFor: vi.fn() }));
 vi.mock("@/utils/today/meetings", () => ({ loadMeetings: vi.fn() }));
 vi.mock("@/utils/today/waiting", () => ({ loadWaitingThreads: vi.fn() }));
 vi.mock("@/utils/messaging/chat-read/config", () => ({
-  isChatReadEnabled: () => false,
+  isChatReadEnabled: () => true,
 }));
 
 const permissions = {
@@ -290,5 +292,29 @@ describe("answers of the viewer", () => {
     expect(JSON.stringify(answer.value).length).toBeLessThan(
       MAX_ANSWER_CHARS + 1,
     );
+  });
+});
+
+describe("loadViewerMessages", () => {
+  it("shows the text of a chat as it reads, without characters that draw nothing", async () => {
+    vi.mocked(getConnectedEmailAccounts).mockResolvedValue([
+      { id: "a1", email: "me@example.test" },
+    ] as never);
+    vi.mocked(searchChatsForMcp).mockResolvedValue({
+      emailAccountId: "a1",
+      messages: [
+        {
+          id: "c1",
+          conversationId: "conv-1",
+          conversationName: "Har\u200Bbor\u202E team",
+          senderName: null,
+          sentAt: "2026-12-27T10:00:00Z",
+          text: "Meet at\u200B noon\u2060.",
+        },
+      ],
+    } as never);
+    const page = await loadViewerMessages({}, context());
+    expect(page.rows[0].title).toBe("Harbor team");
+    expect(page.rows[0].detail).not.toMatch(/[\u200B\u2060\u202E]/);
   });
 });

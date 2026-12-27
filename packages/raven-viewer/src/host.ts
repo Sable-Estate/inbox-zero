@@ -1,3 +1,5 @@
+import { webAddress } from "./links";
+
 // The viewer talks to its host (an AI app) with the MCP Apps wire format:
 // JSON-RPC 2.0 over postMessage to the parent window. Every host function
 // beyond tool calls is optional; a missing one never breaks the viewer.
@@ -76,8 +78,10 @@ export function standaloneHost(): Host {
     callTool: () =>
       Promise.reject(new HostError("closed", "Not shown inside an AI app")),
     openLink: async (url) => {
+      const address = webAddress(url);
+      if (!address) return false;
       try {
-        window.open(url, "_blank", "noopener,noreferrer");
+        window.open(address, "_blank", "noopener,noreferrer");
         return true;
       } catch {
         return false;

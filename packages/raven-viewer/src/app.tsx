@@ -3,6 +3,7 @@ import type { ViewerLaunch } from "./contract";
 import type { DisplayMode, Host, HostContext } from "./host";
 import { translator } from "./i18n";
 import { launchFrom } from "./launch";
+import { webAddress } from "./links";
 import { SearchResults } from "./search";
 import {
   emptyNav,
@@ -36,10 +37,20 @@ export function App({ host }: { host: Host }) {
   const undo = useMemo(() => createUndo(), []);
   const told = useRef("");
 
+  // What the view may do and where Raven Elite lives come from the first
+  // answer that names them; later answers cannot change either.
+  const learned = useRef({ permissions: false, appUrl: false });
   const learn = useCallback(
     (page: { permissions?: Permissions; appUrl?: string }) => {
-      if (page.permissions) setPermissions(page.permissions);
-      if (page.appUrl) setAppUrl(page.appUrl);
+      if (page.permissions && !learned.current.permissions) {
+        learned.current.permissions = true;
+        setPermissions(page.permissions);
+      }
+      const address = webAddress(page.appUrl);
+      if (address && !learned.current.appUrl) {
+        learned.current.appUrl = true;
+        setAppUrl(address);
+      }
     },
     [],
   );
@@ -124,8 +135,10 @@ export function App({ host }: { host: Host }) {
         accountId ? `/${accountId}` : ""
       }${path}`,
     openLink: (url) => {
-      host.openLink(url).then((opened) => {
-        if (!opened) setNoLink(url);
+      const address = webAddress(url);
+      if (!address) return;
+      host.openLink(address).then((opened) => {
+        if (!opened) setNoLink(address);
       });
     },
     learn,

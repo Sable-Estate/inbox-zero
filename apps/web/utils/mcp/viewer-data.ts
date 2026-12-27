@@ -707,8 +707,10 @@ export async function loadViewerMessages(
     answer.status === "fulfilled"
       ? answer.value.messages.map((message) => ({
           id: message.id,
-          title: message.conversationName || message.senderName || "",
-          detail: message.text,
+          title: readableText(
+            message.conversationName || message.senderName || "",
+          ),
+          detail: readableText(message.text),
           at: message.sentAt,
           // The page of Raven Elite for the conversation; a chat app's own address is not used.
           link: `/mail/chats?${new URLSearchParams({ conversationId: message.conversationId })}`,
