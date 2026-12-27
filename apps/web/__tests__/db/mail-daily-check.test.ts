@@ -425,7 +425,8 @@ async function setMigrationFinishedAt(date: Date | null) {
 
 async function seedMailbox(id: string) {
   const email = `${id}@example.invalid`;
-  await prisma.user.create({ data: { id, email } });
+  // The sign-in address differs from the mailbox address, as for a second mailbox.
+  await prisma.user.create({ data: { id, email: `owner-${id}@example.invalid` } });
   const account = await prisma.account.create({
     data: {
       userId: id,

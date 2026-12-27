@@ -232,7 +232,7 @@ export async function runMailDailyCheck({
             ctx,
             provider,
             emailAccountId: id,
-            userEmail: account.user.email,
+            userEmail: account.email,
             matchingOnly,
             from,
             to: window.to,
