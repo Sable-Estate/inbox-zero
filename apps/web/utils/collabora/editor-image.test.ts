@@ -15,11 +15,12 @@ const pem = generateKeyPairSync("rsa", { modulusLength: 2048 })
 
 function start(key: string | undefined) {
   const file = path.join(mkdtempSync(path.join(tmpdir(), "editor-")), "key");
-  const env: Record<string, string> = {
+  const env = {
+    NODE_ENV: "test" as const,
     PATH: process.env.PATH ?? "",
     EDITOR_PROOF_KEY_FILE: file,
   };
-  if (key !== undefined) env.EDITOR_PROOF_KEY = key;
+  const withKey = key === undefined ? env : { ...env, EDITOR_PROOF_KEY: key };
   const result = spawnSync(
     "sh",
     [
@@ -28,7 +29,7 @@ function start(key: string | undefined) {
       "-c",
       'test -z "$EDITOR_PROOF_KEY" && echo started key=gone',
     ],
-    { env, encoding: "utf8" },
+    { env: withKey, encoding: "utf8" },
   );
   return { file, result };
 }
