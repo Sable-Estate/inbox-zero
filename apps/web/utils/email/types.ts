@@ -462,6 +462,7 @@ export interface EmailProvider {
   }): Promise<{
     threads: EmailThread[];
     nextPageToken?: string;
+    notice?: "bodies_not_searched";
   }>;
   hasPreviousCommunicationsWithSenderOrDomain(options: {
     from: string;
@@ -534,6 +535,8 @@ export interface EmailProvider {
   }): Promise<{
     messages: ParsedMessage[];
     nextPageToken?: string;
+    /** Set when the mailbox could answer only from stored subjects and names. */
+    notice?: "bodies_not_searched";
   }>;
   /** Free-text search over the whole mailbox, like the provider's own search box. */
   searchThreads(options: {

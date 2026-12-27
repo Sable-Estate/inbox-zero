@@ -119,6 +119,9 @@ export async function browseMailForMcp(
     })),
     nextPageToken: page.nextPageToken ?? null,
     navigation,
+    ...("notice" in page && page.notice
+      ? { note: "Message bodies were not searched; only subjects and names." }
+      : {}),
   };
 }
 
