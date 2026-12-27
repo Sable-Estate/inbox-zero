@@ -754,6 +754,27 @@ describe("SearchScreen", () => {
     );
   });
 
+  it("counts the rows as shown: a conversation held in two mailboxes is one", async () => {
+    const work = emailItem("w1", "Harbor lease", "2026-12-01T10:00:00.000Z");
+    const home = emailItem("h1", "Harbor lease", "2026-12-01T10:00:01.000Z");
+    work.conversation = "<harbor@example>";
+    home.conversation = "<harbor@example>";
+    const other = emailItem("b1", "Dock repairs", "2026-12-02T10:00:00.000Z");
+    const sources = [status()];
+    const all = [work, home, other];
+    mocks.fetch.mockResolvedValue(
+      streamResponse([sourceLine(sources[0], all), doneLine(all, sources)]),
+    );
+    renderScreen("?q=lease&kind=email");
+    await waitFor(() => {
+      expect(screen.getAllByRole("link")).toHaveLength(2);
+    });
+    expect(screen.getByRole("heading", { name: /^Emails/ }).textContent).toBe(
+      "Emails (2)",
+    );
+    expect(screen.getByText(/2 results/)).toBeTruthy();
+  });
+
   it("a whole conversation lists every one of its mails", async () => {
     const mails = ["a1", "a2", "a3"].map((id, index) => ({
       ...emailItem(id, `Mail ${id}`, `2026-12-0${index + 1}T10:00:00.000Z`),

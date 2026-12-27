@@ -1171,6 +1171,7 @@ export function MailShell() {
     emailAccountId,
     onRemoved: removeRows,
     onRestore: focusRestoredThread,
+    provider,
     readerTarget,
     // Collapsed bundles hide their threads from the rows, not from actions.
     threads: listedThreads,

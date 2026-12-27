@@ -294,7 +294,7 @@ msgstr "{0, plural, one {Biri tarafından # kez açıldı · Son açılış {las
 msgid "{0, plural, one {Reset # label to the default colors.} other {Reset # labels to the default colors.}}"
 msgstr "{0, plural, one {# etiket varsayılan renklere sıfırlandı.} other {# etiket varsayılan renklere sıfırlandı.}}"
 
-#. placeholder {0}: restored.length
+#. placeholder {0}: restoredFully.length
 #: app/(app)/[emailAccountId]/mail/use-thread-actions.ts
 msgid "{0, plural, one {Restored} other {Restored # conversations}}"
 msgstr "{0, plural, one {Geri yüklendi} other {# konuşma geri yüklendi}}"
@@ -2920,6 +2920,10 @@ msgstr "Özet gönderildi! Gelen kutunuzu kontrol edin"
 msgid "Briefs for every external meeting"
 msgstr "Her harici toplantı için özetler"
 
+#: app/(app)/[emailAccountId]/mail/use-thread-actions.ts
+msgid "Brought back to the inbox"
+msgstr "Gelen kutusuna geri getirildi"
+
 #: app/(app)/[emailAccountId]/mail/NewSplitDialog.tsx
 msgid "Build a split"
 msgstr "Bölme oluştur"
@@ -3929,6 +3933,7 @@ msgstr "Tüm göndericileri göstermek için tıklayın"
 #: app/(app)/[emailAccountId]/calendars/CreateBookingLinkDialog.tsx
 #: app/(app)/[emailAccountId]/mail/NewSplitDialog.tsx
 #: app/(app)/[emailAccountId]/onboarding/OnboardingCloseButton.tsx
+#: app/(landing)/welcome/form.tsx
 #: components/ai-elements/ai-text.tsx
 #: components/email-list/AttachmentPreview.tsx
 #: components/tags/TagPicker.tsx
@@ -4726,6 +4731,10 @@ msgstr "Kaldırılamadı. Kaldır'ı yeniden dene."
 #: components/tags/use-tag-text.ts
 msgid "Couldn't change tags. Try again."
 msgstr "Etiketler değiştirilemedi. Tekrar deneyin."
+
+#: app/(landing)/welcome/form.tsx
+msgid "Couldn't close the questions. Try again."
+msgstr "Sorular kapatılamadı. Tekrar deneyin."
 
 #: app/(app)/[emailAccountId]/mail/use-engine-mail-threads.ts
 msgid "Couldn't complete this search."
@@ -12099,6 +12108,14 @@ msgstr "Sayfa {page} / {0}"
 msgid "Parameters"
 msgstr "Parametreler"
 
+#: app/(app)/[emailAccountId]/mail/use-thread-actions.ts
+msgid "Partly restored. Some mails are not back in their place."
+msgstr "Kısmen geri yüklendi. Bazı e-postalar yerine dönmedi."
+
+#: app/(app)/[emailAccountId]/mail/use-thread-actions.ts
+msgid "Partly restored. Trying once more."
+msgstr "Kısmen geri yüklendi. Bir kez daha deneniyor."
+
 #: app/(app)/[emailAccountId]/assistant/TestCustomEmailForm.tsx
 msgid "Paste in email content or write your own. e.g. Receipt from Stripe for $49"
 msgstr "E-posta içeriğini yapıştırın veya kendiniz yazın. Örn. Stripe'tan $49 tutarında makbuz"
@@ -13412,6 +13429,10 @@ msgstr "To Reply ve Newsletter gibi {BRAND_NAME} etiketlerinin varsayılan renkl
 #: app/(app)/[emailAccountId]/storage/raven-drive/FileVersions.tsx
 msgid "Restored"
 msgstr "Geri yüklendi"
+
+#: app/(app)/[emailAccountId]/mail/use-thread-actions.ts
+msgid "Restored. Mails whose folder isn't known stayed in Deleted Items."
+msgstr "Geri yüklendi. Klasörü bilinmeyen e-postalar Silinmiş Öğeler'de kaldı."
 
 #: app/(app)/[emailAccountId]/bulk-unsubscribe/common.tsx
 msgid "Resubscribe"
