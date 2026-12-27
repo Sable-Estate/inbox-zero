@@ -163,6 +163,29 @@ describe("a limit part way through", () => {
     expect(part.retryAfterSeconds).toBe(120);
   });
 
+  it("keeps the contact, account and deals when only the cases hit the limit", async () => {
+    fake.state.limitWhenQueryHolds = "FROM Case";
+    const part = await readContactPart("ada", ["ada@northwind.example"]);
+    if (part.status !== "ok") throw new Error(part.status);
+    const [view] = part.views;
+    expect(view.person?.name).toBe("Ada O'Neil");
+    expect(view.account?.name).toBe("Northwind Made-Up");
+    expect(view.deals.map((d) => d.name)).toEqual(["Spring renewal"]);
+    expect(view.cases).toEqual([]);
+    expect(part.retryAfterSeconds).toBe(120);
+  });
+
+  it("keeps an address found in the same batch as the one that hit the limit", async () => {
+    fake.state.limitWhenQueryHolds = "later.example";
+    const part = await readProjectPart("ada", [
+      "d@later.example",
+      "ada@northwind.example",
+    ]);
+    if (part.status !== "ok") throw new Error(part.status);
+    expect(part.views.map((v) => v.person?.name)).toEqual(["Ada O'Neil"]);
+    expect(part.retryAfterSeconds).toBe(120);
+  });
+
   it("is not partial when nothing was found before the limit", async () => {
     fake.state.limitWhenQueryHolds = "later.example";
     expect((await readProjectPart("ada", ["d@later.example"])).status).toBe(

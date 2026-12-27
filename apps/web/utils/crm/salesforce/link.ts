@@ -101,14 +101,7 @@ export async function exchangeCodeAndLink({
 
   // Signing in again replaces the old link, so the old refresh token must not
   // stay valid at Salesforce.
-  const previous = await prisma.salesforceConnection.findUnique({
-    where: { userId },
-    select: { isSandbox: true, refreshToken: true },
-  });
-  if (previous) {
-    const old = decryptToken(previous.refreshToken);
-    if (old) await revoke(previous.isSandbox, old);
-  }
+  const previous = await readStoredLink(userId);
 
   const data = {
     isSandbox,
@@ -124,17 +117,14 @@ export async function exchangeCodeAndLink({
     update: data,
   });
   clearCrmCache(userId);
+  if (previous) await revokeNow(previous);
 }
 
 export async function unlinkSalesforce(userId: string) {
   const stored = await readStoredLink(userId);
   await prisma.salesforceConnection.deleteMany({ where: { userId } });
   clearCrmCache(userId);
-  // The person is already unlinked here; a revoke that fails goes on in the
-  // background.
-  if (stored && !(await revoke(stored.isSandbox, stored.token))) {
-    after(() => retryRevoke(stored, REVOKE_RETRY_DELAYS_MS));
-  }
+  if (stored) await revokeNow(stored);
 }
 
 // Read before the person's rows are deleted; never stops the deletion.
@@ -173,6 +163,13 @@ export async function getLinkStatus(userId: string): Promise<{
     state: row.needsReconnect ? "reconnect" : "linked",
     isSandbox: row.isSandbox,
   };
+}
+
+// The link is already gone here: one try now, and a revoke that fails goes on
+// in the background.
+async function revokeNow(stored: StoredLink) {
+  if (await revoke(stored.isSandbox, stored.token)) return;
+  after(() => retryRevoke(stored, REVOKE_RETRY_DELAYS_MS));
 }
 
 // True when Salesforce has no live token left: revoked now, or already

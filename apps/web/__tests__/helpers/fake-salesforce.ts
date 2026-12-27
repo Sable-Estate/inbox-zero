@@ -117,6 +117,8 @@ export function createFakeSalesforce(people: Record<string, FakePerson>) {
     hang: false,
     // An answer every API call gets, whatever it asks.
     fail: null as null | { status: number; errorCode: string },
+    // The same, but only for queries and searches.
+    failQuery: null as null | { status: number; errorCode: string },
     // Records per page; more than this makes done false with nextRecordsUrl.
     pageSize: null as number | null,
     // How many revoke calls answer 503 before one succeeds.
@@ -239,6 +241,11 @@ export function createFakeSalesforce(people: Record<string, FakePerson>) {
         { message: "made-up refusal", errorCode: state.fail.errorCode },
       ]);
     }
+    if (state.failQuery && /\/(query|search)$/.test(url.pathname)) {
+      return json(state.failQuery.status, [
+        { message: "made-up refusal", errorCode: state.failQuery.errorCode },
+      ]);
+    }
     if (state.limit === 429) return json(429, [], { "retry-after": "120" });
     if (state.limit === 403) {
       return json(403, [{ errorCode: "REQUEST_LIMIT_EXCEEDED", message: "x" }]);
@@ -251,7 +258,12 @@ export function createFakeSalesforce(people: Record<string, FakePerson>) {
     if (describe) {
       const object = describe[1];
       if (person.refusedObjects.includes(object)) {
-        return json(403, [{ errorCode: "INSUFFICIENT_ACCESS", message: "x" }]);
+        return json(404, [
+          {
+            message: "The requested resource does not exist",
+            errorCode: "NOT_FOUND",
+          },
+        ]);
       }
       return json(200, {
         fields: visibleFields(person, object).map((name) => ({ name })),

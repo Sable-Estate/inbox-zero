@@ -4,7 +4,9 @@ import { Trans, useLingui } from "@lingui/react/macro";
 import Link from "next/link";
 import useSWR from "swr";
 import type { GetSalesforceSearchResponse } from "@/app/api/search/salesforce/route";
+import { SalesforcePauseNote } from "@/components/SalesforcePauseNote";
 import { Button } from "@/components/ui/button";
+import { MAX_CRM_QUERY_LENGTH } from "@/utils/crm/types";
 import { prefixPath } from "@/utils/path";
 
 // Salesforce answers on its own, live, as the signed-in person; the other
@@ -26,7 +28,10 @@ export function SalesforceSearchGroup({
   };
   const { data, error, isLoading, mutate } =
     useSWR<GetSalesforceSearchResponse>(
-      `/api/search/salesforce?text=${encodeURIComponent(text)}`,
+      // Longer text is not asked for: the route refuses it.
+      text.length > MAX_CRM_QUERY_LENGTH
+        ? null
+        : `/api/search/salesforce?text=${encodeURIComponent(text)}`,
       { revalidateOnFocus: false, shouldRetryOnError: false },
     );
   if (isLoading || (!data && !error)) return null;
@@ -62,6 +67,8 @@ export function SalesforceSearchGroup({
             </li>
           ))}
         </ul>
+      ) : data?.status === "busy" ? (
+        <SalesforcePauseNote seconds={data.retryAfterSeconds} />
       ) : (
         <p className="mt-2 flex items-center gap-2 text-sm" role="status">
           <span>

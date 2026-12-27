@@ -91,21 +91,18 @@ export type SalesforcePart =
 export function readContactPart(userId: string, addresses: string[]) {
   return readPart(userId, async (client, sink) => {
     const list = addresses.slice(0, CONTACT_ADDRESSES);
+    const show = (view: CrmView) => sink.push(view);
     // An exact address match anywhere beats a same-company match.
     const found = await Promise.all(
       list.map((a) => personByAddress(client, a)),
     );
     const index = found.findIndex((person) => person !== null);
     if (index >= 0) {
-      sink.push(await viewOfPerson(client, found[index] as CrmRecord));
+      await viewOfPerson(client, found[index] as CrmRecord, show);
       return;
     }
     for (const address of list) {
-      const view = await viewByDomain(client, address);
-      if (view) {
-        sink.push(view);
-        return;
-      }
+      if (await viewByDomain(client, address, show)) return;
     }
   });
 }
@@ -125,11 +122,18 @@ export function readProjectPart(
   return readPart(userId, async (client, sink) => {
     const seen = new Set<string>();
     for (let i = 0; i < list.length && sink.length < MAX_ACCOUNTS; i += BATCH) {
-      const views = await Promise.all(
-        list.slice(i, i + BATCH).map((a) => viewForAddress(client, a)),
+      const batch = list.slice(i, i + BATCH);
+      const started: (CrmView | undefined)[] = [];
+      const results = await Promise.allSettled(
+        batch.map((a, at) =>
+          viewForAddress(client, a, (view) => {
+            started[at] = view;
+          }),
+        ),
       );
-      // In the order of the addresses, which come most recent first.
-      for (const view of views) {
+      // In the order of the addresses, which come most recent first. What a
+      // failing address had already found is kept.
+      for (const view of started) {
         const key = view?.account?.id ?? view?.person?.id;
         if (!view || !key || seen.has(key) || sink.length >= MAX_ACCOUNTS) {
           continue;
@@ -137,6 +141,8 @@ export function readProjectPart(
         seen.add(key);
         sink.push(view);
       }
+      const failed = results.find((r) => r.status === "rejected");
+      if (failed) throw (failed as PromiseRejectedResult).reason;
     }
   });
 }
@@ -216,55 +222,82 @@ async function personByAddress(client: CrmClient, address: string) {
   );
 }
 
+// A view is handed over as soon as its first record is known and filled in as
+// the rest arrives, so a failure part way still leaves what was found.
 async function viewForAddress(
   client: CrmClient,
   address: string,
-): Promise<CrmView | null> {
+  show: (view: CrmView) => void,
+) {
   const person = await personByAddress(client, address);
-  return person ? viewOfPerson(client, person) : viewByDomain(client, address);
+  if (person) await viewOfPerson(client, person, show);
+  else await viewByDomain(client, address, show);
 }
 
 async function viewOfPerson(
   client: CrmClient,
   person: CrmRecord,
-): Promise<CrmView> {
+  show: (view: CrmView) => void,
+) {
+  const view = startView("email", person, null, show);
   const accountId =
     typeof person.fields.AccountId === "string"
       ? person.fields.AccountId
       : null;
-  const account = accountId ? await client.read("account", accountId) : null;
-  return withRelated(client, "email", person, account);
+  if (accountId) {
+    view.account = await client.read("account", accountId);
+    setOwner(view);
+  }
+  await fillRelated(client, view);
 }
 
+// True when an account was found for the address's domain.
 async function viewByDomain(
   client: CrmClient,
   address: string,
-): Promise<CrmView | null> {
+  show: (view: CrmView) => void,
+) {
   const domain = address.trim().toLowerCase().split("@")[1];
-  if (!domain || PUBLIC_MAIL_DOMAINS.has(domain)) return null;
+  if (!domain || PUBLIC_MAIL_DOMAINS.has(domain)) return false;
   const [account] = await client.findAccountsByDomain(domain);
-  return account ? withRelated(client, "domain", null, account) : null;
+  if (!account) return false;
+  await fillRelated(client, startView("domain", null, account, show));
+  return true;
 }
 
-async function withRelated(
-  client: CrmClient,
+function startView(
   match: CrmView["match"],
   person: CrmRecord | null,
   account: CrmRecord | null,
-): Promise<CrmView> {
-  const [deals, cases] = account
-    ? await Promise.all([
-        client.listOpenDeals(account.id),
-        client.listOpenCases(account.id),
-      ])
-    : [[], []];
-  const owner = person?.fields.OwnerName ?? account?.fields.OwnerName;
-  return {
+  show: (view: CrmView) => void,
+) {
+  const view: CrmView = {
     match,
     person,
     account,
-    deals,
-    cases,
-    ownerName: typeof owner === "string" ? owner : null,
+    deals: [],
+    cases: [],
+    ownerName: null,
   };
+  setOwner(view);
+  show(view);
+  return view;
+}
+
+function setOwner(view: CrmView) {
+  const owner = view.person?.fields.OwnerName ?? view.account?.fields.OwnerName;
+  view.ownerName = typeof owner === "string" ? owner : null;
+}
+
+async function fillRelated(client: CrmClient, view: CrmView) {
+  const account = view.account;
+  if (!account) return;
+  await Promise.all([
+    client.listOpenDeals(account.id).then((deals) => {
+      view.deals = deals;
+    }),
+    client.listOpenCases(account.id).then((cases) => {
+      view.cases = cases;
+    }),
+  ]);
 }

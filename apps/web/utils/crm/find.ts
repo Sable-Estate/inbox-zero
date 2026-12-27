@@ -7,6 +7,8 @@ export type SalesforceFind =
       status: "ok";
       matchedBy: "email" | "domain" | "words";
       records: CrmRecord[];
+      // Set when Salesforce paused part way: what was found so far.
+      retryAfterSeconds?: number;
     }
   | Exclude<SalesforcePart, { status: "ok" }>;
 
@@ -30,6 +32,9 @@ export async function findInSalesforce(
       return {
         status: "ok",
         matchedBy: view.match,
+        ...(part.retryAfterSeconds
+          ? { retryAfterSeconds: part.retryAfterSeconds }
+          : {}),
         records: [
           view.person,
           view.account,

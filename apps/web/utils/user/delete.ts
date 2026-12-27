@@ -121,13 +121,7 @@ export async function deleteUser({
       );
       if (failedRelease) throw failedRelease.reason;
 
-      // The link row goes with the user; its refresh token is revoked at
-      // Salesforce afterwards, in the background.
-      const salesforceLink = await readStoredLink(userId);
-
       await deleteUserRows({ userId, emailAccountIds, logger });
-
-      if (salesforceLink) revokeInBackground(salesforceLink);
 
       await Promise.all(
         emailAccounts.map(({ id, email }) =>
@@ -204,6 +198,9 @@ async function deleteUserRows({
     // Members restrict email account deletion, so they go first.
     // Deleting the user cascades through all remaining account data, which
     // can outlast the default 5s transaction timeout for large accounts.
+    // The link row goes with the user. Read as late as possible so a token
+    // renewed meanwhile is the one revoked, afterwards and in the background.
+    const salesforceLink = await readStoredLink(userId);
     const [, deletedUser] = await prisma.$transaction(
       [
         prisma.member.deleteMany({ where: { emailAccount: { userId } } }),
@@ -211,6 +208,9 @@ async function deleteUserRows({
       ],
       { timeout: 60_000 },
     );
+    if (salesforceLink && deletedUser.count > 0) {
+      revokeInBackground(salesforceLink);
+    }
     await notifyConversations();
 
     // PostHog tracks the completed delete after the database delete succeeds.

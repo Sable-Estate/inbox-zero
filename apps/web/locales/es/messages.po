@@ -13697,7 +13697,7 @@ msgstr "Salesforce"
 msgid "Salesforce asked for a pause."
 msgstr "Salesforce pidió una pausa."
 
-#: components/SalesforcePart.tsx
+#: components/SalesforcePauseNote.tsx
 msgid "Salesforce asked for a pause. Try again in {minutes} min."
 msgstr "Salesforce pidió una pausa. Inténtalo de nuevo en {minutes} min."
 

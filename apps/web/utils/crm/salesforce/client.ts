@@ -112,7 +112,7 @@ export function createSalesforceClient(
         })) as { fields?: { name: string }[] };
         return new Set((body.fields ?? []).map((f) => f.name));
       } catch (error) {
-        if (isRefusal(error, "object")) return null;
+        if (isRefusal(error, "describe")) return null;
         throw error;
       }
     });
@@ -301,11 +301,13 @@ const NO_RIGHT_CODES = new Set([
   "INSUFFICIENT_ACCESS_ON_CROSS_REFERENCE_ENTITY",
 ]);
 
-function isRefusal(error: unknown, scope: "object" | "record") {
+// Describing an object the person cannot see answers 404 NOT_FOUND, as does
+// asking for one record that is not there or not theirs.
+function isRefusal(error: unknown, scope: "object" | "describe" | "record") {
   if (!(error instanceof SalesforceHttpError)) return false;
   if (error.code === "INVALID_TYPE") return true;
   if (error.code && NO_RIGHT_CODES.has(error.code)) return true;
-  return scope === "record" && error.code === "NOT_FOUND";
+  return scope !== "object" && error.code === "NOT_FOUND";
 }
 
 // Orgs with one currency have no currency field on the organization.

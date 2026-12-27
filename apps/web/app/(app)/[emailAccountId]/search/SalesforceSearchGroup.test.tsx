@@ -52,6 +52,34 @@ describe("Salesforce search group", () => {
     expect(screen.getByText("Try again")).toBeTruthy();
   });
 
+  it("says when to try again after a pause, without a retry button", async () => {
+    show({ status: "busy", retryAfterSeconds: 120 });
+    expect(
+      await screen.findByText(/Salesforce asked for a pause\. Try again in/),
+    ).toBeTruthy();
+    expect(screen.queryByText("Try again")).toBeNull();
+  });
+
+  it("does not ask for text longer than the route takes", async () => {
+    let asked = 0;
+    render(
+      <SWRConfig
+        value={{
+          fetcher: async () => {
+            asked++;
+            return { status: "none" };
+          },
+          provider: () => new Map(),
+        }}
+      >
+        <SalesforceSearchGroup text={"a".repeat(201)} emailAccountId="acc_1" />
+      </SWRConfig>,
+    );
+    await new Promise((r) => setTimeout(r, 20));
+    expect(asked).toBe(0);
+    expect(screen.queryByText("Salesforce")).toBeNull();
+  });
+
   it("sends a lost link to Reconnect, as a link", async () => {
     show({ status: "reconnect" });
     const link = await screen.findByText("Reconnect");

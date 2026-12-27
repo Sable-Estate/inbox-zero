@@ -204,13 +204,15 @@ describe("rights inside Salesforce", () => {
 
 describe("Salesforce's error codes", () => {
   it.each([
-    [403, "API_DISABLED_FOR_ORG"],
-    [403, "LOGIN_DURING_RESTRICTED_TIME"],
-    [403, "IP_RESTRICTED"],
-    [404, "NOT_FOUND"],
-    [400, "MALFORMED_QUERY"],
-  ])("does not read %s %s as nothing found", async (status, errorCode) => {
-    fake.state.fail = { status, errorCode };
+    [403, "API_DISABLED_FOR_ORG", false],
+    [403, "LOGIN_DURING_RESTRICTED_TIME", false],
+    [403, "IP_RESTRICTED", false],
+    // The object itself describes fine; only the query is refused.
+    [404, "NOT_FOUND", true],
+    [400, "MALFORMED_QUERY", true],
+  ])("does not read %s %s as nothing found", async (status, errorCode, onlyQueries) => {
+    if (onlyQueries) fake.state.failQuery = { status, errorCode };
+    else fake.state.fail = { status, errorCode };
     const client = createSalesforceClient("user-ada");
     const error = await client
       .findByEmail("ada@northwind.example")
@@ -226,12 +228,23 @@ describe("Salesforce's error codes", () => {
     ).rejects.toBeInstanceOf(SalesforceHttpError);
   });
 
-  it("leaves out an object the person has no right to, as INVALID_TYPE", async () => {
+  it("leaves out an object whose query answers INVALID_TYPE", async () => {
+    fake.state.failQuery = { status: 400, errorCode: "INVALID_TYPE" };
+    expect(
+      await createSalesforceClient("user-ada").listOpenCases("001A"),
+    ).toEqual([]);
+    expect(fake.state.calls.some((c) => c.query?.includes("FROM Case"))).toBe(
+      true,
+    );
+  });
+
+  it("leaves out an object that describes as not found to this person", async () => {
     expect(
       await createSalesforceClient("user-bob").listOpenCases("001A"),
     ).toEqual([]);
-    const sent = fake.state.calls.some((c) => c.query?.includes("FROM Case"));
-    expect(sent).toBe(false);
+    expect(fake.state.calls.some((c) => c.query?.includes("FROM Case"))).toBe(
+      false,
+    );
   });
 
   it("tells a missing right for an object from a failing one", async () => {
@@ -267,17 +280,19 @@ describe("free text in queries", () => {
   });
 
   it.each([
-    "OR",
-    "NOT",
-    "AND",
-    "Northwind AND",
-    "NOT Northwind",
-    "or and not",
-  ])("searches for %s as plain words, not operators", async (words) => {
+    ["OR", '{"OR"}'],
+    ["NOT", '{"NOT"}'],
+    ["AND", '{"AND"}'],
+    ["Northwind AND", '{Northwind "AND"}'],
+    ["NOT Northwind", '{"NOT" Northwind}'],
+    ["or and not", '{"or" "and" "not"}'],
+  ])("searches for %s as plain words, not operators", async (words, sent) => {
     const client = createSalesforceClient("user-ada");
     await expect(client.search(words, ["account"])).resolves.toBeInstanceOf(
       Array,
     );
+    const sosl = fake.state.calls.find((c) => c.query?.startsWith("FIND"));
+    expect(sosl?.query).toContain(sent);
   });
 
   it("reads one record", async () => {
@@ -367,6 +382,21 @@ describe("tokens", () => {
       CrmReconnectError,
     );
     expect(fake.state.calls.length).toBe(callsBefore);
+  });
+
+  it("clears a lost-link mark another server set during a good renewal", async () => {
+    link("user-ada", ada, -1000);
+    vi.stubGlobal("fetch", (async (input: string | URL, init?: RequestInit) => {
+      if (String(input).includes("/oauth2/token")) {
+        // The other server was refused and marked the link before this write.
+        (rows.get("user-ada") as Row).needsReconnect = true;
+      }
+      return fake.fetch(input, init);
+    }) as typeof fetch);
+    await createSalesforceClient("user-ada")
+      .findByEmail("ada@northwind.example")
+      .catch(() => undefined);
+    expect((rows.get("user-ada") as Row).needsReconnect).toBe(false);
   });
 
   it("uses the refresh token another server stored meanwhile", async () => {

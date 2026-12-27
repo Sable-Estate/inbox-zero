@@ -113,6 +113,32 @@ describe("Salesforce link", () => {
     expect(String(revoked?.[1]?.body)).toContain("old-refresh-token");
   });
 
+  it("keeps trying to revoke the old token when it failed on signing in again", async () => {
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+    prisma.salesforceConnection.findUnique.mockResolvedValue({
+      isSandbox: false,
+      refreshToken: encryptToken("old-refresh-token"),
+    } as never);
+    prisma.salesforceConnection.upsert.mockResolvedValue({} as never);
+    fake.state.revokeFailures = 1;
+    await exchangeCodeAndLink({
+      userId: "user-ada",
+      code: "c",
+      verifier: "v",
+      isSandbox: false,
+      redirectUri: "https://app.example/cb",
+    });
+    expect(prisma.salesforceConnection.upsert).toHaveBeenCalled();
+    expect(afterTasks).toHaveLength(1);
+    const done = afterTasks[0]();
+    await vi.advanceTimersByTimeAsync(10_000);
+    await done;
+    expect(fake.state.revokeCalls).toEqual([
+      "old-refresh-token",
+      "old-refresh-token",
+    ]);
+  });
+
   it("refuses an instance address outside Salesforce's domains", async () => {
     const evil = vi.fn(async () =>
       Response.json({

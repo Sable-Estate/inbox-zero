@@ -219,6 +219,9 @@ async function renew(userId: string, retried = false): Promise<void> {
     data: {
       accessToken: encryptToken(body.access_token) as string,
       expiresAt: new Date(Date.now() + ASSUMED_TOKEN_LIFE_MS),
+      // Another server may have marked the link lost while this renewal,
+      // which Salesforce accepted, was still being written.
+      needsReconnect: false,
       ...(body.refresh_token
         ? { refreshToken: encryptToken(body.refresh_token) as string }
         : {}),

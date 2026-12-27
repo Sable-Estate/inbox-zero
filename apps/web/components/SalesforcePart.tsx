@@ -3,6 +3,7 @@
 import { Trans, useLingui } from "@lingui/react/macro";
 import Link from "next/link";
 import useSWR from "swr";
+import { SalesforcePauseNote } from "@/components/SalesforcePauseNote";
 import { Button } from "@/components/ui/button";
 import { useAccount } from "@/providers/EmailAccountProvider";
 import type { CrmView, SalesforcePart as Part } from "@/utils/crm/part";
@@ -46,7 +47,7 @@ export function SalesforcePart({
             <View key={view.account?.id ?? view.person?.id} view={view} />
           ))}
           {data.retryAfterSeconds ? (
-            <PauseNote seconds={data.retryAfterSeconds} />
+            <SalesforcePauseNote seconds={data.retryAfterSeconds} />
           ) : null}
         </div>
       )}
@@ -82,15 +83,6 @@ export function SalesforcePart({
         </p>
       )}
     </section>
-  );
-}
-
-function PauseNote({ seconds }: { seconds: number }) {
-  const minutes = Math.ceil(seconds / 60);
-  return (
-    <p className="text-xs text-muted-foreground" role="status">
-      <Trans>Salesforce asked for a pause. Try again in {minutes} min.</Trans>
-    </p>
   );
 }
 

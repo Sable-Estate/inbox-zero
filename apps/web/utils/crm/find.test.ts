@@ -40,9 +40,11 @@ const bob: FakePerson = {
 };
 const rows = new Map<string, Record<string, unknown>>();
 
+let fake: ReturnType<typeof createFakeSalesforce>;
+
 beforeEach(() => {
   rows.clear();
-  const fake = createFakeSalesforce({ ada, bob });
+  fake = createFakeSalesforce({ ada, bob });
   vi.stubGlobal("fetch", fake.fetch);
   for (const [id, person] of [
     ["ada", ada],
@@ -81,6 +83,18 @@ describe("find_in_salesforce", () => {
       "account",
       "deal",
       "case",
+    ]);
+  });
+
+  it("says when to try again after a pause part way, keeping what it found", async () => {
+    fake.state.limitWhenQueryHolds = "FROM Case";
+    const found = await findInSalesforce("ada", "ada@northwind.example");
+    if (found.status !== "ok") throw new Error(found.status);
+    expect(found.retryAfterSeconds).toBe(120);
+    expect(found.records.map((r) => r.kind)).toEqual([
+      "contact",
+      "account",
+      "deal",
     ]);
   });
 
