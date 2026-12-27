@@ -94,4 +94,3 @@ ALTER TABLE "ImapMessageLabel" ADD CONSTRAINT "ImapMessageLabel_labelId_fkey" FO
 
 -- AddForeignKey
 ALTER TABLE "ImapMessageIndex" ADD CONSTRAINT "ImapMessageIndex_emailAccountId_fkey" FOREIGN KEY ("emailAccountId") REFERENCES "EmailAccount"("id") ON DELETE CASCADE ON UPDATE CASCADE;
-
