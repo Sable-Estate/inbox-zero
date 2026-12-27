@@ -112,6 +112,19 @@ describe("Raven Drive sharing", () => {
     );
   });
 
+  it("lists team links without an admin key", async () => {
+    vi.mocked(getPdsConfig).mockReturnValue({
+      shareBaseUrl: "https://links.invalid/",
+    } as never);
+    vi.mocked(prisma.ravenDriveLink.findMany).mockResolvedValue([
+      { shareId: "share-one", expiresAt: new Date("2027-01-02T12:00:00Z") },
+    ] as never);
+    await expect(
+      listDriveShares({ ...base, spaceId: "team-space", itemId: "item-one" }),
+    ).resolves.toHaveLength(1);
+    expect(resolveDriveSpace).not.toHaveBeenCalled();
+  });
+
   it("cancels a provider link when its creator-owned record cannot be saved", async () => {
     vi.mocked(prisma.ravenDriveLink.create).mockRejectedValue(
       new Error("made-up database failure"),
@@ -242,6 +255,29 @@ describe("Raven Drive sharing", () => {
       expect.anything(),
       expect.anything(),
     );
+  });
+
+  it("clears a stopped provider link but preserves rows after other failures", async () => {
+    vi.mocked(prisma.ravenDriveLink.findFirst).mockResolvedValue({
+      userId: "person-one",
+      shareId: "share-one",
+      spaceId: "own-space",
+    } as never);
+    vi.mocked(pdsCall).mockRejectedValueOnce(
+      Object.assign(new Error("made-up refusal"), { status: 404 }),
+    );
+    await expect(
+      stopDriveShare({ ...base, shareId: "share-one" }),
+    ).resolves.toEqual({ stopped: true });
+    expect(prisma.ravenDriveLink.deleteMany).toHaveBeenCalledTimes(1);
+
+    vi.mocked(pdsCall).mockRejectedValueOnce(
+      Object.assign(new Error("made-up refusal"), { status: 500 }),
+    );
+    await expect(
+      stopDriveShare({ ...base, shareId: "share-one" }),
+    ).rejects.toThrow("made-up refusal");
+    expect(prisma.ravenDriveLink.deleteMany).toHaveBeenCalledTimes(1);
   });
 
   it("stops only a share id belonging to the caller", async () => {

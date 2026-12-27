@@ -1278,11 +1278,21 @@ function ShareDialog({
             size="sm"
             className="min-h-[44px]"
             onClick={async () => {
-              await stopRavenDriveShareAction.bind(
-                null,
-                space.emailAccountId,
-              )({ shareId: link.shareId });
-              mutate();
+              try {
+                const result = await stopRavenDriveShareAction.bind(
+                  null,
+                  space.emailAccountId,
+                )({ shareId: link.shareId });
+                if (!result.data) {
+                  toastError({ description: getActionErrorMessage(result) });
+                  return;
+                }
+                mutate();
+              } catch {
+                toastError({
+                  description: t`Raven Drive could not finish this.`,
+                });
+              }
             }}
           >
             <Trans>Stop sharing</Trans>

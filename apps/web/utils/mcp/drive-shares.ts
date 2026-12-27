@@ -60,21 +60,22 @@ export async function createDriveShare(
 export async function listDriveShares(
   input: Base & { spaceId?: string; itemId: string },
 ) {
-  const space = input.spaceId
-    ? serverDriveSpace(input.spaceId)
-    : await resolveDriveSpace(input);
+  const space = input.spaceId ? null : await resolveDriveSpace(input);
+  const driveId = input.spaceId ?? space!.driveId;
+  const shareBaseUrl =
+    (input.spaceId ? getPdsConfig()?.shareBaseUrl : undefined) ??
+    space?.driveConfig.shareBaseUrl ??
+    "";
   const rows = await prisma.ravenDriveLink.findMany({
     where: {
       userId: input.userId,
-      spaceId: space.driveId,
+      spaceId: driveId,
       itemId: input.itemId,
       expiresAt: { gt: new Date() },
     },
     orderBy: { expiresAt: "asc" },
   });
-  const base = space.driveConfig.shareBaseUrl.endsWith("/")
-    ? space.driveConfig.shareBaseUrl
-    : `${space.driveConfig.shareBaseUrl}/`;
+  const base = shareBaseUrl.endsWith("/") ? shareBaseUrl : `${shareBaseUrl}/`;
   return rows.map((row) => ({
     shareId: row.shareId,
     expiresAt: row.expiresAt.toISOString(),
@@ -88,13 +89,21 @@ export async function stopDriveShare(input: Base & { shareId: string }) {
   });
   if (!row) throw new Error("Share link not found.");
   const space = serverDriveSpace(row.spaceId);
-  await pdsCall(
-    space.driveConfig,
-    "/v2/share_link/cancel",
-    { drive_id: space.driveId, share_id: row.shareId },
-    input.fetchFn ?? fetch,
-    { retryable: false, logger: input.logger },
-  );
+  try {
+    await pdsCall(
+      space.driveConfig,
+      "/v2/share_link/cancel",
+      { drive_id: space.driveId, share_id: row.shareId },
+      input.fetchFn ?? fetch,
+      { retryable: false, logger: input.logger },
+    );
+  } catch (error) {
+    const status =
+      error instanceof Error
+        ? (error as { status?: number }).status
+        : undefined;
+    if (status !== 404 && status !== 410) throw error;
+  }
   await prisma.ravenDriveLink.deleteMany({
     where: { userId: input.userId, shareId: row.shareId },
   });
