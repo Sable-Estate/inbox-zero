@@ -283,10 +283,10 @@ describe("chat route rule freshness persistence", () => {
       },
     ];
 
-    await POST(createRequest());
+    await POST(createRequest(), { params: Promise.resolve({}) });
 
     const saved = JSON.stringify(
-      prisma.chatMessage.createMany.mock.calls.map(([args]) => args.data),
+      prisma.chatMessage.createMany.mock.calls.map((call) => call[0]?.data),
     );
     expect(saved).toContain("Found one contact.");
     expect(saved).not.toContain("Ada O'Neil");
