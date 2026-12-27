@@ -30,6 +30,7 @@ import {
   rememberRecentSearch,
 } from "@/store/mail-search-history";
 import { prefixPath } from "@/utils/path";
+import { touchTarget } from "@/components/email-list/touch-target";
 import { cn } from "@/utils";
 
 export type SearchEverythingBoxProps =
@@ -171,6 +172,7 @@ export function SearchEverythingBox(props: SearchEverythingBoxProps) {
   const surface = (
     <MailSearchSurface
       active={filtersOpen}
+      className={mail ? "max-sm:h-11" : undefined}
       searchIcon={<SearchIcon className="size-3.5 shrink-0" />}
       onSubmit={(event) => {
         event.preventDefault();
@@ -185,6 +187,7 @@ export function SearchEverythingBox(props: SearchEverythingBoxProps) {
               aria-expanded={filtersOpen}
               className={cn(
                 "flex h-full w-7 shrink-0 items-center justify-center rounded-r-lg text-muted-foreground transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+                touchTarget,
                 filtersOpen && "text-foreground",
               )}
             >
@@ -304,7 +307,10 @@ export function SearchEverythingBox(props: SearchEverythingBoxProps) {
           type="button"
           aria-label={t`Clear search`}
           onClick={() => mail.onSearch("")}
-          className="shrink-0 rounded p-0.5 transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+          className={cn(
+            "flex shrink-0 items-center justify-center rounded p-0.5 transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+            touchTarget,
+          )}
         >
           <XIcon className="size-3.5" />
         </button>
@@ -313,7 +319,14 @@ export function SearchEverythingBox(props: SearchEverythingBoxProps) {
   );
 
   const field = (
-    <div className="relative min-w-0 flex-1">
+    <div
+      className={cn(
+        "relative min-w-0 flex-1",
+        // On a phone the toolbar's other buttons would squeeze the field to
+        // nothing, so it takes a row of its own below them.
+        mail && "max-sm:order-last max-sm:min-w-[12rem] max-sm:basis-full",
+      )}
+    >
       {surface}
       {dropdownOpen ? (
         <div
@@ -413,7 +426,7 @@ export function SearchEverythingBox(props: SearchEverythingBoxProps) {
         <PopoverContent
           align="start"
           sideOffset={6}
-          className="w-[min(34rem,calc(100vw-1.5rem))] p-4"
+          className="max-h-[calc(100dvh-6rem)] w-[min(34rem,calc(100vw-1.5rem))] overflow-y-auto p-4"
           onPointerDownOutside={(event) => {
             const target = event.target as HTMLElement | null;
             if (target?.closest("[data-radix-select-viewport]")) {

@@ -4,6 +4,7 @@ import { useLingui } from "@lingui/react/macro";
 import { ClockIcon } from "lucide-react";
 import { Tooltip } from "@/components/Tooltip";
 import { buttonVariants } from "@/components/ui/button";
+import { touchTarget } from "@/components/email-list/touch-target";
 
 export function SnoozeButton({
   onClick,
@@ -26,7 +27,7 @@ export function SnoozeButton({
           buttonVariants({
             size: "xs-2",
             variant: "ghost",
-            className: "gap-1.5",
+            className: `gap-1.5 ${touchTarget}`,
           })
         }
         onClick={onClick}

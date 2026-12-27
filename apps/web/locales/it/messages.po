@@ -2840,10 +2840,6 @@ msgstr "Fatturazione"
 msgid "Billing access restricted"
 msgstr "Accesso alla fatturazione limitato"
 
-#: app/(app)/[emailAccountId]/mail/FolderPicker.tsx
-msgid "Bin"
-msgstr "Cestino"
-
 #: app/(app)/[emailAccountId]/assistant/settings/SensitiveDataPolicySetting.tsx
 #: app/(app)/[emailAccountId]/bulk-unsubscribe/BulkActions.tsx
 #: app/(app)/[emailAccountId]/bulk-unsubscribe/common.tsx
@@ -3625,6 +3621,7 @@ msgid "Chat"
 msgstr "Chat"
 
 #: app/(app)/[emailAccountId]/mail/ReaderToolbar.tsx
+#: app/(app)/[emailAccountId]/mail/ThreadActionsMenu.tsx
 msgid "Chat about this email"
 msgstr "Chatta su questa email"
 
@@ -4798,6 +4795,10 @@ msgstr "Impossibile caricare le esecuzioni"
 #: components/email-list/AttachmentPreview.tsx
 msgid "Couldn't load this attachment."
 msgstr "Impossibile caricare questo allegato."
+
+#: app/(app)/[emailAccountId]/mail/use-server-folder-threads.ts
+msgid "Couldn't load this folder."
+msgstr "Impossibile caricare questa cartella."
 
 #: app/(app)/[emailAccountId]/mail/use-engine-mail-threads.ts
 msgid "Couldn't load this mailbox."
@@ -7560,6 +7561,7 @@ msgstr "Forum"
 
 #: app/(app)/[emailAccountId]/assistant/AvailableActionsPanel.tsx
 #: app/(app)/[emailAccountId]/mail/mail-command-palette.ts
+#: app/(app)/[emailAccountId]/mail/MessageActionsMenu.tsx
 #: app/(app)/[emailAccountId]/mail/ThreadActionsMenu.tsx
 #: app/(app)/[emailAccountId]/workflows/workflow-words.ts
 #: components/email-list/ThreadReplyBar.tsx
@@ -12589,6 +12591,12 @@ msgstr "I profili pubblici non vengono ricercati per gli indirizzi email persona
 msgid "Public sources"
 msgstr "Fonti pubbliche"
 
+#: app/(app)/[emailAccountId]/mail/ListToolbar.tsx
+#: app/(app)/[emailAccountId]/mail/ReaderToolbar.tsx
+#: app/(app)/[emailAccountId]/mail/ThreadRowActions.tsx
+msgid "Put back"
+msgstr "Rimetti"
+
 #: app/(app)/[emailAccountId]/onboarding/illustrations/SplitInboxIllustration.tsx
 msgid "Q3 planning: can you review?"
 msgstr "Pianificazione Q3: puoi dare un'occhiata?"
@@ -13207,6 +13215,7 @@ msgstr "Le risposte arrivano già con il piano, i ticket e la cronologia del mit
 msgid "Reply"
 msgstr "Rispondi"
 
+#: app/(app)/[emailAccountId]/mail/MessageActionsMenu.tsx
 #: components/email-list/ThreadReplyBar.tsx
 #: lib/shortcuts/registry.ts
 msgid "Reply all"
@@ -16496,6 +16505,7 @@ msgstr "Traduci"
 msgid "Translate / show original"
 msgstr "Traduci / mostra originale"
 
+#: app/(app)/[emailAccountId]/mail/FolderPicker.tsx
 #: app/(app)/[emailAccountId]/mail/mail-nav.ts
 #: app/(app)/[emailAccountId]/mail/mail-search-query.ts
 msgid "Trash"

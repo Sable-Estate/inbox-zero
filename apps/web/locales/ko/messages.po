@@ -2840,10 +2840,6 @@ msgstr "결제"
 msgid "Billing access restricted"
 msgstr "결제 접근 제한됨"
 
-#: app/(app)/[emailAccountId]/mail/FolderPicker.tsx
-msgid "Bin"
-msgstr "휴지통"
-
 #: app/(app)/[emailAccountId]/assistant/settings/SensitiveDataPolicySetting.tsx
 #: app/(app)/[emailAccountId]/bulk-unsubscribe/BulkActions.tsx
 #: app/(app)/[emailAccountId]/bulk-unsubscribe/common.tsx
@@ -3625,6 +3621,7 @@ msgid "Chat"
 msgstr "채팅"
 
 #: app/(app)/[emailAccountId]/mail/ReaderToolbar.tsx
+#: app/(app)/[emailAccountId]/mail/ThreadActionsMenu.tsx
 msgid "Chat about this email"
 msgstr "이 이메일에 대해 채팅"
 
@@ -4798,6 +4795,10 @@ msgstr "실행 기록을 불러오지 못했습니다"
 #: components/email-list/AttachmentPreview.tsx
 msgid "Couldn't load this attachment."
 msgstr "이 첨부 파일을 불러오지 못했어요."
+
+#: app/(app)/[emailAccountId]/mail/use-server-folder-threads.ts
+msgid "Couldn't load this folder."
+msgstr "이 폴더를 불러오지 못했습니다."
 
 #: app/(app)/[emailAccountId]/mail/use-engine-mail-threads.ts
 msgid "Couldn't load this mailbox."
@@ -7560,6 +7561,7 @@ msgstr "포럼"
 
 #: app/(app)/[emailAccountId]/assistant/AvailableActionsPanel.tsx
 #: app/(app)/[emailAccountId]/mail/mail-command-palette.ts
+#: app/(app)/[emailAccountId]/mail/MessageActionsMenu.tsx
 #: app/(app)/[emailAccountId]/mail/ThreadActionsMenu.tsx
 #: app/(app)/[emailAccountId]/workflows/workflow-words.ts
 #: components/email-list/ThreadReplyBar.tsx
@@ -12589,6 +12591,12 @@ msgstr "개인 이메일 주소는 공개 프로필을 조사하지 않아요."
 msgid "Public sources"
 msgstr "공개 출처"
 
+#: app/(app)/[emailAccountId]/mail/ListToolbar.tsx
+#: app/(app)/[emailAccountId]/mail/ReaderToolbar.tsx
+#: app/(app)/[emailAccountId]/mail/ThreadRowActions.tsx
+msgid "Put back"
+msgstr "되돌리기"
+
 #: app/(app)/[emailAccountId]/onboarding/illustrations/SplitInboxIllustration.tsx
 msgid "Q3 planning: can you review?"
 msgstr "3분기 기획: 검토해 주실 수 있나요?"
@@ -13207,6 +13215,7 @@ msgstr "답장은 발신자의 요금제, 티켓, 이력을 파악한 상태로 
 msgid "Reply"
 msgstr "답장"
 
+#: app/(app)/[emailAccountId]/mail/MessageActionsMenu.tsx
 #: components/email-list/ThreadReplyBar.tsx
 #: lib/shortcuts/registry.ts
 msgid "Reply all"
@@ -16496,6 +16505,7 @@ msgstr "번역"
 msgid "Translate / show original"
 msgstr "번역 / 원문 보기"
 
+#: app/(app)/[emailAccountId]/mail/FolderPicker.tsx
 #: app/(app)/[emailAccountId]/mail/mail-nav.ts
 #: app/(app)/[emailAccountId]/mail/mail-search-query.ts
 msgid "Trash"

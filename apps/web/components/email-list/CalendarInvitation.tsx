@@ -1,5 +1,6 @@
 "use client";
 
+import { touchTarget } from "@/components/email-list/touch-target";
 import { Trans, useLingui } from "@lingui/react/macro";
 import { getAccountScopedKey } from "@/utils/swr";
 import useSWR from "swr";
@@ -120,6 +121,7 @@ export function CalendarInvitation({ messageId }: { messageId: string }) {
                 <Button
                   key={value}
                   size="sm"
+                  className={touchTarget}
                   variant={response === value ? "default" : "outline"}
                   aria-pressed={response === value}
                   disabled={isExecuting}

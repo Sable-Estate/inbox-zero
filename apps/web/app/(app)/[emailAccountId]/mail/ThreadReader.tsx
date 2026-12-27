@@ -81,6 +81,7 @@ export type ThreadReaderProps = {
   position?: ComponentProps<typeof ReaderToolbar>["position"];
   onArchive: () => void;
   onMoveToInbox?: () => void;
+  onPutBack?: () => void;
   isUnread: boolean;
   onMarkRead: () => void;
   onMarkUnread: () => void;
@@ -133,6 +134,7 @@ export function ThreadReader({
   position,
   onArchive,
   onMoveToInbox,
+  onPutBack,
   isUnread,
   onMarkRead,
   onMarkUnread,
@@ -234,6 +236,7 @@ export function ThreadReader({
       onMove={onMove}
       position={position}
       onMoveToInbox={onMoveToInbox}
+      onPutBack={onPutBack}
       onMarkRead={onMarkRead}
       onMarkUnread={onMarkUnread}
       onBackToInbox={onBackToInbox}

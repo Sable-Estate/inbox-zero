@@ -148,6 +148,56 @@ describe("useThreadActions", () => {
     );
   });
 
+  it("puts a trashed thread back into the inbox and undoes it by deleting again", async () => {
+    mail.client.cancelOperation.mockResolvedValue({ status: "too_late" });
+    const { result } = renderActions({ threads: [createThread(["TRASH"])] });
+    await act(() => result.current.putBack(["thread"], "trash"));
+    expect(mail.client.submitConversations).toHaveBeenCalledWith(
+      expect.objectContaining({ change: { kind: "restore_from_trash" } }),
+    );
+    mail.client.submitConversations.mockClear();
+    await act(() => result.current.undo());
+    expect(mail.client.submitConversations).toHaveBeenCalledWith(
+      expect.objectContaining({ change: { kind: "trash" } }),
+    );
+  });
+
+  it("puts a spam thread back into the inbox and undoes it by marking spam again", async () => {
+    mail.client.cancelOperation.mockResolvedValue({ status: "too_late" });
+    const { result } = renderActions({ threads: [createThread(["SPAM"])] });
+    await act(() => result.current.putBack(["thread"], "spam"));
+    expect(mail.client.submitConversations).toHaveBeenCalledWith(
+      expect.objectContaining({ change: { kind: "set_spam", spam: false } }),
+    );
+    mail.client.submitConversations.mockClear();
+    await act(() => result.current.undo());
+    expect(mail.client.submitConversations).toHaveBeenCalledWith(
+      expect.objectContaining({ change: { kind: "set_spam", spam: true } }),
+    );
+  });
+
+  it("tells which conversations left the view, so a list read from the server can drop them", async () => {
+    mail.client.cancelOperation.mockResolvedValue({ status: "too_late" });
+    const onRemoved = vi.fn();
+    const onRestore = vi.fn();
+    const { result } = renderActions({
+      onRemoved,
+      onRestore,
+      threads: [createThread(["TRASH"])],
+    });
+    await act(() => result.current.putBack(["thread"], "trash"));
+    expect(onRemoved).toHaveBeenCalledWith(["thread"]);
+    await act(() => result.current.undo());
+    expect(onRestore).toHaveBeenCalledOnce();
+  });
+
+  it("tells that a conversation marked as spam left the view", async () => {
+    const onRemoved = vi.fn();
+    const { result } = renderActions({ onRemoved });
+    await act(() => result.current.markSpam(["thread"]));
+    expect(onRemoved).toHaveBeenCalledWith(["thread"]);
+  });
+
   it("does not archive a missing row", async () => {
     const { result } = renderActions({ threads: [] });
     await act(() => result.current.archive(["missing-thread"]));
@@ -406,15 +456,18 @@ describe("useThreadActions", () => {
 });
 
 function renderActions({
+  onRemoved,
   onRestore,
   threads = [createThread(["INBOX", "UNREAD"])],
 }: {
+  onRemoved?: (keys: string[]) => void;
   onRestore?: (targets: ThreadActionTarget[]) => void;
   threads?: ListThread[];
 } = {}) {
   return renderHook(() =>
     useThreadActions({
       emailAccountId: "account",
+      onRemoved,
       onRestore,
       threads,
     }),

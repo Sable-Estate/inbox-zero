@@ -44,6 +44,20 @@ export function isThreadArchived(
   );
 }
 
+/** The folder a thread sits in when every message is in Trash, or every one in Spam. */
+export function getThreadFolder(
+  messages: readonly { labelIds?: string[] | null }[],
+): "trash" | "spam" | undefined {
+  if (!messages.length) return;
+  for (const [folder, label] of [
+    ["trash", GmailLabel.TRASH],
+    ["spam", GmailLabel.SPAM],
+  ] as const) {
+    if (messages.every((message) => message.labelIds?.includes(label)))
+      return folder;
+  }
+}
+
 /** Read state lives on every message, so marking a thread rewrites all of them. */
 export function withThreadReadState<T extends ListThread>(
   thread: T,

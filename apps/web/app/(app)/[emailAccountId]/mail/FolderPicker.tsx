@@ -1,5 +1,6 @@
 "use client";
 
+import { touchTarget } from "@/components/email-list/touch-target";
 import { useState } from "react";
 import { useLingui } from "@lingui/react/macro";
 import { msg } from "@lingui/core/macro";
@@ -48,7 +49,7 @@ const FOLDER_LABELS = {
   snoozed: msg`Snoozed`,
   archive: msg`Archive`,
   spam: msg`Spam`,
-  trash: msg`Bin`,
+  trash: msg`Trash`,
   starred: msg`Starred`,
 } as const;
 
@@ -145,7 +146,11 @@ export function FolderPicker({
       open={open}
     >
       <DropdownMenuTrigger asChild>
-        <Button className="gap-1.5" size="xs-2" variant="ghost">
+        <Button
+          className={`gap-1.5 ${touchTarget}`}
+          size="xs-2"
+          variant="ghost"
+        >
           {activeEntry?.name ??
             (currentFolder
               ? i18n._(FOLDER_LABELS[currentFolder.type])

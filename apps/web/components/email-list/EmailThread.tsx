@@ -1,4 +1,5 @@
 import { OpenedConversationAttachments } from "./OpenedConversationAttachments";
+import { touchTarget } from "@/components/email-list/touch-target";
 import {
   useCallback,
   useEffect,
@@ -534,6 +535,7 @@ export function EmailThread({
                 aria-label={
                   allExpanded ? "Collapse all messages" : "Expand all messages"
                 }
+                className={touchTarget}
                 onClick={toggleAll}
                 size="iconXs"
                 variant="ghostMuted"

@@ -119,6 +119,7 @@ import {
 import { useWarmNeighbourThreads } from "@/app/(app)/[emailAccountId]/mail/use-warm-neighbour-threads";
 import { useMailPerformanceTelemetry } from "@/app/(app)/[emailAccountId]/mail/use-mail-performance-telemetry";
 import {
+  getThreadFolder,
   isThreadArchived,
   isThreadUnread,
 } from "@/app/(app)/[emailAccountId]/mail/read-state";
@@ -648,6 +649,14 @@ export function MailShell() {
     loadMore,
     refetch: refetchThreadList,
   } = isAllAccounts ? combinedThreadState : accountThreadState;
+  const { removeRows, restoreRows } = isAllAccounts
+    ? combinedThreadState
+    : accountThreadState;
+  // Trash and Spam list what the server has, and every row there goes back.
+  const viewFolder =
+    !searchQuery && !scopeLabelId && !scopeFolderId && isFolderType(scopeType)
+      ? scopeType
+      : undefined;
   const { isSyncing } = isAllAccounts
     ? combinedThreadState
     : accountThreadState;
@@ -1118,6 +1127,7 @@ export function MailShell() {
       const wasOpen = targets.find(
         (target) => target.key === removedOpenThreadKeyRef.current,
       );
+      restoreRows?.(targets.map((restored) => restored.key));
       const target = wasOpen ?? targets[0];
       if (!target) return;
       const selection = {
@@ -1147,6 +1157,7 @@ export function MailShell() {
     archive,
     moveToFolder,
     moveToInbox,
+    putBack,
     trash,
     markSpam,
     setReadState,
@@ -1156,6 +1167,7 @@ export function MailShell() {
     waitForPendingUndoable,
   } = useThreadActions({
     emailAccountId,
+    onRemoved: removeRows,
     onRestore: focusRestoredThread,
     readerTarget,
     // Collapsed bundles hide their threads from the rows, not from actions.
@@ -1495,6 +1507,15 @@ export function MailShell() {
   const targetsArchived =
     actionTargets.length > 0 &&
     actionTargets.every((target) => isThreadArchived(target.messages));
+  // Mail in Trash or Spam has one way out: back into the inbox.
+  const targetsFolder = actionTargets.length
+    ? (viewFolder ??
+      getSharedFolder(actionTargets.map((target) => target.messages)))
+    : undefined;
+  const putBackTargets = useCallback(async () => {
+    if (targetsFolder)
+      await runOn((ids) => putBack(ids, targetsFolder), true, true);
+  }, [putBack, runOn, targetsFolder]);
   const trashTargets = useCallback(
     () => runOn(trash, true, true),
     [runOn, trash],
@@ -1535,6 +1556,7 @@ export function MailShell() {
     : openMessages;
   const readerStarred = isThreadStarred(readerMessages);
   const readerArchived = isThreadArchived(readerMessages);
+  const readerFolder = viewFolder ?? getThreadFolder(readerMessages);
   const readerActions = useMemo(() => {
     const run = (
       action: (ids: string[]) => Promise<string[]>,
@@ -1561,6 +1583,9 @@ export function MailShell() {
     return {
       archive: () => run((ids) => optimisticArchive(ids, archive)),
       moveToInbox: readerArchived ? () => run(moveToInbox) : undefined,
+      putBack: readerFolder
+        ? () => run((ids) => putBack(ids, readerFolder))
+        : undefined,
       trash: () => run(trash),
       markSpam: () => run(markSpam),
       toggleStar: () => {
@@ -1589,11 +1614,13 @@ export function MailShell() {
     openThreadSelection,
     readerEmailAccount?.account.provider,
     readerArchived,
+    readerFolder,
     readerStarred,
     runOn,
     optimisticArchive,
     archive,
     moveToInbox,
+    putBack,
     trash,
     markSpam,
     setStarredState,
@@ -1620,7 +1647,10 @@ export function MailShell() {
           thread.id,
           key,
         );
-      else if (action === "archive") archive([key]);
+      else if (action === "putBack") {
+        const folder = viewFolder ?? getThreadFolder(thread.messages);
+        if (folder) putBack([key], folder);
+      } else if (action === "archive") archive([key]);
       else if (action === "trash") trash([key]);
       else
         setPalettePage({
@@ -1772,7 +1802,11 @@ export function MailShell() {
     () => ({
       actions: {
         archive: archiveTargets,
-        moveToInbox: targetsArchived ? moveToInboxTargets : undefined,
+        moveToInbox: targetsFolder
+          ? putBackTargets
+          : targetsArchived
+            ? moveToInboxTargets
+            : undefined,
         forward: singleActionTarget ? requestForwardTarget : undefined,
         label: canLabel ? openLabelPicker : undefined,
         tags: canTag ? openTagPicker : undefined,
@@ -1787,10 +1821,13 @@ export function MailShell() {
             ? () =>
                 window.open(openExternalUrl, "_blank", "noopener,noreferrer")
             : undefined,
-        snooze: { targets: currentThreadTargets, run: snoozeTargets },
-        readerSnooze: openThreadSelection
-          ? { targets: [openThreadSelection], run: readerActions.snooze }
-          : undefined,
+        snooze: targetsFolder
+          ? undefined
+          : { targets: currentThreadTargets, run: snoozeTargets },
+        readerSnooze:
+          openThreadSelection && !readerFolder
+            ? { targets: [openThreadSelection], run: readerActions.snooze }
+            : undefined,
         translate: isReaderTarget ? translateOpenThread : undefined,
         copyEmail: isReaderTarget ? copyOpenThread : undefined,
         comment: isReaderTarget ? openTeamComments : undefined,
@@ -1817,6 +1854,9 @@ export function MailShell() {
     [
       archiveTargets,
       moveToInboxTargets,
+      putBackTargets,
+      readerFolder,
+      targetsFolder,
       targetsArchived,
       actionTargets,
       canLabel,
@@ -2040,7 +2080,9 @@ export function MailShell() {
     )
       return {};
     let archiveShortcut: ShortcutHandlers["archive"];
-    if (!targetsArchived) {
+    if (targetsFolder) {
+      archiveShortcut = undefined;
+    } else if (!targetsArchived) {
       archiveShortcut = archiveTargets;
     } else if (
       !isMailOverlayOpen &&
@@ -2740,6 +2782,7 @@ export function MailShell() {
                 onMoveToInboxSelected={
                   targetsArchived ? moveToInboxTargets : undefined
                 }
+                onPutBackSelected={targetsFolder ? putBackTargets : undefined}
                 onDeleteSelected={trashTargets}
                 isUnreadSelected={actionTargets.some((target) =>
                   isThreadUnread(target.messages),
@@ -2763,7 +2806,7 @@ export function MailShell() {
                   />
                 </div>
               ) : null}
-              <div data-split-cycle-zone className="contents">
+              <div className="contents">
                 {showSplitTabs && (
                   <MailSplitTabs
                     leading={selectAllCheckbox}
@@ -2793,7 +2836,7 @@ export function MailShell() {
                         type="button"
                         onClick={goToInbox}
                         aria-label={t`Go to inbox`}
-                        className="flex size-7 shrink-0 items-center justify-center rounded-lg text-muted-foreground transition-colors hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                        className="flex size-7 shrink-0 items-center justify-center rounded-lg text-muted-foreground transition-colors hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring max-sm:min-h-11 max-sm:min-w-11"
                       >
                         <ChevronLeftIcon className="size-4" />
                       </button>
@@ -2905,6 +2948,7 @@ export function MailShell() {
                         <MailboxDisplayProvider value={mailboxDisplays}>
                           <ThreadList
                             onRowAction={onRowAction}
+                            putBackView={Boolean(viewFolder)}
                             snoozedUntilByKey={snoozedData?.until}
                             threads={threads}
                             emptyMessage={emptyListMessage}
@@ -3030,6 +3074,7 @@ export function MailShell() {
                 position={readerPosition}
                 onArchive={readerActions.archive}
                 onMoveToInbox={readerActions.moveToInbox}
+                onPutBack={readerActions.putBack}
                 isUnread={isOpenThreadUnread}
                 onMarkRead={markOpenThreadRead}
                 onMarkUnread={readerActions.markUnread}
@@ -3158,4 +3203,15 @@ function onlyKeys(keys: ReadonlySet<string>, allowed: ReadonlySet<string>) {
 
 function hasSameKeys(a: ReadonlySet<string>, b: ReadonlySet<string>) {
   return a.size === b.size && [...a].every((key) => b.has(key));
+}
+
+function getSharedFolder(
+  threads: ReadonlyArray<Parameters<typeof getThreadFolder>[0]>,
+) {
+  const folders = new Set(threads.map(getThreadFolder));
+  return folders.size === 1 ? [...folders][0] : undefined;
+}
+
+function isFolderType(type: string | null): type is "trash" | "spam" {
+  return type === "trash" || type === "spam";
 }

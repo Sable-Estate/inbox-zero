@@ -1,5 +1,6 @@
 "use client";
 
+import { touchTarget } from "@/components/email-list/touch-target";
 import { Trans, useLingui } from "@lingui/react/macro";
 import Image from "next/image";
 import {
@@ -186,7 +187,10 @@ function LightboxFrame({
             variant="ghost"
             size="sm"
             type="button"
-            className="text-white hover:bg-white/10 hover:text-white"
+            className={cn(
+              "text-white hover:bg-white/10 hover:text-white",
+              touchTarget,
+            )}
             disabled={!file}
             onClick={() => file && saveBlob(file, attachment.filename)}
           >
@@ -208,7 +212,10 @@ function LightboxFrame({
               variant="ghost"
               size="icon"
               type="button"
-              className="text-white hover:bg-white/10 hover:text-white"
+              className={cn(
+                "text-white hover:bg-white/10 hover:text-white",
+                touchTarget,
+              )}
               aria-label={t`Close`}
             >
               <XIcon className="size-5" aria-hidden="true" />
@@ -274,6 +281,7 @@ function DocumentPreviewDialogContent(attachment: AttachmentPreview) {
           variant="outline"
           size="sm"
           type="button"
+          className={touchTarget}
           disabled={!file}
           onClick={() => file && saveBlob(file, attachment.filename)}
         >

@@ -23,6 +23,8 @@ import { formatShortDate } from "@/utils/date";
 import { ComposeEmailFormLazy } from "@/app/(app)/[emailAccountId]/compose/ComposeEmailFormLazy";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
+import { MessageHeaderActionsContext } from "@/components/email-list/message-header-actions";
+import { touchTarget } from "@/components/email-list/touch-target";
 import type { ParsedMessage } from "@/utils/types";
 import { forwardEmailHtml, forwardEmailSubject } from "@/utils/gmail/forward";
 import { extractDraftComposerContent } from "@/utils/parse/extract-reply.client";
@@ -729,7 +731,7 @@ function MessageHeader({
       className={cn(
         "flex min-w-0 gap-2 rounded-md outline-none focus-visible:ring-2 focus-visible:ring-ring",
         expanded && showDetails ? "items-start" : "items-center",
-        onToggle && "cursor-pointer",
+        onToggle && cn("cursor-pointer", touchTarget),
       )}
     >
       {expanded ? (
@@ -747,6 +749,7 @@ function MessageHeader({
                 <Button
                   aria-expanded
                   aria-label="Hide details"
+                  className={touchTarget}
                   onClick={toggleDetails}
                   size="iconXs"
                   variant="ghostMuted"
@@ -759,7 +762,10 @@ function MessageHeader({
             <button
               aria-expanded={false}
               aria-label="Show details"
-              className="group/details flex min-w-0 items-center gap-2 rounded-md text-left outline-none focus-visible:ring-2 focus-visible:ring-ring"
+              className={cn(
+                "group/details flex min-w-0 items-center gap-2 rounded-md text-left outline-none focus-visible:ring-2 focus-visible:ring-ring",
+                touchTarget,
+              )}
               onClick={toggleDetails}
               type="button"
             >
@@ -782,7 +788,10 @@ function MessageHeader({
             <Tooltip content="View public profile">
               <Button
                 aria-label={`View public profile for ${senderName}`}
-                className="transition-opacity focus-visible:opacity-100 group-hover/message:opacity-100 sm:opacity-0"
+                className={cn(
+                  "transition-opacity focus-visible:opacity-100 group-hover/message:opacity-100 sm:opacity-0",
+                  touchTarget,
+                )}
                 onClick={(event) => {
                   event.stopPropagation();
                   onOpenSenderContext?.(message);
@@ -812,11 +821,18 @@ function MessageHeader({
 
       <div className="ml-auto flex shrink-0 items-center gap-2">
         {(showReplyButton || menu) && (
-          <span className="flex shrink-0 items-center transition-opacity focus-within:opacity-100 group-hover/message:opacity-100 has-[[data-state=open]]:opacity-100 sm:opacity-0">
+          <span
+            className={cn(
+              "flex shrink-0 items-center transition-opacity focus-within:opacity-100 group-hover/message:opacity-100 has-[[data-state=open]]:opacity-100 sm:opacity-0",
+              // A closed message gives its row to the text.
+              !expanded && "max-sm:hidden",
+            )}
+          >
             {showReplyButton && (
               <>
                 <Tooltip shortcuts={["reply"]}>
                   <Button
+                    className={touchTarget}
                     onClick={compose(onReply)}
                     size="iconXs"
                     variant="ghostMuted"
@@ -828,6 +844,7 @@ function MessageHeader({
                 {canReplyAll && (
                   <Tooltip content="Reply all">
                     <Button
+                      className={cn(touchTarget, menu && "max-sm:hidden")}
                       onClick={compose(onReplyAll)}
                       size="iconXs"
                       variant="ghostMuted"
@@ -839,6 +856,7 @@ function MessageHeader({
                 )}
                 <Tooltip shortcuts={["forward"]}>
                   <Button
+                    className={cn(touchTarget, menu && "max-sm:hidden")}
                     onClick={compose(onForward)}
                     size="iconXs"
                     variant="ghostMuted"
@@ -849,7 +867,17 @@ function MessageHeader({
                 </Tooltip>
               </>
             )}
-            {menu}
+            <MessageHeaderActionsContext.Provider
+              value={{
+                onReplyAll:
+                  showReplyButton && canReplyAll
+                    ? () => onReplyAll()
+                    : undefined,
+                onForward: showReplyButton ? () => onForward() : undefined,
+              }}
+            >
+              {menu}
+            </MessageHeaderActionsContext.Provider>
           </span>
         )}
         {isSent && !message.labelIds?.includes(GmailLabel.DRAFT) && (

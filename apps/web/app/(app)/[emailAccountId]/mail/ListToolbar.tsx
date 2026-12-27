@@ -36,6 +36,7 @@ import {
   DropdownMenuShortcut,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
+import { touchTarget } from "@/components/email-list/touch-target";
 import { cn } from "@/utils";
 
 export type ListToolbarProps = {
@@ -75,6 +76,8 @@ export type ListToolbarProps = {
   onArchiveSelected: () => void;
   /** Set when every selected conversation is already archived; replaces Archive. */
   onMoveToInboxSelected?: () => void;
+  /** Set when every selected conversation is in Trash or Spam; replaces Archive and Snooze. */
+  onPutBackSelected?: () => void;
   onDeleteSelected: () => void;
   isUnreadSelected: boolean;
   onMarkReadSelected: () => void;
@@ -120,6 +123,7 @@ export const ListToolbar = memo(function ListToolbar({
   onSnoozeSelected,
   onArchiveSelected,
   onMoveToInboxSelected,
+  onPutBackSelected,
   onDeleteSelected,
   isUnreadSelected,
   onMarkReadSelected,
@@ -139,7 +143,7 @@ export const ListToolbar = memo(function ListToolbar({
   return (
     <MailListToolbarSurface
       className={cn(
-        "mail-list-toolbar",
+        "mail-list-toolbar max-sm:flex-wrap",
         selectedCount > 0 && "flex-wrap !gap-1",
         isSidebarCollapsed && "sidebar-collapsed",
       )}
@@ -164,12 +168,14 @@ export const ListToolbar = memo(function ListToolbar({
             <Plural value={selectedCount} one="# selected" other="# selected" />
           </span>
 
-          {onMoveToInboxSelected ? (
-            <Tooltip content={t`Move to inbox`}>
+          {onMoveToInboxSelected || onPutBackSelected ? (
+            <Tooltip
+              content={onPutBackSelected ? t`Put back` : t`Move to inbox`}
+            >
               <button
                 type="button"
-                onClick={onMoveToInboxSelected}
-                aria-label={t`Move to inbox`}
+                onClick={onPutBackSelected ?? onMoveToInboxSelected}
+                aria-label={onPutBackSelected ? t`Put back` : t`Move to inbox`}
                 className={cn(toolbarButton, "w-8 justify-center px-0")}
               >
                 <ArchiveRestoreIcon className="size-3.5" />
@@ -210,17 +216,22 @@ export const ListToolbar = memo(function ListToolbar({
             </button>
           </Tooltip>
 
-          <SnoozeButton
-            onClick={onSnoozeSelected}
-            compactClassName={cn(toolbarButton, "w-8 justify-center px-0")}
-          />
+          {onPutBackSelected ? null : (
+            <SnoozeButton
+              onClick={onSnoozeSelected}
+              compactClassName={cn(toolbarButton, "w-8 justify-center px-0")}
+            />
+          )}
 
           <Tooltip shortcuts={["star"]}>
             <button
               type="button"
               onClick={onStarSelected}
               aria-label={isStarredSelected ? t`Unstar` : t`Star`}
-              className={cn(toolbarButton, "w-8 justify-center px-0")}
+              className={cn(
+                toolbarButton,
+                "w-8 justify-center px-0 max-sm:hidden",
+              )}
             >
               {isStarredSelected ? (
                 <StarOffIcon className="size-3.5" />
@@ -250,7 +261,10 @@ export const ListToolbar = memo(function ListToolbar({
                 type="button"
                 onClick={onLabelSelected}
                 aria-label={t`Label`}
-                className={cn(toolbarButton, "w-8 justify-center px-0")}
+                className={cn(
+                  toolbarButton,
+                  "w-8 justify-center px-0 max-sm:hidden",
+                )}
               >
                 <TagIcon className="size-3.5" />
               </button>
@@ -263,7 +277,7 @@ export const ListToolbar = memo(function ListToolbar({
                 type="button"
                 onClick={onTagsSelected}
                 aria-label={t`Tags`}
-                className={cn(toolbarButton, "px-2")}
+                className={cn(toolbarButton, "px-2 max-sm:hidden")}
               >
                 <TagsIcon className="size-3.5" />
                 <span className="ml-1.5 max-sm:sr-only">
@@ -273,25 +287,60 @@ export const ListToolbar = memo(function ListToolbar({
             </Tooltip>
           ) : null}
 
-          {onAddToSplitSelected ? (
-            <DropdownMenu>
-              <DropdownMenuTrigger asChild>
-                <button
-                  type="button"
-                  aria-label={t`More selection actions`}
-                  className={cn(toolbarButton, "w-8 justify-center px-0")}
+          <DropdownMenu>
+            <DropdownMenuTrigger asChild>
+              <button
+                type="button"
+                aria-label={t`More selection actions`}
+                className={cn(
+                  toolbarButton,
+                  "w-8 justify-center px-0",
+                  !onAddToSplitSelected && "sm:hidden",
+                )}
+              >
+                <MoreHorizontalIcon className="size-3.5" />
+              </button>
+            </DropdownMenuTrigger>
+            <DropdownMenuContent align="end">
+              {/* On a phone the rarer actions are folded in here. */}
+              <DropdownMenuItem className="sm:hidden" onSelect={onStarSelected}>
+                {isStarredSelected ? (
+                  <StarOffIcon className="mr-2 size-4" />
+                ) : (
+                  <StarIcon className="mr-2 size-4" />
+                )}
+                {isStarredSelected ? (
+                  <Trans>Unstar</Trans>
+                ) : (
+                  <Trans>Star</Trans>
+                )}
+              </DropdownMenuItem>
+              {onLabelSelected ? (
+                <DropdownMenuItem
+                  className="sm:hidden"
+                  onSelect={onLabelSelected}
                 >
-                  <MoreHorizontalIcon className="size-3.5" />
-                </button>
-              </DropdownMenuTrigger>
-              <DropdownMenuContent align="end">
+                  <TagIcon className="mr-2 size-4" />
+                  <Trans>Label</Trans>
+                </DropdownMenuItem>
+              ) : null}
+              {onTagsSelected ? (
+                <DropdownMenuItem
+                  className="sm:hidden"
+                  onSelect={onTagsSelected}
+                >
+                  <TagsIcon className="mr-2 size-4" />
+                  <Trans>Tags</Trans>
+                </DropdownMenuItem>
+              ) : null}
+              {onAddToSplitSelected ? (
                 <DropdownMenuItem onSelect={onAddToSplitSelected}>
                   <SplitIcon className="mr-2 size-4" />
                   <Trans>Add senders to split</Trans>
                 </DropdownMenuItem>
-              </DropdownMenuContent>
-            </DropdownMenu>
-          ) : null}
+              ) : null}
+            </DropdownMenuContent>
+          </DropdownMenu>
 
           <Tooltip
             shortcuts={[{ id: "backToList", label: t`Clear selection` }]}
@@ -459,5 +508,4 @@ function ViewOptionsMenu({
   );
 }
 
-const toolbarButton =
-  "flex h-8 shrink-0 items-center gap-1.5 rounded-lg px-2 text-muted-foreground transition-colors hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring";
+const toolbarButton = `flex h-8 shrink-0 items-center gap-1.5 rounded-lg px-2 text-muted-foreground transition-colors hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${touchTarget}`;
