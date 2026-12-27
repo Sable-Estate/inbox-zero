@@ -485,7 +485,17 @@ describe("decideWebhookAccount", () => {
       access_token: "a",
       refresh_token: "r",
     },
-    user: { email: "owner@test.com", aiApiKey: null, premium: null },
+    user: {
+      email: "owner@test.com",
+      aiApiKey: null,
+      premium: {
+        tier: PremiumTier.PRO_MONTHLY,
+        stripeSubscriptionStatus: "active",
+        lemonSqueezyRenewsAt: null,
+        appleExpiresAt: null,
+        appleRevokedAt: null,
+      },
+    },
   };
 
   beforeEach(() => {
