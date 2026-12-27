@@ -50,6 +50,7 @@ import {
 import { formatFileSize, formatWhen, type StorageFileItem } from "../file-list";
 import { FileRow } from "../FileRow";
 import { useIsPhone } from "../use-is-phone";
+import { FileVersions } from "./FileVersions";
 import { uploadFiles } from "./upload-client";
 
 type Space = GetRavenDriveSpacesResponse["spaces"][number];
@@ -921,6 +922,14 @@ function RavenDriveInner() {
                         <Trans>Download</Trans>
                       </a>
                     </Button>
+                    <FileVersions
+                      fileId={openItem.id}
+                      name={openItem.name}
+                      mimeType={mimeOf(openItem)}
+                      emailAccountId={space.emailAccountId}
+                      spaceId={space.kind === "team" ? space.id : undefined}
+                      onRestored={refresh}
+                    />
                   </div>
                 </div>
               </>

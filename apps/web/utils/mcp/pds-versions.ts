@@ -1,11 +1,9 @@
 import { z } from "zod";
 import prisma from "@/utils/prisma";
+import { mcpAccountSelectorShape } from "@/utils/mcp/email-tools";
 import { pdsCall } from "@/utils/mcp/pds";
 import { resolveDriveSpace, type Base } from "@/utils/mcp/drive-folders";
-import {
-  DriveFileError,
-  fetchBoundedDownload,
-} from "@/utils/mcp/drive-read";
+import { DriveFileError, fetchBoundedDownload } from "@/utils/mcp/drive-read";
 import { MAX_READ_BYTES, readContent } from "@/utils/mcp/read-attachment";
 
 const PAGE_SIZE_DEFAULT = 50;
@@ -14,6 +12,7 @@ const MAX_SCAN_PAGES = 50;
 const DEFAULT_CHARS = 20_000;
 
 export const listFileVersionsInputShape = {
+  ...mcpAccountSelectorShape,
   spaceId: z
     .string()
     .trim()
@@ -33,6 +32,7 @@ export const listFileVersionsInputShape = {
 };
 
 export const restoreFileVersionInputShape = {
+  ...mcpAccountSelectorShape,
   spaceId: listFileVersionsInputShape.spaceId,
   itemId: listFileVersionsInputShape.itemId,
   versionId: z
@@ -119,7 +119,10 @@ export async function openFileVersion({
   );
   const url = download.download_url ?? download.url;
   if (!url)
-    throw new DriveFileError("upstream", "Raven Drive did not return the file.");
+    throw new DriveFileError(
+      "upstream",
+      "Raven Drive did not return the file.",
+    );
   const stream = await fetchBoundedDownload({
     fetchFn: space.fetchFn,
     url,
@@ -233,13 +236,11 @@ const TOO_LARGE = "That version is too large to open here.";
 /** The same access check as opening the file: own space or a team space of the caller, a live file, not a folder. */
 async function openFileSpace({ itemId, spaceId, ...rest }: VersionBase) {
   if (itemId === "root") throw new DriveFileError("root", "Not found.", 404);
-  const space = await resolveDriveSpace({ ...rest, spaceId }).catch(
-    (error) => {
-      if (error instanceof Error && error.message.startsWith(NOT_YOUR_SPACE))
-        throw notFound();
-      throw error;
-    },
-  );
+  const space = await resolveDriveSpace({ ...rest, spaceId }).catch((error) => {
+    if (error instanceof Error && error.message.startsWith(NOT_YOUR_SPACE))
+      throw notFound();
+    throw error;
+  });
   let file: {
     name?: string;
     type?: string;

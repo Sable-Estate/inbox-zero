@@ -35,6 +35,13 @@ export const readDriveFileInputShape = {
     .describe(
       "For zip, tar, tar.gz and gzip files: the path of one file inside the archive to open.",
     ),
+  version: z
+    .string()
+    .trim()
+    .min(1)
+    .max(256)
+    .optional()
+    .describe("Version ID from list_file_versions; leave out for the current."),
   maxChars: z
     .number()
     .int()
