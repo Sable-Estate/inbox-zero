@@ -2919,6 +2919,10 @@ msgstr "Brief sent! Check your inbox"
 msgid "Briefs for every external meeting"
 msgstr "Briefs for every external meeting"
 
+#: app/(app)/[emailAccountId]/mail/use-thread-actions.ts
+msgid "Brought back to the inbox"
+msgstr "Brought back to the inbox"
+
 #: app/(app)/[emailAccountId]/mail/NewSplitDialog.tsx
 msgid "Build a split"
 msgstr "Build a split"
@@ -12075,6 +12079,14 @@ msgstr "Page {page} of {0}"
 msgid "Parameters"
 msgstr "Parameters"
 
+#: app/(app)/[emailAccountId]/mail/use-thread-actions.ts
+msgid "Partly restored. Some mails are not back in their place."
+msgstr "Partly restored. Some mails are not back in their place."
+
+#: app/(app)/[emailAccountId]/mail/use-thread-actions.ts
+msgid "Partly restored. Trying once more."
+msgstr "Partly restored. Trying once more."
+
 #: app/(app)/[emailAccountId]/assistant/TestCustomEmailForm.tsx
 msgid "Paste in email content or write your own. e.g. Receipt from Stripe for $49"
 msgstr "Paste in email content or write your own. e.g. Receipt from Stripe for $49"
@@ -13382,6 +13394,10 @@ msgstr "Restore compose"
 #: app/(app)/[emailAccountId]/settings/ResetLabelColorsSection.tsx
 msgid "Restore the default colors for {BRAND_NAME} labels like To Reply and Newsletter"
 msgstr "Restore the default colors for {BRAND_NAME} labels like To Reply and Newsletter"
+
+#: app/(app)/[emailAccountId]/mail/use-thread-actions.ts
+msgid "Restored. Mails whose folder isn't known stayed in Deleted Items."
+msgstr "Restored. Mails whose folder isn't known stayed in Deleted Items."
 
 #: app/(app)/[emailAccountId]/bulk-unsubscribe/common.tsx
 msgid "Resubscribe"

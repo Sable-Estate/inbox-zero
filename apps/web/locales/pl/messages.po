@@ -2919,6 +2919,10 @@ msgstr "Brief wysłany! Sprawdź skrzynkę odbiorczą"
 msgid "Briefs for every external meeting"
 msgstr "Briefy dla każdego spotkania zewnętrznego"
 
+#: app/(app)/[emailAccountId]/mail/use-thread-actions.ts
+msgid "Brought back to the inbox"
+msgstr "Przywrócono do skrzynki odbiorczej"
+
 #: app/(app)/[emailAccountId]/mail/NewSplitDialog.tsx
 msgid "Build a split"
 msgstr "Utwórz zakładkę"
@@ -12075,6 +12079,14 @@ msgstr "Strona {page} z {0}"
 msgid "Parameters"
 msgstr "Parametry"
 
+#: app/(app)/[emailAccountId]/mail/use-thread-actions.ts
+msgid "Partly restored. Some mails are not back in their place."
+msgstr "Przywrócono częściowo. Niektóre wiadomości nie wróciły na swoje miejsce."
+
+#: app/(app)/[emailAccountId]/mail/use-thread-actions.ts
+msgid "Partly restored. Trying once more."
+msgstr "Przywrócono częściowo. Próbuję jeszcze raz."
+
 #: app/(app)/[emailAccountId]/assistant/TestCustomEmailForm.tsx
 msgid "Paste in email content or write your own. e.g. Receipt from Stripe for $49"
 msgstr "Wklej treść e-maila lub napisz własną. np. Paragon od Stripe na kwotę $49"
@@ -13382,6 +13394,10 @@ msgstr "Przywróć okno pisania"
 #: app/(app)/[emailAccountId]/settings/ResetLabelColorsSection.tsx
 msgid "Restore the default colors for {BRAND_NAME} labels like To Reply and Newsletter"
 msgstr "Przywróć domyślne kolory etykiet {BRAND_NAME}, takich jak To Reply i Newsletter"
+
+#: app/(app)/[emailAccountId]/mail/use-thread-actions.ts
+msgid "Restored. Mails whose folder isn't known stayed in Deleted Items."
+msgstr "Przywrócono. Wiadomości z nieznanego folderu pozostały w Elementach usuniętych."
 
 #: app/(app)/[emailAccountId]/bulk-unsubscribe/common.tsx
 msgid "Resubscribe"

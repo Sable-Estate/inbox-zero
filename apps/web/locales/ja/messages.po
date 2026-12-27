@@ -2919,6 +2919,10 @@ msgstr "ブリーフを送信しました！受信トレイをご確認くださ
 msgid "Briefs for every external meeting"
 msgstr "社外ミーティングごとのブリーフ"
 
+#: app/(app)/[emailAccountId]/mail/use-thread-actions.ts
+msgid "Brought back to the inbox"
+msgstr "受信トレイに戻しました"
+
 #: app/(app)/[emailAccountId]/mail/NewSplitDialog.tsx
 msgid "Build a split"
 msgstr "分割を作成"
@@ -12075,6 +12079,14 @@ msgstr "{page}/{0}ページ"
 msgid "Parameters"
 msgstr "パラメータ"
 
+#: app/(app)/[emailAccountId]/mail/use-thread-actions.ts
+msgid "Partly restored. Some mails are not back in their place."
+msgstr "一部のみ元に戻しました。元の場所に戻っていないメールがあります。"
+
+#: app/(app)/[emailAccountId]/mail/use-thread-actions.ts
+msgid "Partly restored. Trying once more."
+msgstr "一部のみ元に戻しました。もう一度試します。"
+
 #: app/(app)/[emailAccountId]/assistant/TestCustomEmailForm.tsx
 msgid "Paste in email content or write your own. e.g. Receipt from Stripe for $49"
 msgstr "メールの内容を貼り付けるか、自分で入力してください。例:Stripeからの$49の領収書"
@@ -13382,6 +13394,10 @@ msgstr "作成画面を復元"
 #: app/(app)/[emailAccountId]/settings/ResetLabelColorsSection.tsx
 msgid "Restore the default colors for {BRAND_NAME} labels like To Reply and Newsletter"
 msgstr "To Reply や Newsletter など、{BRAND_NAME} ラベルの色を初期設定に戻します"
+
+#: app/(app)/[emailAccountId]/mail/use-thread-actions.ts
+msgid "Restored. Mails whose folder isn't known stayed in Deleted Items."
+msgstr "元に戻しました。フォルダーが不明なメールは「削除済みアイテム」に残っています。"
 
 #: app/(app)/[emailAccountId]/bulk-unsubscribe/common.tsx
 msgid "Resubscribe"

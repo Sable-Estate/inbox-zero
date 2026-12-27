@@ -2919,6 +2919,10 @@ msgstr "Özet gönderildi! Gelen kutunuzu kontrol edin"
 msgid "Briefs for every external meeting"
 msgstr "Her harici toplantı için özetler"
 
+#: app/(app)/[emailAccountId]/mail/use-thread-actions.ts
+msgid "Brought back to the inbox"
+msgstr "Gelen kutusuna geri getirildi"
+
 #: app/(app)/[emailAccountId]/mail/NewSplitDialog.tsx
 msgid "Build a split"
 msgstr "Bölme oluştur"
@@ -12075,6 +12079,14 @@ msgstr "Sayfa {page} / {0}"
 msgid "Parameters"
 msgstr "Parametreler"
 
+#: app/(app)/[emailAccountId]/mail/use-thread-actions.ts
+msgid "Partly restored. Some mails are not back in their place."
+msgstr "Kısmen geri yüklendi. Bazı e-postalar yerine dönmedi."
+
+#: app/(app)/[emailAccountId]/mail/use-thread-actions.ts
+msgid "Partly restored. Trying once more."
+msgstr "Kısmen geri yüklendi. Bir kez daha deneniyor."
+
 #: app/(app)/[emailAccountId]/assistant/TestCustomEmailForm.tsx
 msgid "Paste in email content or write your own. e.g. Receipt from Stripe for $49"
 msgstr "E-posta içeriğini yapıştırın veya kendiniz yazın. Örn. Stripe'tan $49 tutarında makbuz"
@@ -13382,6 +13394,10 @@ msgstr "Yazma ekranını geri yükle"
 #: app/(app)/[emailAccountId]/settings/ResetLabelColorsSection.tsx
 msgid "Restore the default colors for {BRAND_NAME} labels like To Reply and Newsletter"
 msgstr "To Reply ve Newsletter gibi {BRAND_NAME} etiketlerinin varsayılan renklerini geri yükleyin"
+
+#: app/(app)/[emailAccountId]/mail/use-thread-actions.ts
+msgid "Restored. Mails whose folder isn't known stayed in Deleted Items."
+msgstr "Geri yüklendi. Klasörü bilinmeyen e-postalar Silinmiş Öğeler'de kaldı."
 
 #: app/(app)/[emailAccountId]/bulk-unsubscribe/common.tsx
 msgid "Resubscribe"

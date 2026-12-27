@@ -968,7 +968,9 @@ describe("EmailMessage header on a phone", () => {
     );
     expect(headerButtons).toHaveLength(2);
     for (const button of headerButtons) {
-      expect(isShownAtWidth(button, 700)).toBe(false);
+      for (const width of [390, 640, 700, 767]) {
+        expect(isShownAtWidth(button, width), `at ${width}`).toBe(false);
+      }
       expect(isShownAtWidth(button, 768)).toBe(true);
     }
   });

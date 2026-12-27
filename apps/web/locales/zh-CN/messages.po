@@ -2919,6 +2919,10 @@ msgstr "简报已发送！请查看你的收件箱"
 msgid "Briefs for every external meeting"
 msgstr "每场外部会议的简报"
 
+#: app/(app)/[emailAccountId]/mail/use-thread-actions.ts
+msgid "Brought back to the inbox"
+msgstr "已放回收件箱"
+
 #: app/(app)/[emailAccountId]/mail/NewSplitDialog.tsx
 msgid "Build a split"
 msgstr "创建拆分"
@@ -12075,6 +12079,14 @@ msgstr "第 {page} 页，共 {0} 页"
 msgid "Parameters"
 msgstr "参数"
 
+#: app/(app)/[emailAccountId]/mail/use-thread-actions.ts
+msgid "Partly restored. Some mails are not back in their place."
+msgstr "已部分恢复。部分邮件尚未回到原位。"
+
+#: app/(app)/[emailAccountId]/mail/use-thread-actions.ts
+msgid "Partly restored. Trying once more."
+msgstr "已部分恢复。正在再试一次。"
+
 #: app/(app)/[emailAccountId]/assistant/TestCustomEmailForm.tsx
 msgid "Paste in email content or write your own. e.g. Receipt from Stripe for $49"
 msgstr "粘贴邮件内容或自行编写。例如：Stripe 开具的 $49 收据"
@@ -13382,6 +13394,10 @@ msgstr "恢复撰写内容"
 #: app/(app)/[emailAccountId]/settings/ResetLabelColorsSection.tsx
 msgid "Restore the default colors for {BRAND_NAME} labels like To Reply and Newsletter"
 msgstr "恢复 {BRAND_NAME} 标签（如 To Reply 和 Newsletter）的默认颜色"
+
+#: app/(app)/[emailAccountId]/mail/use-thread-actions.ts
+msgid "Restored. Mails whose folder isn't known stayed in Deleted Items."
+msgstr "已恢复。文件夹未知的邮件仍留在“已删除邮件”中。"
 
 #: app/(app)/[emailAccountId]/bulk-unsubscribe/common.tsx
 msgid "Resubscribe"

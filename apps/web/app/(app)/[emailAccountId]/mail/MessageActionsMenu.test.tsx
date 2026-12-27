@@ -74,7 +74,9 @@ describe("MessageActionsMenu on a phone", () => {
     fireEvent.keyDown(trigger, { key: "Enter" });
     for (const name of ["Reply all", "Forward"]) {
       const item = screen.getByRole("menuitem", { name });
-      expect(isShownAtWidth(item, 700)).toBe(true);
+      for (const width of [390, 640, 700, 767]) {
+        expect(isShownAtWidth(item, width), `${name} at ${width}`).toBe(true);
+      }
       expect(isShownAtWidth(item, 768)).toBe(false);
     }
   });

@@ -17,10 +17,15 @@ import {
 } from "./types";
 import { useOptionalMailClient } from "@inboxzero/mail-react/MailEngineProvider";
 import type { MetadataChange } from "@inboxzero/mail-core/commands";
-import type { MailClient } from "@inboxzero/mail-core/engine";
 import { submitConversationChanges } from "@/utils/mail-engine/submit-conversations";
 import { admissionRejectionCopy } from "@/utils/mail-engine/admission-notice";
 import { formatDayAtTime } from "@/utils/date";
+import { isMicrosoftProvider } from "@/utils/email/provider-types";
+import {
+  lookUpPlacement,
+  type Placement,
+  settlePlacement,
+} from "./trash-placement";
 
 /** Engine changes queued in order; an action is undoable when every step has a compensation. */
 type UndoableAction = {
@@ -43,16 +48,26 @@ type ThreadSnapshot = {
   emailAccountId: string;
   key: string;
   /**
-   * Read from the engine when Delete is pressed: the received messages that sit
-   * in the inbox. Null when it could not be read, so Undo then puts the whole
-   * conversation back in the inbox.
+   * Where the received messages sat when Delete was pressed. Still being read
+   * when it is a promise; null when it could not be read, so Undo then brings
+   * the received messages to the inbox.
    */
-  inboxMessageIds?: string[] | null;
+  placement?: Placement | null | Promise<Placement | null>;
   /** Labels any of the thread's loaded messages carries. */
   labelIds: string[];
   messageIds: string[];
   mutationId: string;
   threadId: string;
+};
+
+type GroupOutcome = {
+  failed: ThreadSnapshot[];
+  /** Left the trash but a second step could not be completed. */
+  partial: ThreadSnapshot[];
+  /** Brought back without knowing where the mails were. */
+  brought: ThreadSnapshot[];
+  /** Left in Deleted Items for want of a known folder. */
+  stayed: ThreadSnapshot[];
 };
 
 export type ThreadActionTarget = Omit<ThreadSnapshot, "mutationId">;
@@ -74,10 +89,12 @@ export function useThreadActions({
   emailAccountId,
   onRemoved,
   onRestore,
+  provider,
   readerTarget,
   threads,
 }: {
   emailAccountId: string;
+  provider?: string;
   /** Conversations an action took out of the view, for lists the engine doesn't hold. */
   onRemoved?: (threadKeys: string[]) => void;
   onRestore?: (targets: ThreadActionTarget[]) => void;
@@ -163,85 +180,193 @@ export function useThreadActions({
     [client],
   );
 
-  /** Returns the keys of threads whose steps could not be reversed. */
+  /**
+   * One group is one command: it is cancelled once, and what the cancel didn't
+   * stop is put back, each conversation by what is known of it.
+   */
+  const revertGroup = useCallback(
+    async (
+      step: UndoStep,
+      snapshots: ThreadSnapshot[],
+      cancelPending: boolean,
+    ): Promise<GroupOutcome> => {
+      const outcome: GroupOutcome = {
+        failed: [],
+        partial: [],
+        brought: [],
+        stayed: [],
+      };
+      if (!client) {
+        outcome.failed.push(...snapshots);
+        return outcome;
+      }
+      const { emailAccountId: accountId, mutationId } = snapshots[0];
+      const submit = async (
+        change: MetadataChange,
+        conversations: ThreadSnapshot[],
+      ) => {
+        const diagnostics = await client.getDiagnostics(accountId);
+        const admission = await client.submitConversations({
+          accountId,
+          commandId: randomUuid(),
+          conversations: conversations.map((snapshot) => ({
+            accountId,
+            conversationId: snapshot.threadId,
+          })),
+          change,
+          observedRevision: diagnostics.revision,
+        });
+        if (admission.status === "rejected") throw new Error(admission.code);
+      };
+      const submitMessages = async (
+        change: MetadataChange,
+        messageIds: string[],
+      ) => {
+        const admission = await client.submitMetadata({
+          accountId,
+          commandId: randomUuid(),
+          targets: messageIds.map((messageId) => ({ accountId, messageId })),
+          change,
+        });
+        if (admission.status === "rejected") throw new Error(admission.code);
+      };
+
+      try {
+        if (cancelPending) {
+          const cancelled = await client.cancelOperation({
+            accountId,
+            operationId: mutationId,
+          });
+          if (cancelled.status === "cancelled") return outcome;
+        }
+        const placed = await Promise.all(
+          snapshots.map(async (snapshot) => ({
+            snapshot,
+            placement: step.restoresInbox
+              ? await settlePlacement(snapshot.placement, PLACEMENT_WAIT_MS)
+              : null,
+          })),
+        );
+        const known = placed.filter(({ placement }) => placement);
+        const unknown = placed.filter(({ placement }) => !placement);
+
+        if (unknown.length) {
+          const unknownSnapshots = unknown.map(({ snapshot }) => snapshot);
+          try {
+            await submit(step.compensation, unknownSnapshots);
+            if (step.restoresInbox) outcome.brought.push(...unknownSnapshots);
+          } catch {
+            outcome.failed.push(...unknownSnapshots);
+          }
+        }
+        if (!known.length) return outcome;
+
+        const knownSnapshots = known.map(({ snapshot }) => snapshot);
+        try {
+          await submit(
+            { kind: "restore_from_trash", toInbox: false },
+            knownSnapshots,
+          );
+        } catch {
+          outcome.failed.push(...knownSnapshots);
+          return outcome;
+        }
+        const inboxMessageIds = known.flatMap(
+          ({ placement }) => placement?.inboxMessageIds ?? [],
+        );
+        const folders = new Map<string, string[]>();
+        for (const { placement } of known) {
+          for (const { folderId, messageIds } of placement?.folders ?? []) {
+            folders.set(folderId, [
+              ...(folders.get(folderId) ?? []),
+              ...messageIds,
+            ]);
+          }
+        }
+        const secondSteps: Array<() => Promise<void>> = [];
+        if (inboxMessageIds.length) {
+          secondSteps.push(() =>
+            submitMessages({ kind: "unarchive" }, inboxMessageIds),
+          );
+        }
+        for (const [folderId, messageIds] of folders) {
+          secondSteps.push(() =>
+            submitMessages(
+              { kind: "restore_from_trash", folderId },
+              messageIds,
+            ),
+          );
+        }
+        let partlyDone = false;
+        for (const secondStep of secondSteps) {
+          try {
+            await secondStep();
+          } catch {
+            toast.error(t(i18n)`Partly restored. Trying once more.`);
+            try {
+              await secondStep();
+            } catch {
+              partlyDone = true;
+            }
+          }
+        }
+        if (partlyDone) outcome.partial.push(...knownSnapshots);
+        if (isMicrosoftProvider(provider)) {
+          outcome.stayed.push(
+            ...known
+              .filter(({ placement }) => placement?.unplacedCount)
+              .map(({ snapshot }) => snapshot),
+          );
+        }
+      } catch {
+        // The cancel or the lookup failed before anything was restored.
+        const handled = new Set([
+          ...outcome.failed,
+          ...outcome.brought,
+          ...outcome.partial,
+        ]);
+        outcome.failed.push(
+          ...snapshots.filter((snapshot) => !handled.has(snapshot)),
+        );
+      }
+      return outcome;
+    },
+    [client, i18n, provider],
+  );
+
   const revertSteps = useCallback(
     async (
       steps: UndoStep[],
       // Cancelling drops a whole command, so a partial revert must not.
       { cancelPending }: { cancelPending: boolean },
     ) => {
-      const failedKeys = new Set<string>();
-      if (!client) {
-        for (const step of steps) {
-          for (const snapshot of step.snapshots) failedKeys.add(snapshot.key);
-        }
-        return failedKeys;
-      }
+      const result = {
+        failedKeys: new Set<string>(),
+        partialKeys: new Set<string>(),
+        broughtKeys: new Set<string>(),
+        stayedKeys: new Set<string>(),
+      };
       // Later steps were queued against the result of earlier ones, so they
       // are reversed first.
       for (const step of [...steps].reverse()) {
         const groups = Object.values(
-          groupBy(
-            step.snapshots,
-            (snapshot) =>
-              `${snapshot.mutationId}:${step.restoresInbox && snapshot.inboxMessageIds ? "known" : "unknown"}`,
+          groupBy(step.snapshots, (snapshot) => snapshot.mutationId),
+        );
+        const outcomes = await Promise.all(
+          groups.map((snapshots) =>
+            revertGroup(step, snapshots, cancelPending),
           ),
         );
-        const results = await Promise.allSettled(
-          groups.map(async (snapshots) => {
-            const { emailAccountId, mutationId } = snapshots[0];
-            const inboxKnown = Boolean(
-              step.restoresInbox && snapshots[0].inboxMessageIds,
-            );
-            if (cancelPending) {
-              const cancelled = await client.cancelOperation({
-                accountId: emailAccountId,
-                operationId: mutationId,
-              });
-              if (cancelled.status === "cancelled") return;
-            }
-            const diagnostics = await client.getDiagnostics(emailAccountId);
-            const admission = await client.submitConversations({
-              accountId: emailAccountId,
-              commandId: randomUuid(),
-              conversations: snapshots.map((snapshot) => ({
-                accountId: emailAccountId,
-                conversationId: snapshot.threadId,
-              })),
-              change: inboxKnown
-                ? ({ kind: "restore_from_trash", toInbox: false } as const)
-                : step.compensation,
-              observedRevision: diagnostics.revision,
-            });
-            if (admission.status === "rejected") {
-              throw new Error(admission.code);
-            }
-            const inboxMessageIds = inboxKnown
-              ? snapshots.flatMap((snapshot) => snapshot.inboxMessageIds ?? [])
-              : [];
-            if (!inboxMessageIds.length) return;
-            const inboxAdmission = await client.submitMetadata({
-              accountId: emailAccountId,
-              commandId: randomUuid(),
-              targets: inboxMessageIds.map((messageId) => ({
-                accountId: emailAccountId,
-                messageId,
-              })),
-              change: { kind: "unarchive" },
-            });
-            if (inboxAdmission.status === "rejected") {
-              throw new Error(inboxAdmission.code);
-            }
-          }),
-        );
-        results.forEach((result, index) => {
-          if (result.status === "fulfilled") return;
-          for (const snapshot of groups[index]) failedKeys.add(snapshot.key);
-        });
+        for (const outcome of outcomes) {
+          for (const { key } of outcome.failed) result.failedKeys.add(key);
+          for (const { key } of outcome.partial) result.partialKeys.add(key);
+          for (const { key } of outcome.brought) result.broughtKeys.add(key);
+          for (const { key } of outcome.stayed) result.stayedKeys.add(key);
+        }
       }
-      return failedKeys;
+      return result;
     },
-    [client],
+    [revertGroup],
   );
 
   const undoBatch = useCallback(
@@ -250,9 +375,8 @@ export function useThreadActions({
       batch.undone = true;
       if (lastAction.current === batch) lastAction.current = null;
 
-      const failedKeys = await revertSteps(batch.steps, {
-        cancelPending: true,
-      });
+      const { failedKeys, partialKeys, broughtKeys, stayedKeys } =
+        await revertSteps(batch.steps, { cancelPending: true });
       const restored = batch.targets.filter(
         (target) => !failedKeys.has(target.key),
       );
@@ -260,13 +384,27 @@ export function useThreadActions({
       const failedCount = total - restored.length;
 
       if (restored.length) {
+        const restoredKeys = restored.map((target) => target.key);
+        const unknownPlace = restoredKeys.some((key) => broughtKeys.has(key));
+        const stayed = restoredKeys.some((key) => stayedKeys.has(key));
         toast.success(
-          t(i18n)`${plural(restored.length, {
-            one: "Restored",
-            other: "Restored # conversations",
-          })}`,
+          unknownPlace
+            ? t(i18n)`Brought back to the inbox`
+            : stayed
+              ? t(
+                  i18n,
+                )`Restored. Mails whose folder isn't known stayed in Deleted Items.`
+              : t(i18n)`${plural(restored.length, {
+                  one: "Restored",
+                  other: "Restored # conversations",
+                })}`,
         );
         if (batch.removesFromView) onRestore?.(restored);
+      }
+      if (partialKeys.size) {
+        toast.error(
+          t(i18n)`Partly restored. Some mails are not back in their place.`,
+        );
       }
       if (failedCount) {
         toast.error(
@@ -295,13 +433,13 @@ export function useThreadActions({
   const admitUndoable = useCallback(
     async (action: UndoableAction, threadKeys: string[]) => {
       let queued = resolveTargets(threadKeys);
+      // The store is read now; what it can't answer at once is read beside the
+      // delete, and Undo waits for it only briefly.
       if (client && action.steps.some((step) => step.restoresInbox)) {
-        queued = await Promise.all(
-          queued.map(async (target) => ({
-            ...target,
-            inboxMessageIds: await readInboxMessageIds(client, target),
-          })),
-        );
+        queued = queued.map((target) => ({
+          ...target,
+          placement: lookUpPlacement(client, target),
+        }));
       }
       const steps: UndoStep[] = [];
       const rejectionCodes: string[] = [];
@@ -334,7 +472,9 @@ export function useThreadActions({
         }))
         .filter((step) => step.snapshots.length);
       if (partial.length) {
-        const unreverted = await revertSteps(partial, { cancelPending: false });
+        const { failedKeys: unreverted } = await revertSteps(partial, {
+          cancelPending: false,
+        });
         if (unreverted.size) {
           toast.error(
             t(i18n)`Couldn't fully reverse ${plural(unreverted.size, {
@@ -394,7 +534,15 @@ export function useThreadActions({
         onRemoved?.(queued.map((target) => target.key));
       return queued.map((target) => target.key);
     },
-    [enqueueTargets, i18n, onRemoved, resolveTargets, revertSteps, undoBatch],
+    [
+      client,
+      enqueueTargets,
+      i18n,
+      onRemoved,
+      resolveTargets,
+      revertSteps,
+      undoBatch,
+    ],
   );
 
   const runUndoable = useCallback(
@@ -604,7 +752,7 @@ export function useThreadActions({
   };
 }
 
-const INBOX_READ_TIMEOUT_MS = 1000;
+const PLACEMENT_WAIT_MS = 1000;
 
 const ARCHIVE: UndoableAction = {
   steps: [{ change: { kind: "archive" }, compensation: { kind: "unarchive" } }],
@@ -771,43 +919,4 @@ function getReadQueueFailedCopy(
 
 function enqueueFailureCopy(generic: string, rejectionCodes: string[]) {
   return admissionRejectionCopy(rejectionCodes[0]) ?? generic;
-}
-
-async function readInboxMessageIds(
-  client: MailClient,
-  target: ThreadActionTarget,
-): Promise<string[] | null> {
-  const handle = client.observeConversation(
-    { accountId: target.emailAccountId, conversationId: target.threadId },
-    { after: null, pageSize: 200 },
-  );
-  try {
-    await new Promise<void>((resolve) => {
-      let unsubscribe = () => {};
-      const finish = () => {
-        clearTimeout(timer);
-        unsubscribe();
-        resolve();
-      };
-      const timer = setTimeout(finish, INBOX_READ_TIMEOUT_MS);
-      unsubscribe = handle.subscribe(() => {
-        if (handle.getSnapshot().status !== "loading") finish();
-      });
-      if (handle.getSnapshot().status !== "loading") finish();
-    });
-    const snapshot = handle.getSnapshot();
-    if (snapshot.status !== "ready" || !snapshot.data) return null;
-    return snapshot.data.messages
-      .filter(
-        ({ metadata: { roles } }) =>
-          roles.includes("inbox") &&
-          !roles.includes("sent") &&
-          !roles.includes("draft"),
-      )
-      .map(({ key }) => key.messageId);
-  } catch {
-    return null;
-  } finally {
-    handle.close();
-  }
 }

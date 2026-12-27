@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 
 import { act, renderHook } from "@testing-library/react";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { ListThread } from "./types";
 import {
   type ThreadActionTarget,
@@ -169,9 +169,7 @@ describe("useThreadActions", () => {
   });
 
   describe("undo of a delete", () => {
-    async function deleteAndUndo(
-      messages: Array<{ id: string; roles: string[] }> | null,
-    ) {
+    async function deleteAndUndo(messages: HandleMessage[] | null) {
       mail.client.cancelOperation.mockResolvedValue({ status: "too_late" });
       mail.client.observeConversation.mockImplementation(() =>
         conversationHandle(messages),
@@ -232,6 +230,331 @@ describe("useThreadActions", () => {
         expect.objectContaining({ change: { kind: "restore_from_trash" } }),
       );
       expect(mail.client.submitMetadata).not.toHaveBeenCalled();
+    });
+  });
+
+  describe("one Delete, one Undo", () => {
+    const threads = [
+      createThread(["INBOX"], "one"),
+      createThread(["INBOX"], "two"),
+    ];
+
+    function lookups(
+      byThread: Record<string, ReturnType<typeof conversationHandle>>,
+    ) {
+      mail.client.observeConversation.mockImplementation(
+        (key: { conversationId: string }) => byThread[key.conversationId],
+      );
+    }
+
+    it("cancels once and then restores each conversation by what is known of it", async () => {
+      mail.client.cancelOperation.mockResolvedValue({ status: "too_late" });
+      lookups({
+        one: conversationHandle([{ id: "m1", roles: ["inbox"] }]),
+        two: conversationHandle(null),
+      });
+      const { result } = renderActions({ threads });
+      await act(() => result.current.trash(["one", "two"]));
+      expect(mail.client.submitConversations).toHaveBeenCalledTimes(1);
+      mail.client.submitConversations.mockClear();
+      await act(() => result.current.undo());
+      expect(mail.client.cancelOperation).toHaveBeenCalledTimes(1);
+      const changes = mail.client.submitConversations.mock.calls.map(
+        ([command]) => [command.change, command.conversations],
+      );
+      expect(changes).toHaveLength(2);
+      expect(changes).toEqual(
+        expect.arrayContaining([
+          [
+            { kind: "restore_from_trash", toInbox: false },
+            [{ accountId: "account", conversationId: "one" }],
+          ],
+          [
+            { kind: "restore_from_trash" },
+            [{ accountId: "account", conversationId: "two" }],
+          ],
+        ]),
+      );
+      expect(mail.client.submitMetadata).toHaveBeenCalledTimes(1);
+      expect(mail.client.submitMetadata).toHaveBeenCalledWith(
+        expect.objectContaining({
+          change: { kind: "unarchive" },
+          targets: [{ accountId: "account", messageId: "m1" }],
+        }),
+      );
+    });
+
+    it("brings back nothing when the cancel stopped the command", async () => {
+      mail.client.cancelOperation.mockResolvedValue({ status: "cancelled" });
+      lookups({
+        one: conversationHandle([{ id: "m1", roles: ["inbox"] }]),
+        two: conversationHandle(null),
+      });
+      const onRestore = vi.fn();
+      const { result } = renderActions({ onRestore, threads });
+      await act(() => result.current.trash(["one", "two"]));
+      mail.client.submitConversations.mockClear();
+      await act(() => result.current.undo());
+      expect(mail.client.cancelOperation).toHaveBeenCalledTimes(1);
+      expect(mail.client.submitConversations).not.toHaveBeenCalled();
+      expect(mail.client.submitMetadata).not.toHaveBeenCalled();
+      expect(onRestore).toHaveBeenCalledWith([
+        expect.objectContaining({ key: "one" }),
+        expect.objectContaining({ key: "two" }),
+      ]);
+    });
+  });
+
+  describe("Delete is at once", () => {
+    it("removes the row and offers Undo while the lookup is still loading", async () => {
+      mail.client.observeConversation.mockImplementation(() => loadingHandle());
+      const onRemoved = vi.fn();
+      const { result } = renderActions({ onRemoved });
+      await act(() => result.current.trash(["thread"]));
+      expect(onRemoved).toHaveBeenCalledWith(["thread"]);
+      expect(toasts.toastUndo).toHaveBeenCalledWith(
+        expect.objectContaining({ message: "Deleted" }),
+      );
+    });
+
+    it("reads the store before the command goes out", async () => {
+      mail.client.getDiagnostics.mockReturnValue(new Promise(() => {}));
+      mail.client.observeConversation.mockImplementation(() =>
+        conversationHandle([{ id: "m1", roles: ["inbox"] }]),
+      );
+      const { result } = renderActions();
+      act(() => {
+        result.current.trash(["thread"]);
+      });
+      await vi.waitFor(() =>
+        expect(mail.client.observeConversation).toHaveBeenCalledTimes(1),
+      );
+      expect(mail.client.submitConversations).not.toHaveBeenCalled();
+    });
+
+    describe("Undo waits for the lookup at most a second", () => {
+      beforeEach(() => {
+        vi.useFakeTimers();
+        mail.client.cancelOperation.mockResolvedValue({ status: "too_late" });
+      });
+      afterEach(() => {
+        vi.useRealTimers();
+      });
+
+      it("uses the answer when it comes in time", async () => {
+        const handle = loadingHandle();
+        mail.client.observeConversation.mockImplementation(() => handle);
+        const { result } = renderActions();
+        await act(() => result.current.trash(["thread"]));
+        mail.client.submitConversations.mockClear();
+        let undone: Promise<string[]> = Promise.resolve([]);
+        act(() => {
+          undone = result.current.undo();
+        });
+        await act(async () => {
+          await vi.advanceTimersByTimeAsync(300);
+          handle.answer([{ id: "m1", roles: ["inbox"] }]);
+          await undone;
+        });
+        expect(mail.client.submitConversations).toHaveBeenCalledWith(
+          expect.objectContaining({
+            change: { kind: "restore_from_trash", toInbox: false },
+          }),
+        );
+        expect(mail.client.submitMetadata).toHaveBeenCalledWith(
+          expect.objectContaining({ change: { kind: "unarchive" } }),
+        );
+      });
+
+      it("brings the mails back to the inbox when the lookup is late", async () => {
+        mail.client.observeConversation.mockImplementation(() =>
+          loadingHandle(),
+        );
+        const { result } = renderActions();
+        await act(() => result.current.trash(["thread"]));
+        mail.client.submitConversations.mockClear();
+        let undone: Promise<string[]> = Promise.resolve([]);
+        act(() => {
+          undone = result.current.undo();
+        });
+        await act(async () => {
+          await vi.advanceTimersByTimeAsync(999);
+        });
+        expect(mail.client.submitConversations).not.toHaveBeenCalled();
+        await act(async () => {
+          await vi.advanceTimersByTimeAsync(1);
+          await undone;
+        });
+        expect(mail.client.submitConversations).toHaveBeenCalledWith(
+          expect.objectContaining({ change: { kind: "restore_from_trash" } }),
+        );
+        expect(notifications.success).toHaveBeenCalledWith(
+          "Brought back to the inbox",
+        );
+      });
+    });
+  });
+
+  describe("when nobody knows what was in the inbox", () => {
+    it("says the mails were brought back to the inbox", async () => {
+      mail.client.cancelOperation.mockResolvedValue({ status: "too_late" });
+      mail.client.observeConversation.mockImplementation(() =>
+        conversationHandle(null),
+      );
+      const { result } = renderActions();
+      await act(() => result.current.trash(["thread"]));
+      await act(() => result.current.undo());
+      expect(notifications.success).toHaveBeenCalledWith(
+        "Brought back to the inbox",
+      );
+    });
+
+    it("treats a lookup that already saw the delete as unknown", async () => {
+      mail.client.cancelOperation.mockResolvedValue({ status: "too_late" });
+      mail.client.observeConversation.mockImplementation(() =>
+        conversationHandle([{ id: "m1", roles: ["trash"], pending: ["op"] }]),
+      );
+      const { result } = renderActions();
+      await act(() => result.current.trash(["thread"]));
+      mail.client.submitConversations.mockClear();
+      await act(() => result.current.undo());
+      expect(mail.client.submitConversations).toHaveBeenCalledWith(
+        expect.objectContaining({ change: { kind: "restore_from_trash" } }),
+      );
+    });
+
+    it("says it is partly done after the second step failed, and tries once more", async () => {
+      mail.client.cancelOperation.mockResolvedValue({ status: "too_late" });
+      mail.client.observeConversation.mockImplementation(() =>
+        conversationHandle([{ id: "m1", roles: ["inbox"] }]),
+      );
+      const { result } = renderActions();
+      await act(() => result.current.trash(["thread"]));
+      mail.client.submitMetadata.mockRejectedValueOnce(new Error("offline"));
+      await act(() => result.current.undo());
+      expect(mail.client.submitMetadata).toHaveBeenCalledTimes(2);
+      expect(notifications.error).toHaveBeenCalledWith(
+        "Partly restored. Trying once more.",
+      );
+      expect(notifications.success).toHaveBeenCalledWith("Restored");
+    });
+
+    it("keeps saying so when the second try fails too", async () => {
+      mail.client.cancelOperation.mockResolvedValue({ status: "too_late" });
+      mail.client.observeConversation.mockImplementation(() =>
+        conversationHandle([{ id: "m1", roles: ["inbox"] }]),
+      );
+      const { result } = renderActions();
+      await act(() => result.current.trash(["thread"]));
+      mail.client.submitMetadata.mockRejectedValue(new Error("offline"));
+      await act(() => result.current.undo());
+      expect(mail.client.submitMetadata).toHaveBeenCalledTimes(2);
+      expect(notifications.error).toHaveBeenLastCalledWith(
+        "Partly restored. Some mails are not back in their place.",
+      );
+    });
+  });
+
+  describe("long conversations", () => {
+    it("reads every page of a conversation of more than 200 mails", async () => {
+      mail.client.cancelOperation.mockResolvedValue({ status: "too_late" });
+      mail.client.observeConversation.mockImplementation(
+        (_key: unknown, page: { after: string | null }) =>
+          page.after
+            ? conversationHandle([{ id: "m201", roles: ["inbox"] }])
+            : conversationHandle([{ id: "m1", roles: ["inbox"] }], {
+                nextPage: "page-2",
+              }),
+      );
+      const { result } = renderActions();
+      await act(() => result.current.trash(["thread"]));
+      await act(() => result.current.undo());
+      expect(mail.client.submitMetadata).toHaveBeenCalledWith(
+        expect.objectContaining({
+          change: { kind: "unarchive" },
+          targets: [
+            { accountId: "account", messageId: "m1" },
+            { accountId: "account", messageId: "m201" },
+          ],
+        }),
+      );
+    });
+  });
+
+  describe("leaving the page before Undo", () => {
+    it("still undoes from the toast after the page is gone", async () => {
+      mail.client.cancelOperation.mockResolvedValue({ status: "too_late" });
+      mail.client.observeConversation.mockImplementation(() =>
+        conversationHandle([{ id: "m1", roles: ["inbox"] }]),
+      );
+      const { result, unmount } = renderActions();
+      await act(() => result.current.trash(["thread"]));
+      const [{ onUndo }] = toasts.toastUndo.mock.calls[0];
+      unmount();
+      mail.client.submitConversations.mockClear();
+      await act(async () => {
+        onUndo();
+        await vi.waitFor(() =>
+          expect(mail.client.submitMetadata).toHaveBeenCalled(),
+        );
+      });
+      expect(mail.client.submitConversations).toHaveBeenCalledWith(
+        expect.objectContaining({
+          change: { kind: "restore_from_trash", toInbox: false },
+        }),
+      );
+    });
+  });
+
+  describe("Microsoft: each mail returns to its folder", () => {
+    async function deleteAndUndo(messages: HandleMessage[]) {
+      mail.client.cancelOperation.mockResolvedValue({ status: "too_late" });
+      mail.client.observeConversation.mockImplementation(() =>
+        conversationHandle(messages),
+      );
+      const { result } = renderActions({ provider: "microsoft" });
+      await act(() => result.current.trash(["thread"]));
+      mail.client.submitConversations.mockClear();
+      await act(() => result.current.undo());
+    }
+
+    it("puts a mail of another folder back there and the inbox mails in the inbox", async () => {
+      await deleteAndUndo([
+        { id: "m1", roles: ["inbox"], folderId: "inbox-id" },
+        { id: "m2", roles: [], folderId: "folder-a" },
+        { id: "m3", roles: [], folderId: "folder-b" },
+        { id: "m4", roles: ["sent"], folderId: "sent-id" },
+        { id: "m5", roles: [], folderId: "folder-a" },
+      ]);
+      expect(mail.client.submitConversations).toHaveBeenCalledWith(
+        expect.objectContaining({
+          change: { kind: "restore_from_trash", toInbox: false },
+        }),
+      );
+      const metadata = mail.client.submitMetadata.mock.calls.map(
+        ([command]) => [command.change, command.targets],
+      );
+      expect(metadata).toEqual([
+        [{ kind: "unarchive" }, [{ accountId: "account", messageId: "m1" }]],
+        [
+          { kind: "restore_from_trash", folderId: "folder-a" },
+          [
+            { accountId: "account", messageId: "m2" },
+            { accountId: "account", messageId: "m5" },
+          ],
+        ],
+        [
+          { kind: "restore_from_trash", folderId: "folder-b" },
+          [{ accountId: "account", messageId: "m3" }],
+        ],
+      ]);
+    });
+
+    it("says that a mail of unknown folder stayed in Deleted Items", async () => {
+      await deleteAndUndo([{ id: "m1", roles: [], folderId: null }]);
+      expect(notifications.success).toHaveBeenCalledWith(
+        "Restored. Mails whose folder isn't known stayed in Deleted Items.",
+      );
     });
   });
 
@@ -528,16 +851,26 @@ describe("useThreadActions", () => {
   });
 });
 
+type HandleMessage = {
+  id: string;
+  roles: string[];
+  folderId?: string | null;
+  pending?: string[];
+};
+
 function conversationHandle(
-  messages: Array<{ id: string; roles: string[] }> | null,
+  messages: HandleMessage[] | null,
+  { nextPage = null }: { nextPage?: string | null } = {},
 ) {
   const snapshot = messages
     ? {
         status: "ready",
         data: {
-          messages: messages.map(({ id, roles }) => ({
+          nextPage,
+          messages: messages.map(({ id, roles, folderId = null, pending }) => ({
             key: { accountId: "account", messageId: id },
-            metadata: { roles },
+            metadata: { roles, folderId },
+            pendingOperationIds: pending ?? [],
           })),
         },
       }
@@ -549,11 +882,32 @@ function conversationHandle(
   };
 }
 
+/** A lookup that has not answered; `answer` settles it later. */
+function loadingHandle() {
+  let current: ReturnType<typeof conversationHandle> | null = null;
+  const listeners = new Set<() => void>();
+  const loading = { status: "loading", data: null };
+  return {
+    getSnapshot: () => (current ? current.getSnapshot() : loading),
+    subscribe: (listener: () => void) => {
+      listeners.add(listener);
+      return () => listeners.delete(listener);
+    },
+    close: vi.fn(),
+    answer(messages: HandleMessage[]) {
+      current = conversationHandle(messages);
+      for (const listener of listeners) listener();
+    },
+  };
+}
+
 function renderActions({
   onRemoved,
   onRestore,
+  provider,
   threads = [createThread(["INBOX", "UNREAD"])],
 }: {
+  provider?: string;
   onRemoved?: (keys: string[]) => void;
   onRestore?: (targets: ThreadActionTarget[]) => void;
   threads?: ListThread[];
@@ -563,6 +917,7 @@ function renderActions({
       emailAccountId: "account",
       onRemoved,
       onRestore,
+      provider,
       threads,
     }),
   );

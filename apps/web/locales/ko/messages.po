@@ -2919,6 +2919,10 @@ msgstr "브리프를 보냈어요! 받은편지함을 확인하세요"
 msgid "Briefs for every external meeting"
 msgstr "모든 외부 미팅을 위한 브리프"
 
+#: app/(app)/[emailAccountId]/mail/use-thread-actions.ts
+msgid "Brought back to the inbox"
+msgstr "받은편지함으로 되돌렸습니다"
+
 #: app/(app)/[emailAccountId]/mail/NewSplitDialog.tsx
 msgid "Build a split"
 msgstr "분할 만들기"
@@ -12075,6 +12079,14 @@ msgstr "{page}/{0} 페이지"
 msgid "Parameters"
 msgstr "매개변수"
 
+#: app/(app)/[emailAccountId]/mail/use-thread-actions.ts
+msgid "Partly restored. Some mails are not back in their place."
+msgstr "일부만 복원했습니다. 일부 메일이 원래 위치로 돌아가지 않았습니다."
+
+#: app/(app)/[emailAccountId]/mail/use-thread-actions.ts
+msgid "Partly restored. Trying once more."
+msgstr "일부만 복원했습니다. 한 번 더 시도합니다."
+
 #: app/(app)/[emailAccountId]/assistant/TestCustomEmailForm.tsx
 msgid "Paste in email content or write your own. e.g. Receipt from Stripe for $49"
 msgstr "이메일 내용을 붙여 넣거나 직접 작성하세요. 예: Stripe에서 온 $49 영수증"
@@ -13382,6 +13394,10 @@ msgstr "작성 내용 복원"
 #: app/(app)/[emailAccountId]/settings/ResetLabelColorsSection.tsx
 msgid "Restore the default colors for {BRAND_NAME} labels like To Reply and Newsletter"
 msgstr "To Reply, Newsletter 등 {BRAND_NAME} 라벨의 기본 색상을 복원해요"
+
+#: app/(app)/[emailAccountId]/mail/use-thread-actions.ts
+msgid "Restored. Mails whose folder isn't known stayed in Deleted Items."
+msgstr "복원했습니다. 폴더를 알 수 없는 메일은 지운 편지함에 남아 있습니다."
 
 #: app/(app)/[emailAccountId]/bulk-unsubscribe/common.tsx
 msgid "Resubscribe"

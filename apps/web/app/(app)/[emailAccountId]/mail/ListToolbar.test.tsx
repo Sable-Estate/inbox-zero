@@ -107,16 +107,25 @@ describe("ListToolbar touch areas", () => {
       }),
     );
     const more = screen.getByRole("button", { name: "More selection actions" });
-    expect(isShownAtWidth(more, 700)).toBe(true);
+    for (const width of [390, 640, 700, 767]) {
+      expect(isShownAtWidth(more, width), `More at ${width}`).toBe(true);
+    }
     const barButtons = ["Star", "Label", "Tags"].map((name) =>
       screen.getByRole("button", { name }),
     );
     fireEvent.keyDown(more, { key: "Enter" });
     for (const [index, name] of ["Star", "Label", "Tags"].entries()) {
-      expect(isShownAtWidth(barButtons[index], 700)).toBe(false);
-      expect(isShownAtWidth(barButtons[index], 768)).toBe(true);
       const item = screen.getByRole("menuitem", { name });
-      expect(isShownAtWidth(item, 700)).toBe(true);
+      for (const width of [390, 640, 700, 767]) {
+        expect(
+          isShownAtWidth(barButtons[index], width),
+          `${name} bar at ${width}`,
+        ).toBe(false);
+        expect(isShownAtWidth(item, width), `${name} menu at ${width}`).toBe(
+          true,
+        );
+      }
+      expect(isShownAtWidth(barButtons[index], 768)).toBe(true);
       expect(isShownAtWidth(item, 768)).toBe(false);
     }
   });
