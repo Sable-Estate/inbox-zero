@@ -12,7 +12,10 @@ import {
   type ViewerPlace,
   viewerPlaceSchema,
 } from "@/utils/mcp/mail-client-contract";
-import { getMailPermissions } from "@/utils/mcp/mail-client-ui";
+import {
+  getMailPermissions,
+  registerMailClient,
+} from "@/utils/mcp/mail-client-ui";
 import { NO_SEND_PERMISSION_MESSAGE } from "@/utils/mcp/send-confirmation";
 import {
   appUrl,
@@ -34,7 +37,6 @@ import {
   claudeViewerDomain,
   detectViewerHost,
   viewerServerAddress,
-  type ViewerHost,
 } from "@/utils/mcp/viewer-host";
 import { fitToLimit, MAX_ANSWER_CHARS } from "@/utils/mcp/viewer-size";
 
@@ -75,6 +77,14 @@ export function registerViewer(
     !env.MCP_MAILBOX_TOOLS_ENABLED
   )
     return;
+
+  // Claude serves the viewer from a domain it derives from the server's
+  // address, so the resource names it, for Claude only.
+  const domain =
+    request && detectViewerHost(request) === "claude"
+      ? claudeViewerDomain(viewerServerAddress(request, logger))
+      : undefined;
+  registerMailClient(server, session, logger, { domain });
 
   const context = () => ({
     userId: session.userId,
@@ -283,47 +293,6 @@ export function registerViewer(
   });
 
   showListToolsInViewer(server, resourceUri);
-  if (request)
-    nameDomainForHost(server, resourceUri, detectViewerHost(request));
-}
-
-/** Claude serves the viewer from a domain it derives from the server's address; the resource says which. */
-function nameDomainForHost(
-  server: McpServer,
-  resourceUri: string,
-  host: ViewerHost,
-) {
-  if (host !== "claude") return;
-  type Content = { _meta?: { ui?: Record<string, unknown> } };
-  type Read = (...args: never[]) => Promise<{ contents: Content[] }>;
-  const resource = (
-    server as unknown as {
-      _registeredResources?: Record<
-        string,
-        { readCallback: Read; update: (patch: { callback: Read }) => void }
-      >;
-    }
-  )._registeredResources?.[resourceUri];
-  if (!resource) return;
-  const read = resource.readCallback;
-  resource.update({
-    callback: async (...args) => {
-      const answer = await read(...args);
-      return {
-        ...answer,
-        contents: answer.contents.map((content) => ({
-          ...content,
-          _meta: {
-            ...content._meta,
-            ui: {
-              ...content._meta?.ui,
-              domain: claudeViewerDomain(viewerServerAddress()),
-            },
-          },
-        })),
-      };
-    },
-  });
 }
 
 function showListToolsInViewer(server: McpServer, resourceUri: string) {

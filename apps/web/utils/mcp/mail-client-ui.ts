@@ -32,6 +32,7 @@ export function registerMailClient(
   server: McpServer,
   session: { userId: string; scopes: string[] },
   logger: Logger,
+  options: { domain?: string } = {},
 ) {
   const resourceUri = getMailClientResourceUri();
   if (
@@ -57,6 +58,7 @@ export function registerMailClient(
               ui: {
                 prefersBorder: false,
                 csp: { connectDomains: [], resourceDomains: [] },
+                ...(options.domain && { domain: options.domain }),
               },
             },
           },
