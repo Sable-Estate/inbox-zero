@@ -1346,6 +1346,7 @@ msgstr "访问密钥"
 msgid "Access key: {name}"
 msgstr "访问密钥：{name}"
 
+#: app/(app)/[emailAccountId]/search/SalesforceSearchGroup.tsx
 #: app/(app)/settings/SettingsContent.tsx
 msgid "Account"
 msgstr "账号"
@@ -3162,6 +3163,10 @@ msgstr "正在取消"
 msgid "Cancels every call it is booked to join."
 msgstr "取消它被预订加入的每一场通话。"
 
+#: app/(app)/[emailAccountId]/search/SalesforceSearchGroup.tsx
+msgid "Case"
+msgstr "案例"
+
 #: utils/terminology-messages.ts
 msgid "categories"
 msgstr "个分类"
@@ -4347,6 +4352,10 @@ msgstr "连接选项"
 msgid "Consultant"
 msgstr "顾问"
 
+#: app/(app)/[emailAccountId]/search/SalesforceSearchGroup.tsx
+msgid "Contact"
+msgstr "联系人"
+
 #: app/(app)/[emailAccountId]/contacts/ContactList.tsx
 #: app/(app)/[emailAccountId]/contacts/page.tsx
 #: app/(app)/config/page.tsx
@@ -5248,6 +5257,10 @@ msgstr "天"
 #: app/(app)/[emailAccountId]/workflows/WorkflowEditor.tsx
 msgid "Days"
 msgstr "天数"
+
+#: app/(app)/[emailAccountId]/search/SalesforceSearchGroup.tsx
+msgid "Deal"
+msgstr "商机"
 
 #: app/(app)/[emailAccountId]/meetings/MeetingDetail.tsx
 msgid "Decisions"
@@ -9506,6 +9519,7 @@ msgstr "去年"
 msgid "Layout, tabs and bundles"
 msgstr "布局、标签页和合集"
 
+#: app/(app)/[emailAccountId]/search/SalesforceSearchGroup.tsx
 #: app/(app)/organization/[organizationId]/teams/[teamId]/TeamDetail.tsx
 msgid "Lead"
 msgstr "负责人"

@@ -1346,6 +1346,7 @@ msgstr "Clé d'accès"
 msgid "Access key: {name}"
 msgstr "Clé d'accès : {name}"
 
+#: app/(app)/[emailAccountId]/search/SalesforceSearchGroup.tsx
 #: app/(app)/settings/SettingsContent.tsx
 msgid "Account"
 msgstr "Compte"
@@ -3162,6 +3163,10 @@ msgstr "Annulation"
 msgid "Cancels every call it is booked to join."
 msgstr "Annule chaque appel auquel il est programmé pour participer."
 
+#: app/(app)/[emailAccountId]/search/SalesforceSearchGroup.tsx
+msgid "Case"
+msgstr "Requête"
+
 #: utils/terminology-messages.ts
 msgid "categories"
 msgstr "catégories"
@@ -4347,6 +4352,10 @@ msgstr "Options de connexion"
 msgid "Consultant"
 msgstr "Consultant"
 
+#: app/(app)/[emailAccountId]/search/SalesforceSearchGroup.tsx
+msgid "Contact"
+msgstr "Contact"
+
 #: app/(app)/[emailAccountId]/contacts/ContactList.tsx
 #: app/(app)/[emailAccountId]/contacts/page.tsx
 #: app/(app)/config/page.tsx
@@ -5248,6 +5257,10 @@ msgstr "jours"
 #: app/(app)/[emailAccountId]/workflows/WorkflowEditor.tsx
 msgid "Days"
 msgstr "Jours"
+
+#: app/(app)/[emailAccountId]/search/SalesforceSearchGroup.tsx
+msgid "Deal"
+msgstr "Opportunité"
 
 #: app/(app)/[emailAccountId]/meetings/MeetingDetail.tsx
 msgid "Decisions"
@@ -9506,6 +9519,7 @@ msgstr "Année dernière"
 msgid "Layout, tabs and bundles"
 msgstr "Mise en page, onglets et groupes"
 
+#: app/(app)/[emailAccountId]/search/SalesforceSearchGroup.tsx
 #: app/(app)/organization/[organizationId]/teams/[teamId]/TeamDetail.tsx
 msgid "Lead"
 msgstr "Responsable"

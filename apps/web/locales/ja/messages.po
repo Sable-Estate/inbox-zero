@@ -1346,6 +1346,7 @@ msgstr "アクセスキー"
 msgid "Access key: {name}"
 msgstr "アクセスキー: {name}"
 
+#: app/(app)/[emailAccountId]/search/SalesforceSearchGroup.tsx
 #: app/(app)/settings/SettingsContent.tsx
 msgid "Account"
 msgstr "アカウント"
@@ -3162,6 +3163,10 @@ msgstr "キャンセル中"
 msgid "Cancels every call it is booked to join."
 msgstr "参加予定のすべての通話をキャンセルします。"
 
+#: app/(app)/[emailAccountId]/search/SalesforceSearchGroup.tsx
+msgid "Case"
+msgstr "ケース"
+
 #: utils/terminology-messages.ts
 msgid "categories"
 msgstr "カテゴリ"
@@ -4347,6 +4352,10 @@ msgstr "接続のオプション"
 msgid "Consultant"
 msgstr "コンサルタント"
 
+#: app/(app)/[emailAccountId]/search/SalesforceSearchGroup.tsx
+msgid "Contact"
+msgstr "取引先責任者"
+
 #: app/(app)/[emailAccountId]/contacts/ContactList.tsx
 #: app/(app)/[emailAccountId]/contacts/page.tsx
 #: app/(app)/config/page.tsx
@@ -5248,6 +5257,10 @@ msgstr "日"
 #: app/(app)/[emailAccountId]/workflows/WorkflowEditor.tsx
 msgid "Days"
 msgstr "曜日"
+
+#: app/(app)/[emailAccountId]/search/SalesforceSearchGroup.tsx
+msgid "Deal"
+msgstr "商談"
 
 #: app/(app)/[emailAccountId]/meetings/MeetingDetail.tsx
 msgid "Decisions"
@@ -9506,6 +9519,7 @@ msgstr "昨年"
 msgid "Layout, tabs and bundles"
 msgstr "レイアウト、タブ、バンドル"
 
+#: app/(app)/[emailAccountId]/search/SalesforceSearchGroup.tsx
 #: app/(app)/organization/[organizationId]/teams/[teamId]/TeamDetail.tsx
 msgid "Lead"
 msgstr "リーダー"

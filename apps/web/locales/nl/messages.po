@@ -1346,6 +1346,7 @@ msgstr "Toegangssleutel"
 msgid "Access key: {name}"
 msgstr "Toegangssleutel: {name}"
 
+#: app/(app)/[emailAccountId]/search/SalesforceSearchGroup.tsx
 #: app/(app)/settings/SettingsContent.tsx
 msgid "Account"
 msgstr "Account"
@@ -3162,6 +3163,10 @@ msgstr "Annuleren"
 msgid "Cancels every call it is booked to join."
 msgstr "Annuleert elk gesprek waaraan het is toegevoegd."
 
+#: app/(app)/[emailAccountId]/search/SalesforceSearchGroup.tsx
+msgid "Case"
+msgstr "Case"
+
 #: utils/terminology-messages.ts
 msgid "categories"
 msgstr "categorieën"
@@ -4347,6 +4352,10 @@ msgstr "Verbindingsopties"
 msgid "Consultant"
 msgstr "Consultant"
 
+#: app/(app)/[emailAccountId]/search/SalesforceSearchGroup.tsx
+msgid "Contact"
+msgstr "Contact"
+
 #: app/(app)/[emailAccountId]/contacts/ContactList.tsx
 #: app/(app)/[emailAccountId]/contacts/page.tsx
 #: app/(app)/config/page.tsx
@@ -5248,6 +5257,10 @@ msgstr "dagen"
 #: app/(app)/[emailAccountId]/workflows/WorkflowEditor.tsx
 msgid "Days"
 msgstr "Dagen"
+
+#: app/(app)/[emailAccountId]/search/SalesforceSearchGroup.tsx
+msgid "Deal"
+msgstr "Deal"
 
 #: app/(app)/[emailAccountId]/meetings/MeetingDetail.tsx
 msgid "Decisions"
@@ -9506,6 +9519,7 @@ msgstr "Afgelopen jaar"
 msgid "Layout, tabs and bundles"
 msgstr "Indeling, tabbladen en bundels"
 
+#: app/(app)/[emailAccountId]/search/SalesforceSearchGroup.tsx
 #: app/(app)/organization/[organizationId]/teams/[teamId]/TeamDetail.tsx
 msgid "Lead"
 msgstr "Teamleider"

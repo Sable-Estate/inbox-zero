@@ -1346,6 +1346,7 @@ msgstr "액세스 키"
 msgid "Access key: {name}"
 msgstr "액세스 키: {name}"
 
+#: app/(app)/[emailAccountId]/search/SalesforceSearchGroup.tsx
 #: app/(app)/settings/SettingsContent.tsx
 msgid "Account"
 msgstr "계정"
@@ -3162,6 +3163,10 @@ msgstr "취소 중"
 msgid "Cancels every call it is booked to join."
 msgstr "예약된 모든 통화 참여를 취소해요."
 
+#: app/(app)/[emailAccountId]/search/SalesforceSearchGroup.tsx
+msgid "Case"
+msgstr "케이스"
+
 #: utils/terminology-messages.ts
 msgid "categories"
 msgstr "카테고리"
@@ -4347,6 +4352,10 @@ msgstr "연결 옵션"
 msgid "Consultant"
 msgstr "컨설턴트"
 
+#: app/(app)/[emailAccountId]/search/SalesforceSearchGroup.tsx
+msgid "Contact"
+msgstr "연락처"
+
 #: app/(app)/[emailAccountId]/contacts/ContactList.tsx
 #: app/(app)/[emailAccountId]/contacts/page.tsx
 #: app/(app)/config/page.tsx
@@ -5248,6 +5257,10 @@ msgstr "일"
 #: app/(app)/[emailAccountId]/workflows/WorkflowEditor.tsx
 msgid "Days"
 msgstr "요일"
+
+#: app/(app)/[emailAccountId]/search/SalesforceSearchGroup.tsx
+msgid "Deal"
+msgstr "거래"
 
 #: app/(app)/[emailAccountId]/meetings/MeetingDetail.tsx
 msgid "Decisions"
@@ -9506,6 +9519,7 @@ msgstr "작년"
 msgid "Layout, tabs and bundles"
 msgstr "레이아웃, 탭, 묶음"
 
+#: app/(app)/[emailAccountId]/search/SalesforceSearchGroup.tsx
 #: app/(app)/organization/[organizationId]/teams/[teamId]/TeamDetail.tsx
 msgid "Lead"
 msgstr "리더"
