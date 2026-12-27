@@ -41,6 +41,9 @@ export async function addressBooksSupported(
 // know them; it is not asked again for a while.
 const refusals = new Map<string, number>();
 
+// The engine's answer to a field it does not know.
+export const UNKNOWN_FIELD_CODES = new Set(["invalid_ingest", "unknown_field"]);
+
 export function contactFieldsRefusedRecently(personId: string, now: number) {
   const at = refusals.get(personId);
   return at !== undefined && now - at < KEPT_MS;

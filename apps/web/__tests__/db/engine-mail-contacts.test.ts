@@ -245,6 +245,34 @@ describe.skipIf(!process.env.RUN_DB_TESTS)("Engine mail: contacts", () => {
     expect((await readerOf()).bulkDone).toBe(true);
   });
 
+  it("a marked item refused for another reason does not make the engine look older: the round is left alone", async () => {
+    await step();
+    const since = (await readerOf()).bulkSince;
+    expect(since).not.toBeNull();
+    engine.forced.push({
+      status: 400,
+      code: "bad_item",
+      match: (r) =>
+        r.path === "/v1/ingest" &&
+        r.body.items.some((i: { item_id: string }) => i.item_id === "odd"),
+    });
+    a.add({ id: "odd", headers: { "List-Id": "<l.invalid>" } });
+    a.add({ id: "fine", headers: { "List-Id": "<l.invalid>" } });
+    for (let i = 0; i < 6; i++) await step();
+    expect((await readerOf()).bulkSince).toEqual(since);
+    expect(
+      engine
+        .visibleItems(await connectionId())
+        .map((i) => i.item_id)
+        .sort(),
+    ).toEqual(["fine"]);
+    expect(engine.visibleItems(await connectionId())[0]?.bulk).toBe(true);
+    const parked = await prisma.engineOutbox.count({
+      where: { parkedCode: "bad_item" },
+    });
+    expect(parked).toBe(1);
+  });
+
   it("a waiting older list is removed before a new list is sent; another 400 is logged with its code and asked again at once", async () => {
     engine.noContactFields = true;
     await step();

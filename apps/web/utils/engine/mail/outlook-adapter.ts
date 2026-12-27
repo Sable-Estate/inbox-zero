@@ -324,8 +324,9 @@ export function outlookAdapter(
       });
       if (
         !page.idsOnly &&
-        page.items.length > 0 &&
-        !page.items.some((m) => m.internetMessageHeaders?.length)
+        // Drafts come without headers; they say nothing about the page.
+        page.items.some((m) => !m.isDraft) &&
+        !page.items.some((m) => !m.isDraft && m.internetMessageHeaders?.length)
       ) {
         // Graph sent no headers: the page is not marked as seen, the next
         // round reads it again.

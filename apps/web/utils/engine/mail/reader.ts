@@ -5,6 +5,7 @@ import {
   addressBookSupport,
   contactFieldsRefusedRecently,
   rememberContactFieldsRefused,
+  UNKNOWN_FIELD_CODES,
 } from "@/utils/engine/address-books/support";
 import { EngineHttpError, ingest } from "@/utils/engine/client";
 import { randomUUID } from "node:crypto";
@@ -46,9 +47,6 @@ import {
 import { MESSAGES_PER_RESERVATION } from "@/utils/engine/mail/gmail-read";
 
 const logger = createScopedLogger("engine-mail");
-
-// The engine's answer to a field it does not know.
-const UNKNOWN_FIELD_CODES = new Set(["invalid_ingest", "unknown_field"]);
 
 const QUIET_MS = 2 * MINUTE_MS;
 // The send-as look-up is made at most this often for a mailbox that has one
@@ -361,9 +359,16 @@ class Pass implements PassTools {
     await this.keepLease();
     await prisma.engineMailReader.updateMany({
       where: { connectionId: c.connectionId },
-      data: { bulkSince, ownAddresses: JSON.stringify(list) },
+      data: {
+        bulkSince,
+        bulkDone: false,
+        bulkCursor: null,
+        ownAddresses: JSON.stringify(list),
+      },
     });
     Object.assign(c.state, {
+      bulkDone: false,
+      bulkCursor: null,
       bulkSince,
       ownAddresses: JSON.stringify(list),
     });

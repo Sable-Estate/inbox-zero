@@ -414,6 +414,18 @@ describe.skipIf(!process.env.RUN_DB_TESTS)(
       expect((await readerOf("engine-a")).bulkDone).toBe(true);
     });
 
+    it("bulk mark: a page of drafts only does not stop the round", async () => {
+      engine.noContactFields = true;
+      a.add({ id: "d1", isDraft: true });
+      await step();
+      await step();
+      engine.noContactFields = false;
+      forgetAddressBookSupport();
+      a.withholdHeaders = true;
+      for (let i = 0; i < 4; i++) await step();
+      expect((await readerOf("engine-a")).bulkDone).toBe(true);
+    });
+
     it("an engine that blips does not take the Bcc of sent mail away", async () => {
       const sentFolder = a.folderId("sentitems");
       a.add({
