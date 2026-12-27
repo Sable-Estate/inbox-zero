@@ -600,7 +600,14 @@ describe("restore, delete, mailboxes and runs", () => {
       reports: [{ id: "s1", status: "failed", code: "no_such_tag" }],
       step_states: [{ id: "s1", status: "failed" }],
     });
-    engine.workflows.addRun("p-ann", ids[2], {});
+    engine.workflows.addRun("p-ann", ids[2], {
+      reports: [{ id: "s1", status: "done" }],
+      step_states: [{ id: "s1", status: "done" }],
+    });
+    engine.workflows.addRun("p-ann", ids[3], {
+      reports: [{ id: "s1", status: "skipped", code: "nothing_to_do" }],
+      step_states: [{ id: "s1", status: "skipped" }],
+    });
     engine.requests = [];
     let inFlight = 0;
     let peak = 0;
@@ -618,7 +625,8 @@ describe("restore, delete, mailboxes and runs", () => {
     expect(by(ids[0])).toEqual({ state: "running" });
     expect(by(ids[1])).toMatchObject({ state: "problem", code: "no_such_tag" });
     expect(by(ids[2])).toMatchObject({ state: "done" });
-    expect(by(ids[3])).toEqual({ state: "none" });
+    expect(by(ids[3])).toMatchObject({ state: "nothing" });
+    expect(by(ids[4])).toEqual({ state: "none" });
   });
 
   it("pages runs five at a time with before", async () => {
