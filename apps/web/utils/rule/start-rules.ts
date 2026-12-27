@@ -15,8 +15,9 @@ import { ONBOARDING_PROCESS_EMAILS_COUNT } from "@/utils/config";
  * action. Rules that already exist are left as they are, so a start that
  * stopped halfway is finished.
  *
- * A mailbox that already has a rule outside the four is only marked: its
- * owner has set it up, and nothing may be drafted or sent for them.
+ * A mailbox that already has a rule outside the four, or one of the four with
+ * an action other than a label, is only marked: its owner has set it up, and
+ * nothing may be drafted or sent for them.
  *
  * "started" means the four rules are there and the mailbox is not marked yet:
  * the caller owes it one `lookAtFirstMails`, which sets the mark. Rules that
@@ -103,6 +104,7 @@ export async function startRulesForMailbox({
       runOnThreads: config.runOnThreads,
       enabled: true,
       logger,
+      signal,
     });
   }
 
@@ -155,6 +157,8 @@ async function hasOwnRule(emailAccountId: string) {
       OR: [
         { systemType: null },
         { systemType: { notIn: CONVERSATION_STATUS_TYPES } },
+        // A conversation rule that does more than label is set up by the owner.
+        { actions: { some: { type: { not: ActionType.LABEL } } } },
       ],
     },
     select: { id: true },

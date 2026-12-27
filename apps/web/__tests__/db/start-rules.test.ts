@@ -184,7 +184,7 @@ describe.skipIf(!process.env.RUN_DB_TESTS)(
           systemType: SystemType.TO_REPLY,
           instructions: "my own words",
           enabled: false,
-          actions: { create: [{ type: "DRAFT_EMAIL" }] },
+          actions: { create: [{ type: "LABEL" }] },
         },
       });
       await startRulesForMailbox({
@@ -198,7 +198,7 @@ describe.skipIf(!process.env.RUN_DB_TESTS)(
       const toReply = rules.find((r) => r.systemType === "TO_REPLY");
       expect(toReply?.enabled).toBe(false);
       expect(toReply?.instructions).toBe("my own words");
-      expect(toReply?.actions.map((a) => a.type)).toEqual(["DRAFT_EMAIL"]);
+      expect(toReply?.actions.map((a) => a.type)).toEqual(["LABEL"]);
     });
 
     it("does not bring back rules that were deleted or switched off", async () => {
@@ -269,6 +269,49 @@ describe.skipIf(!process.env.RUN_DB_TESTS)(
       await ensure({ userIds: [userId], logger });
       await ensure({ userIds: [userId], logger });
       expect(await getRules(id)).toHaveLength(4);
+    });
+
+    it("settles a mailbox whose conversation rule has an action other than a label: no rule, no look", async () => {
+      const id = await createMailbox("n", null);
+      await prisma.rule.create({
+        data: {
+          emailAccountId: id,
+          name: "To Reply",
+          systemType: SystemType.TO_REPLY,
+          instructions: "made-up instructions",
+          actions: { create: [{ type: "LABEL" }, { type: "DRAFT_EMAIL" }] },
+        },
+      });
+      await ensure({ userIds: [userId], logger });
+
+      expect(await getRules(id)).toHaveLength(1);
+      expect((await getMailbox(id)).startRulesAt).not.toBeNull();
+      expect(bulkProcessInboxEmails).not.toHaveBeenCalled();
+    });
+
+    it("writes no rule when its time is up while the rule is being written", async () => {
+      const id = await createMailbox("w", null);
+      const controller = new AbortController();
+      const original = prisma.rule.findFirst.bind(prisma.rule);
+      const spy = vi
+        .spyOn(prisma.rule, "findFirst")
+        .mockImplementation(((args: { include?: unknown }) => {
+          if (args?.include) controller.abort();
+          return original(args as never);
+        }) as never);
+      try {
+        await expect(
+          startRulesForMailbox({
+            emailAccountId: id,
+            provider: "google",
+            logger,
+            signal: controller.signal,
+          }),
+        ).rejects.toThrow();
+      } finally {
+        spy.mockRestore();
+      }
+      expect(await getRules(id)).toHaveLength(0);
     });
 
     it("looks with the four conversation rules only", async () => {

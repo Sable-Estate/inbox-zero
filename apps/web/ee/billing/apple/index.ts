@@ -716,33 +716,32 @@ export async function syncAppleSubscriptionToDb({
     },
   });
 
+  const userIds = updatedPremium.users.map((user) => user.id);
+  const statusChanged =
+    previousPremium?.appleSubscriptionStatus !== state.status ||
+    previousPremium?.appleRevokedAt?.getTime() !== state.revokedAt?.getTime() ||
+    previousPremium?.appleExpiresAt?.getTime() !== state.expiresAt?.getTime() ||
+    previousPremium?.tier !== resolvedTier ||
+    previousPremium?.emailAccountsAccess !== resolvedEmailAccountsAccess;
+
+  // The watch has its own follow-up, so the conversion event never waits for it.
+  if (userIds.length && (!previousPremium || statusChanged)) {
+    after(async () => {
+      try {
+        await ensureEmailAccountsWatched({ userIds, logger });
+      } catch (error) {
+        logger.error("Failed to ensure email watches after Apple sync", {
+          error,
+          originalTransactionId: state.originalTransactionId,
+          userIds,
+        });
+      }
+    });
+  }
+
   after(async () => {
-    const userIds = updatedPremium.users.map((user) => user.id);
-    const statusChanged =
-      previousPremium?.appleSubscriptionStatus !== state.status ||
-      previousPremium?.appleRevokedAt?.getTime() !==
-        state.revokedAt?.getTime() ||
-      previousPremium?.appleExpiresAt?.getTime() !==
-        state.expiresAt?.getTime() ||
-      previousPremium?.tier !== resolvedTier ||
-      previousPremium?.emailAccountsAccess !== resolvedEmailAccountsAccess;
-
-    // Started first and awaited with the tracking, so a slow watch cannot
-    // hold back the conversion event.
-    const watching =
-      userIds.length && (!previousPremium || statusChanged)
-        ? ensureEmailAccountsWatched({ userIds, logger }).catch((error) => {
-            logger.error("Failed to ensure email watches after Apple sync", {
-              error,
-              originalTransactionId: state.originalTransactionId,
-              userIds,
-            });
-          })
-        : undefined;
-
-    await Promise.all([
-      watching,
-      ...updatedPremium.users.map((user) =>
+    await Promise.all(
+      updatedPremium.users.map((user) =>
         trackServerConversionEvent({
           name: "apple_subscription_synced",
           id: `${state.latestTransactionId || state.originalTransactionId}:${user.id}`,
@@ -765,7 +764,7 @@ export async function syncAppleSubscriptionToDb({
           logger,
         }),
       ),
-    ]);
+    );
   });
 
   return updatedPremium;

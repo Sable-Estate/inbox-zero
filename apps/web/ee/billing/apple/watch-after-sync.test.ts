@@ -22,7 +22,7 @@ vi.mock("@/utils/analytics/server-conversion-events", () => ({
 }));
 
 describe("syncAppleSubscriptionToDb", () => {
-  it("keeps the follow-up work open until the watch is done", async () => {
+  it("tracks the conversion without waiting for the watch, which keeps its own follow-up open", async () => {
     prisma.premium.findFirst.mockResolvedValue(null);
     prisma.user.findUnique.mockResolvedValue({
       premiumId: "premium-1",
@@ -54,19 +54,24 @@ describe("syncAppleSubscriptionToDb", () => {
       } as never,
     });
 
-    const followUp = vi.mocked(after).mock.calls[0][0] as () => Promise<void>;
-    let done = false;
-    const running = followUp().then(() => {
-      done = true;
-    });
+    const followUps = vi
+      .mocked(after)
+      .mock.calls.map((call) => call[0] as () => Promise<void>);
+    expect(followUps).toHaveLength(2);
 
-    await new Promise((resolve) => setTimeout(resolve, 20));
+    // The conversion event is tracked while the watch is still at work.
+    const [watch, tracking] = followUps;
+    let watchDone = false;
+    const watching = watch().then(() => {
+      watchDone = true;
+    });
+    await tracking();
     expect(ensureEmailAccountsWatched).toHaveBeenCalled();
     expect(trackServerConversionEvent).toHaveBeenCalled();
-    expect(done).toBe(false);
+    expect(watchDone).toBe(false);
 
     finishWatch();
-    await running;
-    expect(done).toBe(true);
+    await watching;
+    expect(watchDone).toBe(true);
   });
 });
