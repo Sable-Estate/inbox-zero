@@ -779,12 +779,14 @@ export class ImapProvider implements EmailProvider {
     labelIds: string[],
   ): Promise<void> {
     const ids = await this.threadMessageIds(threadId);
+    const inboxIds = await this.folderMessageIds(threadId, "inbox");
     for (const labelId of labelIds) {
       if (labelId === GmailLabel.UNREAD)
         await this.mailbox.setFlags(ids, { add: ["\\Seen"] });
       else if (labelId === GmailLabel.STARRED)
         await this.mailbox.setFlags(ids, { remove: ["\\Flagged"] });
-      else if (labelId === GmailLabel.INBOX) await this.archiveMessages(ids);
+      else if (labelId === GmailLabel.INBOX)
+        await this.archiveMessages(inboxIds);
       else
         await this.store.removeMessageLabels(
           await this.keysForIds(ids),
@@ -892,7 +894,9 @@ export class ImapProvider implements EmailProvider {
   }
 
   async unarchiveThread(threadId: string): Promise<void> {
-    await this.unarchiveMessages(await this.threadMessageIds(threadId));
+    await this.unarchiveMessages(
+      await this.folderMessageIds(threadId, "archive"),
+    );
   }
 
   async trashMessages(messageIds: string[]): Promise<void> {
@@ -914,7 +918,7 @@ export class ImapProvider implements EmailProvider {
   }
 
   async untrashThread(threadId: string): Promise<void> {
-    await this.untrashMessages(await this.threadMessageIds(threadId));
+    await this.untrashMessages(await this.folderMessageIds(threadId, "trash"));
   }
 
   async markSpam(threadId: string): Promise<void> {
@@ -926,7 +930,7 @@ export class ImapProvider implements EmailProvider {
   }
 
   async markNotSpam(threadId: string): Promise<void> {
-    await this.unarchiveMessages(await this.threadMessageIds(threadId));
+    await this.unarchiveMessages(await this.folderMessageIds(threadId, "junk"));
   }
 
   async moveThreadToFolder(
@@ -936,7 +940,7 @@ export class ImapProvider implements EmailProvider {
   ): Promise<void> {
     const folder = await this.getOrCreateFolderIdByName(folderName);
     await this.mailbox.moveMessages(
-      await this.threadMessageIds(threadId),
+      await this.folderMessageIds(threadId, "inbox"),
       folder,
     );
   }
@@ -1602,9 +1606,16 @@ export class ImapProvider implements EmailProvider {
   }
 
   private async inboxMessageIds(threadId: string) {
-    const inbox = await this.mailbox.roleFolder("inbox");
+    return this.folderMessageIds(threadId, "inbox");
+  }
+
+  // Sent copies and drafts of a thread stay where they are.
+  private async folderMessageIds(threadId: string, role: FolderRole) {
+    const folders = await this.mailbox.listFolders();
+    const folder = folders.find((f) => f.role === role)?.path;
+    if (!folder) return [];
     return (await this.store.getRowsByThread(threadId))
-      .filter((r) => r.folder === inbox)
+      .filter((r) => r.folder === folder)
       .map((r) => r.messageId);
   }
 
