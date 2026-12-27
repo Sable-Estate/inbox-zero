@@ -404,6 +404,9 @@ function RavenDriveInner() {
       );
     }
     setSelected(new Set());
+    setFocused((current) =>
+      current && ids.includes(current) ? null : current,
+    );
   };
   const move = async (ids: string[], toFolderId: string) => {
     if (!space) return;
@@ -701,25 +704,22 @@ function RavenDriveInner() {
                   target !== rowRefs.current[focused ?? ""]
                 )
                   return;
-                const focusedIndex = Math.max(
-                  0,
-                  shownItems.findIndex((item) => item.id === focused),
+                const focusedIndex = shownItems.findIndex(
+                  (item) => item.id === focused,
                 );
-                const focusedItem =
-                  shownItems.find((item) => item.id === focused) ??
-                  shownItems[0];
+                const focusedItem = shownItems[focusedIndex];
                 if (event.key === "ArrowDown") {
                   event.preventDefault();
-                  setFocused(
-                    shownItems[
-                      Math.min(focusedIndex + 1, shownItems.length - 1)
-                    ]?.id ?? null,
-                  );
+                  const nextIndex =
+                    focusedIndex < 0
+                      ? 0
+                      : Math.min(focusedIndex + 1, shownItems.length - 1);
+                  setFocused(shownItems[nextIndex]?.id ?? null);
                 } else if (event.key === "ArrowUp") {
                   event.preventDefault();
-                  setFocused(
-                    shownItems[Math.max(focusedIndex - 1, 0)]?.id ?? null,
-                  );
+                  const nextIndex =
+                    focusedIndex < 0 ? 0 : Math.max(focusedIndex - 1, 0);
+                  setFocused(shownItems[nextIndex]?.id ?? null);
                 } else if (event.key === "Enter" && focusedItem)
                   open(focusedItem);
                 else if (event.key === "Escape") setParams({ file: null });
