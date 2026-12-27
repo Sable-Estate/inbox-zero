@@ -5,6 +5,7 @@ import { translator } from "./i18n";
 import { launchFrom } from "./launch";
 import { SearchResults } from "./search";
 import {
+  emptyNav,
   type Nav,
   type Permissions,
   useUndoState,
@@ -30,6 +31,8 @@ export function App({ host }: { host: Host }) {
   const [permissions, setPermissions] = useState<Permissions>(NO_RIGHTS);
   const [appUrl, setAppUrl] = useState<string>("");
   const [fullscreenFailed, setFullscreenFailed] = useState(false);
+  // A host that cannot open a link gets the address as text to copy.
+  const [noLink, setNoLink] = useState<string | null>(null);
   const undo = useMemo(() => createUndo(), []);
   const told = useRef("");
 
@@ -61,16 +64,7 @@ export function App({ host }: { host: Host }) {
   useEffect(() => {
     // A host that sends no result still gets a working viewer.
     const timer = setTimeout(
-      () =>
-        setNav(
-          (current) =>
-            current ?? {
-              place: "today",
-              query: "",
-              itemId: null,
-              accountId: null,
-            },
-        ),
+      () => setNav((current) => current ?? emptyNav("today")),
       LAUNCH_WAIT_MS,
     );
     return () => clearTimeout(timer);
@@ -90,20 +84,11 @@ export function App({ host }: { host: Host }) {
   const go = useCallback(
     (patch: Partial<Nav>) =>
       setNav((current) => {
-        const base = current ?? {
-          place: "today" as const,
-          query: "",
-          itemId: null,
-          accountId: null,
-        };
-        const next = { ...base, ...patch };
-        // A new place starts without the old place's open item or search.
-        if (patch.place && patch.place !== base.place) {
-          if (patch.itemId === undefined) next.itemId = null;
-          if (patch.query === undefined) next.query = "";
-          if (patch.accountId === undefined) next.accountId = null;
-        }
-        return next;
+        const base = current ?? emptyNav("today");
+        // A new place starts without the old place's open item, search or folder.
+        if (patch.place && patch.place !== base.place)
+          return { ...emptyNav(patch.place), ...patch };
+        return { ...base, ...patch };
       }),
     [],
   );
@@ -131,14 +116,18 @@ export function App({ host }: { host: Host }) {
     canFullscreen,
     permissions,
     appUrl: base,
-    nav: nav ?? { place: "today", query: "", itemId: null, accountId: null },
+    nav: nav ?? emptyNav("today"),
     go,
     openFull,
     ravenUrl: (accountId, path) =>
       `${base || permissions.settingsUrl.replace(/\/settings$/, "")}${
         accountId ? `/${accountId}` : ""
       }${path}`,
-    openLink: (url) => host.openLink(url),
+    openLink: (url) => {
+      host.openLink(url).then((opened) => {
+        if (!opened) setNoLink(url);
+      });
+    },
     learn,
     tellModel: (line) => {
       if (told.current === line) return;
@@ -164,6 +153,17 @@ export function App({ host }: { host: Host }) {
         <Notice>{t("notInApp")}</Notice>
       ) : null}
       {full ? <FullShell /> : <InlineView />}
+      {noLink ? (
+        <Notice
+          action={
+            <Button kind="quiet" onClick={() => setNoLink(null)}>
+              {t("clear")}
+            </Button>
+          }
+        >
+          {t("linkNotOpened")} <span className="selectable">{noLink}</span>
+        </Notice>
+      ) : null}
       <UndoBar />
     </ViewerProvider>
   );
@@ -178,6 +178,15 @@ function FullShell() {
 
   // The box follows searches that something else started.
   useEffect(() => setText(nav.query), [nav.query]);
+
+  // With nothing open, the model is told which place is on screen; a place
+  // that opens an item says that itself.
+  useEffect(() => {
+    if (!nav.itemId)
+      viewer.tellModel(
+        `The person is looking at ${nav.place} in the Raven Elite viewer.`,
+      );
+  }, [nav.place, nav.itemId, viewer]);
 
   return (
     <div className="shell">
@@ -243,7 +252,7 @@ function UndoBar() {
   if (!state) return null;
   return (
     <div className="undo" role="status">
-      <span>{state.label}</span>
+      <span>{state.failed ? t("loadError") : state.label}</span>
       <Button
         kind="quiet"
         className="undo-button"

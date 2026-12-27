@@ -146,6 +146,87 @@ describe("loadViewerInbox", () => {
   });
 });
 
+describe("loadViewerInbox with the dates providers give", () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    vi.mocked(getConnectedEmailAccounts).mockResolvedValue([
+      {
+        id: "a1",
+        email: "one@example.test",
+        name: null,
+        image: null,
+        provider: "google",
+      },
+      {
+        id: "a2",
+        email: "two@example.test",
+        name: null,
+        image: null,
+        provider: "microsoft",
+      },
+    ] as never);
+  });
+
+  it("sorts Date headers and ISO dates by time, newest first", async () => {
+    vi.mocked(createMcpEmailProvider).mockImplementation((async ({
+      emailAccountId,
+    }: {
+      emailAccountId: string;
+    }) => ({
+      getThreadsWithQuery: async () => ({
+        threads:
+          emailAccountId === "a1"
+            ? [
+                thread("gmail-tue", "Tue, 22 Dec 2026 10:00:00 +0000"),
+                thread("gmail-sat", "Sat, 26 Dec 2026 10:00:00 +0000"),
+              ]
+            : [thread("graph-sun", "2026-12-27T08:00:00Z")],
+      }),
+    })) as never);
+    const page = await loadViewerInbox({}, context());
+    expect(page.threads.map((item) => item.id)).toEqual([
+      "graph-sun",
+      "gmail-sat",
+      "gmail-tue",
+    ]);
+    expect(page.threads[1].date).toBe("2026-12-26T10:00:00.000Z");
+  });
+
+  it("keeps the page token of a mailbox that did not answer, and says which", async () => {
+    vi.mocked(createMcpEmailProvider).mockImplementation((async ({
+      emailAccountId,
+    }: {
+      emailAccountId: string;
+    }) => ({
+      getThreadsWithQuery: async () => {
+        if (emailAccountId === "a1") throw new Error("busy");
+        return {
+          threads: [thread("t", "2026-12-26T10:00:00Z")],
+          nextPageToken: "next-a2",
+        };
+      },
+    })) as never);
+    const page = await loadViewerInbox(
+      { pageTokens: { a1: "keep-a1", a2: "page-a2" } },
+      context(),
+    );
+    expect(page.pageTokens).toEqual({ a1: "keep-a1", a2: "next-a2" });
+    expect(page.failedAccounts).toEqual(["one@example.test"]);
+  });
+
+  it("asks every mailbox for the same share, so a token continues where its page ended", async () => {
+    const sizes: number[] = [];
+    vi.mocked(createMcpEmailProvider).mockImplementation((async () => ({
+      getThreadsWithQuery: async ({ maxResults }: { maxResults: number }) => {
+        sizes.push(maxResults);
+        return { threads: [] };
+      },
+    })) as never);
+    await loadViewerInbox({}, context());
+    expect(sizes).toEqual([25, 25]);
+  });
+});
+
 describe("loadViewerFileChunk", () => {
   beforeEach(() => vi.clearAllMocks());
 
@@ -163,7 +244,7 @@ describe("loadViewerFileChunk", () => {
     const args = { emailAccountId: "a1", itemId: "f1" };
     const first = await loadViewerFileChunk(args, context());
     expect(first.done).toBe(false);
-    expect(JSON.stringify(first).length).toBeLessThan(100_000);
+    expect(JSON.stringify(first).length).toBeLessThan(95_000);
     const last = await loadViewerFileChunk(
       { ...args, offset: 2 * FILE_CHUNK_BYTES },
       context(),
@@ -206,6 +287,8 @@ describe("answers of the viewer", () => {
         { html: "<p>x</p>".repeat(60_000), body: "y".repeat(200_000) },
       ],
     });
-    expect(JSON.stringify(answer).length).toBeLessThan(MAX_ANSWER_CHARS + 1);
+    expect(JSON.stringify(answer.value).length).toBeLessThan(
+      MAX_ANSWER_CHARS + 1,
+    );
   });
 });

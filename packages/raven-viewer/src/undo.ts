@@ -3,7 +3,12 @@ export type UndoAction = {
   revert: () => Promise<void> | void;
 };
 
-export type UndoState = { label: string; busy: boolean } | null;
+export type UndoState = {
+  label: string;
+  busy: boolean;
+  /** The last try to take the action back did not work; the offer stays. */
+  failed: boolean;
+} | null;
 
 /**
  * Holds the one action that can still be taken back. A new action replaces
@@ -12,6 +17,7 @@ export type UndoState = { label: string; busy: boolean } | null;
 export function createUndo(windowMs = 8000, now: () => number = Date.now) {
   let current: (UndoAction & { until: number }) | null = null;
   let busy = false;
+  let failed = false;
   const listeners = new Set<() => void>();
   let timer: ReturnType<typeof setTimeout> | undefined;
   const emit = () => {
@@ -20,6 +26,7 @@ export function createUndo(windowMs = 8000, now: () => number = Date.now) {
   const clear = () => {
     current = null;
     busy = false;
+    failed = false;
     if (timer) clearTimeout(timer);
     emit();
   };
@@ -28,6 +35,7 @@ export function createUndo(windowMs = 8000, now: () => number = Date.now) {
       if (timer) clearTimeout(timer);
       current = { ...action, until: now() + windowMs };
       busy = false;
+      failed = false;
       timer = setTimeout(clear, windowMs);
       emit();
     },
@@ -35,17 +43,22 @@ export function createUndo(windowMs = 8000, now: () => number = Date.now) {
       const action = current;
       if (!action || busy || now() > action.until) return false;
       busy = true;
+      failed = false;
       emit();
       try {
         await action.revert();
-      } finally {
-        clear();
+      } catch {
+        busy = false;
+        failed = true;
+        emit();
+        return false;
       }
+      clear();
       return true;
     },
     dismiss: clear,
     state(): UndoState {
-      return current ? { label: current.label, busy } : null;
+      return current ? { label: current.label, busy, failed } : null;
     },
     subscribe(listener: () => void) {
       listeners.add(listener);

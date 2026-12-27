@@ -1,4 +1,4 @@
-import type { ComponentType } from "react";
+import { type ComponentType, useEffect } from "react";
 import { callData } from "./api";
 import { InlineCard, type CardRow } from "./card";
 import type { ViewerListPage, ViewerPlace, ViewerRow } from "./contract";
@@ -91,6 +91,7 @@ export function listPlace({
       return (
         <Detail
           row={open}
+          place={id}
           back={() => viewer.go({ itemId: null })}
           raven={(row) =>
             viewer.openLink(
@@ -132,14 +133,25 @@ export function listPlace({
 
 function Detail({
   row,
+  place,
   back,
   raven,
 }: {
   row: ViewerRow;
+  place: ViewerPlace;
   back: () => void;
   raven: (row: ViewerRow) => void;
 }) {
-  const { t, locale, timeZone } = useViewer();
+  const viewer = useViewer();
+  const { t, locale, timeZone } = viewer;
+
+  useEffect(() => {
+    // The id only: what it says reaches the model through the tools that mark it as other people's.
+    viewer.tellModel(
+      `The person has an item of ${place} open in the Raven Elite viewer (id ${row.id}).`,
+    );
+  }, [place, row.id, viewer]);
+
   return (
     <div className="detail">
       <Button kind="quiet" onClick={back}>

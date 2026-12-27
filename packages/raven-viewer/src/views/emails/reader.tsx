@@ -1,6 +1,10 @@
 import { useEffect, useMemo, useRef } from "react";
 import { callData } from "../../api";
-import type { MailMessage, ViewerInboxThread } from "../../contract";
+import type {
+  MailAttachment,
+  MailMessage,
+  ViewerInboxThread,
+} from "../../contract";
 import { formatSize, formatWhen, senderName } from "../../format";
 import { cleanMailHtml } from "../../sanitize";
 import { useLoad, useViewer, type Permissions } from "../../state";
@@ -12,6 +16,8 @@ type Thread = {
   threadId: string;
   messages: MailMessage[];
   permissions: Permissions;
+  /** The server cut a very long mail short. */
+  truncated?: boolean;
 };
 
 export type ThreadAction = "archive" | "unarchive" | "read" | "unread";
@@ -81,6 +87,21 @@ export function Reader({
       {thread && last ? (
         <>
           <h2 className="reader-subject">{last.subject}</h2>
+          {thread.truncated ? (
+            <Notice
+              action={
+                <Button
+                  onClick={() =>
+                    viewer.openLink(viewer.ravenUrl(accountId, ravenPath))
+                  }
+                >
+                  {t("openInRaven")}
+                </Button>
+              }
+            >
+              {t("cutShort")}
+            </Notice>
+          ) : null}
           <div
             className="reader-actions"
             role="toolbar"
@@ -133,6 +154,19 @@ export function Reader({
               onRaven={() =>
                 viewer.openLink(viewer.ravenUrl(accountId, ravenPath))
               }
+              attachmentUrl={(attachment) =>
+                viewer.ravenUrl(
+                  null,
+                  `/api/messages/attachment?${new URLSearchParams({
+                    emailAccountId: accountId,
+                    messageId: message.id,
+                    attachmentId: attachment.attachmentId,
+                    mimeType: attachment.mimeType,
+                    filename: attachment.filename,
+                  })}`,
+                )
+              }
+              onLinkOpen={(url) => viewer.openLink(url)}
             />
           ))}
         </>
@@ -147,12 +181,16 @@ function MessageView({
   timeZone,
   onLink,
   onRaven,
+  attachmentUrl,
+  onLinkOpen,
 }: {
   message: MailMessage;
   locale: string;
   timeZone: string | undefined;
   onLink: (url: string) => void;
   onRaven: () => void;
+  attachmentUrl: (attachment: MailAttachment) => string;
+  onLinkOpen: (url: string) => void;
 }) {
   const { t } = useViewer();
   const clean = useMemo(
@@ -193,7 +231,11 @@ function MessageView({
         <ul className="attachments" aria-label={t("attachments")}>
           {attachments.map((item) => (
             <li key={item.attachmentId}>
-              <button type="button" className="chip" onClick={onRaven}>
+              <button
+                type="button"
+                className="chip"
+                onClick={() => onLinkOpen(attachmentUrl(item))}
+              >
                 <Icon name="attach" />
                 <span className="chip-name">{item.filename}</span>
                 <span className="muted">{formatSize(item.size)}</span>

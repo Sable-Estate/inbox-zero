@@ -30,7 +30,13 @@ import {
   viewerListInputShape,
   viewerTodayInputShape,
 } from "@/utils/mcp/viewer-data";
-import { fitToLimit } from "@/utils/mcp/viewer-size";
+import {
+  claudeViewerDomain,
+  detectViewerHost,
+  viewerServerAddress,
+  type ViewerHost,
+} from "@/utils/mcp/viewer-host";
+import { fitToLimit, MAX_ANSWER_CHARS } from "@/utils/mcp/viewer-size";
 
 /**
  * The list and search tools people ask for by voice. They keep their text
@@ -60,6 +66,7 @@ export function registerViewer(
   server: McpServer,
   session: Session,
   logger: Logger,
+  request?: Request,
 ) {
   const resourceUri = getMailClientResourceUri();
   if (
@@ -276,6 +283,47 @@ export function registerViewer(
   });
 
   showListToolsInViewer(server, resourceUri);
+  if (request)
+    nameDomainForHost(server, resourceUri, detectViewerHost(request));
+}
+
+/** Claude serves the viewer from a domain it derives from the server's address; the resource says which. */
+function nameDomainForHost(
+  server: McpServer,
+  resourceUri: string,
+  host: ViewerHost,
+) {
+  if (host !== "claude") return;
+  type Content = { _meta?: { ui?: Record<string, unknown> } };
+  type Read = (...args: never[]) => Promise<{ contents: Content[] }>;
+  const resource = (
+    server as unknown as {
+      _registeredResources?: Record<
+        string,
+        { readCallback: Read; update: (patch: { callback: Read }) => void }
+      >;
+    }
+  )._registeredResources?.[resourceUri];
+  if (!resource) return;
+  const read = resource.readCallback;
+  resource.update({
+    callback: async (...args) => {
+      const answer = await read(...args);
+      return {
+        ...answer,
+        contents: answer.contents.map((content) => ({
+          ...content,
+          _meta: {
+            ...content._meta,
+            ui: {
+              ...content._meta?.ui,
+              domain: claudeViewerDomain(viewerServerAddress()),
+            },
+          },
+        })),
+      };
+    },
+  });
 }
 
 function showListToolsInViewer(server: McpServer, resourceUri: string) {
@@ -346,17 +394,25 @@ async function summarize(
 }
 
 function viewerResult(data: Record<string, unknown>) {
-  const fitted = fitToLimit(data);
   // The viewer reads the full answer; the text an AI reads has no html and no file bytes.
-  const text = fitToLimit(
-    readableData(fitted, {
+  const readableOf = (value: Record<string, unknown>) =>
+    readableData(value, {
       dropKeys: ["html", "dataBase64"],
       htmlKeys: ["description"],
-    }),
+    });
+  const { value, truncated } = fitToLimit(
+    data,
+    MAX_ANSWER_CHARS,
+    (candidate) =>
+      JSON.stringify(candidate).length +
+      JSON.stringify(readableOf(candidate)).length,
   );
+  const payload = truncated ? { ...value, truncated: true } : value;
   return {
-    content: [{ type: "text" as const, text: JSON.stringify(text) }],
-    structuredContent: fitted,
+    content: [
+      { type: "text" as const, text: JSON.stringify(readableOf(payload)) },
+    ],
+    structuredContent: payload,
   };
 }
 

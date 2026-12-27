@@ -23,7 +23,26 @@ export type Nav = {
   /** The open item of the place: a conversation, file, meeting or row. */
   itemId: string | null;
   accountId: string | null;
+  /** Emails: a system view or a label to list instead of the inbox. */
+  folder: string | null;
+  labelId: string | null;
+  /** Files: the space and folder to list. */
+  spaceId: string | null;
+  folderId: string | null;
 };
+
+export function emptyNav(place: ViewerPlace): Nav {
+  return {
+    place,
+    query: "",
+    itemId: null,
+    accountId: null,
+    folder: null,
+    labelId: null,
+    spaceId: null,
+    folderId: null,
+  };
+}
 
 export type Viewer = {
   host: Host;

@@ -5,7 +5,11 @@ import { pickLocale, translator, WORDS } from "./i18n";
 
 const appLocales = readdirSync(
   path.resolve(import.meta.dirname, "../../../apps/web/locales"),
-).sort();
+  { withFileTypes: true },
+)
+  .filter((entry) => entry.isDirectory())
+  .map((entry) => entry.name)
+  .sort();
 
 describe("viewer words", () => {
   it("has a word list for every language of the app", () => {

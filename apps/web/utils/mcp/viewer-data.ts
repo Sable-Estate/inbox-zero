@@ -5,6 +5,7 @@ import { readablePreview } from "@/utils/ai/content-sanitizer";
 import { readableText } from "@/utils/ai/readable-text";
 import { extractNameFromEmail } from "@/utils/email";
 import { getConnectedEmailAccounts } from "@/utils/email/connected-accounts";
+import { getMessageTimestamp } from "@/utils/email/message-timestamp";
 import type { EmailThread } from "@/utils/email/types";
 import type { Logger } from "@/utils/logger";
 import { parsedMessageMetadata } from "@/utils/mail-api/observations";
@@ -15,8 +16,17 @@ import {
   listDriveFilesForMcp,
   listDriveSpacesForMcp,
 } from "@/utils/mcp/drive-folders";
-import { downloadDriveFile } from "@/utils/mcp/drive-read";
+import {
+  downloadDriveFile,
+  getDriveFileMetadata,
+} from "@/utils/mcp/drive-read";
 import { createMcpEmailProvider } from "@/utils/mcp/mailbox-budget";
+import {
+  dedupeStorageFiles,
+  searchStorageFiles,
+  storageSearchSchema,
+} from "@/utils/storage-ledger/search";
+import { sourceWithSpace } from "@/utils/storage-ledger/space-label";
 import { searchStorageFilesForMcp } from "@/utils/mcp/storage-search";
 import { isChatReadEnabled } from "@/utils/messaging/chat-read/config";
 import { listProjectsFor } from "@/utils/projects/read";
@@ -35,8 +45,10 @@ import type {
 
 export const PREVIEW_LIMIT_BYTES = 3 * 1024 * 1024;
 /** Bytes per chunk: its base64 text stays well under 100,000 characters. */
-export const FILE_CHUNK_BYTES = 70_000;
+export const FILE_CHUNK_BYTES = 65_000;
 const INBOX_LIMIT = 40;
+/** Threads of one answer for the full inbox, all mailboxes together. */
+const INBOX_PAGE_THREADS = 100;
 
 type Permissions = ViewerInboxPage["permissions"];
 type Context = {
@@ -47,6 +59,21 @@ type Context = {
 
 export const viewerInboxInputShape = {
   query: z.string().trim().max(500).optional(),
+  folder: z
+    .enum([
+      "inbox",
+      "sent",
+      "draft",
+      "archive",
+      "starred",
+      "unread",
+      "all",
+      "spam",
+      "trash",
+    ])
+    .optional(),
+  labelId: z.string().max(256).optional(),
+  emailAccountId: z.string().optional(),
   pageTokens: z.record(z.string(), z.string()).optional(),
   limit: z.number().int().min(1).max(INBOX_LIMIT).optional(),
 };
@@ -57,6 +84,7 @@ export const viewerTodayInputShape = {
 
 export const viewerFilesInputShape = {
   emailAccountId: z.string().optional(),
+  itemId: z.string().max(128).optional(),
   spaceId: z.string().max(128).optional(),
   spaceLabel: z.string().max(120).optional(),
   folderId: z.string().max(128).optional(),
@@ -89,6 +117,9 @@ export function appUrl() {
 export async function loadViewerInbox(
   args: {
     query?: string;
+    folder?: string;
+    labelId?: string;
+    emailAccountId?: string;
     pageTokens?: Record<string, string>;
     limit?: number;
   },
@@ -97,8 +128,15 @@ export async function loadViewerInbox(
   const accounts = await getConnectedEmailAccounts({ userId });
   const tokens = args.pageTokens ?? {};
   const listing = accounts.filter(
-    (account) => !args.pageTokens || tokens[account.id],
+    (account) =>
+      (!args.emailAccountId || account.id === args.emailAccountId) &&
+      (!args.pageTokens || tokens[account.id]),
   );
+  // Each mailbox gives the same share, so a page token always continues
+  // exactly where that mailbox's page ended.
+  const perMailbox =
+    args.limit ??
+    Math.min(25, Math.max(5, Math.floor(INBOX_PAGE_THREADS / listing.length)));
   const pages = await Promise.allSettled(
     listing.map(async (account) => {
       const provider = await createMcpEmailProvider({
@@ -110,13 +148,15 @@ export async function loadViewerInbox(
         ? await provider.searchThreads({
             query: args.query,
             pageToken: tokens[account.id],
-            maxResults: 25,
+            maxResults: perMailbox,
             messageFormat: "metadata",
           })
         : await provider.getThreadsWithQuery({
-            query: { type: "inbox" },
+            query: args.labelId
+              ? { labelId: args.labelId }
+              : { type: args.folder ?? "inbox" },
             pageToken: tokens[account.id],
-            maxResults: 25,
+            maxResults: perMailbox,
             messageFormat: "metadata",
           });
       return { account, page };
@@ -130,6 +170,8 @@ export async function loadViewerInbox(
     const account = listing[index];
     if (outcome.status === "rejected") {
       failedAccounts.push(account.email);
+      // A mailbox that did not answer keeps its place for the next try.
+      if (tokens[account.id]) pageTokens[account.id] = tokens[account.id];
       return;
     }
     if (outcome.value.page.nextPageToken)
@@ -148,7 +190,7 @@ export async function loadViewerInbox(
       name,
       provider,
     })),
-    threads: threads.slice(0, args.limit ?? INBOX_LIMIT * 3),
+    threads: args.limit ? threads.slice(0, args.limit) : threads,
     pageTokens: args.limit ? {} : pageTokens,
     failedAccounts,
   };
@@ -159,7 +201,7 @@ function summarizeThread(
   account: { id: string; email: string },
 ): ViewerInboxThread {
   const messages = [...thread.messages].sort(
-    (a, b) => Date.parse(a.date) - Date.parse(b.date),
+    (a, b) => getMessageTimestamp(a) - getMessageTimestamp(b),
   );
   const latest = messages.at(-1) ?? thread.messages[0];
   return {
@@ -169,10 +211,16 @@ function summarizeThread(
     subject: readableText(latest?.subject ?? ""),
     from: readableText(latest?.headers.from ?? ""),
     snippet: latest ? readablePreview(latest) : "",
-    date: latest?.date ?? "",
+    date: latest ? isoDate(latest) : "",
     unread: messages.some((message) => !parsedMessageMetadata(message).read),
     messageCount: messages.length,
   };
+}
+
+/** The date of a message as an ISO time, whatever form the provider gave it in. */
+function isoDate(message: Parameters<typeof getMessageTimestamp>[0]) {
+  const time = getMessageTimestamp(message);
+  return time ? new Date(time).toISOString() : "";
 }
 
 export async function loadViewerToday(
@@ -274,7 +322,7 @@ async function readAnswerRows(
   });
   const rows = page.threads.map((thread): ViewerTodayRow => {
     const latest = [...thread.messages].sort(
-      (a, b) => Date.parse(b.date) - Date.parse(a.date),
+      (a, b) => getMessageTimestamp(b) - getMessageTimestamp(a),
     )[0];
     const from = readableText(latest?.headers.from ?? "");
     return {
@@ -283,7 +331,7 @@ async function readAnswerRows(
       title: extractNameFromEmail(from) || from,
       subject: readableText(latest?.subject ?? ""),
       preview: latest ? readablePreview(latest) : "",
-      at: latest?.date ?? null,
+      at: latest ? isoDate(latest) : null,
       lateDays: null,
       emailAccountId: account.id,
       threadId: thread.id,
@@ -312,15 +360,73 @@ export async function loadViewerFiles(
     ...extra,
   });
 
-  if (args.query) {
-    const found = await searchStorageFilesForMcp({
+  if (args.itemId) {
+    const meta = await getDriveFileMetadata({
       userId,
       emailAccountId: args.emailAccountId,
-      logger,
-      query: args.query,
-      limit: args.limit ?? 30,
+      spaceId: args.spaceId,
+      itemId: args.itemId,
     });
-    return page(linkedEntries(found.files, base.emailAccountId ?? ""));
+    const account = await resolveMcpEmailAccount({
+      userId,
+      emailAccountId: args.emailAccountId,
+    });
+    return page([
+      driveEntry(meta, {
+        accountId: account.id,
+        spaceId: args.spaceId ?? null,
+        label: args.spaceLabel ?? "Raven Drive",
+      }),
+    ]);
+  }
+
+  if (args.query) {
+    const account = args.emailAccountId
+      ? await resolveMcpEmailAccount({
+          userId,
+          emailAccountId: args.emailAccountId,
+        })
+      : undefined;
+    const found = await searchStorageFiles({
+      userId,
+      emailAccountId: account?.id,
+      filters: storageSearchSchema.parse({
+        query: args.query,
+        limit: args.limit ?? 30,
+      }),
+    });
+    return page(
+      dedupeStorageFiles(found.files).map((file) => {
+        const ownDrive = file.source === "raven_drive";
+        const spaceId = ownDrive ? (file.spaceId ?? null) : null;
+        return {
+          id: ownDrive ? file.fileId : `linked:${file.id}`,
+          name: readableText(file.name),
+          kind: "file" as const,
+          source: ownDrive
+            ? spaceId
+              ? ("team" as const)
+              : ("raven" as const)
+            : ("linked" as const),
+          sourceLabel: sourceWithSpace(file),
+          size: file.sizeBytes,
+          updatedAt: file.modifiedAt?.toISOString() ?? null,
+          mimeType: file.mimeType,
+          emailAccountId: file.emailAccountId,
+          spaceId,
+          link:
+            ownDrive && file.openUrl ? `${appUrl()}${file.openUrl}` : file.link,
+          editUrl: ownDrive
+            ? editUrlFor(file.name, "file", {
+                accountId: file.emailAccountId,
+                spaceId,
+                fileId: file.fileId,
+              })
+            : null,
+          canShare: ownDrive,
+        };
+      }),
+    );
   }
 
   if (args.spaceId || args.folderId) {
@@ -331,23 +437,15 @@ export async function loadViewerFiles(
       limit: args.limit ?? 50,
     });
     const accountId = listing.emailAccount?.id ?? args.emailAccountId ?? "";
-    const label = args.spaceLabel ?? "Raven Drive";
     return page(
-      listing.items.map((item) => ({
-        id: item.id,
-        name: readableText(item.name),
-        kind: item.kind as "file" | "folder",
-        source: args.spaceId ? ("team" as const) : ("raven" as const),
-        sourceLabel: label,
-        size: item.size ?? null,
-        updatedAt: item.updatedAt ?? null,
-        mimeType: null,
-        emailAccountId: accountId,
-        spaceId: args.spaceId ?? null,
-        link: null,
-        editUrl: editUrlFor(item.name, item.kind, accountId),
-        canShare: item.kind === "file",
-      })),
+      listing.items.map((item) =>
+        driveEntry(item, {
+          accountId,
+          spaceId: args.spaceId ?? null,
+          folderId: args.folderId ?? null,
+          label: args.spaceLabel ?? "Raven Drive",
+        }),
+      ),
       {
         nextMarker: listing.nextMarker ?? null,
         message: "message" in listing ? (listing.message as string) : null,
@@ -383,7 +481,7 @@ export async function loadViewerFiles(
           mimeType: null,
           emailAccountId: accountId,
           spaceId: space.id,
-          link: null,
+          link: ravenDriveUrl({ accountId, spaceId: space.id }),
           editUrl: null,
           canShare: false,
         });
@@ -392,21 +490,9 @@ export async function loadViewerFiles(
     accountId = own.value.emailAccount?.id ?? accountId;
     message = "message" in own.value ? (own.value.message as string) : null;
     entries.unshift(
-      ...own.value.items.map((item) => ({
-        id: item.id,
-        name: readableText(item.name),
-        kind: item.kind as "file" | "folder",
-        source: "raven" as const,
-        sourceLabel: "Raven Drive",
-        size: item.size ?? null,
-        updatedAt: item.updatedAt ?? null,
-        mimeType: null,
-        emailAccountId: accountId,
-        spaceId: null,
-        link: null,
-        editUrl: editUrlFor(item.name, item.kind, accountId),
-        canShare: item.kind === "file",
-      })),
+      ...own.value.items.map((item) =>
+        driveEntry(item, { accountId, spaceId: null, label: "Raven Drive" }),
+      ),
     );
   }
   if (linked.status === "fulfilled")
@@ -419,12 +505,77 @@ export async function loadViewerFiles(
   return page(entries, { message });
 }
 
+type DriveItemFields = {
+  id: string;
+  name: string;
+  kind: string;
+  size?: number | null;
+  updatedAt?: string | null;
+};
+
+function driveEntry(
+  item: DriveItemFields,
+  where: {
+    accountId: string;
+    spaceId: string | null;
+    folderId?: string | null;
+    label: string;
+  },
+): ViewerFileEntry {
+  const isFile = item.kind === "file";
+  const at = {
+    accountId: where.accountId,
+    spaceId: where.spaceId,
+    folderId: where.folderId,
+    fileId: item.id,
+  };
+  return {
+    id: item.id,
+    name: readableText(item.name),
+    kind: item.kind as "file" | "folder",
+    source: where.spaceId ? "team" : "raven",
+    sourceLabel: where.label,
+    size: item.size ?? null,
+    updatedAt: item.updatedAt ?? null,
+    mimeType: null,
+    emailAccountId: where.accountId,
+    spaceId: where.spaceId,
+    link: isFile ? ravenDriveUrl(at) : null,
+    editUrl: editUrlFor(item.name, item.kind, at),
+    canShare: isFile,
+  };
+}
+
 const EDITABLE = /\.(docx?|xlsx?|pptx?|odt|ods|odp|txt|md|csv)$/i;
 
-/** The page of the Raven Drive screen, where a document is opened for editing. */
-function editUrlFor(name: string, kind: string, accountId: string) {
-  if (kind !== "file" || !EDITABLE.test(name) || !accountId) return null;
-  return `${appUrl()}/${accountId}/storage/raven-drive`;
+/** The Raven Drive screen, with the space, folder and file it should show. */
+function ravenDriveUrl({
+  accountId,
+  spaceId,
+  folderId,
+  fileId,
+}: {
+  accountId: string;
+  spaceId?: string | null;
+  folderId?: string | null;
+  fileId?: string;
+}) {
+  if (!accountId) return null;
+  const query = new URLSearchParams();
+  if (spaceId) query.set("space", spaceId);
+  if (folderId) query.set("folder", folderId);
+  if (fileId) query.set("file", fileId);
+  const text = query.toString();
+  return `${appUrl()}/${accountId}/storage/raven-drive${text ? `?${text}` : ""}`;
+}
+
+/** Documents are opened for editing from the Raven Drive screen, on their own page. */
+function editUrlFor(
+  name: string,
+  kind: string,
+  at: Parameters<typeof ravenDriveUrl>[0],
+) {
+  return kind === "file" && EDITABLE.test(name) ? ravenDriveUrl(at) : null;
 }
 
 function linkedEntries(
@@ -529,36 +680,45 @@ export async function loadViewerMessages(
     message,
   });
   if (!isChatReadEnabled()) return empty(null);
-  const found = (await searchChatsForMcp({
-    userId,
-    text: args.query,
-    maxResults: args.limit ?? 30,
-  })) as {
-    emailAccountId: string;
-    messages: {
-      id: string;
-      conversationId: string;
-      conversationName: string | null;
-      senderName: string | null;
-      sentAt: string;
-      text: string;
-      permalink: string | null;
-    }[];
-  };
-  logger.info("Listed chats for the viewer", { count: found.messages.length });
-  return {
-    ...empty(null),
-    rows: found.messages.map((message) => ({
-      id: message.id,
-      title: message.conversationName || message.senderName || "",
-      detail: message.text,
-      at: message.sentAt,
-      link:
-        message.permalink ??
-        `/mail/chats?${new URLSearchParams({ conversationId: message.conversationId })}`,
-      emailAccountId: found.emailAccountId,
-    })),
-  };
+  const limit = args.limit ?? 30;
+  const accounts = await getConnectedEmailAccounts({ userId });
+  const answers = await Promise.allSettled(
+    accounts.map(
+      (account) =>
+        searchChatsForMcp({
+          userId,
+          emailAccountId: account.id,
+          text: args.query,
+          maxResults: limit,
+        }) as Promise<{
+          emailAccountId: string;
+          messages: {
+            id: string;
+            conversationId: string;
+            conversationName: string | null;
+            senderName: string | null;
+            sentAt: string;
+            text: string;
+          }[];
+        }>,
+    ),
+  );
+  const rows = answers.flatMap((answer) =>
+    answer.status === "fulfilled"
+      ? answer.value.messages.map((message) => ({
+          id: message.id,
+          title: message.conversationName || message.senderName || "",
+          detail: message.text,
+          at: message.sentAt,
+          // The page of Raven Elite for the conversation; a chat app's own address is not used.
+          link: `/mail/chats?${new URLSearchParams({ conversationId: message.conversationId })}`,
+          emailAccountId: answer.value.emailAccountId,
+        }))
+      : [],
+  );
+  rows.sort((a, b) => b.at.localeCompare(a.at));
+  logger.info("Listed chats for the viewer", { count: rows.length });
+  return { ...empty(null), rows: rows.slice(0, limit) };
 }
 
 export async function loadViewerProjects(

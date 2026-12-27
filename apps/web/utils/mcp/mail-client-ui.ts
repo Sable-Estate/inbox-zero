@@ -26,14 +26,12 @@ import {
   readMailClientHtml,
 } from "@/utils/mcp/mail-client-bundle";
 import { BRAND_NAME } from "@/utils/branding";
-import { type ViewerHost, viewerResourceMeta } from "@/utils/mcp/viewer-host";
-import { fitToLimit } from "@/utils/mcp/viewer-size";
+import { fitToLimit, MAX_ANSWER_CHARS } from "@/utils/mcp/viewer-size";
 
 export function registerMailClient(
   server: McpServer,
   session: { userId: string; scopes: string[] },
   logger: Logger,
-  options: { host: ViewerHost } = { host: "other" },
 ) {
   const resourceUri = getMailClientResourceUri();
   if (
@@ -55,7 +53,12 @@ export function registerMailClient(
             uri: resourceUri,
             mimeType: RESOURCE_MIME_TYPE,
             text: await readMailClientHtml(),
-            _meta: viewerResourceMeta(options.host),
+            _meta: {
+              ui: {
+                prefersBorder: false,
+                csp: { connectDomains: [], resourceDomains: [] },
+              },
+            },
           },
         ],
       };
@@ -245,17 +248,22 @@ const readMailOutputSchema = z.object({
 });
 
 function result(data: Record<string, unknown>, scopes: string[]) {
-  const payload = fitToLimit({
-    ...data,
-    permissions: getMailPermissions(scopes),
-  });
   // The screen reads the full payload; the text an AI reads has no html.
-  const readable = readableData(payload, {
-    dropKeys: ["html"],
-    htmlKeys: ["description"],
-  });
+  const readableOf = (value: Record<string, unknown>) =>
+    readableData(value, { dropKeys: ["html"], htmlKeys: ["description"] });
+  // Data and text together stay under the limit; a cut is said in the answer.
+  const { value, truncated } = fitToLimit(
+    { ...data, permissions: getMailPermissions(scopes) },
+    MAX_ANSWER_CHARS,
+    (candidate) =>
+      JSON.stringify(candidate).length +
+      JSON.stringify(readableOf(candidate)).length,
+  );
+  const payload = truncated ? { ...value, truncated: true } : value;
   return {
-    content: [{ type: "text" as const, text: JSON.stringify(readable) }],
+    content: [
+      { type: "text" as const, text: JSON.stringify(readableOf(payload)) },
+    ],
     structuredContent: payload,
   };
 }

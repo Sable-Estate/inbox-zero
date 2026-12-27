@@ -100,4 +100,101 @@ describe("two-call send", () => {
     });
     expect(host.count("send_mail")).toBe(1);
   });
+
+  it("does not say Sent when the server reports a send that failed or is not decided", async () => {
+    const failed = fakeHost({
+      send_mail: (args) =>
+        args.confirmationId
+          ? ok({
+              sent: true,
+              status: "failed",
+              message: "The mailbox refused it.",
+            })
+          : ok({ sent: false, confirmationId: "c" }),
+    });
+    expect(await sendTwoCall(failed, payload)).toEqual({
+      phase: "failed",
+      message: "The mailbox refused it.",
+    });
+
+    const uncertain = fakeHost({
+      send_mail: (args) =>
+        args.confirmationId
+          ? ok({ sent: true, status: "uncertain", message: "Check Sent." })
+          : ok({ sent: false, confirmationId: "c" }),
+    });
+    expect(await sendTwoCall(uncertain, payload)).toMatchObject({
+      phase: "unclear",
+      message: "Check Sent.",
+    });
+
+    for (const status of ["sent", "sending", "held", "scheduled"]) {
+      const accepted = fakeHost({
+        send_mail: (args) =>
+          args.confirmationId
+            ? ok({ sent: true, status })
+            : ok({ sent: false, confirmationId: "c" }),
+      });
+      expect(await sendTwoCall(accepted, payload), status).toEqual({
+        phase: "sent",
+      });
+    }
+  });
+
+  it("is plain failure, not unclear, when the server refuses the confirmed call", async () => {
+    const host = fakeHost({
+      send_mail: (args) =>
+        args.confirmationId
+          ? new Error("The mailbox is not available.")
+          : ok({ sent: false, confirmationId: "c" }),
+    });
+    expect(await sendTwoCall(host, payload)).toEqual({
+      phase: "failed",
+      message: "The mailbox is not available.",
+    });
+    expect(host.count("send_mail")).toBe(2);
+  });
+
+  it("confirms again with the new confirmation when the first one ran out, still with the same mutationId", async () => {
+    let previews = 0;
+    const host = fakeHost({
+      send_mail: (args) => {
+        if (!args.confirmationId)
+          return ok({ sent: false, confirmationId: "c1" });
+        if (args.confirmationId === "c1")
+          return ok({
+            sent: false,
+            confirmationId: "c2",
+            message: "The confirmation expired.",
+          });
+        previews += 1;
+        return ok({ sent: true, status: "sent" });
+      },
+    });
+    expect(await sendTwoCall(host, payload, { confirmationId: "c1" })).toEqual({
+      phase: "sent",
+    });
+    expect(previews).toBe(1);
+    expect(
+      host.calls.every((call) => call.args.mutationId === payload.mutationId),
+    ).toBe(true);
+  });
+
+  it("stops at an earlier send of the same mail that waits for a sign-in", async () => {
+    const host = fakeHost({
+      send_mail: () =>
+        ok({
+          sent: false,
+          confirmationId: "c",
+          alreadyQueuedAt: "2026-12-27T10:00:00Z",
+          message: "Waiting for a sign-in.",
+        }),
+    });
+    expect(await sendTwoCall(host, payload)).toEqual({
+      phase: "unclear",
+      confirmationId: null,
+      message: "Waiting for a sign-in.",
+    });
+    expect(host.count("send_mail")).toBe(1);
+  });
 });

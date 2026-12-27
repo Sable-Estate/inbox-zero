@@ -9,7 +9,11 @@ describe("undo", () => {
     const undo = createUndo(8000);
     const revert = vi.fn();
     undo.offer({ label: "Archived", revert });
-    expect(undo.state()).toEqual({ label: "Archived", busy: false });
+    expect(undo.state()).toEqual({
+      label: "Archived",
+      busy: false,
+      failed: false,
+    });
     expect(await undo.undo()).toBe(true);
     expect(await undo.undo()).toBe(false);
     expect(revert).toHaveBeenCalledTimes(1);
@@ -52,5 +56,23 @@ describe("undo", () => {
     finish();
     await first;
     expect(revert).toHaveBeenCalledTimes(1);
+  });
+
+  it("keeps the offer when taking the action back fails, and says so", async () => {
+    const undo = createUndo(8000);
+    let works = false;
+    const revert = vi.fn(async () => {
+      if (!works) throw new Error("refused");
+    });
+    undo.offer({ label: "Deleted", revert });
+    expect(await undo.undo()).toBe(false);
+    expect(undo.state()).toEqual({
+      label: "Deleted",
+      busy: false,
+      failed: true,
+    });
+    works = true;
+    expect(await undo.undo()).toBe(true);
+    expect(undo.state()).toBeNull();
   });
 });

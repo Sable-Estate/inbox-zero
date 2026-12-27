@@ -1,12 +1,8 @@
 import type { ViewerPlace } from "./contract";
 import type { ToolInput, ToolResult } from "./host";
+import { emptyNav, type Nav } from "./state";
 
-export type Launch = {
-  place: ViewerPlace;
-  query: string;
-  itemId: string | null;
-  accountId: string | null;
-};
+export type Launch = Nav;
 
 const PLACES = new Set<string>([
   "today",
@@ -42,7 +38,7 @@ export function launchFrom(
 
   if (typeof data.place === "string" && PLACES.has(data.place)) {
     return {
-      place: data.place as ViewerPlace,
+      ...emptyNav(data.place as ViewerPlace),
       query: text(data.query),
       itemId: text(data.itemId) || text(data.threadId) || null,
       accountId: text(data.emailAccountId) || null,
@@ -52,10 +48,14 @@ export function launchFrom(
   const place =
     (toolName ? PLACE_OF_TOOL[toolName] : undefined) ?? placeFromShape(data);
   return {
-    place,
+    ...emptyNav(place),
     query: text(args.query) || text(args.text) || text(args.q),
-    itemId: text(args.threadId) || null,
+    itemId: text(args.threadId) || text(args.itemId) || null,
     accountId: text(args.emailAccountId) || null,
+    folder: place === "emails" ? text(args.folder) || null : null,
+    labelId: place === "emails" ? text(args.labelId) || null : null,
+    spaceId: place === "files" ? text(args.spaceId) || null : null,
+    folderId: place === "files" ? text(args.folderId) || null : null,
   };
 }
 

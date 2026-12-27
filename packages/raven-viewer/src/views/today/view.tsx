@@ -1,3 +1,4 @@
+import { useEffect } from "react";
 import { useViewer, useLoad } from "../../state";
 import { callData } from "../../api";
 import type { ViewerTodayPage, ViewerTodayRow } from "../../contract";
@@ -97,31 +98,7 @@ function TodayFull() {
     );
 
   const meeting = page.meetings.find((row) => row.key === nav.itemId);
-  if (meeting)
-    return (
-      <div className="detail">
-        <Button kind="quiet" onClick={() => viewer.go({ itemId: null })}>
-          {t("back")}
-        </Button>
-        <h2 className="detail-title">{meeting.title}</h2>
-        <p className="muted">{formatWhen(meeting.at, locale, timeZone)}</p>
-        {meeting.link ? (
-          <Button
-            kind="primary"
-            onClick={() => viewer.openLink(meeting.link ?? "")}
-          >
-            {t("openMeeting")}
-          </Button>
-        ) : null}
-        <Button
-          onClick={() =>
-            viewer.openLink(viewer.ravenUrl(meeting.emailAccountId, "/today"))
-          }
-        >
-          {t("openInRaven")}
-        </Button>
-      </div>
-    );
+  if (meeting) return <MeetingDetail meeting={meeting} />;
 
   const list = (rows: ViewerTodayRow[], empty: string) =>
     rows.length ? (
@@ -173,6 +150,42 @@ function TodayFull() {
       <Section title={t("waitingOnOthers")}>
         {list(page.waiting, t("notWaiting"))}
       </Section>
+    </div>
+  );
+}
+
+function MeetingDetail({ meeting }: { meeting: ViewerTodayRow }) {
+  const viewer = useViewer();
+  const { t, locale, timeZone } = viewer;
+
+  useEffect(() => {
+    viewer.tellModel(
+      `The person has a meeting open in the Raven Elite viewer (id ${meeting.key}).`,
+    );
+  }, [meeting.key, viewer]);
+
+  return (
+    <div className="detail">
+      <Button kind="quiet" onClick={() => viewer.go({ itemId: null })}>
+        {t("back")}
+      </Button>
+      <h2 className="detail-title">{meeting.title}</h2>
+      <p className="muted">{formatWhen(meeting.at, locale, timeZone)}</p>
+      {meeting.link ? (
+        <Button
+          kind="primary"
+          onClick={() => viewer.openLink(meeting.link ?? "")}
+        >
+          {t("openMeeting")}
+        </Button>
+      ) : null}
+      <Button
+        onClick={() =>
+          viewer.openLink(viewer.ravenUrl(meeting.emailAccountId, "/today"))
+        }
+      >
+        {t("openInRaven")}
+      </Button>
     </div>
   );
 }

@@ -91,6 +91,11 @@ const en = {
   kind_chat: "Message",
   kind_file: "File",
   kind_event: "Event",
+  linkNotOpened: "This app cannot open links. Copy the address:",
+  forwardNoAttachments:
+    "Attachments are not included in a forward from here. Open the mail in Raven Elite to forward it with its attachments.",
+  cutShort:
+    "This mail is long and is shown cut short. Open it in Raven Elite to read all of it.",
 };
 
 export type Key = keyof typeof en;
@@ -194,6 +199,11 @@ const de: Partial<Words> = {
   kind_chat: "Nachricht",
   kind_file: "Datei",
   kind_event: "Termin",
+  linkNotOpened: "Diese App kann keine Links öffnen. Kopiere die Adresse:",
+  forwardNoAttachments:
+    "Anhänge werden von hier aus nicht mitgesendet. Öffne die E-Mail in Raven Elite, um sie mit Anhängen weiterzuleiten.",
+  cutShort:
+    "Diese E-Mail ist lang und wird gekürzt angezeigt. Öffne sie in Raven Elite, um alles zu lesen.",
 };
 
 const es: Partial<Words> = {
@@ -289,6 +299,11 @@ const es: Partial<Words> = {
   kind_chat: "Mensaje",
   kind_file: "Archivo",
   kind_event: "Evento",
+  linkNotOpened: "Esta app no puede abrir enlaces. Copia la dirección:",
+  forwardNoAttachments:
+    "Los adjuntos no se incluyen al reenviar desde aquí. Abre el correo en Raven Elite para reenviarlo con sus adjuntos.",
+  cutShort:
+    "Este correo es largo y se muestra recortado. Ábrelo en Raven Elite para leerlo completo.",
 };
 
 const fr: Partial<Words> = {
@@ -385,6 +400,12 @@ const fr: Partial<Words> = {
   kind_chat: "Message",
   kind_file: "Fichier",
   kind_event: "Événement",
+  linkNotOpened:
+    "Cette application ne peut pas ouvrir de liens. Copiez l'adresse :",
+  forwardNoAttachments:
+    "Les pièces jointes ne sont pas incluses dans un transfert depuis ici. Ouvrez l'e-mail dans Raven Elite pour le transférer avec ses pièces jointes.",
+  cutShort:
+    "Cet e-mail est long et s'affiche tronqué. Ouvrez-le dans Raven Elite pour le lire en entier.",
 };
 
 const it: Partial<Words> = {
@@ -480,6 +501,11 @@ const it: Partial<Words> = {
   kind_chat: "Messaggio",
   kind_file: "File",
   kind_event: "Evento",
+  linkNotOpened: "Questa app non può aprire i link. Copia l'indirizzo:",
+  forwardNoAttachments:
+    "Gli allegati non sono inclusi in un inoltro da qui. Apri l'email in Raven Elite per inoltrarla con gli allegati.",
+  cutShort:
+    "Questa email è lunga e viene mostrata troncata. Aprila in Raven Elite per leggerla tutta.",
 };
 
 const ja: Partial<Words> = {
@@ -575,6 +601,12 @@ const ja: Partial<Words> = {
   kind_chat: "メッセージ",
   kind_file: "ファイル",
   kind_event: "予定",
+  linkNotOpened:
+    "このアプリはリンクを開けません。アドレスをコピーしてください:",
+  forwardNoAttachments:
+    "ここからの転送には添付ファイルが含まれません。添付ファイルごと転送するには、Raven Eliteでメールを開いてください。",
+  cutShort:
+    "このメールは長いため、途中までの表示です。全文はRaven Eliteで開いて読んでください。",
 };
 
 const ko: Partial<Words> = {
@@ -670,6 +702,11 @@ const ko: Partial<Words> = {
   kind_chat: "메시지",
   kind_file: "파일",
   kind_event: "일정",
+  linkNotOpened: "이 앱은 링크를 열 수 없습니다. 주소를 복사하세요:",
+  forwardNoAttachments:
+    "여기에서 전달하면 첨부 파일이 포함되지 않습니다. 첨부 파일과 함께 전달하려면 Raven Elite에서 메일을 여세요.",
+  cutShort:
+    "이 메일은 길어서 일부만 표시됩니다. 전체를 읽으려면 Raven Elite에서 여세요.",
 };
 
 const nl: Partial<Words> = {
@@ -765,6 +802,11 @@ const nl: Partial<Words> = {
   kind_chat: "Bericht",
   kind_file: "Bestand",
   kind_event: "Afspraak",
+  linkNotOpened: "Deze app kan geen links openen. Kopieer het adres:",
+  forwardNoAttachments:
+    "Bijlagen worden vanaf hier niet meegestuurd. Open de e-mail in Raven Elite om hem met bijlagen door te sturen.",
+  cutShort:
+    "Deze e-mail is lang en wordt ingekort getoond. Open hem in Raven Elite om alles te lezen.",
 };
 
 const pl: Partial<Words> = {
@@ -860,6 +902,11 @@ const pl: Partial<Words> = {
   kind_chat: "Wiadomość",
   kind_file: "Plik",
   kind_event: "Wydarzenie",
+  linkNotOpened: "Ta aplikacja nie może otwierać linków. Skopiuj adres:",
+  forwardNoAttachments:
+    "Załączniki nie są dołączane przy przekazywaniu stąd. Otwórz wiadomość w Raven Elite, aby przekazać ją z załącznikami.",
+  cutShort:
+    "Ta wiadomość jest długa i pokazana w skrócie. Otwórz ją w Raven Elite, aby przeczytać całość.",
 };
 
 const ptBR: Partial<Words> = {
@@ -955,6 +1002,11 @@ const ptBR: Partial<Words> = {
   kind_chat: "Mensagem",
   kind_file: "Arquivo",
   kind_event: "Evento",
+  linkNotOpened: "Este app não pode abrir links. Copie o endereço:",
+  forwardNoAttachments:
+    "Os anexos não são incluídos ao encaminhar daqui. Abra o e-mail no Raven Elite para encaminhá-lo com os anexos.",
+  cutShort:
+    "Este e-mail é longo e aparece cortado. Abra-o no Raven Elite para ler tudo.",
 };
 
 const tr: Partial<Words> = {
@@ -1051,6 +1103,11 @@ const tr: Partial<Words> = {
   kind_chat: "Mesaj",
   kind_file: "Dosya",
   kind_event: "Etkinlik",
+  linkNotOpened: "Bu uygulama bağlantı açamaz. Adresi kopyala:",
+  forwardNoAttachments:
+    "Buradan iletirken ekler dahil edilmez. E-postayı eklerle iletmek için Raven Elite'te aç.",
+  cutShort:
+    "Bu e-posta uzun ve kısaltılmış gösteriliyor. Tamamını okumak için Raven Elite'te aç.",
 };
 
 const zhCN: Partial<Words> = {
@@ -1144,6 +1201,10 @@ const zhCN: Partial<Words> = {
   kind_chat: "消息",
   kind_file: "文件",
   kind_event: "日程",
+  linkNotOpened: "此应用无法打开链接。请复制地址：",
+  forwardNoAttachments:
+    "从这里转发不包含附件。如需连同附件转发，请在 Raven Elite 中打开邮件。",
+  cutShort: "这封邮件很长，已截短显示。请在 Raven Elite 中打开以阅读全文。",
 };
 
 export const WORDS: Record<string, Partial<Words>> = {

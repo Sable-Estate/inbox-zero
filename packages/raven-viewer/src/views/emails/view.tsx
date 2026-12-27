@@ -1,9 +1,13 @@
-import { useEffect, useRef, useState } from "react";
+import { useRef, useState } from "react";
 import { callData } from "../../api";
 import { InlineCard, type CardRow } from "../../card";
-import type { ViewerInboxPage, ViewerInboxThread } from "../../contract";
+import type {
+  MailMessage,
+  ViewerInboxPage,
+  ViewerInboxThread,
+} from "../../contract";
 import { formatWhen, senderName } from "../../format";
-import { useLoad, useViewer } from "../../state";
+import { type Nav, useLoad, useViewer } from "../../state";
 import { Button, Icon, Notice, Skeleton } from "../../ui";
 import type { ViewDef } from "../registry";
 import { newSeed, type ComposeSeed } from "./compose-seed";
@@ -21,15 +25,25 @@ export const emails: ViewDef = {
 
 function EmailsInline() {
   const viewer = useViewer();
+  const { nav } = viewer;
+  return nav.itemId && nav.accountId ? (
+    <OpenThreadCard accountId={nav.accountId} threadId={nav.itemId} />
+  ) : (
+    <InboxCard />
+  );
+}
+
+function InboxCard() {
+  const viewer = useViewer();
   const { host, t, locale, timeZone, nav } = viewer;
   const load = useLoad<ViewerInboxPage>(async () => {
     const page = await callData<ViewerInboxPage>(host, "viewer_inbox", {
       limit: 4,
-      ...(nav.query ? { query: nav.query } : {}),
+      ...inboxArgs(nav),
     });
     viewer.learn(page);
     return page;
-  }, `inbox-inline:${nav.query}`);
+  }, `inbox-inline:${nav.query}:${nav.folder}:${nav.labelId}:${nav.accountId}`);
   const rows: CardRow[] = (load.data?.threads ?? []).map((thread) => ({
     key: `${thread.emailAccountId}:${thread.id}`,
     primary: senderName(thread.from),
@@ -60,6 +74,66 @@ function EmailsInline() {
   );
 }
 
+/** The conversation that was asked for, as one row of the card. */
+function OpenThreadCard({
+  accountId,
+  threadId,
+}: {
+  accountId: string;
+  threadId: string;
+}) {
+  const viewer = useViewer();
+  const { host, t, locale, timeZone } = viewer;
+  const load = useLoad<{ messages: MailMessage[] }>(
+    () =>
+      callData<{ messages: MailMessage[] }>(host, "read_mail", {
+        emailAccountId: accountId,
+        threadId,
+      }),
+    `thread-inline:${accountId}:${threadId}`,
+  );
+  const last = load.data?.messages.filter((message) => !message.draftId).at(-1);
+  const rows: CardRow[] = last
+    ? [
+        {
+          key: threadId,
+          primary: senderName(last.from),
+          secondary: last.subject,
+          meta: formatWhen(last.date, locale, timeZone),
+          unread: last.unread,
+          ravenPath: `/mail?thread-id=${encodeURIComponent(threadId)}`,
+          accountId,
+          onOpen: () =>
+            viewer.openFull({ place: "emails", itemId: threadId, accountId }),
+        },
+      ]
+    : [];
+  return (
+    <InlineCard
+      title={t("emails")}
+      loading={load.loading}
+      error={load.error}
+      onRetry={load.reload}
+      empty={t("noEmails")}
+      rows={rows}
+      openAll={() =>
+        viewer.openFull({ place: "emails", itemId: threadId, accountId })
+      }
+      ravenPath={`/mail?thread-id=${encodeURIComponent(threadId)}`}
+      ravenAccountId={accountId}
+    />
+  );
+}
+
+/** What the inbox list is asked for: the search words, a folder or label, one mailbox. */
+function inboxArgs(nav: Nav) {
+  return {
+    ...(nav.query ? { query: nav.query } : {}),
+    ...(nav.folder ? { folder: nav.folder } : {}),
+    ...(nav.labelId ? { labelId: nav.labelId } : {}),
+  };
+}
+
 function EmailsFull() {
   const viewer = useViewer();
   const { host, t, locale, timeZone, nav } = viewer;
@@ -73,36 +147,41 @@ function EmailsFull() {
   const stored = useRef(loadDraft());
 
   const load = useLoad<ViewerInboxPage>(async () => {
-    const page = await callData<ViewerInboxPage>(host, "viewer_inbox", {
-      ...(nav.query ? { query: nav.query } : {}),
-    });
+    const page = await callData<ViewerInboxPage>(
+      host,
+      "viewer_inbox",
+      inboxArgs(nav),
+    );
     viewer.learn(page);
     setThreads(page.threads);
     setTokens(page.pageTokens);
     setAccounts(page.accounts);
     setFailed(page.failedAccounts);
     return page;
-  }, `inbox:${nav.query}`);
+  }, `inbox:${nav.query}:${nav.folder}:${nav.labelId}`);
 
   const loadMore = async () => {
     setMore({ busy: true, error: false });
     try {
       const page = await callData<ViewerInboxPage>(host, "viewer_inbox", {
         pageTokens: tokens,
-        ...(nav.query ? { query: nav.query } : {}),
+        ...inboxArgs(nav),
       });
-      setThreads((current) => [
-        ...current,
-        ...page.threads.filter(
-          (item) =>
-            !current.some(
-              (existing) =>
-                existing.id === item.id &&
-                existing.emailAccountId === item.emailAccountId,
-            ),
-        ),
-      ]);
+      setThreads((current) =>
+        [
+          ...current,
+          ...page.threads.filter(
+            (item) =>
+              !current.some(
+                (existing) =>
+                  existing.id === item.id &&
+                  existing.emailAccountId === item.emailAccountId,
+              ),
+          ),
+        ].sort((a, b) => b.date.localeCompare(a.date)),
+      );
       setTokens(page.pageTokens);
+      setFailed(page.failedAccounts);
       setMore({ busy: false, error: false });
     } catch {
       setMore({ busy: false, error: true });
@@ -146,13 +225,6 @@ function EmailsFull() {
     (item) => item.id === openThread && item.emailAccountId === accountId,
   );
 
-  useEffect(() => {
-    if (!openThread && !composer)
-      viewer.tellModel(
-        "The person is looking at their inbox in the Raven Elite viewer.",
-      );
-  }, [openThread, composer, viewer]);
-
   if (composer)
     return (
       <Composer
@@ -173,7 +245,11 @@ function EmailsFull() {
       <div className="split-list">
         <div className="list-bar">
           <h2 className="list-title">
-            {nav.query ? `${t("search")}: ${nav.query}` : t("inbox")}
+            {nav.query
+              ? `${t("search")}: ${nav.query}`
+              : nav.folder || nav.labelId
+                ? t("emails")
+                : t("inbox")}
           </h2>
           <Button
             kind="primary"
@@ -200,8 +276,8 @@ function EmailsFull() {
                 <Button
                   kind="quiet"
                   onClick={() => {
-                    forgetDraft();
-                    stored.current = null;
+                    forgetDraft(stored.current?.key ?? "");
+                    stored.current = loadDraft();
                     load.reload();
                   }}
                 >

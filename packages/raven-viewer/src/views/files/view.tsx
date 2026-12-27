@@ -3,7 +3,7 @@ import { callData } from "../../api";
 import { InlineCard, type CardRow } from "../../card";
 import type { ViewerFileEntry, ViewerFilesPage } from "../../contract";
 import { formatSize } from "../../format";
-import { useLoad, useViewer } from "../../state";
+import { type Nav, useLoad, useViewer } from "../../state";
 import { Button, Icon, Notice, Skeleton } from "../../ui";
 import type { ViewDef } from "../registry";
 import { FileDetail } from "./detail";
@@ -29,19 +29,26 @@ function FilesInline() {
   const load = useLoad<ViewerFilesPage>(async () => {
     const page = await callData<ViewerFilesPage>(host, "viewer_files", {
       limit: 4,
-      ...(nav.query ? { query: nav.query } : {}),
+      ...filesArgs(nav),
     });
     viewer.learn(page);
     return page;
-  }, `files-inline:${nav.query}`);
+  }, `files-inline:${nav.query}:${nav.itemId}:${nav.spaceId}:${nav.folderId}`);
   const rows: CardRow[] = (load.data?.entries ?? []).map((entry) => ({
     key: `${entry.spaceId}:${entry.id}`,
     primary: entry.name,
     secondary: entry.sourceLabel,
     meta: entry.kind === "file" ? formatSize(entry.size) : "",
-    ravenPath: "/storage",
+    ravenPath: "/storage/raven-drive",
     accountId: entry.emailAccountId,
-    onOpen: () => viewer.openFull({ place: "files" }),
+    onOpen: () =>
+      viewer.openFull({
+        place: "files",
+        itemId: entry.kind === "file" ? entry.id : null,
+        accountId: entry.emailAccountId,
+        spaceId: entry.spaceId,
+        folderId: entry.kind === "folder" ? entry.id : nav.folderId,
+      }),
   }));
   return (
     <InlineCard
@@ -51,18 +58,48 @@ function FilesInline() {
       onRetry={load.reload}
       empty={t("noFiles")}
       rows={rows}
-      openAll={() => viewer.openFull({ place: "files" })}
-      ravenPath="/storage"
+      openAll={() =>
+        viewer.openFull({
+          place: "files",
+          itemId: nav.itemId,
+          accountId: nav.accountId,
+          spaceId: nav.spaceId,
+          folderId: nav.folderId,
+        })
+      }
+      ravenPath="/storage/raven-drive"
       ravenAccountId={load.data?.entries[0]?.emailAccountId ?? null}
     />
   );
 }
 
+/** What the file list is asked for: the open file, the folder in its space, or search words. */
+function filesArgs(nav: Nav) {
+  return {
+    ...(nav.itemId ? { itemId: nav.itemId } : {}),
+    ...(nav.accountId ? { emailAccountId: nav.accountId } : {}),
+    ...(nav.spaceId ? { spaceId: nav.spaceId } : {}),
+    ...(nav.folderId ? { folderId: nav.folderId } : {}),
+    ...(nav.query ? { query: nav.query } : {}),
+  };
+}
+
 function FilesFull() {
   const viewer = useViewer();
   const { host, t, nav } = viewer;
-  const [trail, setTrail] = useState<Place[]>([]);
-  const [open, setOpen] = useState<ViewerFileEntry | null>(null);
+  const [trail, setTrail] = useState<Place[]>(
+    nav.spaceId || nav.folderId
+      ? [
+          {
+            spaceId: nav.spaceId,
+            folderId: nav.folderId,
+            accountId: nav.accountId,
+            name: "",
+          },
+        ]
+      : [],
+  );
+  const [opened, setOpened] = useState<ViewerFileEntry | null>(null);
   const [removed, setRemoved] = useState<Set<string>>(new Set());
   const [renamed, setRenamed] = useState<Record<string, string>>({});
   const here = trail.at(-1);
@@ -77,6 +114,30 @@ function FilesFull() {
     viewer.learn(page);
     return page;
   }, `files:${here?.spaceId}:${here?.folderId}:${nav.query}`);
+
+  // A file named by the request (from open_raven) is looked up; one the
+  // person tapped is already known.
+  const wanted = nav.itemId && opened?.id !== nav.itemId ? nav.itemId : null;
+  const target = useLoad<ViewerFilesPage>(
+    () =>
+      callData<ViewerFilesPage>(host, "viewer_files", {
+        itemId: wanted,
+        ...(nav.accountId ? { emailAccountId: nav.accountId } : {}),
+        ...(nav.spaceId ? { spaceId: nav.spaceId } : {}),
+      }),
+    `file:${wanted}`,
+    Boolean(wanted),
+  );
+  const open =
+    opened && opened.id === nav.itemId
+      ? opened
+      : wanted
+        ? (target.data?.entries[0] ?? null)
+        : null;
+  const setOpen = (entry: ViewerFileEntry | null) => {
+    setOpened(entry);
+    viewer.go({ itemId: entry ? entry.id : null });
+  };
 
   const key = (entry: ViewerFileEntry) => `${entry.spaceId}:${entry.id}`;
   const entries = (load.data?.entries ?? [])
@@ -126,6 +187,7 @@ function FilesFull() {
     });
   };
 
+  if (wanted && target.loading) return <Skeleton rows={4} />;
   if (open)
     return (
       <FileDetail
@@ -162,7 +224,7 @@ function FilesFull() {
           </Button>
         ) : null}
         <h2 className="list-title">
-          {here?.name ??
+          {here?.name ||
             (nav.query ? `${t("search")}: ${nav.query}` : t("files"))}
         </h2>
       </div>

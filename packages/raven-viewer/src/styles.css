@@ -595,3 +595,7 @@ textarea {
 .btn-text {
   white-space: nowrap;
 }
+.selectable {
+  overflow-wrap: anywhere;
+  user-select: all;
+}

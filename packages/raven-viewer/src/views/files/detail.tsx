@@ -51,6 +51,7 @@ export function FileDetail({
   >({ state: "none" });
   const [renaming, setRenaming] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const [problem, setProblem] = useState(false);
 
   useEffect(() => {
     viewer.tellModel(
@@ -220,7 +221,10 @@ export function FileDetail({
               disabled={busy}
               onClick={() => {
                 setBusy(true);
-                onDelete().finally(() => setBusy(false));
+                setProblem(false);
+                onDelete()
+                  .catch(() => setProblem(true))
+                  .finally(() => setBusy(false));
               }}
             >
               {t("delete")}
@@ -246,6 +250,7 @@ export function FileDetail({
           ) : null}
         </div>
       ) : null}
+      {problem ? <Notice tone="danger">{t("loadError")}</Notice> : null}
       {share.state === "error" ? (
         <Notice tone="danger">{t("loadError")}</Notice>
       ) : null}
@@ -258,10 +263,11 @@ export function FileDetail({
             const name = renaming.trim();
             if (!name || name === entry.name) return setRenaming(null);
             setBusy(true);
-            onRename(name).finally(() => {
-              setBusy(false);
-              setRenaming(null);
-            });
+            setProblem(false);
+            onRename(name)
+              .then(() => setRenaming(null))
+              .catch(() => setProblem(true))
+              .finally(() => setBusy(false));
           }}
         >
           <label className="field">

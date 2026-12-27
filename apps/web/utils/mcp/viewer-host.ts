@@ -16,16 +16,7 @@ export function claudeViewerDomain(serverUrl: string) {
   return `${createHash("sha256").update(serverUrl).digest("hex").slice(0, 32)}.claudemcpcontent.com`;
 }
 
-export function viewerResourceMeta(host: ViewerHost) {
-  return {
-    ui: {
-      prefersBorder: false,
-      csp: { connectDomains: [], resourceDomains: [] },
-      ...(host === "claude" && {
-        domain: claudeViewerDomain(
-          `${env.NEXT_PUBLIC_BASE_URL.replace(/\/$/, "")}/mcp`,
-        ),
-      }),
-    },
-  };
+/** The address Claude derives the domain from: the public address of the MCP server. */
+export function viewerServerAddress() {
+  return `${env.NEXT_PUBLIC_BASE_URL.replace(/\/$/, "")}/mcp`;
 }

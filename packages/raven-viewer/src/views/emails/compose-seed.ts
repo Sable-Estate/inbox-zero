@@ -9,6 +9,8 @@ export type ComposeSeed = {
   body: string;
   replyToMessageId?: string;
   draftId?: string;
+  /** A line to show with the draft, by the name of its word. */
+  note?: "forwardNoAttachments";
 };
 
 /** Splits an address list at commas that are outside quotes and angle brackets. */
@@ -100,6 +102,9 @@ export function forwardSeed(
     cc: "",
     subject: withPrefix(message.subject, "Fwd"),
     body: `\n\n${header}\n\n${message.body.trim()}`,
+    ...((message.attachments ?? []).some((item) => !item.inline) && {
+      note: "forwardNoAttachments" as const,
+    }),
   };
 }
 

@@ -88,6 +88,7 @@ export async function confirmOrPreview<T extends object>({
       message: string;
       alreadySentAt?: string;
       alreadySavedAt?: string;
+      alreadyQueuedAt?: string;
     };
   };
 }): Promise<
@@ -98,6 +99,7 @@ export async function confirmOrPreview<T extends object>({
       message: string;
       alreadySentAt?: string;
       alreadySavedAt?: string;
+      alreadyQueuedAt?: string;
     }
   | { sent: true; confirmationId: string; repeat: boolean; result: T | object }
 > {
@@ -178,6 +180,7 @@ export async function confirmOrPreview<T extends object>({
     says: (at: string, state: string) =>
       state === EARLIER_SEND_WAITS_FOR_SIGN_IN
         ? {
+            alreadyQueuedAt: at,
             message: `An earlier send of this exact email is waiting to go out: the mailbox needs to be signed in again, and it was started at ${at}. Tell the user. It goes out on its own once they are signed in, so do not send it again.`,
           }
         : {

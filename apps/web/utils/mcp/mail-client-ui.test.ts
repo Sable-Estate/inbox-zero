@@ -145,7 +145,7 @@ describe("mail screen as the viewer", () => {
     });
   });
 
-  function register(host: "claude" | "chatgpt" | "other") {
+  function register() {
     const tools = new Map<string, (args: unknown) => Promise<unknown>>();
     let readResource: () => Promise<{
       contents: { _meta: { ui: Record<string, unknown> } }[];
@@ -167,27 +167,17 @@ describe("mail screen as the viewer", () => {
       } as never,
       { userId: "user", scopes: ["mcp:read"] },
       createTestLogger(),
-      { host },
     );
     return { tools, readResource: () => readResource() };
   }
 
-  it("names the Claude domain on the resource for Claude only, and allows no outside address", async () => {
-    const claude = (await register("claude").readResource()).contents[0]._meta
-      .ui;
-    expect(String(claude.domain)).toMatch(
-      /^[0-9a-f]{32}\.claudemcpcontent\.com$/,
-    );
-    expect(claude.csp).toEqual({ connectDomains: [], resourceDomains: [] });
-    for (const host of ["chatgpt", "other"] as const) {
-      const ui = (await register(host).readResource()).contents[0]._meta.ui;
-      expect(ui.domain).toBeUndefined();
-      expect(ui.csp).toEqual({ connectDomains: [], resourceDomains: [] });
-    }
+  it("allows no outside address on the resource", async () => {
+    const ui = (await register().readResource()).contents[0]._meta.ui;
+    expect(ui.csp).toEqual({ connectDomains: [], resourceDomains: [] });
   });
 
   it("opens Emails for open_mail", async () => {
-    const result = (await register("other").tools.get("open_mail")?.({})) as {
+    const result = (await register().tools.get("open_mail")?.({})) as {
       structuredContent: { place: string };
     };
     expect(result.structuredContent.place).toBe("emails");
@@ -217,7 +207,7 @@ describe("mail screen as the viewer", () => {
         ],
       }),
     } as never);
-    const result = (await register("other").tools.get("read_mail")?.({
+    const result = (await register().tools.get("read_mail")?.({
       emailAccountId: "account",
       threadId: "t",
     })) as { structuredContent: { messages: { attachments: unknown[] }[] } };
@@ -244,7 +234,7 @@ describe("mail screen as the viewer", () => {
         ],
       }),
     } as never);
-    const result = (await register("other").tools.get("read_mail")?.({
+    const result = (await register().tools.get("read_mail")?.({
       emailAccountId: "account",
       threadId: "t",
     })) as { content: { text: string }[]; structuredContent: unknown };

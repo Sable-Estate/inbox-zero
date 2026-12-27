@@ -213,6 +213,66 @@ describe("registerViewer", () => {
   });
 });
 
+describe("the resource on each host", () => {
+  function serverWithResource() {
+    const fake = fakeServer();
+    const resource = {
+      readCallback: async () => ({
+        contents: [
+          {
+            uri: "ui://raven/viewer-test.html",
+            _meta: {
+              ui: {
+                prefersBorder: false,
+                csp: { connectDomains: [], resourceDomains: [] },
+              },
+            },
+          },
+        ],
+      }),
+      update(patch: { callback: typeof resource.readCallback }) {
+        resource.readCallback = patch.callback;
+      },
+    };
+    Object.assign(fake.server, {
+      _registeredResources: { "ui://raven/viewer-test.html": resource },
+    });
+    return { ...fake, resource };
+  }
+  const asHost = (agent: string) =>
+    new Request("https://raven.test/mcp", { headers: { "user-agent": agent } });
+
+  it("names the Claude domain for Claude only and keeps the empty address lists", async () => {
+    const claude = serverWithResource();
+    registerViewer(
+      claude.server as never,
+      session(["mcp:read"]),
+      createTestLogger(),
+      asHost("Claude-User"),
+    );
+    const ui = (await claude.resource.readCallback()).contents[0]._meta
+      .ui as Record<string, unknown>;
+    expect(ui.domain).toBe(
+      claudeViewerDomain(`${env.NEXT_PUBLIC_BASE_URL.replace(/\/$/, "")}/mcp`),
+    );
+    expect(ui.csp).toEqual({ connectDomains: [], resourceDomains: [] });
+
+    for (const agent of ["openai-mcp/1.0.0", "curl/8"]) {
+      const other = serverWithResource();
+      registerViewer(
+        other.server as never,
+        session(["mcp:read"]),
+        createTestLogger(),
+        asHost(agent),
+      );
+      const meta = (await other.resource.readCallback()).contents[0]._meta
+        .ui as Record<string, unknown>;
+      expect(meta.domain, agent).toBeUndefined();
+      expect(meta.csp).toEqual({ connectDomains: [], resourceDomains: [] });
+    }
+  });
+});
+
 describe("the viewer on each host", () => {
   it("computes the Claude domain from the public address as the Claude documentation does", () => {
     expect(claudeViewerDomain("https://example.com/mcp")).toBe(

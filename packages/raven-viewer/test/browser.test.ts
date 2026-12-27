@@ -241,6 +241,36 @@ describe.skipIf(!available)("the viewer in Chromium", () => {
     await context.close();
   });
 
+  it("opens the item that was asked for: a conversation inline and in full screen, and a file", async () => {
+    const card = await openFrame(browser, origin, {
+      width: 390,
+      place: "emails",
+      mode: "inline",
+      item: "t1",
+      account: "acct-work",
+    });
+    await card.frame.locator(".card-rows .row").first().waitFor();
+    expect(await card.frame.locator(".card-rows .row").count()).toBe(1);
+    expect(
+      await card.frame.locator(".card-rows .row").first().innerText(),
+    ).toContain("Harbor lease");
+    await card.frame.getByRole("button", { name: "Open", exact: true }).click();
+    await card.frame.locator(".reader-subject").waitFor();
+    expect(await card.frame.locator(".reader-subject").innerText()).toContain(
+      "Harbor lease",
+    );
+    await card.context.close();
+
+    const file = await openFrame(browser, origin, {
+      width: 390,
+      place: "files",
+      mode: "fullscreen",
+      item: "f-notes",
+    });
+    await file.frame.locator(".preview-text").waitFor();
+    await file.context.close();
+  });
+
   it("opens a text file inside the viewer and makes a share link", async () => {
     const { frame, context } = await openFrame(browser, origin, {
       width: 390,

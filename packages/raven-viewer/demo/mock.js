@@ -342,6 +342,18 @@ export function createMock({ dropConfirmedSends = 0, canSend = true } = {}) {
       };
     },
     viewer_files: (args) => {
+      if (args.itemId) {
+        const item = drive.own.find((f) => f.id === args.itemId);
+        return {
+          permissions,
+          appUrl,
+          entries: item ? [file(item)] : [],
+          nextMarker: null,
+          spaceId: null,
+          folderId: null,
+          message: null,
+        };
+      }
       if (args.query)
         return {
           permissions,

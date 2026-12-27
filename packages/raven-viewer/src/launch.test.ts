@@ -15,7 +15,7 @@ describe("launchFrom", () => {
         },
         undefined,
       ),
-    ).toEqual({
+    ).toMatchObject({
       place: "files",
       query: "lease",
       itemId: null,
@@ -48,6 +48,40 @@ describe("launchFrom", () => {
         "search_everything",
       ),
     ).toMatchObject({ place: "emails", query: "plan" });
+  });
+
+  it("carries the folder, label, space and file of the call, so the card shows what the text answered", () => {
+    expect(
+      launchFrom(
+        { structuredContent: { threads: [] } },
+        { arguments: { folder: "sent", labelId: "L1", emailAccountId: "a2" } },
+        "list_threads",
+      ),
+    ).toMatchObject({
+      place: "emails",
+      folder: "sent",
+      labelId: "L1",
+      accountId: "a2",
+    });
+    expect(
+      launchFrom(
+        { structuredContent: { items: [{}] } },
+        { arguments: { spaceId: "s1", folderId: "d1" } },
+        "list_drive_files",
+      ),
+    ).toMatchObject({ place: "files", spaceId: "s1", folderId: "d1" });
+    expect(
+      launchFrom(
+        {
+          structuredContent: {
+            place: "files",
+            itemId: "f9",
+            emailAccountId: "a1",
+          },
+        },
+        undefined,
+      ),
+    ).toMatchObject({ place: "files", itemId: "f9", accountId: "a1" });
   });
 
   it("falls back to the shape of the data, then to Today", () => {

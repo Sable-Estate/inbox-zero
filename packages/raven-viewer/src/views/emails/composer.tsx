@@ -1,10 +1,17 @@
 import { useEffect, useRef, useState } from "react";
 import { callData, newMutationId } from "../../api";
-import { Button, Notice } from "../../ui";
 import { sendTwoCall, type SendOutcome } from "../../send";
 import { useViewer } from "../../state";
+import { Button, Notice } from "../../ui";
 import type { ComposeSeed } from "./compose-seed";
-import { forgetDraft, hasContent, keepDraft } from "./draft-store";
+import {
+  forgetAttempt,
+  forgetDraft,
+  keepAttempt,
+  keepDraft,
+  loadAttempt,
+  type SendAttempt,
+} from "./draft-store";
 
 type Phase =
   | { name: "editing" }
@@ -13,7 +20,7 @@ type Phase =
   | { name: "sending" }
   | { name: "sent"; again?: boolean }
   | { name: "failed"; message: string }
-  | { name: "unclear"; confirmationId: string | null };
+  | { name: "unclear"; confirmationId: string | null; message?: string };
 
 const AUTOSAVE_MS = 1500;
 
@@ -27,12 +34,22 @@ export function Composer({
   onSent: () => void;
 }) {
   const { host, t, permissions } = useViewer();
+  const left = useRef(loadAttempt(seed.key));
   const [fields, setFields] = useState(seed);
-  const [phase, setPhase] = useState<Phase>({ name: "editing" });
-  const attempt = useRef<{ mutationId: string; signature: string } | null>(
-    null,
+  const [phase, setPhase] = useState<Phase>(
+    left.current?.unclear
+      ? {
+          name: "unclear",
+          confirmationId: left.current.confirmationId,
+          message: left.current.message,
+        }
+      : { name: "editing" },
   );
-  const saved = useRef(JSON.stringify(contentOf(seed)));
+  const latest = useRef(seed);
+  const attempt = useRef<SendAttempt | null>(left.current);
+  const saved = useRef(signatureOf(seed));
+  const queue = useRef<Promise<unknown>>(Promise.resolve());
+  const finished = useRef(false);
   const canSend = permissions.send;
   const locked = phase.name === "sending" || phase.name === "unclear";
 
@@ -41,41 +58,49 @@ export function Composer({
   );
 
   const update = (patch: Partial<ComposeSeed>) => {
-    const next = { ...fields, ...patch };
-    setFields(next);
-    keepDraft(next);
+    latest.current = { ...latest.current, ...patch };
+    setFields(latest.current);
+    keepDraft(latest.current);
     if (phase.name === "saved") setPhase({ name: "editing" });
   };
 
-  const save = async (current: ComposeSeed) => {
-    const signature = JSON.stringify(contentOf(current));
-    const result = await callData<{ draftId: string }>(
-      host,
-      "save_mail_draft",
-      {
-        emailAccountId: current.emailAccountId,
-        to: current.to,
-        cc: current.cc || undefined,
-        subject: current.subject,
-        body: current.body,
-        replyToMessageId: current.replyToMessageId,
-        draftId: current.draftId,
-      },
-    );
-    saved.current = signature;
-    const next = { ...current, draftId: result.draftId };
-    setFields((previous) => ({ ...previous, draftId: result.draftId }));
-    keepDraft(next);
-    return next;
+  // Saves run one after the other, each with the newest text and the draft
+  // the one before it made, so no second mailbox draft appears and a send
+  // never overtakes a save.
+  const save = () => {
+    const run = queue.current.then(async () => {
+      if (finished.current) return;
+      const current = latest.current;
+      const result = await callData<{ draftId: string }>(
+        host,
+        "save_mail_draft",
+        {
+          emailAccountId: current.emailAccountId,
+          to: current.to,
+          cc: current.cc || undefined,
+          subject: current.subject,
+          body: current.body,
+          replyToMessageId: current.replyToMessageId,
+          draftId: current.draftId,
+        },
+      );
+      if (finished.current) return;
+      saved.current = signatureOf(current);
+      latest.current = { ...latest.current, draftId: result.draftId };
+      setFields(latest.current);
+      keepDraft(latest.current);
+    });
+    queue.current = run.catch(() => undefined);
+    return run;
   };
 
   // The draft is saved in the mailbox shortly after the person stops typing.
   // biome-ignore lint/correctness/useExhaustiveDependencies: runs on content changes only
   useEffect(() => {
     if (!valid || !permissions.write || phase.name !== "editing") return;
-    if (saved.current === JSON.stringify(contentOf(fields))) return;
+    if (saved.current === signatureOf(fields)) return;
     const timer = setTimeout(() => {
-      save(fields).catch(() => undefined);
+      save().catch(() => undefined);
     }, AUTOSAVE_MS);
     return () => clearTimeout(timer);
   }, [fields.to, fields.cc, fields.subject, fields.body, valid, phase.name]);
@@ -83,53 +108,83 @@ export function Composer({
   const saveNow = async () => {
     setPhase({ name: "saving" });
     try {
-      await save(fields);
+      await save();
       setPhase({ name: "saved" });
     } catch (error) {
       setPhase({ name: "failed", message: messageOf(error) });
     }
   };
 
+  const remember = (next: Partial<SendAttempt>) => {
+    if (!attempt.current) return;
+    attempt.current = { ...attempt.current, ...next };
+    keepAttempt(seed.key, attempt.current);
+  };
+
   const finish = (outcome: SendOutcome) => {
     if (outcome.phase === "sent") {
-      forgetDraft();
+      finished.current = true;
+      forgetDraft(seed.key);
       setPhase({ name: "sent", again: outcome.alreadySent });
       onSent();
-    } else if (outcome.phase === "failed")
+    } else if (outcome.phase === "failed") {
+      // The server says nothing was sent, so the next press is a new send.
+      attempt.current = null;
+      forgetAttempt(seed.key);
       setPhase({ name: "failed", message: outcome.message });
-    else setPhase({ name: "unclear", confirmationId: outcome.confirmationId });
+    } else {
+      remember({
+        unclear: true,
+        confirmationId: outcome.confirmationId,
+        message: outcome.message,
+      });
+      setPhase({
+        name: "unclear",
+        confirmationId: outcome.confirmationId,
+        message: outcome.message,
+      });
+    }
   };
+
+  const payloadOf = (current: ComposeSeed, mutationId: string) => ({
+    emailAccountId: current.emailAccountId,
+    to: current.to,
+    cc: current.cc || undefined,
+    subject: current.subject,
+    body: current.body,
+    replyToMessageId: current.replyToMessageId,
+    draftId: current.draftId,
+    mutationId,
+  });
 
   const press = async () => {
     if (!canSend) return saveNow();
     if (!valid) return;
     setPhase({ name: "sending" });
-    let current = fields;
-    if (
-      current.draftId &&
-      saved.current !== JSON.stringify(contentOf(current))
-    ) {
-      try {
-        current = await save(current);
-      } catch (error) {
-        setPhase({ name: "failed", message: messageOf(error) });
-        return;
-      }
+    try {
+      // A save that is still running finishes first, so the send knows its draft.
+      await queue.current;
+      if (
+        latest.current.draftId &&
+        saved.current !== signatureOf(latest.current)
+      )
+        await save();
+    } catch (error) {
+      setPhase({ name: "failed", message: messageOf(error) });
+      return;
     }
-    const signature = JSON.stringify(contentOf(current));
+    const current = latest.current;
+    const signature = signatureOf(current);
     if (!attempt.current || attempt.current.signature !== signature)
-      attempt.current = { mutationId: newMutationId(), signature };
+      attempt.current = {
+        mutationId: newMutationId(),
+        signature,
+        confirmationId: null,
+        unclear: false,
+      };
+    keepAttempt(seed.key, attempt.current);
     finish(
-      await sendTwoCall(host, {
-        emailAccountId: current.emailAccountId,
-        to: current.to,
-        cc: current.cc || undefined,
-        subject: current.subject,
-        body: current.body,
-        replyToMessageId: current.replyToMessageId,
-        draftId: current.draftId,
-        mutationId: attempt.current.mutationId,
-      }),
+      await sendTwoCall(host, payloadOf(current, attempt.current.mutationId)),
     );
   };
 
@@ -140,23 +195,15 @@ export function Composer({
     finish(
       await sendTwoCall(
         host,
-        {
-          emailAccountId: fields.emailAccountId,
-          to: fields.to,
-          cc: fields.cc || undefined,
-          subject: fields.subject,
-          body: fields.body,
-          replyToMessageId: fields.replyToMessageId,
-          draftId: fields.draftId,
-          mutationId: attempt.current.mutationId,
-        },
+        payloadOf(latest.current, attempt.current.mutationId),
         { confirmationId },
       ),
     );
   };
 
   const discard = () => {
-    forgetDraft();
+    finished.current = true;
+    forgetDraft(seed.key);
     onClose();
   };
 
@@ -170,13 +217,14 @@ export function Composer({
       }}
     >
       <div className="composer-bar">
-        <Button kind="quiet" onClick={hasContent(fields) ? onClose : discard}>
+        <Button kind="quiet" onClick={onClose}>
           {t("back")}
         </Button>
         <Button kind="quiet" onClick={discard} disabled={locked}>
           {t("discard")}
         </Button>
       </div>
+      {fields.note ? <Notice>{t(fields.note)}</Notice> : null}
       <label className="field">
         <span>{t("to")}</span>
         <input
@@ -218,7 +266,7 @@ export function Composer({
         />
       </label>
 
-      {!canSend ? <p className="muted">{t("noSendRight")}</p> : null}
+      {canSend ? null : <p className="muted">{t("noSendRight")}</p>}
       <div aria-live="polite">
         {phase.name === "sending" ? <Notice>{t("sending")}</Notice> : null}
         {phase.name === "sent" ? (
@@ -231,11 +279,9 @@ export function Composer({
         {phase.name === "unclear" ? (
           <Notice
             tone="danger"
-            action={
-              <Button onClick={() => checkAgain()}>{t("checkAgain")}</Button>
-            }
+            action={<Button onClick={checkAgain}>{t("checkAgain")}</Button>}
           >
-            {t("sendUnclear")}
+            {phase.message ?? t("sendUnclear")}
           </Notice>
         ) : null}
       </div>
@@ -258,7 +304,7 @@ export function Composer({
           </Button>
         )}
         {canSend && permissions.write && phase.name !== "sent" ? (
-          <Button onClick={() => saveNow()} disabled={!valid || locked}>
+          <Button onClick={saveNow} disabled={!valid || locked}>
             {t("saveDraft")}
           </Button>
         ) : null}
@@ -267,8 +313,14 @@ export function Composer({
   );
 }
 
-function contentOf(seed: ComposeSeed) {
-  return [seed.to, seed.cc, seed.subject, seed.body, seed.replyToMessageId];
+function signatureOf(seed: ComposeSeed) {
+  return JSON.stringify([
+    seed.to,
+    seed.cc,
+    seed.subject,
+    seed.body,
+    seed.replyToMessageId,
+  ]);
 }
 
 function messageOf(error: unknown) {
