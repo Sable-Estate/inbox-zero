@@ -96,4 +96,16 @@ describe("prepareLetter after a Write step", () => {
     });
     expect(writeMail).not.toHaveBeenCalled();
   });
+
+  it("still writes the second letter of a run after one Write step", async () => {
+    const steps = [step("s0", "draft"), step("s1", "send"), step("s2", "send")];
+    const result = await prepareLetter({
+      step: steps[2],
+      ctx: ctxOf(steps, { texts: { s1: "The first letter." } }),
+      env,
+    });
+    expect(result).not.toMatchObject({
+      result: { report: { code: "nothing_to_do" } },
+    });
+  });
 });

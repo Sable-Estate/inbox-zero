@@ -262,6 +262,7 @@ export async function advanceRun({
               stepId: step.id,
               id: prepared.id,
               letter: prepared.letter,
+              written: prepared.written,
               savedAt: now.toISOString(),
             },
           }),

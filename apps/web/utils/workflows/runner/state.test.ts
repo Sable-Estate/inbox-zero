@@ -486,4 +486,67 @@ describe("a text nobody took", () => {
     });
     expect(kept.phase === "ending" && kept.ctx.pending).toBeFalsy();
   });
+
+  it("is not kept when a later step placed a text written from it", () => {
+    const twoWrites = transition(
+      { phase: "starting", skip: null },
+      {
+        type: "started",
+        ctx: {
+          steps: [
+            { id: "s1", do: "ask" as const, instruction: "summarise" },
+            { id: "s2", do: "draft" as const, instruction: "write" },
+          ],
+          outgoingHash: null,
+          trigger,
+        },
+      },
+    );
+    const asked = transition(twoWrites, {
+      type: "step_done",
+      outcome: { report: { status: "done" }, addTexts: { s1: "Summary." } },
+    });
+    const placed = transition(asked, {
+      type: "step_done",
+      outcome: {
+        report: { status: "done", output_ids: ["o1"] },
+        patch: { draft: { subject: "S", text: "Letter.", draftId: "d1" } },
+      },
+    });
+    expect(placed.phase === "ending" && placed.ctx.pending).toBeFalsy();
+  });
+
+  it("keeps the letter a Send step wrote itself when it did not leave", () => {
+    const base = transition(
+      { phase: "starting", skip: null },
+      {
+        type: "started",
+        ctx: {
+          steps: [{ id: "s1", do: "reply" as const, instruction: "answer" }],
+          outgoingHash: null,
+          trigger,
+        },
+      },
+    );
+    const saved = transition(base, {
+      type: "send_saved",
+      send: {
+        stepId: "s1",
+        id: "id1",
+        letter,
+        written: { subject: "Re: x", text: "Dear Anna." },
+      },
+    });
+    const ended = transition(saved, {
+      type: "send_settled",
+      report: { status: "skipped", code: "undone" },
+      ends: false,
+      notice: null,
+    });
+    expect(ended.phase === "ending" && ended.ctx.pending).toEqual({
+      stepId: "s1",
+      subject: "Re: x",
+      text: "Dear Anna.",
+    });
+  });
 });

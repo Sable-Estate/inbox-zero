@@ -102,6 +102,9 @@ const sendProgress = z.object({
   stepId: z.string(),
   id: z.string(),
   letter: letterSchema,
+  // The text the Send step wrote itself, kept as the result if the letter
+  // does not leave.
+  written: z.object({ subject: z.string(), text: z.string() }).optional(),
   stage: z.enum(["saved", "held"]),
   waitUntil: z.string().nullable(),
   // When the letter was saved; runs that wait for the same conversation give
@@ -259,7 +262,11 @@ function move(state: RunState, event: RunEvent): RunState {
       if (state.phase !== "sending") break;
       const ctx: RunContext = {
         ...countLetter(state.ctx, state.send, event.report),
-        pending: letterLeft(event.report) ? null : state.ctx.pending,
+        pending: letterLeft(event.report)
+          ? null
+          : state.send.written
+            ? { stepId: state.send.stepId, ...state.send.written }
+            : state.ctx.pending,
         // The text that was sent stays for a step after it, as an earlier text.
         texts: state.ctx.draft
           ? { ...state.ctx.texts, [state.send.stepId]: state.ctx.draft.text }
@@ -399,7 +406,7 @@ function skipRest(ctx: RunContext, ends: boolean): RunContext {
   };
 }
 
-const TEXT_TAKERS = new Set(["save_output", "notify_me"]);
+const TEXT_TAKERS = new Set(["save_output", "notify_me", "create_event"]);
 
 function pendingAfter(
   ctx: RunContext,
@@ -412,8 +419,9 @@ function pendingAfter(
   const draft = outcome.patch?.draft;
   if (draft) {
     const placed = draft.draftId || outcome.report?.output_ids?.length;
+    // A text placed by this step was written from the earlier one.
     return placed
-      ? ctx.pending
+      ? null
       : { stepId: step.id, subject: draft.subject, text: draft.text };
   }
   const asked = Object.values(outcome.addTexts ?? {}).at(-1);

@@ -82,7 +82,13 @@ export async function prepareLetter({
   ctx: RunContext;
   env: SendEnv;
 }): Promise<
-  | { ok: true; letter: SavedLetter; id: string; modelCalls: number }
+  | {
+      ok: true;
+      letter: SavedLetter;
+      id: string;
+      modelCalls: number;
+      written?: { subject: string; text: string };
+    }
   | { ok: false; result: StepResult }
 > {
   const skip = (code: string, ends = false) => ({
@@ -248,6 +254,9 @@ export async function prepareLetter({
     letter,
     id: sendIdFor(env.engineRunId, step.id),
     modelCalls,
+    written: modelCalls
+      ? { subject: text.subject, text: text.text }
+      : undefined,
   };
 }
 
@@ -683,8 +692,9 @@ async function answeredRecently(
 }
 
 function earlierWriteWithoutText(ctx: RunContext) {
-  const writes = ctx.steps
+  const wrote = ctx.steps
     .slice(0, ctx.cursor)
-    .filter((s) => s.do === "draft" || s.do === "ask");
-  return writes.length > 0 && !writes.some((s) => ctx.texts[s.id]);
+    .some((s) => s.do === "draft" || s.do === "ask");
+  // A letter that already left keeps its text under its own step.
+  return wrote && Object.keys(ctx.texts).length === 0;
 }

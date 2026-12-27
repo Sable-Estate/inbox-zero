@@ -209,6 +209,30 @@ describe.skipIf(!process.env.RUN_DB_TESTS)("startWorkflowByHand", () => {
     ).toBe(1);
   });
 
+  it("answers that it is starting to a press from another window while the first run is still starting", async () => {
+    const a = await seedPerson("a");
+    const engine = engineWith(a, "wf1");
+    await prisma.workflowRun.create({
+      data: {
+        personId: a.personId,
+        userId: a.userId,
+        workflowId: "wf1",
+        runKey: "hand:window-1",
+        byHand: true,
+        state: { phase: "starting", skip: null },
+        nextTryAt: new Date(),
+      },
+    });
+    expect(
+      await startWorkflowByHand({
+        userId: a.userId,
+        workflowId: "wf1",
+        clickId: "window-2",
+      }),
+    ).toEqual({ problem: "starting" });
+    expect(engine.runsOf(a.personId)).toHaveLength(0);
+  });
+
   it("a press after the run has finished starts a new run", async () => {
     const a = await seedPerson("a");
     const engine = engineWith(a, "wf1");
