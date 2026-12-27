@@ -252,7 +252,7 @@ export function TodayPage() {
     (ids ?? []).map((id) => displays[id]?.name ?? id).join(", ");
 
   return (
-    <main className="mx-auto w-full max-w-2xl px-4 pt-6 pb-40 min-[821px]:pb-12">
+    <main className="mx-auto w-full max-w-2xl px-4 pt-1 pb-40 min-[821px]:pb-12">
       <h1 className="font-semibold text-3xl">
         {formatTodayTitle(now, i18n.locale)}
       </h1>

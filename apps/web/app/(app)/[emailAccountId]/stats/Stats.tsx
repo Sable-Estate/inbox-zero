@@ -97,7 +97,7 @@ export function Stats() {
 
   return (
     <PageWrapper>
-      <PageHeading>{title}</PageHeading>
+      <PageHeading className="mt-1">{title}</PageHeading>
       <ActionBar className="mt-6" rightContent={<LoadStatsButton />}>
         <DatePickerWithRange
           dateRange={dateRange}
