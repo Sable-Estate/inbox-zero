@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { MAX_CRM_QUERY_LENGTH } from "@/utils/crm/types";
 import { findInSalesforce } from "@/utils/crm/find";
 
 export const findInSalesforceInputShape = {
@@ -6,7 +7,7 @@ export const findInSalesforceInputShape = {
     .string()
     .trim()
     .min(1)
-    .max(200)
+    .max(MAX_CRM_QUERY_LENGTH)
     .describe(
       "An email address (the matching contact or lead, its account, open deals and open cases), a company domain (the matching account), or a name or words (accounts, contacts, deals and cases).",
     ),

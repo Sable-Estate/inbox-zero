@@ -52,3 +52,16 @@ describe("templates", () => {
     expect(q).not.toContain("User(");
   });
 });
+
+describe("SOSL operators typed by a person", () => {
+  it("quotes AND, OR and NOT so they are plain terms", () => {
+    const query = soslQuery("Smith and Sons OR NOT x", { Account: ["Id"] });
+    expect(query).toContain('{Smith "and" Sons "OR" "NOT" x}');
+  });
+
+  it("leaves words that only contain an operator alone", () => {
+    expect(soslQuery("Android Order", { Account: ["Id"] })).toContain(
+      "{Android Order}",
+    );
+  });
+});

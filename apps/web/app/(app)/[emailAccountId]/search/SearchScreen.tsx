@@ -632,7 +632,10 @@ export function SearchScreen({ emailAccountId }: { emailAccountId: string }) {
         </>
       )}
       {pageState.kind === "all" && parsed.text ? (
-        <SalesforceSearchGroup text={parsed.text} />
+        <SalesforceSearchGroup
+          text={parsed.text}
+          emailAccountId={emailAccountId}
+        />
       ) : null}
     </div>
   );

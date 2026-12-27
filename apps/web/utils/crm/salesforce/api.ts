@@ -48,11 +48,15 @@ export async function salesforceGet({
   userId,
   path,
   params,
+  signal,
 }: {
   userId: string;
   path: string;
   params?: Record<string, string>;
+  // Work that outlives the page's limit is aborted through this.
+  signal?: AbortSignal;
 }): Promise<unknown> {
+  if (signal?.aborted) throw new CrmSlowError();
   assertNotPaused(userId);
   const link = await readLink(userId);
   let token = link.accessToken;
@@ -67,6 +71,7 @@ export async function salesforceGet({
     }
     const response = await timedFetch(url, {
       headers: { authorization: `Bearer ${token}`, accept: "application/json" },
+      signal,
     });
 
     if (response.status === 401 && attempt === 0) {
@@ -244,12 +249,15 @@ export async function timedFetch(
 ): Promise<Response> {
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), REQUEST_TIMEOUT_MS);
+  const signal = init.signal
+    ? AbortSignal.any([controller.signal, init.signal])
+    : controller.signal;
   try {
     // A redirect is never followed: the request carries a token or a secret.
     const response = await fetch(input, {
       ...init,
       redirect: "manual",
-      signal: controller.signal,
+      signal,
     });
     // The body is read inside the time limit too, so a stalled body cannot hang.
     const body = NO_BODY_STATUSES.has(response.status)
@@ -260,7 +268,7 @@ export async function timedFetch(
       headers: response.headers,
     });
   } catch (error) {
-    if (controller.signal.aborted) throw new CrmSlowError();
+    if (signal.aborted) throw new CrmSlowError();
     throw error;
   } finally {
     clearTimeout(timer);

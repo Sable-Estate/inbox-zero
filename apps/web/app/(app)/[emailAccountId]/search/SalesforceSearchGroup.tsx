@@ -1,13 +1,21 @@
 "use client";
 
 import { Trans, useLingui } from "@lingui/react/macro";
+import Link from "next/link";
 import useSWR from "swr";
 import type { GetSalesforceSearchResponse } from "@/app/api/search/salesforce/route";
 import { Button } from "@/components/ui/button";
+import { prefixPath } from "@/utils/path";
 
 // Salesforce answers on its own, live, as the signed-in person; the other
 // groups never wait for it, and it names itself when it did not answer.
-export function SalesforceSearchGroup({ text }: { text: string }) {
+export function SalesforceSearchGroup({
+  text,
+  emailAccountId,
+}: {
+  text: string;
+  emailAccountId: string;
+}) {
   const { t } = useLingui();
   const labels = {
     account: t`Account`,
@@ -63,7 +71,14 @@ export function SalesforceSearchGroup({ text }: { text: string }) {
               <Trans>Salesforce didn&apos;t answer.</Trans>
             )}
           </span>
-          {status !== "reconnect" && (
+          {status === "reconnect" ? (
+            <Link
+              href={prefixPath(emailAccountId, "/integrations")}
+              className="underline"
+            >
+              <Trans>Reconnect</Trans>
+            </Link>
+          ) : (
             <Button variant="outline" size="sm" onClick={() => mutate()}>
               <Trans>Try again</Trans>
             </Button>

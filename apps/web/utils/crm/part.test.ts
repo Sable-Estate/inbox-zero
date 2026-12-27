@@ -147,6 +147,45 @@ describe("the Salesforce part of a contact page", () => {
   });
 });
 
+describe("a limit part way through", () => {
+  it("keeps what was found and says when to try again", async () => {
+    fake.state.limitWhenQueryHolds = "later.example";
+    const part = await readProjectPart("ada", [
+      "ada@northwind.example",
+      "a@unknown-one.example",
+      "b@unknown-two.example",
+      "c@unknown-three.example",
+      "d@later.example",
+    ]);
+    if (part.status !== "ok") throw new Error(part.status);
+    expect(part.views).toHaveLength(1);
+    expect(part.views[0].person?.name).toBe("Ada O'Neil");
+    expect(part.retryAfterSeconds).toBe(120);
+  });
+
+  it("is not partial when nothing was found before the limit", async () => {
+    fake.state.limitWhenQueryHolds = "later.example";
+    expect((await readProjectPart("ada", ["d@later.example"])).status).toBe(
+      "busy",
+    );
+  });
+});
+
+describe("work past the limit", () => {
+  it("aborts what is still running when the page gives up", async () => {
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+    fake.state.hang = true;
+    const pending = readContactPart("ada", ["ada@northwind.example"]);
+    await vi.advanceTimersByTimeAsync(6100);
+    expect((await pending).status).toBe("slow");
+    expect(fake.state.signals.length).toBeGreaterThan(0);
+    expect(fake.state.signals.every((signal) => signal.aborted)).toBe(true);
+    const calls = fake.state.calls.length;
+    await vi.advanceTimersByTimeAsync(30_000);
+    expect(fake.state.calls.length).toBe(calls);
+  });
+});
+
 describe("Salesforce failing for the whole org", () => {
   it.each([
     "API_DISABLED_FOR_ORG",

@@ -77,7 +77,9 @@ export type CrmView = {
 };
 
 export type SalesforcePart =
-  | { status: "ok"; views: CrmView[] }
+  // retryAfterSeconds: Salesforce paused part way, so this is what was found
+  // before the pause.
+  | { status: "ok"; views: CrmView[]; retryAfterSeconds?: number }
   | { status: "none" }
   | { status: "not_set_up" }
   | { status: "not_linked" }
@@ -148,11 +150,20 @@ async function readPart(
   if (!isSalesforceConfigured()) return { status: "not_set_up" };
   const sink: CrmView[] = [];
   try {
-    await withinLimit(run(createSalesforceClient(userId), sink));
+    await withinLimit((signal) =>
+      run(createSalesforceClient(userId, signal), sink),
+    );
     return sink.length ? { status: "ok", views: sink } : { status: "none" };
   } catch (error) {
     if (error instanceof CrmSlowError && sink.length) {
       return { status: "ok", views: sink };
+    }
+    if (error instanceof CrmBusyError && sink.length) {
+      return {
+        status: "ok",
+        views: sink,
+        retryAfterSeconds: error.retryAfterSeconds,
+      };
     }
     return statusOfError(error);
   }
@@ -173,12 +184,20 @@ export function statusOfError(
   return { status: "error" };
 }
 
-// All of one lookup shares this limit; the page itself never waits on it.
-export async function withinLimit<T>(work: Promise<T>): Promise<T> {
+// All of one lookup shares this limit; the page itself never waits on it. Work
+// still running when it passes is aborted.
+export async function withinLimit<T>(
+  run: (signal: AbortSignal) => Promise<T>,
+): Promise<T> {
+  const controller = new AbortController();
   let handle: ReturnType<typeof setTimeout> | undefined;
   const expired = new Promise<never>((_, reject) => {
-    handle = setTimeout(() => reject(new CrmSlowError()), PART_LIMIT_MS);
+    handle = setTimeout(() => {
+      controller.abort();
+      reject(new CrmSlowError());
+    }, PART_LIMIT_MS);
   });
+  const work = run(controller.signal);
   try {
     return await Promise.race([work, expired]);
   } finally {

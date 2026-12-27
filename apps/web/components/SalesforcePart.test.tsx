@@ -44,6 +44,27 @@ function show(answer: Part | Error, asksToLink = false) {
 afterEach(cleanup);
 
 describe("Salesforce part", () => {
+  it("says when to try again after a pause part way", async () => {
+    show({
+      status: "ok",
+      retryAfterSeconds: 120,
+      views: [
+        {
+          match: "email",
+          person: null,
+          account,
+          deals: [],
+          cases: [],
+          ownerName: null,
+        },
+      ],
+    });
+    expect(await screen.findByText("Northwind Made-Up")).toBeTruthy();
+    expect(
+      await screen.findByText(/Salesforce asked for a pause\. Try again in/),
+    ).toBeTruthy();
+  });
+
   it("shows the account, an open deal with its amount and currency, and a link", async () => {
     show({
       status: "ok",

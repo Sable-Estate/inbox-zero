@@ -122,6 +122,9 @@ export function createFakeSalesforce(people: Record<string, FakePerson>) {
     // How many revoke calls answer 503 before one succeeds.
     revokeFailures: 0,
     revokeCalls: [] as string[],
+    // Answers 429 to a call whose query holds this text.
+    limitWhenQueryHolds: null as string | null,
+    signals: [] as AbortSignal[],
     redirectTo: null as string | null,
     calls: [] as { url: string; path: string; token: string; query?: string }[],
     expire(accessToken: string) {
@@ -150,6 +153,7 @@ export function createFakeSalesforce(people: Record<string, FakePerson>) {
   const fetchFake: typeof fetch = async (input, init) => {
     const url = new URL(typeof input === "string" ? input : input.toString());
     const signal = init?.signal;
+    if (signal) state.signals.push(signal);
     if (state.hang) {
       await new Promise((_, reject) =>
         signal?.addEventListener("abort", () =>
@@ -226,6 +230,10 @@ export function createFakeSalesforce(people: Record<string, FakePerson>) {
       return json(401, [{ errorCode: "INVALID_SESSION_ID", message: "x" }]);
     }
     const person = people[key];
+    const text = url.searchParams.get("q") ?? "";
+    if (state.limitWhenQueryHolds && text.includes(state.limitWhenQueryHolds)) {
+      return json(429, [], { "retry-after": "120" });
+    }
     if (state.fail) {
       return json(state.fail.status, [
         { message: "made-up refusal", errorCode: state.fail.errorCode },

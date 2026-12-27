@@ -2,8 +2,14 @@
 
 import { cleanup, render, screen } from "@testing-library/react";
 import { SWRConfig } from "swr";
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { SalesforceSearchGroup } from "@/app/(app)/[emailAccountId]/search/SalesforceSearchGroup";
+
+vi.mock("next/link", () => ({
+  default: ({ children, ...props }: React.ComponentProps<"a">) => (
+    <a {...props}>{children}</a>
+  ),
+}));
 
 function show(answer: unknown) {
   render(
@@ -14,7 +20,7 @@ function show(answer: unknown) {
         provider: () => new Map(),
       }}
     >
-      <SalesforceSearchGroup text="northwind" />
+      <SalesforceSearchGroup text="northwind" emailAccountId="acc_1" />
     </SWRConfig>,
   );
 }
@@ -44,6 +50,12 @@ describe("Salesforce search group", () => {
     show({ status: "slow" });
     expect(await screen.findByText("Salesforce didn't answer.")).toBeTruthy();
     expect(screen.getByText("Try again")).toBeTruthy();
+  });
+
+  it("sends a lost link to Reconnect, as a link", async () => {
+    show({ status: "reconnect" });
+    const link = await screen.findByText("Reconnect");
+    expect(link.closest("a")?.getAttribute("href")).toBe("/acc_1/integrations");
   });
 
   it("is not there without a link", async () => {

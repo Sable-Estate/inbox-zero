@@ -1,3 +1,6 @@
+// What a person or an AI app may ask Salesforce for in one lookup.
+export const MAX_CRM_QUERY_LENGTH = 200;
+
 export type CrmKind = "account" | "contact" | "lead" | "deal" | "case";
 
 export type CrmFieldValue = string | number | boolean | null;

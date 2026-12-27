@@ -45,6 +45,14 @@ export function SalesforcePart({
           {data.views.map((view) => (
             <View key={view.account?.id ?? view.person?.id} view={view} />
           ))}
+          {data.retryAfterSeconds ? (
+            <p className="text-xs text-muted-foreground" role="status">
+              <Trans>
+                Salesforce asked for a pause. Try again in{" "}
+                {Math.ceil(data.retryAfterSeconds / 60)} min.
+              </Trans>
+            </p>
+          ) : null}
         </div>
       )}
       {status === "not_linked" && (

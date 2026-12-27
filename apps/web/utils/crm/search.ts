@@ -19,8 +19,8 @@ export async function searchSalesforce(
 ): Promise<SalesforceSearch> {
   if (!isSalesforceConfigured()) return { status: "not_set_up" };
   try {
-    const records = await withinLimit(
-      createSalesforceClient(userId).search(words, SEARCH_KINDS),
+    const records = await withinLimit((signal) =>
+      createSalesforceClient(userId, signal).search(words, SEARCH_KINDS),
     );
     return records.length ? { status: "ok", records } : { status: "none" };
   } catch (error) {

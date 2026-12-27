@@ -18,7 +18,9 @@ export const GET = withAuth(
 async function getPart(userId: string, projectId: string) {
   let addresses: string[];
   try {
-    const project = await readProject(userId, projectId);
+    const project = await readProject(userId, projectId, {
+      correspondentsNewestFirst: true,
+    });
     addresses = project.correspondents.map((c) => c.address);
   } catch (error) {
     // Not this person's project is "nothing"; a failure to read it is not.

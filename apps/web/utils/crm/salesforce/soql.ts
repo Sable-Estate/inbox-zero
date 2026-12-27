@@ -78,7 +78,12 @@ export function soslQuery(
   ) {
     throw new Error("Unsafe query part");
   }
-  const clean = escapeSosl(words);
+  // AND, OR and NOT typed by a person are words to look for, not operators;
+  // in double quotes SOSL reads them as plain terms.
+  const clean = escapeSosl(words)
+    .split(" ")
+    .map((word) => (/^(and|or|not)$/i.test(word) ? `"${word}"` : word))
+    .join(" ");
   const parts = objects.map((o) => `${o}(${returning[o].join(", ")})`);
   return `FIND {${clean}} IN ALL FIELDS RETURNING ${parts.join(", ")} LIMIT 10`;
 }

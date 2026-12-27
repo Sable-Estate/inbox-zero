@@ -68,7 +68,10 @@ const KIND_OF_OBJECT = Object.fromEntries(
 
 type Row = Record<string, unknown> & { Id?: string; Owner?: { Name?: string } };
 
-export function createSalesforceClient(userId: string): CrmClient {
+export function createSalesforceClient(
+  userId: string,
+  signal?: AbortSignal,
+): CrmClient {
   // The key carries the link's version, so an answer read through one link is
   // never served after the person unlinks or links another org.
   const cached = async <T>(key: string, load: () => Promise<T>) =>
@@ -84,6 +87,7 @@ export function createSalesforceClient(userId: string): CrmClient {
       try {
         const body = (await salesforceGet({
           userId,
+          signal,
           path: "/query",
           params: {
             q: "SELECT DefaultCurrencyIsoCode FROM Organization LIMIT 1",
@@ -103,6 +107,7 @@ export function createSalesforceClient(userId: string): CrmClient {
       try {
         const body = (await salesforceGet({
           userId,
+          signal,
           path: `/sobjects/${OBJECTS[kind].object}/describe`,
         })) as { fields?: { name: string }[] };
         return new Set((body.fields ?? []).map((f) => f.name));
@@ -152,6 +157,7 @@ export function createSalesforceClient(userId: string): CrmClient {
     try {
       const body = (await salesforceGet({
         userId,
+        signal,
         path: "/query",
         params: { q: build(fields) },
       })) as { records?: Row[] };
@@ -220,6 +226,7 @@ export function createSalesforceClient(userId: string): CrmClient {
         try {
           const body = (await salesforceGet({
             userId,
+            signal,
             path: "/search",
             params: { q: soslQuery(words, returning) },
           })) as {
@@ -244,6 +251,7 @@ export function createSalesforceClient(userId: string): CrmClient {
         try {
           const row = (await salesforceGet({
             userId,
+            signal,
             path: `/sobjects/${OBJECTS[kind].object}/${encodeURIComponent(id)}`,
             params: { fields: fields.join(",") },
           })) as Row;

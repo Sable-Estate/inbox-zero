@@ -109,6 +109,7 @@ export async function openProject(userId: string, projectId: string) {
 export async function readProject(
   userId: string,
   projectId: string,
+  options: { correspondentsNewestFirst?: boolean } = {},
 ): Promise<ProjectView> {
   const { person, detail, rows } = await openProject(userId, projectId);
   const shared = new Map(detail.copies.map((c) => [c.id, c]));
@@ -185,10 +186,13 @@ export async function readProject(
   const sentAtOf = new Map(
     readyRows.map((r) => [r.shareId, r.sentAt?.getTime() ?? 0]),
   );
-  const newestFirst = [...copies].sort(
-    (a, b) => (sentAtOf.get(b.shareId) ?? 0) - (sentAtOf.get(a.shareId) ?? 0),
-  );
-  for (const c of newestFirst) {
+  const ordered = options.correspondentsNewestFirst
+    ? [...copies].sort(
+        (a, b) =>
+          (sentAtOf.get(b.shareId) ?? 0) - (sentAtOf.get(a.shareId) ?? 0),
+      )
+    : copies;
+  for (const c of ordered) {
     const meta = c.meta as {
       people?: { address: string; name?: string | null }[];
     };

@@ -244,6 +244,20 @@ describe("free text in queries", () => {
     expect(Array.isArray(found)).toBe(true);
   });
 
+  it.each([
+    "OR",
+    "NOT",
+    "AND",
+    "Northwind AND",
+    "NOT Northwind",
+    "or and not",
+  ])("searches for %s as plain words, not operators", async (words) => {
+    const client = createSalesforceClient("user-ada");
+    await expect(client.search(words, ["account"])).resolves.toBeInstanceOf(
+      Array,
+    );
+  });
+
   it("reads one record", async () => {
     const record = await createSalesforceClient("user-ada").read(
       "contact",
