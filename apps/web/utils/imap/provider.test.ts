@@ -25,7 +25,7 @@ async function setup(options: Parameters<typeof startFakeMailServer>[0] = {}) {
   server = await startFakeMailServer(options);
   const test = createTestProvider(server);
   closers.push(test.source);
-  return { server, ...test };
+  return { server, ...test, provider: test.provider as EmailProvider };
 }
 
 type MethodName = keyof typeof IMAP_METHOD_SUPPORT;

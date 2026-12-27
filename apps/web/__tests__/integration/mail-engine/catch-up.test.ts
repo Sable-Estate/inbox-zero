@@ -1,3 +1,4 @@
+import { mailCoreProvider } from "@/utils/mail-api/mail-core-provider";
 import { describe, expect, it, vi } from "vitest";
 import {
   createMailEngine,
@@ -199,7 +200,7 @@ async function startEngine(input: {
 }) {
   await input.store.ensureAccount({
     accountId: input.accountId,
-    provider: input.provider.name,
+    provider: mailCoreProvider(input.provider),
     generation: "gen-1",
   });
   const engine = createMailEngine({

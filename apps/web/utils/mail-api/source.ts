@@ -1,3 +1,4 @@
+import { mailCoreProvider } from "@/utils/mail-api/mail-core-provider";
 import { mailHealthLogger } from "@/utils/email/mail-health";
 import type { Logger } from "@/utils/logger";
 import { GRAPH_PAGINATION_ERROR } from "@/utils/outlook/page-token";
@@ -157,7 +158,7 @@ export function createEmailProviderMailboxSource(input: {
         });
         const { changes, requiredHydration, bodies } = enumeratedObservations(
           accountId,
-          provider.name,
+          mailCoreProvider(provider),
           syncPage.messages,
         );
         if (syncPage.nextPageToken) {
@@ -229,7 +230,11 @@ export function createEmailProviderMailboxSource(input: {
         let bodyBytes = 0;
 
         for (const message of page.upsertedMessages) {
-          const patch = parsedMessagePatch(accountId, provider.name, message);
+          const patch = parsedMessagePatch(
+            accountId,
+            mailCoreProvider(provider),
+            message,
+          );
           if (!patch) continue;
           patches.push(patch);
 
@@ -370,7 +375,11 @@ export function createEmailProviderMailboxSource(input: {
         const changes: ProviderChange[] = [];
         const bodies: BodyObservation[] = [];
         for (const message of messages) {
-          const patch = parsedMessagePatch(accountId, provider.name, message);
+          const patch = parsedMessagePatch(
+            accountId,
+            mailCoreProvider(provider),
+            message,
+          );
           if (!patch) continue;
           changes.push(patch);
           if (purpose === "body") bodies.push(hydratedBody(accountId, message));
@@ -405,7 +414,11 @@ export function createEmailProviderMailboxSource(input: {
           .slice(start, start + pageSize)
           .flatMap(
             (message) =>
-              parsedMessagePatch(accountId, provider.name, message) ?? [],
+              parsedMessagePatch(
+                accountId,
+                mailCoreProvider(provider),
+                message,
+              ) ?? [],
           );
         return {
           status: "ok",
