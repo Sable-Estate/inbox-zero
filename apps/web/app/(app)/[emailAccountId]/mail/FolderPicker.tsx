@@ -48,7 +48,7 @@ const FOLDER_LABELS = {
   snoozed: msg`Snoozed`,
   archive: msg`Archive`,
   spam: msg`Spam`,
-  trash: msg`Bin`,
+  trash: msg`Trash`,
   starred: msg`Starred`,
 } as const;
 

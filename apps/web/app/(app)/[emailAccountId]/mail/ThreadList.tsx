@@ -176,6 +176,7 @@ export const ThreadList = memo(function ThreadList({
       isLoadingMore={isLoadingMore}
       isSelected={isSelected}
       items={threads}
+      listClassName="max-[820px]:pb-20"
       listKey={listKey}
       loadMoreButton={
         <Button onClick={onLoadMore} size="sm" variant="outline">
