@@ -2840,10 +2840,6 @@ msgstr "Faturalandırma"
 msgid "Billing access restricted"
 msgstr "Faturalandırma erişimi kısıtlı"
 
-#: app/(app)/[emailAccountId]/mail/FolderPicker.tsx
-msgid "Bin"
-msgstr "Çöp kutusu"
-
 #: app/(app)/[emailAccountId]/assistant/settings/SensitiveDataPolicySetting.tsx
 #: app/(app)/[emailAccountId]/bulk-unsubscribe/BulkActions.tsx
 #: app/(app)/[emailAccountId]/bulk-unsubscribe/common.tsx
@@ -3619,6 +3615,7 @@ msgid "Chat"
 msgstr "Sohbet"
 
 #: app/(app)/[emailAccountId]/mail/ReaderToolbar.tsx
+#: app/(app)/[emailAccountId]/mail/ThreadActionsMenu.tsx
 msgid "Chat about this email"
 msgstr "Bu e-posta hakkında sohbet et"
 
@@ -4790,6 +4787,10 @@ msgstr "Çalıştırmalar yüklenemedi"
 #: components/email-list/AttachmentPreview.tsx
 msgid "Couldn't load this attachment."
 msgstr "Bu ek yüklenemedi."
+
+#: app/(app)/[emailAccountId]/mail/use-server-folder-threads.ts
+msgid "Couldn't load this folder."
+msgstr "Bu klasör yüklenemedi."
 
 #: app/(app)/[emailAccountId]/mail/use-engine-mail-threads.ts
 msgid "Couldn't load this mailbox."
@@ -7545,6 +7546,7 @@ msgstr "Forumlar"
 
 #: app/(app)/[emailAccountId]/assistant/AvailableActionsPanel.tsx
 #: app/(app)/[emailAccountId]/mail/mail-command-palette.ts
+#: app/(app)/[emailAccountId]/mail/MessageActionsMenu.tsx
 #: app/(app)/[emailAccountId]/mail/ThreadActionsMenu.tsx
 #: app/(app)/[emailAccountId]/workflows/workflow-words.ts
 #: components/email-list/ThreadReplyBar.tsx
@@ -12553,6 +12555,12 @@ msgstr "Kişisel e-posta adresleri için herkese açık profiller araştırılma
 msgid "Public sources"
 msgstr "Herkese açık kaynaklar"
 
+#: app/(app)/[emailAccountId]/mail/ListToolbar.tsx
+#: app/(app)/[emailAccountId]/mail/ReaderToolbar.tsx
+#: app/(app)/[emailAccountId]/mail/ThreadRowActions.tsx
+msgid "Put back"
+msgstr "Geri koy"
+
 #: app/(app)/[emailAccountId]/onboarding/illustrations/SplitInboxIllustration.tsx
 msgid "Q3 planning: can you review?"
 msgstr "Q3 planlaması: gözden geçirebilir misiniz?"
@@ -13171,6 +13179,7 @@ msgstr "Yanıtlar, göndericinin planını, taleplerini ve geçmişini bilerek h
 msgid "Reply"
 msgstr "Yanıtla"
 
+#: app/(app)/[emailAccountId]/mail/MessageActionsMenu.tsx
 #: components/email-list/ThreadReplyBar.tsx
 #: lib/shortcuts/registry.ts
 msgid "Reply all"
@@ -16437,6 +16446,7 @@ msgstr "Çevir"
 msgid "Translate / show original"
 msgstr "Çevir / orijinali göster"
 
+#: app/(app)/[emailAccountId]/mail/FolderPicker.tsx
 #: app/(app)/[emailAccountId]/mail/mail-nav.ts
 #: app/(app)/[emailAccountId]/mail/mail-search-query.ts
 msgid "Trash"
