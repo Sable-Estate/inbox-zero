@@ -1,5 +1,6 @@
 import { ImapFlow, type ImapFlowOptions } from "imapflow";
 import nodemailer from "nodemailer";
+import { BRAND_NAME } from "@/utils/branding";
 import type Mail from "nodemailer/lib/mailer";
 import type { Logger } from "@/utils/logger";
 import {
@@ -80,7 +81,7 @@ export async function openImapClient(
     connectionTimeout: TIMEOUT_MS,
     greetingTimeout: TIMEOUT_MS,
     socketTimeout: 5 * 60_000,
-    clientInfo: { name: "Inbox Zero" },
+    clientInfo: { name: BRAND_NAME },
   };
   const client = (
     options.createClient
