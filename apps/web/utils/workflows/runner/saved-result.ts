@@ -1,3 +1,5 @@
+import { fileConnectionKey } from "@/utils/engine/store-feeds/files";
+import type { EngineSource } from "@/utils/engine/types";
 import { saveOutput } from "@/utils/outputs/save-output";
 import type { ResolvedOutputSource } from "@/utils/outputs/types";
 import { prefixPath } from "@/utils/path";
@@ -61,7 +63,9 @@ async function sourcesOf(
       ? mailSource(person, item)
       : item.source === "slack" || item.source === "teams"
         ? await chatSource(person, item)
-        : null;
+        : item.kind === "file"
+          ? await fileSource(person, item)
+          : null;
     if (source) sources.push(source);
   }
   return sources;
@@ -117,5 +121,36 @@ async function chatSource(
     fileId: null,
     title: row.conversation.name?.trim() || item.title || null,
     link: row.conversation.webUrl ?? null,
+  };
+}
+
+async function fileSource(
+  person: PersonContext,
+  item: ItemRef,
+): Promise<ResolvedOutputSource | null> {
+  const connection = person.connections.get(item.connectionId);
+  if (!connection) return null;
+  const file = await prisma.storageFile.findFirst({
+    where: {
+      connectionKey: fileConnectionKey(
+        connection.source as EngineSource,
+        connection.sourceRowId,
+      ),
+      fileId: item.itemId,
+      deletedAt: null,
+      emailAccount: { userId: person.userId },
+    },
+    select: { id: true, name: true, webUrl: true, emailAccountId: true },
+  });
+  if (!file) return null;
+  return {
+    kind: "FILE",
+    emailAccountId: file.emailAccountId,
+    messageId: null,
+    threadId: null,
+    conversationId: null,
+    fileId: file.id,
+    title: file.name ?? null,
+    link: file.webUrl ?? null,
   };
 }

@@ -70,6 +70,19 @@ describe("summarizeRun", () => {
     expect(summary).toMatchObject({ state: "problem", code: "daily_limit" });
   });
 
+  it("does not hide a send that did not happen behind a step that was done", () => {
+    const summary = summarizeRun(
+      runOf({
+        reports: [
+          { id: "s1", status: "done", item_ids: ["a"] },
+          { id: "s2", status: "done" },
+          { id: "s3", status: "skipped", code: "daily_limit" },
+        ],
+      }),
+    );
+    expect(summary).toMatchObject({ state: "problem", code: "daily_limit" });
+  });
+
   it("is the same words for the page as for the list", () => {
     const run = runOf({
       reports: [{ id: "s3", status: "skipped", code: "needs_confirmation" }],

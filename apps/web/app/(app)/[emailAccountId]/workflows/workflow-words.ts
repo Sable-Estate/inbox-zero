@@ -67,6 +67,7 @@ export function stepStateWords(
   i18n: I18n,
   step: { status: string; code: string | null; found?: number | null },
 ) {
+  if (step.code === "undone") return i18n._(msg`Undone`);
   switch (step.status) {
     case "undone":
       return i18n._(msg`Undone`);

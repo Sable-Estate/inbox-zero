@@ -8,7 +8,7 @@ const h = vi.hoisted(() => ({
   provider: {
     name: "google",
     createDraft: vi.fn(),
-    getDrafts: vi.fn(),
+    getThread: vi.fn(),
     moveThreadToFolder: vi.fn(),
     archiveThread: vi.fn(),
     trashThread: vi.fn(),
@@ -23,6 +23,7 @@ vi.mock("@/utils/prisma", () => ({
       findUnique: vi.fn(async () => ({ aiApiKey: null, premium: null })),
     },
     chatReadMessage: { findFirst: vi.fn() },
+    storageFile: { findFirst: vi.fn() },
   },
 }));
 vi.mock("@/utils/premium", () => ({
@@ -78,6 +79,7 @@ vi.mock("@/utils/workflows/runner/mail", async (importOriginal) => ({
   ),
 }));
 
+import prisma from "@/utils/prisma";
 import { createCalendarEvent } from "@/utils/calendar/event-writer";
 import { listTags } from "@/utils/engine/client";
 import { searchEngine } from "@/utils/engine/search";
@@ -103,6 +105,7 @@ const person = {
   connections: new Map([
     ["c1", { source: "gmail", sourceRowId: "acc1" }],
     ["c2", { source: "slack", sourceRowId: "chat1" }],
+    ["c3", { source: "google_drive", sourceRowId: "acc1" }],
   ]),
   mailboxes: [
     {
@@ -196,7 +199,7 @@ beforeEach(() => {
   h.messages = new Map([["m1", parsed()]]);
   left = 100;
   h.provider.createDraft.mockResolvedValue({ id: "draft1" });
-  h.provider.getDrafts.mockResolvedValue([]);
+  h.provider.getThread.mockResolvedValue({ messages: [] });
   h.provider.getLabels.mockResolvedValue([{ name: "Bills" }, { name: "Misc" }]);
   h.provider.getFolders.mockResolvedValue([]);
   vi.mocked(listTags).mockResolvedValue({
@@ -412,18 +415,65 @@ describe("draft without a found item, with a later save, or with several convers
   });
 
   it("does not add a second draft for a conversation that has one", async () => {
-    h.provider.getDrafts.mockResolvedValue([{ id: "d0", threadId: "t1" }]);
+    h.provider.getThread.mockResolvedValue({
+      messages: [{ id: "d0", labelIds: ["DRAFT"] }],
+    });
     const result = await run(step({ do: "draft" }));
     expect(h.provider.createDraft).not.toHaveBeenCalled();
     expect(h.prompts).toHaveLength(0);
     expect(result.report).toEqual({ status: "skipped", code: "draft_exists" });
   });
 
+  it("writes nothing when an earlier Find step found nothing", async () => {
+    const ctx = ctxOf({
+      trigger: null,
+      items: [],
+      cursor: 1,
+      steps: [step({ id: "s0", do: "find" }), step({ id: "s1", do: "draft" })],
+    });
+    const result = await runStep({
+      step: step({ id: "s1", do: "draft" }),
+      ctx,
+      env: env(),
+    });
+    expect(result.report).toEqual({ status: "skipped", code: "nothing_to_do" });
+    expect(h.prompts).toHaveLength(0);
+  });
+
+  it("makes no reply draft when the found items are mail and chat together", async () => {
+    h.answer = () => ({ subject: "S", text: "T" });
+    const chat: ItemRef = {
+      connectionId: "c2",
+      itemId: "c-1",
+      kind: "message",
+      source: "slack",
+    };
+    vi.mocked(prisma.chatReadMessage.findFirst).mockResolvedValue({
+      text: "hi",
+      senderName: "Bo",
+      conversation: { id: "cv1", name: "Team", webUrl: null },
+      connection: { emailAccountId: "acc1" },
+    } as never);
+    const result = await run(
+      step({ do: "draft" }),
+      ctxOf({ items: [mailRef, chat] }),
+    );
+    expect(h.provider.createDraft).not.toHaveBeenCalled();
+    expect(result.report).toEqual({ status: "done", output_ids: ["out1"] });
+    const saved = vi.mocked(saveOutput).mock.calls[0][0];
+    expect(saved.sources.map((x) => x.kind)).toEqual(["EMAIL", "CHAT"]);
+  });
+
   it("makes the draft when the drafts are of other conversations", async () => {
     h.answer = () => ({ subject: "S", text: "T" });
-    h.provider.getDrafts.mockResolvedValue([{ id: "d0", threadId: "t9" }]);
+    h.provider.getThread.mockResolvedValue({
+      messages: [{ id: "m1", labelIds: ["INBOX"] }],
+    });
     await run(step({ do: "draft" }));
     expect(h.provider.createDraft).toHaveBeenCalledTimes(1);
+    expect(h.provider.getThread).toHaveBeenCalledWith("t1", {
+      includeDrafts: true,
+    });
   });
 });
 
@@ -443,6 +493,33 @@ describe("saved results", () => {
         messageId: "m1",
         threadId: "t1",
         title: "Invoice",
+      }),
+    ]);
+  });
+
+  it("carry a found file as a source", async () => {
+    vi.mocked(prisma.storageFile.findFirst).mockResolvedValue({
+      id: "sf1",
+      name: "Lease.pdf",
+      webUrl: "https://files.example.test/lease",
+      emailAccountId: "acc1",
+    } as never);
+    const file: ItemRef = {
+      connectionId: "c3",
+      itemId: "file-1",
+      kind: "file",
+      source: "google_drive",
+    };
+    await run(
+      step({ do: "save_output" }),
+      ctxOf({ items: [file], texts: { a: "x" } }),
+    );
+    expect(vi.mocked(saveOutput).mock.calls[0][0].sources).toEqual([
+      expect.objectContaining({
+        kind: "FILE",
+        fileId: "sf1",
+        title: "Lease.pdf",
+        emailAccountId: "acc1",
       }),
     ]);
   });

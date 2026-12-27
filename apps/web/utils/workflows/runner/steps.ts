@@ -205,10 +205,15 @@ async function draft(step: WorkflowStep, ctx: RunContext, env: StepEnv) {
   const takenOn = later.some(
     (s) => OUTGOING_STEPS.has(s.do) || TEXT_STEPS.has(s.do),
   );
-  const mailItems = items.filter(isMailItem);
+  // A Find step that found nothing leaves no material to write from.
+  if (
+    !items.length &&
+    ctx.steps.slice(0, ctx.cursor).some((s) => s.do === "find")
+  )
+    return skipped("nothing_to_do");
   // A reply draft answers one found conversation, and only when nothing
   // after this step takes the text.
-  const answered = takenOn ? null : singleConversation(mailItems);
+  const answered = takenOn ? null : singleConversation(items);
   const mailbox = answered ? mailboxOfItem(env.person, answered) : undefined;
   if (answered && !mailbox) return skipped("mailbox_missing");
   const provider = mailbox ? await openProvider(mailbox, env.logger) : null;
@@ -439,17 +444,21 @@ async function notify(step: WorkflowStep, ctx: RunContext, env: StepEnv) {
   return done({ report: { status: "done", output_ids: [saved.id] } });
 }
 
-function singleConversation(mailItems: ItemRef[]) {
-  const first = mailItems[0];
-  if (!first) return null;
+function singleConversation(items: ItemRef[]) {
+  const first = items[0];
+  if (!first || !items.every(isMailItem)) return null;
   const key = (i: ItemRef) => i.threadId ?? i.itemId;
-  return mailItems.every((i) => key(i) === key(first)) ? first : null;
+  return items.every((i) => key(i) === key(first)) ? first : null;
 }
 
+// One thread is read, not the whole list of drafts, to stay in the mailbox's
+// request budget.
 async function hasDraftIn(provider: EmailProvider, item: ItemRef) {
   if (!item.threadId) return false;
-  const drafts = await provider.getDrafts({ maxResults: 100 });
-  return drafts.some((d) => d.threadId === item.threadId);
+  const thread = await provider.getThread(item.threadId, {
+    includeDrafts: true,
+  });
+  return thread.messages.some((m) => m.labelIds?.includes("DRAFT"));
 }
 
 export function workItems(ctx: RunContext) {

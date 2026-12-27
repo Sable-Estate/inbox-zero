@@ -136,7 +136,8 @@ function Loaded({
   const [started, setStarted] = useState<StartedRun | null>(null);
   const runsUrl = `/api/user/workflows/${encodeURIComponent(workflow.id)}/runs`;
   const runs = useSWR<GetWorkflowRunsResponse>(runsUrl, {
-    refreshInterval: (latest) => (waitingFor(started, latest) ? POLL_MS : 0),
+    refreshInterval: (latest) =>
+      waitingFor(started, latest) || hasOpenRunByHand(latest) ? POLL_MS : 0,
   });
   const runBusy = waitingFor(started, runs.data) || hasOpenRunByHand(runs.data);
 

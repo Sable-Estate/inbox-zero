@@ -106,6 +106,12 @@ describe("the words of a run", () => {
     expect(find(3)).toBe("Found 3");
   });
 
+  it("says Undone for a step that was taken back before a reload too", () => {
+    expect(stepStateWords(i18n, { status: "skipped", code: "undone" })).toBe(
+      "Undone",
+    );
+  });
+
   it("says Undone for a step that was taken back", () => {
     expect(stepStateWords(i18n, { status: "undone", code: null })).toBe(
       "Undone",

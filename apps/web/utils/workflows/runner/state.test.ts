@@ -242,6 +242,28 @@ describe("run state", () => {
     ]);
   });
 
+  it("keeps the text that was sent as an earlier text for a step after it", () => {
+    const withDraft = transition(
+      transition(running(), {
+        type: "step_done",
+        outcome: {
+          report: { status: "done" },
+          patch: { draft: { subject: "S", text: "Written" } },
+        },
+      }),
+      { type: "send_saved", send: { stepId: "s2", id: "id2", letter } },
+    );
+    const s = transition(withDraft, {
+      type: "send_settled",
+      report: { status: "done" },
+      ends: false,
+      notice: null,
+    });
+    if (s.phase !== "running") throw new Error("not running");
+    expect(s.ctx.draft).toBeNull();
+    expect(Object.values(s.ctx.texts)).toContain("Written");
+  });
+
   it("puts the code on the step it names, the others are not reached", () => {
     const s = transition(running(), {
       type: "end",

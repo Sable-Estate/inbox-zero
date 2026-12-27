@@ -248,6 +248,10 @@ function move(state: RunState, event: RunEvent): RunState {
       if (state.phase !== "sending") break;
       const ctx: RunContext = {
         ...countLetter(state.ctx, state.send, event.report),
+        // The text that was sent stays for a step after it, as an earlier text.
+        texts: state.ctx.draft
+          ? { ...state.ctx.texts, [state.send.stepId]: state.ctx.draft.text }
+          : state.ctx.texts,
         cursor: state.ctx.cursor + 1,
         reports: event.report
           ? [
