@@ -1,10 +1,11 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { createTestLogger } from "@/__tests__/helpers";
+import type { MemoryChatReadPrisma } from "@/__tests__/helpers/memory-chat-read-prisma";
 import { getConnectedEmailAccounts } from "@/utils/email/connected-accounts";
 import { createDriveShare } from "@/utils/mcp/drive-shares";
 import { downloadDriveFile } from "@/utils/mcp/drive-read";
-import { searchChatsForMcp } from "@/utils/mcp/chat-tools";
 import { createMcpEmailProvider } from "@/utils/mcp/mailbox-budget";
+import prisma from "@/utils/prisma";
 import {
   FILE_CHUNK_BYTES,
   loadViewerFileChunk,
@@ -32,13 +33,83 @@ vi.mock("@/utils/mcp/drive-folders", () => ({
 vi.mock("@/utils/mcp/storage-search", () => ({
   searchStorageFilesForMcp: vi.fn(),
 }));
-vi.mock("@/utils/mcp/chat-tools", () => ({ searchChatsForMcp: vi.fn() }));
 vi.mock("@/utils/projects/read", () => ({ listProjectsFor: vi.fn() }));
 vi.mock("@/utils/today/meetings", () => ({ loadMeetings: vi.fn() }));
 vi.mock("@/utils/today/waiting", () => ({ loadWaitingThreads: vi.fn() }));
+const chatConfig = vi.hoisted(() => ({ enabled: true }));
 vi.mock("@/utils/messaging/chat-read/config", () => ({
-  isChatReadEnabled: () => true,
+  isChatReadEnabled: () => chatConfig.enabled,
 }));
+vi.mock("@/utils/prisma", async () => {
+  const { createMemoryChatReadPrisma } = await import(
+    "@/__tests__/helpers/memory-chat-read-prisma"
+  );
+  return { default: createMemoryChatReadPrisma() };
+});
+
+const db = prisma as unknown as MemoryChatReadPrisma;
+
+/** One person, one mailbox, one Slack connection; conversations and messages as asked. */
+function seedChatStore() {
+  db.__store.account = [{ id: "acc-1", provider: "google" }];
+  db.__store.emailAccount = [
+    {
+      id: "a1",
+      userId: "user",
+      email: "me@example.test",
+      name: null,
+      accountId: "acc-1",
+    },
+  ];
+  db.__store.chatReadConnection = [
+    {
+      id: "conn-1",
+      emailAccountId: "a1",
+      provider: "SLACK",
+      isConnected: true,
+      workspaceId: "T1",
+      workspaceName: "Harbor workspace",
+      providerUserId: "U0",
+    },
+  ];
+  db.__store.chatReadConversation = [];
+  db.__store.chatReadMessage = [];
+}
+
+function seedConversation(
+  id: string,
+  name: string,
+  messages: { id: string; text: string; sentAt: string; senderId?: string }[],
+  extra: Record<string, unknown> = {},
+) {
+  db.__store.chatReadConversation.push({
+    id,
+    connectionId: "conn-1",
+    providerConversationId: `P-${id}`,
+    name,
+    kind: "CHANNEL",
+    unreadCount: 0,
+    syncError: null,
+    webUrl: null,
+    doneAt: null,
+    lastMessageAt: messages.length ? new Date(messages[0].sentAt) : null,
+    ...extra,
+  });
+  for (const message of messages)
+    db.__store.chatReadMessage.push({
+      id: message.id,
+      connectionId: "conn-1",
+      conversationId: id,
+      providerMessageId: `pm-${message.id}`,
+      senderId: message.senderId ?? "U1",
+      senderName: "Dana",
+      sentAt: new Date(message.sentAt),
+      text: message.text,
+      permalink: null,
+      threadId: null,
+      isRead: false,
+    });
+}
 
 const permissions = {
   read: true,
@@ -296,25 +367,136 @@ describe("answers of the viewer", () => {
 });
 
 describe("loadViewerMessages", () => {
-  it("shows the text of a chat as it reads, without characters that draw nothing", async () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    chatConfig.enabled = true;
+    seedChatStore();
     vi.mocked(getConnectedEmailAccounts).mockResolvedValue([
       { id: "a1", email: "me@example.test" },
     ] as never);
-    vi.mocked(searchChatsForMcp).mockResolvedValue({
-      emailAccountId: "a1",
-      messages: [
+  });
+
+  it("gives one row per conversation when a search matches two of its messages", async () => {
+    seedConversation(
+      "conv-1",
+      "Har\u200Bbor\u202E team",
+      [
         {
-          id: "c1",
-          conversationId: "conv-1",
-          conversationName: "Har\u200Bbor\u202E team",
-          senderName: null,
-          sentAt: "2026-12-27T10:00:00Z",
+          id: "m2",
           text: "Meet at\u200B noon\u2060.",
+          sentAt: "2026-12-27T10:00:00Z",
+        },
+        {
+          id: "m1",
+          text: "The noon plan is ready.",
+          sentAt: "2026-12-26T10:00:00Z",
         },
       ],
-    } as never);
-    const page = await loadViewerMessages({}, context());
+      { unreadCount: 1 },
+    );
+    const page = await loadViewerMessages({ query: "noon" }, context());
+    expect(page.rows).toHaveLength(1);
+    expect(page.rows[0].id).toBe("conv-1");
     expect(page.rows[0].title).toBe("Harbor team");
     expect(page.rows[0].detail).not.toMatch(/[\u200B\u2060\u202E]/);
+    expect(page.rows[0].detail).toContain("noon");
+    expect(page.rows[0].unread).toBe(true);
+    expect(page.rows[0].emailAccountId).toBe("a1");
+    expect(page.rows[0].link).toBe("/mail/chats?conversationId=conv-1");
+    expect(page.status).toBe("ok");
+  });
+
+  it("lists conversations newest first, leaves done ones out, and marks the unread", async () => {
+    seedConversation("conv-old", "Older", [
+      { id: "o1", text: "hello", sentAt: "2026-12-25T10:00:00Z" },
+    ]);
+    seedConversation(
+      "conv-new",
+      "Newer",
+      [{ id: "n1", text: "hi", sentAt: "2026-12-27T10:00:00Z" }],
+      { unreadCount: 2 },
+    );
+    seedConversation(
+      "conv-done",
+      "Done one",
+      [{ id: "d1", text: "finished", sentAt: "2026-12-28T10:00:00Z" }],
+      { doneAt: new Date("2026-12-28T11:00:00Z") },
+    );
+    const page = await loadViewerMessages({}, context());
+    expect(page.rows.map((row) => row.id)).toEqual(["conv-new", "conv-old"]);
+    expect(page.rows[0].unread).toBe(true);
+    expect(page.rows[1].unread).toBe(false);
+    expect(page.status).toBe("ok");
+  });
+
+  it("says chats are off and reads nothing", async () => {
+    chatConfig.enabled = false;
+    seedConversation("conv-1", "Harbor", [
+      { id: "m1", text: "hello", sentAt: "2026-12-27T10:00:00Z" },
+    ]);
+    const page = await loadViewerMessages({}, context());
+    expect(page.status).toBe("chatsOff");
+    expect(page.rows).toEqual([]);
+  });
+
+  it("says no chat is linked only when every mailbox answered", async () => {
+    db.__store.chatReadConnection = [];
+    const page = await loadViewerMessages({}, context());
+    expect(page.status).toBe("noChatLinked");
+    expect(page.rows).toEqual([]);
+  });
+
+  it("names a mailbox that could not be read and keeps the others", async () => {
+    vi.mocked(getConnectedEmailAccounts).mockResolvedValue([
+      { id: "a1", email: "me@example.test" },
+      { id: "a2", email: "two@example.test" },
+    ] as never);
+    seedConversation("conv-1", "Harbor", [
+      { id: "m1", text: "hello", sentAt: "2026-12-27T10:00:00Z" },
+    ]);
+    // a2 has no connection rows of its own; make its read fail by breaking its account row.
+    db.__store.chatReadConnection.push({
+      id: "conn-2",
+      emailAccountId: "a2",
+      provider: "TEAMS",
+      isConnected: true,
+      workspaceId: "W2",
+      workspaceName: null,
+      providerUserId: null,
+    });
+    const original = db.chatReadConversation.findMany;
+    db.chatReadConversation.findMany = (async (args: {
+      where?: { connectionId?: { in?: string[] } };
+    }) => {
+      if (args.where?.connectionId?.in?.includes("conn-2"))
+        throw new Error("boom");
+      return original(args);
+    }) as typeof original;
+    const page = await loadViewerMessages({}, context());
+    db.chatReadConversation.findMany = original;
+    expect(page.failedAccounts).toEqual(["two@example.test"]);
+    expect(page.rows.map((row) => row.id)).toEqual(["conv-1"]);
+    expect(page.status).toBe("ok");
+  });
+
+  it("fails when every mailbox fails", async () => {
+    const original = db.chatReadConversation.findMany;
+    db.chatReadConversation.findMany = (async () => {
+      throw new Error("boom");
+    }) as typeof original;
+    await expect(loadViewerMessages({}, context())).rejects.toThrow();
+    db.chatReadConversation.findMany = original;
+  });
+
+  it("says when a search returned all 50 hits of a mailbox", async () => {
+    const messages = Array.from({ length: 50 }, (_, index) => ({
+      id: `m${index}`,
+      text: `noon ${index}`,
+      sentAt: new Date(Date.UTC(2026, 11, 27, 10, 0, index)).toISOString(),
+    }));
+    seedConversation("conv-1", "Harbor", messages);
+    const page = await loadViewerMessages({ query: "noon" }, context());
+    expect(page.moreMatches).toBe(true);
+    expect(page.rows).toHaveLength(1);
   });
 });

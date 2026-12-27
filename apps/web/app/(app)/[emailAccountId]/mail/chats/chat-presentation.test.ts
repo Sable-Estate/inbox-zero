@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
+import { chatMessageTokens } from "@/utils/messaging/chat-read/presentation";
 import {
   chatLastLine,
-  chatMessageTokens,
   chatRowTime,
   countUnreadConversations,
   isChatTypingTarget,

@@ -222,6 +222,75 @@ export const viewerListPageSchema = z.object({
 export type ViewerRow = z.infer<typeof viewerRowSchema>;
 export type ViewerListPage = z.infer<typeof viewerListPageSchema>;
 
+/** One chat conversation in the Messages list; the row id is the conversation id. */
+export const viewerChatRowSchema = viewerRowSchema.extend({
+  unread: z.boolean(),
+});
+export const viewerMessagesPageSchema = viewerListPageSchema.extend({
+  rows: z.array(viewerChatRowSchema),
+  status: z.enum(["ok", "chatsOff", "noChatLinked"]),
+  failedAccounts: z.array(z.string()),
+  /** The list was cut by its limit. */
+  cutByLimit: z.boolean(),
+  /** A mailbox returned all of its search hits, so older matches may be missing. */
+  moreMatches: z.boolean(),
+  /** Texts were shortened to keep the answer within its size. */
+  cut: z.boolean(),
+});
+export type ViewerChatRow = z.infer<typeof viewerChatRowSchema>;
+export type ViewerMessagesPage = z.infer<typeof viewerMessagesPageSchema>;
+
+export const viewerChatTokenSchema = z.discriminatedUnion("type", [
+  z.object({ type: z.literal("text"), text: z.string() }),
+  z.object({ type: z.literal("bold"), text: z.string() }),
+  z.object({ type: z.literal("link"), text: z.string(), href: z.string() }),
+]);
+export const viewerChatMessageSchema = z.object({
+  id: z.string(),
+  sender: z.string(),
+  at: z.string(),
+  parts: z.array(viewerChatTokenSchema),
+  isOwn: z.boolean(),
+});
+export const viewerCursorSchema = z.object({
+  sentAt: z.string(),
+  id: z.string(),
+});
+export const viewerConversationPageSchema = z.object({
+  permissions: mailPermissionsSchema,
+  appUrl: z.string(),
+  emailAccountId: z.string(),
+  conversationId: z.string(),
+  status: z.enum(["ok", "chatsOff", "notAvailable"]),
+  name: z.string(),
+  provider: z.string(),
+  isDone: z.boolean(),
+  unread: z.boolean(),
+  syncError: z.string().nullable(),
+  /** The chat app's own address to answer in, or null to fall back to Raven Elite. */
+  answerUrl: z.string().nullable(),
+  messages: z.array(viewerChatMessageSchema),
+  /** The cursor for the page of older messages, or null when there are none. */
+  older: viewerCursorSchema.nullable(),
+  hasOlder: z.boolean(),
+  cut: z.boolean(),
+});
+export const viewerConversationStateSchema = z.object({
+  conversationId: z.string(),
+  status: z.enum(["ok", "chatsOff", "notAvailable"]),
+  unread: z.boolean(),
+  isDone: z.boolean(),
+});
+export type ViewerChatToken = z.infer<typeof viewerChatTokenSchema>;
+export type ViewerChatMessage = z.infer<typeof viewerChatMessageSchema>;
+export type ViewerCursor = z.infer<typeof viewerCursorSchema>;
+export type ViewerConversationPage = z.infer<
+  typeof viewerConversationPageSchema
+>;
+export type ViewerConversationState = z.infer<
+  typeof viewerConversationStateSchema
+>;
+
 /** What open_raven hands to the viewer. */
 export const viewerLaunchSchema = z.object({
   place: viewerPlaceSchema,

@@ -10,7 +10,6 @@ import type { EmailThread } from "@/utils/email/types";
 import type { Logger } from "@/utils/logger";
 import { parsedMessageMetadata } from "@/utils/mail-api/observations";
 import { resolveMcpEmailAccount } from "@/utils/mcp/account-selection";
-import { searchChatsForMcp } from "@/utils/mcp/chat-tools";
 import { createDriveShare, shareExpiryOptions } from "@/utils/mcp/drive-shares";
 import {
   listDriveFilesForMcp,
@@ -28,17 +27,37 @@ import {
 } from "@/utils/storage-ledger/search";
 import { sourceWithSpace } from "@/utils/storage-ledger/space-label";
 import { searchStorageFilesForMcp } from "@/utils/mcp/storage-search";
+import { answerSize, MAX_ANSWER_CHARS } from "@/utils/mcp/viewer-size";
 import { isChatReadEnabled } from "@/utils/messaging/chat-read/config";
+import { chatAppUrl, openUrlFor } from "@/utils/messaging/chat-read/open-url";
+import { chatMessageTokens } from "@/utils/messaging/chat-read/presentation";
+import {
+  type ChatReadSearchHit,
+  connectionsForAccount,
+  findRememberedSenderNames,
+  listChatConversations,
+  listChatMessages,
+  markChatConversationRead,
+  markChatConversationUnread,
+  searchChatMessages,
+  setChatConversationDone,
+  type StoredConversation,
+} from "@/utils/messaging/chat-read/store";
 import { listProjectsFor } from "@/utils/projects/read";
 import { getRuleLabel } from "@/utils/rule/consts";
 import { loadMeetings } from "@/utils/today/meetings";
 import { loadWaitingThreads } from "@/utils/today/waiting";
 import type {
+  ViewerChatRow,
+  ViewerChatToken,
+  ViewerConversationPage,
+  ViewerConversationState,
   ViewerFileEntry,
   ViewerFilesPage,
   ViewerInboxPage,
   ViewerInboxThread,
   ViewerListPage,
+  ViewerMessagesPage,
   ViewerTodayPage,
   ViewerTodayRow,
 } from "@/utils/mcp/mail-client-contract";
@@ -108,6 +127,24 @@ export const viewerFileShareInputShape = {
 export const viewerListInputShape = {
   query: z.string().trim().max(200).optional(),
   limit: z.number().int().min(1).max(50).optional(),
+};
+
+/** One page of a conversation is this many messages, the same as the list's default. */
+export const VIEWER_CHAT_PAGE = 30;
+/** A search reads this many hits per mailbox, as search_chats does. */
+const VIEWER_CHAT_SEARCH_HITS = 50;
+
+export const viewerConversationInputShape = {
+  emailAccountId: z.string().min(1),
+  conversationId: z.string().min(1).max(128),
+  before: z.string().max(64).optional(),
+  beforeId: z.string().max(128).optional(),
+};
+
+export const viewerConversationActionInputShape = {
+  emailAccountId: z.string().min(1),
+  conversationId: z.string().min(1).max(128),
+  action: z.enum(["read", "unread", "done", "restore"]),
 };
 
 export function appUrl() {
@@ -672,55 +709,236 @@ export async function shareViewerFile(
 export async function loadViewerMessages(
   args: { query?: string; limit?: number },
   { userId, permissions, logger }: Context,
-): Promise<ViewerListPage> {
-  const empty = (message: string | null): ViewerListPage => ({
+): Promise<ViewerMessagesPage> {
+  const base: ViewerMessagesPage = {
     permissions,
     appUrl: appUrl(),
     rows: [],
-    message,
-  });
-  if (!isChatReadEnabled()) return empty(null);
-  const limit = args.limit ?? 30;
+    message: null,
+    status: "ok",
+    failedAccounts: [],
+    cutByLimit: false,
+    moreMatches: false,
+    cut: false,
+  };
+  if (!isChatReadEnabled()) return { ...base, status: "chatsOff" };
+  const limit = Math.min(args.limit ?? 30, 50);
+  const query = args.query?.trim();
   const accounts = await getConnectedEmailAccounts({ userId });
   const answers = await Promise.allSettled(
-    accounts.map(
-      (account) =>
-        searchChatsForMcp({
-          userId,
-          emailAccountId: account.id,
-          text: args.query,
-          maxResults: limit,
-        }) as Promise<{
-          emailAccountId: string;
-          messages: {
-            id: string;
-            conversationId: string;
-            conversationName: string | null;
-            senderName: string | null;
-            sentAt: string;
-            text: string;
-          }[];
-        }>,
+    accounts.map((account) => readChatRows(account, query)),
+  );
+  const rows: ViewerChatRow[] = [];
+  const failedAccounts: string[] = [];
+  let linked = 0;
+  let answered = 0;
+  let moreMatches = false;
+  answers.forEach((outcome, index) => {
+    if (outcome.status === "rejected") {
+      failedAccounts.push(accounts[index].email);
+      return;
+    }
+    answered += 1;
+    linked += outcome.value.linked;
+    moreMatches ||= outcome.value.moreMatches;
+    rows.push(...outcome.value.rows);
+  });
+  if (accounts.length > 0 && answered === 0)
+    throw new Error("No mailbox could be read for chats.");
+  rows.sort((a, b) => (b.at ?? "").localeCompare(a.at ?? ""));
+  const page: ViewerMessagesPage = {
+    ...base,
+    status:
+      linked === 0 && answered === accounts.length ? "noChatLinked" : "ok",
+    failedAccounts,
+    moreMatches,
+    cutByLimit: rows.length > limit,
+    rows: rows.slice(0, limit),
+  };
+  page.cut = cutListDetails(page);
+  logger.info("Listed chats for the viewer", { count: page.rows.length });
+  return page;
+}
+
+/** One mailbox's share of the Messages list: a search of hits, or the open conversations. */
+async function readChatRows(
+  account: { id: string; email: string },
+  query: string | undefined,
+): Promise<{ rows: ViewerChatRow[]; linked: number; moreMatches: boolean }> {
+  const connections = await connectionsForAccount(account.id);
+  if (connections.length === 0)
+    return { rows: [], linked: 0, moreMatches: false };
+  if (query) {
+    const hits = await searchChatMessages({
+      emailAccountId: account.id,
+      text: query,
+      limit: VIEWER_CHAT_SEARCH_HITS,
+    });
+    // includeDone returns only done ones, so the unread mark needs both calls.
+    const [open, done] = await Promise.all([
+      listChatConversations({ emailAccountId: account.id }),
+      listChatConversations({ emailAccountId: account.id, includeDone: true }),
+    ]);
+    const unreadOf = new Map(
+      [...open, ...done].map((conversation) => [
+        conversation.id,
+        conversation.unreadCount > 0,
+      ]),
+    );
+    const newest = new Map<string, ChatReadSearchHit>();
+    for (const hit of hits)
+      if (!newest.has(hit.conversationId)) newest.set(hit.conversationId, hit);
+    const names = await senderNamesFor(
+      [...newest.values()].map((hit) => ({
+        connectionId: hit.connectionId,
+        text: hit.text,
+      })),
+    );
+    return {
+      linked: connections.length,
+      moreMatches: hits.length >= VIEWER_CHAT_SEARCH_HITS,
+      rows: [...newest.values()].map((hit) => ({
+        id: hit.conversationId,
+        title: readableText(hit.conversationName || hit.senderName || ""),
+        detail: tokensText(hit.text, names.get(hit.connectionId)),
+        at: hit.sentAt.toISOString(),
+        link: chatLink(hit.conversationId),
+        emailAccountId: account.id,
+        unread: unreadOf.get(hit.conversationId) ?? false,
+      })),
+    };
+  }
+  const conversations = await listChatConversations({
+    emailAccountId: account.id,
+  });
+  const names = await senderNamesFor(
+    conversations.flatMap((conversation) =>
+      conversation.lastMessage
+        ? [
+            {
+              connectionId: conversation.connectionId,
+              text: conversation.lastMessage.text,
+            },
+          ]
+        : [],
     ),
   );
-  const rows = answers.flatMap((answer) =>
-    answer.status === "fulfilled"
-      ? answer.value.messages.map((message) => ({
-          id: message.id,
-          title: readableText(
-            message.conversationName || message.senderName || "",
-          ),
-          detail: readableText(message.text),
-          at: message.sentAt,
-          // The page of Raven Elite for the conversation; a chat app's own address is not used.
-          link: `/mail/chats?${new URLSearchParams({ conversationId: message.conversationId })}`,
-          emailAccountId: answer.value.emailAccountId,
-        }))
-      : [],
+  return {
+    linked: connections.length,
+    moreMatches: false,
+    rows: conversations.map((conversation) =>
+      conversationRow(conversation, account.id, names),
+    ),
+  };
+}
+
+export async function loadViewerConversation(
+  args: z.infer<z.ZodObject<typeof viewerConversationInputShape>>,
+  { userId, permissions, logger }: Context,
+): Promise<ViewerConversationPage> {
+  const base: ViewerConversationPage = {
+    permissions,
+    appUrl: appUrl(),
+    emailAccountId: args.emailAccountId,
+    conversationId: args.conversationId,
+    status: "ok",
+    name: "",
+    provider: "",
+    isDone: false,
+    unread: false,
+    syncError: null,
+    answerUrl: null,
+    messages: [],
+    older: null,
+    hasOlder: false,
+    cut: false,
+  };
+  if (!isChatReadEnabled()) return { ...base, status: "chatsOff" };
+  const before = parseChatCursor(args.before, args.beforeId);
+  const account = await chatAccount(userId, args.emailAccountId);
+  if (!account) return { ...base, status: "notAvailable" };
+  const { conversation, messages, hasMore, nextBefore } =
+    await listChatMessages({
+      emailAccountId: account.id,
+      conversationId: args.conversationId,
+      limit: VIEWER_CHAT_PAGE,
+      before,
+    });
+  if (!conversation) return { ...base, status: "notAvailable" };
+  const names = await senderNamesFor(
+    messages.map((message) => ({
+      connectionId: conversation.connectionId,
+      text: message.text,
+    })),
   );
-  rows.sort((a, b) => b.at.localeCompare(a.at));
-  logger.info("Listed chats for the viewer", { count: rows.length });
-  return { ...empty(null), rows: rows.slice(0, limit) };
+  const senderNames = names.get(conversation.connectionId) ?? new Map();
+  const page: ViewerConversationPage = {
+    ...base,
+    name: readableText(conversation.name || conversation.workspaceName || ""),
+    provider: conversation.provider,
+    isDone: Boolean(conversation.doneAt),
+    unread: conversation.unreadCount > 0,
+    syncError: conversation.syncError
+      ? readableText(conversation.syncError)
+      : null,
+    answerUrl: chatAppUrl(openUrlFor(conversation)),
+    messages: messages.map((message) => ({
+      id: message.id,
+      sender: readableText(message.senderName || ""),
+      at: message.sentAt.toISOString(),
+      parts: chatMessageTokens(
+        readableText(message.text),
+        senderNames,
+      ) as ViewerChatToken[],
+      isOwn:
+        conversation.providerUserId !== null &&
+        message.senderId === conversation.providerUserId,
+    })),
+    older: nextBefore
+      ? { sentAt: nextBefore.sentAt.toISOString(), id: nextBefore.id }
+      : null,
+    hasOlder: hasMore,
+  };
+  page.cut = cutMessageParts(page);
+  logger.info("Read a chat conversation for the viewer", {
+    count: page.messages.length,
+  });
+  return page;
+}
+
+export async function changeViewerConversation(
+  args: z.infer<z.ZodObject<typeof viewerConversationActionInputShape>>,
+  { userId, logger }: Context,
+): Promise<ViewerConversationState> {
+  const base: ViewerConversationState = {
+    conversationId: args.conversationId,
+    status: "ok",
+    unread: false,
+    isDone: false,
+  };
+  if (!isChatReadEnabled()) return { ...base, status: "chatsOff" };
+  const account = await chatAccount(userId, args.emailAccountId);
+  if (!account) return { ...base, status: "notAvailable" };
+  const input = {
+    emailAccountId: account.id,
+    conversationId: args.conversationId,
+  };
+  // The store's changes give no sign when the conversation is unknown, so look it up first.
+  const found = await listChatMessages({ ...input, limit: 1 });
+  if (!found.conversation) return { ...base, status: "notAvailable" };
+  if (args.action === "read") await markChatConversationRead(input);
+  else if (args.action === "unread") await markChatConversationUnread(input);
+  else
+    await setChatConversationDone({ ...input, done: args.action === "done" });
+  const after = await listChatMessages({ ...input, limit: 1 });
+  logger.info("Changed a chat conversation for the viewer", {
+    action: args.action,
+  });
+  return {
+    ...base,
+    unread: (after.conversation?.unreadCount ?? 0) > 0,
+    isDone: Boolean(after.conversation?.doneAt),
+  };
 }
 
 export async function loadViewerProjects(
@@ -755,4 +973,199 @@ export async function loadViewerProjects(
     // Projects need the engine; without it the place is simply empty.
     return { ...base, rows: [], message: null };
   }
+}
+
+function conversationRow(
+  conversation: StoredConversation,
+  accountId: string,
+  names: Map<string, Map<string, string>>,
+): ViewerChatRow {
+  const last = conversation.lastMessage;
+  return {
+    id: conversation.id,
+    title: readableText(
+      conversation.name || last?.senderName || conversation.workspaceName || "",
+    ),
+    detail: last
+      ? tokensText(last.text, names.get(conversation.connectionId))
+      : "",
+    at: (last?.sentAt ?? conversation.lastMessageAt)?.toISOString() ?? null,
+    link: chatLink(conversation.id),
+    emailAccountId: accountId,
+    unread: conversation.unreadCount > 0,
+  };
+}
+
+function chatLink(conversationId: string) {
+  return `/mail/chats?${new URLSearchParams({ conversationId })}`;
+}
+
+/** A list line is the parts' text joined; names and titles are cleaned too. */
+function tokensText(text: string, names: Map<string, string> | undefined) {
+  return chatMessageTokens(readableText(text), names ?? new Map())
+    .map((token) => token.text)
+    .join("");
+}
+
+/** The stored name for each `<@U1>` mention, looked up once per connection. */
+async function senderNamesFor(
+  messages: { connectionId: string; text: string }[],
+): Promise<Map<string, Map<string, string>>> {
+  const byConnection = new Map<string, Set<string>>();
+  for (const message of messages) {
+    const ids = byConnection.get(message.connectionId) ?? new Set<string>();
+    for (const match of readableText(message.text).matchAll(/<@([A-Z0-9]+)>/g))
+      ids.add(match[1]);
+    byConnection.set(message.connectionId, ids);
+  }
+  const out = new Map<string, Map<string, string>>();
+  for (const [connectionId, ids] of byConnection) {
+    const names = await findRememberedSenderNames({
+      connectionId,
+      senderIds: [...ids],
+    });
+    out.set(connectionId, new Map(Object.entries(names)));
+  }
+  return out;
+}
+
+/** A mailbox that is not the person's answers like an unknown one. */
+async function chatAccount(userId: string, emailAccountId: string) {
+  try {
+    return await resolveMcpEmailAccount({ userId, emailAccountId });
+  } catch {
+    return null;
+  }
+}
+
+/** Both halves of a cursor or none; half a cursor is refused, never silently dropped. */
+function parseChatCursor(
+  before: string | undefined,
+  beforeId: string | undefined,
+): { sentAt: Date; id: string } | undefined {
+  if (!before && !beforeId) return;
+  if (!before || !beforeId)
+    throw new Error("A cursor needs both before and beforeId.");
+  const sentAt = new Date(before);
+  if (Number.isNaN(sentAt.getTime()))
+    throw new Error("The cursor's before is not a valid time.");
+  return { sentAt, id: beforeId };
+}
+
+/** Room left for texts once the answer's fixed fields are counted, halved because the readable text counts them again. */
+const CHAT_SIZE_MARGIN = 4000;
+
+function textBudget(fixed: number) {
+  return Math.max(
+    0,
+    Math.floor((MAX_ANSWER_CHARS - CHAT_SIZE_MARGIN - fixed) / 2),
+  );
+}
+
+/** Shares a budget among items longest-first: each gets at most an equal share of what is left. */
+function budgetsFor(sizes: number[], total: number): number[] {
+  const order = sizes
+    .map((size, index) => ({ size, index }))
+    .sort((a, b) => a.size - b.size);
+  const out = new Array<number>(sizes.length).fill(0);
+  let remaining = total;
+  order.forEach(({ size, index }, position) => {
+    const share = Math.floor(remaining / (sizes.length - position));
+    out[index] = Math.min(size, share);
+    remaining -= out[index];
+  });
+  return out;
+}
+
+/** Shortens the list lines, longest first, so the whole answer fits what the tool counts. */
+function cutListDetails(page: ViewerMessagesPage): boolean {
+  const rows = page.rows;
+  if (!rows.length) return false;
+  const fixed = answerSize({
+    ...page,
+    rows: rows.map((row) => ({ ...row, detail: "" })),
+  });
+  const budgets = budgetsFor(
+    rows.map((row) => row.detail.length),
+    textBudget(fixed),
+  );
+  let cut = false;
+  rows.forEach((row, index) => {
+    if (budgets[index] < row.detail.length) {
+      row.detail = row.detail.slice(0, budgets[index]);
+      cut = true;
+    }
+  });
+  for (
+    let round = 0;
+    round < 200 && answerSize(page) > MAX_ANSWER_CHARS - CHAT_SIZE_MARGIN / 2;
+    round += 1
+  ) {
+    const longest = rows.reduce((best, row) =>
+      row.detail.length > best.detail.length ? row : best,
+    );
+    if (longest.detail.length < 2) break;
+    longest.detail = longest.detail.slice(
+      0,
+      Math.floor(longest.detail.length * 0.6),
+    );
+    cut = true;
+  }
+  return cut;
+}
+
+/** Shortens the messages' parts, longest first; a link that does not fit is left out whole. */
+function cutMessageParts(page: ViewerConversationPage): boolean {
+  const messages = page.messages;
+  if (!messages.length) return false;
+  const fixed = answerSize({
+    ...page,
+    messages: messages.map((message) => ({ ...message, parts: [] })),
+  });
+  const sizes = messages.map((message) => JSON.stringify(message.parts).length);
+  const budgets = budgetsFor(sizes, textBudget(fixed));
+  let cut = false;
+  messages.forEach((message, index) => {
+    if (budgets[index] < sizes[index]) {
+      message.parts = fitParts(message.parts, budgets[index]);
+      cut = true;
+    }
+  });
+  for (
+    let round = 0;
+    round < 200 && answerSize(page) > MAX_ANSWER_CHARS - CHAT_SIZE_MARGIN / 2;
+    round += 1
+  ) {
+    const longest = messages.reduce((best, message) =>
+      JSON.stringify(message.parts).length > JSON.stringify(best.parts).length
+        ? message
+        : best,
+    );
+    const size = JSON.stringify(longest.parts).length;
+    if (size <= 2) break;
+    longest.parts = fitParts(longest.parts, Math.floor(size * 0.6));
+    cut = true;
+  }
+  return cut;
+}
+
+/** Keeps the parts that fit a budget of their joined JSON; a link's address is never cut. */
+function fitParts(parts: ViewerChatToken[], budget: number): ViewerChatToken[] {
+  const out: ViewerChatToken[] = [];
+  let used = 2;
+  for (const part of parts) {
+    const cost = JSON.stringify(part).length + (out.length ? 1 : 0);
+    if (used + cost <= budget) {
+      out.push(part);
+      used += cost;
+      continue;
+    }
+    if (part.type === "link") continue;
+    const overhead =
+      JSON.stringify({ ...part, text: "" }).length + (out.length ? 1 : 0);
+    const room = budget - used - overhead;
+    if (room >= 1) out.push({ ...part, text: part.text.slice(0, room) });
+    break;
+  }
+  return out;
 }

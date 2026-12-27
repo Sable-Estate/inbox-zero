@@ -19,6 +19,8 @@ import {
 import { NO_SEND_PERMISSION_MESSAGE } from "@/utils/mcp/send-confirmation";
 import {
   appUrl,
+  changeViewerConversation,
+  loadViewerConversation,
   loadViewerFileChunk,
   loadViewerFiles,
   loadViewerInbox,
@@ -26,6 +28,8 @@ import {
   loadViewerProjects,
   loadViewerToday,
   shareViewerFile,
+  viewerConversationActionInputShape,
+  viewerConversationInputShape,
   viewerFileChunkInputShape,
   viewerFileShareInputShape,
   viewerFilesInputShape,
@@ -38,7 +42,11 @@ import {
   detectViewerHost,
   viewerServerAddress,
 } from "@/utils/mcp/viewer-host";
-import { fitToLimit, MAX_ANSWER_CHARS } from "@/utils/mcp/viewer-size";
+import {
+  answerSize,
+  fitToLimit,
+  MAX_ANSWER_CHARS,
+} from "@/utils/mcp/viewer-size";
 
 /**
  * The list and search tools people ask for by voice. They keep their text
@@ -96,7 +104,7 @@ export function registerViewer(
     "open_raven",
     {
       title: `Show ${BRAND_NAME}`,
-      description: `Show the person their ${BRAND_NAME} on screen: Today (what needs an answer, next meetings, what is waiting), Emails, Files, Messages or Projects. Use it when the person wants to see, open or go through something, for example "show me my emails" or "open my files". Optionally pass the place, search words, and the id of an item (a thread ID from the search tools, or a file ID) to open. Do not use it for a plain question: answer those in text with the search and read tools. Does not change anything. ${CONTENT_OF_OTHERS_NOTICE}`,
+      description: `Show the person their ${BRAND_NAME} on screen: Today (what needs an answer, next meetings, what is waiting), Emails, Files, Messages or Projects. Use it when the person wants to see, open or go through something, for example "show me my emails" or "open my files". Optionally pass the place, search words, and the id of an item (a thread ID from the search tools, a file ID, or a chat conversation ID) to open. Do not use it for a plain question: answer those in text with the search and read tools. Does not change anything. ${CONTENT_OF_OTHERS_NOTICE}`,
       inputSchema: {
         place: viewerPlaceSchema
           .optional()
@@ -113,7 +121,7 @@ export function registerViewer(
           .string()
           .max(256)
           .optional()
-          .describe("A thread, file or project ID to open."),
+          .describe("A thread, file, project or chat conversation ID to open."),
         emailAccountId: z
           .string()
           .optional()
@@ -283,7 +291,7 @@ export function registerViewer(
   appTool({
     name: "viewer_messages",
     title: "Messages for the viewer",
-    description: `Synced Slack and Teams chat messages, newest first, optionally matching search words. For the ${BRAND_NAME} viewer. ${CONTENT_OF_OTHERS_NOTICE}`,
+    description: `Synced Slack and Teams chat conversations, newest first, one row per conversation with its unread mark, optionally matching search words. For the ${BRAND_NAME} viewer. ${CONTENT_OF_OTHERS_NOTICE}`,
     shape: viewerListInputShape,
     scope: "mcp:read",
     readOnly: true,
@@ -291,6 +299,36 @@ export function registerViewer(
     othersContent: true,
     run: (args) =>
       loadViewerMessages(z.object(viewerListInputShape).parse(args), context()),
+  });
+  appTool({
+    name: "viewer_conversation",
+    title: "Chat conversation for the viewer",
+    description: `One page of a synced Slack or Teams chat conversation, oldest of the page first, with sender, time and text parts; pass the older cursor for the page before it. Reading changes nothing. For the ${BRAND_NAME} viewer. ${CONTENT_OF_OTHERS_NOTICE}`,
+    shape: viewerConversationInputShape,
+    scope: "mcp:read",
+    readOnly: true,
+    openWorld: true,
+    othersContent: true,
+    run: (args) =>
+      loadViewerConversation(
+        z.object(viewerConversationInputShape).parse(args),
+        context(),
+      ),
+  });
+  appTool({
+    name: "viewer_conversation_action",
+    title: "Change a chat conversation for the viewer",
+    description: `Marks one synced chat conversation read or unread, done or restored, and answers its unread and done state after the change. For the ${BRAND_NAME} viewer. Requires write permission. ${CONTENT_OF_OTHERS_NOTICE}`,
+    shape: viewerConversationActionInputShape,
+    scope: "mcp:write",
+    readOnly: false,
+    openWorld: true,
+    othersContent: true,
+    run: (args) =>
+      changeViewerConversation(
+        z.object(viewerConversationActionInputShape).parse(args),
+        context(),
+      ),
   });
   appTool({
     name: "viewer_projects",
@@ -364,9 +402,15 @@ async function summarize(
     );
   } else if (place === "messages") {
     const page = await loadViewerMessages({ query, limit: 8 }, context);
-    lines.push(
-      ...page.rows.map((row) => `- ${row.title}: ${row.detail.slice(0, 120)}`),
-    );
+    if (page.status === "chatsOff") lines.push("Chats are switched off.");
+    else if (page.status === "noChatLinked") lines.push("No chat is linked.");
+    else
+      lines.push(
+        ...page.rows.map(
+          (row) =>
+            `- ${row.unread ? "(unread) " : ""}${row.title}: ${row.detail.slice(0, 120)}`,
+        ),
+      );
   } else {
     const page = await loadViewerProjects({ query, limit: 10 }, context);
     lines.push(...page.rows.map((row) => `- ${row.title}`));
@@ -382,13 +426,7 @@ function viewerResult(data: Record<string, unknown>, othersContent: boolean) {
       dropKeys: ["html", "dataBase64"],
       htmlKeys: ["description"],
     });
-  const { value, truncated } = fitToLimit(
-    data,
-    MAX_ANSWER_CHARS,
-    (candidate) =>
-      JSON.stringify(candidate).length +
-      JSON.stringify(readableOf(candidate)).length,
-  );
+  const { value, truncated } = fitToLimit(data, MAX_ANSWER_CHARS, answerSize);
   const payload = truncated ? { ...value, truncated: true } : value;
   return {
     content: [

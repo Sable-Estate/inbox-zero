@@ -992,7 +992,7 @@ export async function findChatReadConnectionsByWorkspace(input: {
   });
 }
 
-async function connectionsForAccount(
+export async function connectionsForAccount(
   emailAccountId: string,
   source: ChatReadSourceFilter = "ALL",
 ) {

@@ -25,6 +25,15 @@ vi.mock("./viewer-data", async (importActual) => {
     loadViewerInbox: vi.fn().mockResolvedValue({ threads: [] }),
     loadViewerMessages: vi.fn().mockResolvedValue(rows),
     loadViewerProjects: vi.fn().mockResolvedValue(rows),
+    loadViewerConversation: vi
+      .fn()
+      .mockResolvedValue({ messages: [], status: "ok" }),
+    changeViewerConversation: vi.fn().mockResolvedValue({
+      conversationId: "c",
+      status: "ok",
+      unread: false,
+      isDone: false,
+    }),
   };
 });
 vi.mock("@/env", async (importActual) => {
@@ -35,13 +44,17 @@ vi.mock("@/env", async (importActual) => {
 const session = { userId: "user", scopes: ["mcp:read"] };
 
 /** The real SDK server and client, joined in memory, as a host talks to it. */
-async function connect(request: Request, logger = createTestLogger()) {
+async function connect(
+  request: Request,
+  logger = createTestLogger(),
+  scopes = session.scopes,
+) {
   const server = new McpServer({ name: "raven-test", version: "1" });
   for (const name of VIEWER_LIST_TOOLS)
     server.registerTool(name, { description: name }, async () => ({
       content: [{ type: "text" as const, text: "[]" }],
     }));
-  registerViewer(server, session, logger, request);
+  registerViewer(server, { userId: "user", scopes }, logger, request);
   const [clientSide, serverSide] = InMemoryTransport.createLinkedPair();
   const client = new Client({ name: "host", version: "1" });
   await Promise.all([server.connect(serverSide), client.connect(clientSide)]);
@@ -163,14 +176,35 @@ describe("the viewer on the real SDK server", () => {
 
   it("marks the answers of viewer-only tools that hold other people's text", async () => {
     const { client } = await connect(asHost("curl/8"));
-    const parts = async (name: string) =>
+    const write = await connect(asHost("curl/8"), createTestLogger(), [
+      "mcp:read",
+      "mcp:write",
+    ]);
+    const parts = async (
+      name: string,
+      args: Record<string, unknown> = {},
+      caller = client,
+    ) =>
       (
-        (await client.callTool({ name, arguments: {} })) as {
+        (await caller.callTool({ name, arguments: args })) as {
           content: { text: string }[];
         }
       ).content.map((part) => part.text);
     expect(await parts("viewer_inbox")).toContain(CONTENT_OF_OTHERS_NOTICE);
     expect(await parts("viewer_messages")).toContain(CONTENT_OF_OTHERS_NOTICE);
+    expect(
+      await parts("viewer_conversation", {
+        emailAccountId: "a",
+        conversationId: "c",
+      }),
+    ).toContain(CONTENT_OF_OTHERS_NOTICE);
+    expect(
+      await parts(
+        "viewer_conversation_action",
+        { emailAccountId: "a", conversationId: "c", action: "read" },
+        write.client,
+      ),
+    ).toContain(CONTENT_OF_OTHERS_NOTICE);
     expect(await parts("viewer_projects")).not.toContain(
       CONTENT_OF_OTHERS_NOTICE,
     );

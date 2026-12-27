@@ -44,9 +44,9 @@ import {
 } from "@/utils/actions/chat-read";
 import { fetchWithAccount } from "@/utils/fetch";
 import { prefixPath } from "@/utils/path";
+import { chatMessageTokens } from "@/utils/messaging/chat-read/presentation";
 import {
   chatLastLine,
-  chatMessageTokens,
   chatRowTime,
   mergeChatPages,
   shouldChatRefresh,

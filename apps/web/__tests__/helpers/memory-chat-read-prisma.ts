@@ -15,11 +15,22 @@ type Store = {
   chatReadConversation: Row[];
   chatReadMessage: Row[];
   messagingChannel: Row[];
+  emailAccount: Row[];
+  account: Row[];
 };
 
 const RELATION_TARGET: Record<string, keyof Store> = {
   connection: "chatReadConnection",
   conversation: "chatReadConversation",
+  account: "account",
+};
+
+/** One-to-many includes: the messages of a conversation, newest first when asked. */
+const RELATION_LIST: Record<
+  string,
+  { target: keyof Store; foreignKey: string }
+> = {
+  messages: { target: "chatReadMessage", foreignKey: "conversationId" },
 };
 
 /** Column defaults from the Prisma schema, so a created row reads like a real one. */
@@ -42,6 +53,8 @@ const MODEL_DEFAULTS: Record<keyof Store, Row> = {
   },
   chatReadMessage: { isRead: false },
   messagingChannel: { isConnected: true },
+  emailAccount: {},
+  account: {},
 };
 
 let idCounter = 0;
@@ -53,6 +66,8 @@ export function createMemoryChatReadPrisma(seed: Partial<Store> = {}) {
     chatReadConversation: [],
     chatReadMessage: [],
     messagingChannel: [],
+    emailAccount: [],
+    account: [],
     ...seed,
   };
 
@@ -101,8 +116,28 @@ export function createMemoryChatReadPrisma(seed: Partial<Store> = {}) {
     }
     const out = { ...row };
     for (const key of Object.keys(args.include ?? {})) {
-      const related = relatedRow(row, key, store);
       const nested = (args.include as Row)[key];
+      if (key in RELATION_LIST) {
+        const { target, foreignKey } = RELATION_LIST[key];
+        const listArgs = (nested ?? {}) as {
+          where?: Row;
+          orderBy?: Row | Row[];
+          take?: number;
+          select?: Row;
+          include?: Row;
+        };
+        let list = store[target].filter(
+          (candidate) =>
+            candidate[foreignKey] === row.id &&
+            matches(candidate, listArgs.where),
+        );
+        if (listArgs.orderBy) list = sortRows(list, listArgs.orderBy);
+        if (typeof listArgs.take === "number")
+          list = list.slice(0, listArgs.take);
+        out[key] = list.map((candidate) => project(candidate, listArgs));
+        continue;
+      }
+      const related = relatedRow(row, key, store);
       out[key] = related
         ? typeof nested === "object" &&
           nested !== null &&
@@ -131,11 +166,18 @@ export function createMemoryChatReadPrisma(seed: Partial<Store> = {}) {
     },
 
     findFirst: async (
-      args: { where?: Row; select?: Row; include?: Row } = {},
+      args: {
+        where?: Row;
+        orderBy?: Row | Row[];
+        select?: Row;
+        include?: Row;
+      } = {},
     ) => {
-      const row = store[name].find((candidate) =>
+      let rows = store[name].filter((candidate) =>
         matches(candidate, args.where),
       );
+      if (args.orderBy) rows = sortRows(rows, args.orderBy);
+      const row = rows[0];
       return row ? project(row, args) : null;
     },
 
@@ -303,6 +345,8 @@ export function createMemoryChatReadPrisma(seed: Partial<Store> = {}) {
       ["id"],
       ["emailAccountId", "provider", "teamId"],
     ]),
+    emailAccount: model("emailAccount", [["id"]]),
+    account: model("account", [["id"]]),
   };
 }
 

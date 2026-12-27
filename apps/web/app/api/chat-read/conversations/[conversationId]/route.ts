@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { withEmailAccount } from "@/utils/middleware";
+import { openUrlFor } from "@/utils/messaging/chat-read/open-url";
 import {
   findRememberedSenderNames,
   listChatMessages,
@@ -129,15 +130,4 @@ async function getChatReadConversation({
     hasMore,
     position: nextBefore,
   };
-}
-
-/** Slack has no stored deep link, so it is built from the workspace and channel ids. Teams stores Graph's own `webUrl`, when it gave one. */
-function openUrlFor(conversation: {
-  provider: "SLACK" | "TEAMS";
-  workspaceId: string;
-  providerConversationId: string;
-  webUrl: string | null;
-}): string | null {
-  if (conversation.provider === "TEAMS") return conversation.webUrl;
-  return `https://app.slack.com/client/${encodeURIComponent(conversation.workspaceId)}/${encodeURIComponent(conversation.providerConversationId)}`;
 }

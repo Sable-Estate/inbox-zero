@@ -1,5 +1,20 @@
+import { readableData } from "@/utils/ai/content-sanitizer";
+
 /** No tool of the viewer answers with more characters than this, text and data together. */
 export const MAX_ANSWER_CHARS = 95_000;
+
+/** How many characters an answer takes as the viewer's tools count it: the data and its readable text together. */
+export function answerSize(value: unknown): number {
+  return (
+    JSON.stringify(value).length +
+    JSON.stringify(
+      readableData(value as Record<string, unknown>, {
+        dropKeys: ["html", "dataBase64"],
+        htmlKeys: ["description"],
+      }),
+    ).length
+  );
+}
 
 /**
  * Makes an answer fit: the longest texts are cut first, then the longest list

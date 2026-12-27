@@ -88,6 +88,8 @@ const NEW_TOOLS = [
   "viewer_file_chunk",
   "viewer_file_share",
   "viewer_messages",
+  "viewer_conversation",
+  "viewer_conversation_action",
   "viewer_projects",
 ];
 
