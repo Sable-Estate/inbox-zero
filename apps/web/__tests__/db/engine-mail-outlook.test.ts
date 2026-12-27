@@ -414,6 +414,44 @@ describe.skipIf(!process.env.RUN_DB_TESTS)(
       expect((await readerOf("engine-a")).bulkDone).toBe(true);
     });
 
+    it("bulk mark: on a page where only some mail lacks headers, those are left out and read again; a stored newsletter mark is never replaced by a guess; mail that never has headers is read once more only", async () => {
+      engine.noContactFields = true;
+      const news = { "List-Unsubscribe": "<mailto:u@n.invalid>" };
+      a.add({ id: "n1", headers: news });
+      a.add({ id: "n2", headers: news });
+      a.add({ id: "p1" });
+      await step();
+      await step();
+      engine.noContactFields = false;
+      forgetAddressBookSupport();
+      a.withheld.add("n1");
+      for (let i = 0; i < 5; i++) await step();
+      const linkId = (await link()).id;
+      const stored = () => engine.visibleItems(linkId);
+      expect(stored().find((i) => i.item_id === "n2")?.bulk).toBe(true);
+      expect(stored().find((i) => i.item_id === "n1")?.bulk).toBeUndefined();
+      expect((await readerOf("engine-a")).bulkDone).toBe(true);
+      const reads = () => a.count("/me/messages/n1");
+      const readsBefore = reads();
+      for (let i = 0; i < 4; i++) await step();
+      expect(reads()).toBe(readsBefore);
+
+      // The headers come back: the mail is marked when it next changes.
+      a.withheld.delete("n1");
+      a.change("n1", { subject: "Made-up change" });
+      for (let i = 0; i < 3; i++) await step();
+      expect(stored().find((i) => i.item_id === "n1")?.bulk).toBe(true);
+
+      // Stored as a newsletter, it changes while Graph leaves its headers out.
+      a.withheld.add("n1");
+      a.change("n1", { subject: "Made-up change again" });
+      for (let i = 0; i < 3; i++) await step();
+      expect(stored().find((i) => i.item_id === "n1")?.title).toBe(
+        "Made-up change again",
+      );
+      expect(stored().find((i) => i.item_id === "n1")?.bulk).toBe(true);
+    });
+
     it("bulk mark: a page of drafts only does not stop the round", async () => {
       engine.noContactFields = true;
       a.add({ id: "d1", isDraft: true });

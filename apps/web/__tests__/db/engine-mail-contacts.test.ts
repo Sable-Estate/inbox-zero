@@ -97,8 +97,11 @@ import "@/utils/engine/mail/register";
 import { registerEngineFeed } from "@/utils/engine/feed";
 import { createRunClock } from "@/utils/engine/run-clock";
 import { runEngineSync } from "@/utils/engine/run";
-import { ownAddressesRow } from "@/utils/engine/outbox";
-import { forgetAddressBookSupport } from "@/utils/engine/address-books/support";
+import { ownAddressesRow, runLane } from "@/utils/engine/outbox";
+import {
+  contactFieldsRefusedRecently,
+  forgetAddressBookSupport,
+} from "@/utils/engine/address-books/support";
 
 const MINUTE = 60 * 1000;
 const HOUR = 60 * MINUTE;
@@ -323,6 +326,207 @@ describe.skipIf(!process.env.RUN_DB_TESTS)("Engine mail: contacts", () => {
       "engine-a@example.invalid",
     ]);
     expect(JSON.stringify(engine.requests)).not.toContain("old@");
+  });
+
+  it("a refusal naming another property does not make the engine look older; one naming bulk does, whatever its code", async () => {
+    await step();
+    const since = (await readerOf()).bulkSince;
+    expect(since).not.toBeNull();
+    engine.forced.push({
+      status: 400,
+      code: "invalid_ingest",
+      field: "title",
+      match: (r) =>
+        r.path === "/v1/ingest" &&
+        r.body.items.some(
+          (i: { item_id: string; bulk?: boolean }) =>
+            i.item_id === "odd" && i.bulk,
+        ),
+    });
+    a.add({ id: "odd", headers: { "List-Id": "<l.invalid>" } });
+    a.add({ id: "fine", headers: { "List-Id": "<l.invalid>" } });
+    for (let i = 0; i < 6; i++) await step();
+    expect((await readerOf()).bulkSince).toEqual(since);
+    expect(
+      engine
+        .visibleItems(await connectionId())
+        .map((i) => i.item_id)
+        .sort(),
+    ).toEqual(["fine"]);
+    expect(engine.visibleItems(await connectionId())[0]?.bulk).toBe(true);
+
+    engine.forced.length = 0;
+    engine.noContactFields = true;
+    engine.refusalCode = "bad_request";
+    engine.refusalField = "bulk";
+    a.add({ id: "more", headers: { "List-Id": "<l.invalid>" } });
+    for (let i = 0; i < 6; i++) await step();
+    expect((await readerOf()).bulkSince).toBeNull();
+    expect(
+      engine
+        .visibleItems(await connectionId())
+        .some((i) => i.item_id === "more"),
+    ).toBe(true);
+  });
+
+  it("an engine that names no property is judged by its code, and the code is logged once without content", async () => {
+    engine.noContactFields = true;
+    await step();
+    for (let i = 0; i < 3; i++) await step(MINUTE);
+    expect(
+      engine.requests.filter((r) => r.body?.own_addresses !== undefined),
+    ).toHaveLength(1);
+    expect(logged.filter((l) => l.includes("invalid_ingest"))).toHaveLength(1);
+    expect(logged.join("\n")).not.toContain("engine-a@");
+
+    engine.refusalField = "title";
+    engine.refusalCode = "invalid_ingest";
+    forgetAddressBookSupport();
+    await step(MINUTE);
+    await step(MINUTE);
+    expect(
+      engine.requests.filter((r) => r.body?.own_addresses !== undefined),
+    ).toHaveLength(3);
+  });
+
+  it("a refused list of own addresses stays as it was: logged once, not sent again every run, a changed list is sent", async () => {
+    await step();
+    expect(ownLists()).toHaveLength(1);
+    engine.forced.push({
+      status: 400,
+      code: "bad_request",
+      match: (r) =>
+        r.path === "/v1/ingest" && r.body.own_addresses !== undefined,
+    });
+    world.sendAs = ["alias1@example.invalid"];
+    await step(HOUR);
+    const kept = (await readerOf()).ownAddresses;
+    for (let i = 0; i < 5; i++) await step(HOUR);
+    const asked = () =>
+      engine.requests.filter((r) => r.body?.own_addresses !== undefined).length;
+    expect(asked()).toBe(2);
+    expect((await readerOf()).ownAddresses).toBe(kept);
+    expect(kept).not.toBeNull();
+    expect(logged.filter((l) => l.includes("bad_request"))).toHaveLength(1);
+
+    engine.forced.length = 0;
+    world.sendAs = ["alias1@example.invalid", "alias2@example.invalid"];
+    await step(HOUR);
+    await step();
+    expect(ownLists().at(-1)).toEqual([
+      "alias1@example.invalid",
+      "alias2@example.invalid",
+      "engine-a@example.invalid",
+    ]);
+  });
+
+  it("the first list waits while the outbox lane is leased, then goes alone and the older waiting list is gone", async () => {
+    engine.noContactFields = true;
+    await step();
+    const link = await prisma.engineConnection.findFirstOrThrow({
+      where: { sourceRowId: user, retiredAt: null },
+    });
+    const person = await prisma.enginePerson.findFirstOrThrow();
+    await prisma.engineOutbox.createMany({
+      data: [
+        ownAddressesRow(
+          { personId: person.id, connectionId: link.id } as Parameters<
+            typeof ownAddressesRow
+          >[0],
+          ["old@example.invalid"],
+          clock,
+        ),
+      ],
+    });
+    await prisma.engineConnection.update({
+      where: { id: link.id },
+      data: { leaseUntil: new Date(clock.getTime() + 4 * HOUR) },
+    });
+    engine.noContactFields = false;
+    forgetAddressBookSupport();
+    const asked = () =>
+      engine.requests.filter((r) => r.body?.own_addresses !== undefined).length;
+    const before = asked();
+    await step();
+    expect(asked()).toBe(before);
+    expect(
+      await prisma.engineOutbox.count({ where: { connectionId: link.id } }),
+    ).toBe(1);
+
+    await prisma.engineConnection.update({
+      where: { id: link.id },
+      data: { leaseUntil: null },
+    });
+    await step();
+    await step();
+    expect(engine.connections.get(link.id)?.ownAddresses).toEqual([
+      "engine-a@example.invalid",
+    ]);
+    expect(JSON.stringify(engine.requests)).not.toContain("old@");
+    expect(
+      await prisma.engineOutbox.count({ where: { connectionId: link.id } }),
+    ).toBe(0);
+  });
+
+  it("the reset for an older engine waits while a reader holds the mail, and uses the run's clock", async () => {
+    await step();
+    const connection = await connectionId();
+    const person = await prisma.enginePerson.findFirstOrThrow();
+    const later = new Date(Date.now() + 24 * HOUR);
+    await prisma.engineOutbox.create({
+      data: {
+        personId: person.id,
+        connectionId: connection,
+        kind: "batch",
+        body: {
+          items: [
+            {
+              item_id: "x1",
+              kind: "email",
+              version: 1,
+              op: "upsert",
+              title: "made up",
+            },
+          ],
+          withdrawn: ["x1"],
+        },
+        batchId: "made-up-batch",
+        nextTryAt: later,
+        createdAt: later,
+      },
+    });
+    const since = (await readerOf()).bulkSince;
+    expect(since).not.toBeNull();
+    await prisma.engineMailReader.update({
+      where: { connectionId: connection },
+      data: { leaseUntil: new Date(later.getTime() + HOUR) },
+    });
+    await runLane(
+      connection,
+      createRunClock(later, () => 0),
+    );
+    expect((await readerOf()).bulkSince).toEqual(since);
+    expect(
+      await prisma.engineOutbox.count({ where: { connectionId: connection } }),
+    ).toBe(1);
+
+    await prisma.engineMailReader.update({
+      where: { connectionId: connection },
+      data: { leaseUntil: null },
+    });
+    await prisma.engineOutbox.updateMany({ data: { nextTryAt: later } });
+    await runLane(
+      connection,
+      createRunClock(later, () => 0),
+    );
+    expect((await readerOf()).bulkSince).toBeNull();
+    expect((await readerOf()).leaseUntil).toBeNull();
+    expect(
+      await prisma.engineOutbox.count({ where: { connectionId: connection } }),
+    ).toBe(0);
+    expect(
+      contactFieldsRefusedRecently(person.id, later.getTime() + MINUTE),
+    ).toBe(true);
   });
 
   it("an older engine refuses the first list once and gets no bulk mark; the round starts once it knows the fields", async () => {
