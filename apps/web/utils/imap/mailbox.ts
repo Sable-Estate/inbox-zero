@@ -436,7 +436,7 @@ export class ImapMailbox {
           const headerId = result.headerIds.get(ref.uid);
           if (!headerId) continue;
           const found = await this.findByHeaderMessageId(target, headerId);
-          if (found) moved.set(encodeMessageId({ folder, ...ref }), found);
+          if (found) moved.set(encodeMessageId(ref), found);
         }
         continue;
       }
