@@ -294,7 +294,7 @@ msgstr "{0, plural, one {Opened by someone # time · Last opened {lastOpened}} o
 msgid "{0, plural, one {Reset # label to the default colors.} other {Reset # labels to the default colors.}}"
 msgstr "{0, plural, one {Reset # label to the default colors.} other {Reset # labels to the default colors.}}"
 
-#. placeholder {0}: restored.length
+#. placeholder {0}: restoredFully.length
 #: app/(app)/[emailAccountId]/mail/use-thread-actions.ts
 msgid "{0, plural, one {Restored} other {Restored # conversations}}"
 msgstr "{0, plural, one {Restored} other {Restored # conversations}}"
@@ -2920,6 +2920,10 @@ msgstr "Brief sent! Check your inbox"
 msgid "Briefs for every external meeting"
 msgstr "Briefs for every external meeting"
 
+#: app/(app)/[emailAccountId]/mail/use-thread-actions.ts
+msgid "Brought back to the inbox"
+msgstr "Brought back to the inbox"
+
 #: app/(app)/[emailAccountId]/mail/NewSplitDialog.tsx
 msgid "Build a split"
 msgstr "Build a split"
@@ -3929,6 +3933,7 @@ msgstr "Click to show all senders"
 #: app/(app)/[emailAccountId]/calendars/CreateBookingLinkDialog.tsx
 #: app/(app)/[emailAccountId]/mail/NewSplitDialog.tsx
 #: app/(app)/[emailAccountId]/onboarding/OnboardingCloseButton.tsx
+#: app/(landing)/welcome/form.tsx
 #: components/ai-elements/ai-text.tsx
 #: components/email-list/AttachmentPreview.tsx
 #: components/tags/TagPicker.tsx
@@ -4726,6 +4731,10 @@ msgstr "Couldn't be taken out. Try Remove again."
 #: components/tags/use-tag-text.ts
 msgid "Couldn't change tags. Try again."
 msgstr "Couldn't change tags. Try again."
+
+#: app/(landing)/welcome/form.tsx
+msgid "Couldn't close the questions. Try again."
+msgstr "Couldn't close the questions. Try again."
 
 #: app/(app)/[emailAccountId]/mail/use-engine-mail-threads.ts
 msgid "Couldn't complete this search."
@@ -12099,6 +12108,14 @@ msgstr "Page {page} of {0}"
 msgid "Parameters"
 msgstr "Parameters"
 
+#: app/(app)/[emailAccountId]/mail/use-thread-actions.ts
+msgid "Partly restored. Some mails are not back in their place."
+msgstr "Partly restored. Some mails are not back in their place."
+
+#: app/(app)/[emailAccountId]/mail/use-thread-actions.ts
+msgid "Partly restored. Trying once more."
+msgstr "Partly restored. Trying once more."
+
 #: app/(app)/[emailAccountId]/assistant/TestCustomEmailForm.tsx
 msgid "Paste in email content or write your own. e.g. Receipt from Stripe for $49"
 msgstr "Paste in email content or write your own. e.g. Receipt from Stripe for $49"
@@ -13412,6 +13429,10 @@ msgstr "Restore the default colors for {BRAND_NAME} labels like To Reply and New
 #: app/(app)/[emailAccountId]/storage/raven-drive/FileVersions.tsx
 msgid "Restored"
 msgstr "Restored"
+
+#: app/(app)/[emailAccountId]/mail/use-thread-actions.ts
+msgid "Restored. Mails whose folder isn't known stayed in Deleted Items."
+msgstr "Restored. Mails whose folder isn't known stayed in Deleted Items."
 
 #: app/(app)/[emailAccountId]/bulk-unsubscribe/common.tsx
 msgid "Resubscribe"

@@ -36,7 +36,7 @@ import {
   DropdownMenuShortcut,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
-import { touchTarget } from "@/components/email-list/touch-target";
+import { touchTargetMd } from "@/components/email-list/touch-target";
 import { cn } from "@/utils";
 
 export type ListToolbarProps = {
@@ -143,7 +143,7 @@ export const ListToolbar = memo(function ListToolbar({
   return (
     <MailListToolbarSurface
       className={cn(
-        "mail-list-toolbar max-sm:flex-wrap",
+        "mail-list-toolbar max-md:flex-wrap",
         selectedCount > 0 && "flex-wrap !gap-1",
         isSidebarCollapsed && "sidebar-collapsed",
       )}
@@ -230,7 +230,7 @@ export const ListToolbar = memo(function ListToolbar({
               aria-label={isStarredSelected ? t`Unstar` : t`Star`}
               className={cn(
                 toolbarButton,
-                "w-8 justify-center px-0 max-sm:hidden",
+                "w-8 justify-center px-0 max-md:hidden",
               )}
             >
               {isStarredSelected ? (
@@ -263,7 +263,7 @@ export const ListToolbar = memo(function ListToolbar({
                 aria-label={t`Label`}
                 className={cn(
                   toolbarButton,
-                  "w-8 justify-center px-0 max-sm:hidden",
+                  "w-8 justify-center px-0 max-md:hidden",
                 )}
               >
                 <TagIcon className="size-3.5" />
@@ -277,10 +277,10 @@ export const ListToolbar = memo(function ListToolbar({
                 type="button"
                 onClick={onTagsSelected}
                 aria-label={t`Tags`}
-                className={cn(toolbarButton, "px-2 max-sm:hidden")}
+                className={cn(toolbarButton, "px-2 max-md:hidden")}
               >
                 <TagsIcon className="size-3.5" />
-                <span className="ml-1.5 max-sm:sr-only">
+                <span className="ml-1.5 max-md:sr-only">
                   <Trans>Tags</Trans>
                 </span>
               </button>
@@ -295,7 +295,7 @@ export const ListToolbar = memo(function ListToolbar({
                 className={cn(
                   toolbarButton,
                   "w-8 justify-center px-0",
-                  !onAddToSplitSelected && "sm:hidden",
+                  !onAddToSplitSelected && "md:hidden",
                 )}
               >
                 <MoreHorizontalIcon className="size-3.5" />
@@ -303,7 +303,7 @@ export const ListToolbar = memo(function ListToolbar({
             </DropdownMenuTrigger>
             <DropdownMenuContent align="end">
               {/* On a phone the rarer actions are folded in here. */}
-              <DropdownMenuItem className="sm:hidden" onSelect={onStarSelected}>
+              <DropdownMenuItem className="md:hidden" onSelect={onStarSelected}>
                 {isStarredSelected ? (
                   <StarOffIcon className="mr-2 size-4" />
                 ) : (
@@ -317,7 +317,7 @@ export const ListToolbar = memo(function ListToolbar({
               </DropdownMenuItem>
               {onLabelSelected ? (
                 <DropdownMenuItem
-                  className="sm:hidden"
+                  className="md:hidden"
                   onSelect={onLabelSelected}
                 >
                   <TagIcon className="mr-2 size-4" />
@@ -326,7 +326,7 @@ export const ListToolbar = memo(function ListToolbar({
               ) : null}
               {onTagsSelected ? (
                 <DropdownMenuItem
-                  className="sm:hidden"
+                  className="md:hidden"
                   onSelect={onTagsSelected}
                 >
                   <TagsIcon className="mr-2 size-4" />
@@ -508,4 +508,4 @@ function ViewOptionsMenu({
   );
 }
 
-const toolbarButton = `flex h-8 shrink-0 items-center gap-1.5 rounded-lg px-2 text-muted-foreground transition-colors hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${touchTarget}`;
+const toolbarButton = `flex h-8 shrink-0 items-center gap-1.5 rounded-lg px-2 text-muted-foreground transition-colors hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${touchTargetMd}`;

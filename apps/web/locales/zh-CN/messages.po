@@ -294,7 +294,7 @@ msgstr "{0, plural, other {有人打开 # 次 · 最近打开 {lastOpened}}}"
 msgid "{0, plural, one {Reset # label to the default colors.} other {Reset # labels to the default colors.}}"
 msgstr "{0, plural, other {已将 # 个标签重置为默认颜色。}}"
 
-#. placeholder {0}: restored.length
+#. placeholder {0}: restoredFully.length
 #: app/(app)/[emailAccountId]/mail/use-thread-actions.ts
 msgid "{0, plural, one {Restored} other {Restored # conversations}}"
 msgstr "{0, plural, =1 {已恢复} other {已恢复 # 个对话}}"
@@ -2920,6 +2920,10 @@ msgstr "简报已发送！请查看你的收件箱"
 msgid "Briefs for every external meeting"
 msgstr "每场外部会议的简报"
 
+#: app/(app)/[emailAccountId]/mail/use-thread-actions.ts
+msgid "Brought back to the inbox"
+msgstr "已放回收件箱"
+
 #: app/(app)/[emailAccountId]/mail/NewSplitDialog.tsx
 msgid "Build a split"
 msgstr "创建拆分"
@@ -3929,6 +3933,7 @@ msgstr "点击显示所有发件人"
 #: app/(app)/[emailAccountId]/calendars/CreateBookingLinkDialog.tsx
 #: app/(app)/[emailAccountId]/mail/NewSplitDialog.tsx
 #: app/(app)/[emailAccountId]/onboarding/OnboardingCloseButton.tsx
+#: app/(landing)/welcome/form.tsx
 #: components/ai-elements/ai-text.tsx
 #: components/email-list/AttachmentPreview.tsx
 #: components/tags/TagPicker.tsx
@@ -4726,6 +4731,10 @@ msgstr "无法移除。请再试一次“移除”。"
 #: components/tags/use-tag-text.ts
 msgid "Couldn't change tags. Try again."
 msgstr "无法更改标签。请重试。"
+
+#: app/(landing)/welcome/form.tsx
+msgid "Couldn't close the questions. Try again."
+msgstr "无法关闭问题。请重试。"
 
 #: app/(app)/[emailAccountId]/mail/use-engine-mail-threads.ts
 msgid "Couldn't complete this search."
@@ -12099,6 +12108,14 @@ msgstr "第 {page} 页，共 {0} 页"
 msgid "Parameters"
 msgstr "参数"
 
+#: app/(app)/[emailAccountId]/mail/use-thread-actions.ts
+msgid "Partly restored. Some mails are not back in their place."
+msgstr "已部分恢复。部分邮件尚未回到原位。"
+
+#: app/(app)/[emailAccountId]/mail/use-thread-actions.ts
+msgid "Partly restored. Trying once more."
+msgstr "已部分恢复。正在再试一次。"
+
 #: app/(app)/[emailAccountId]/assistant/TestCustomEmailForm.tsx
 msgid "Paste in email content or write your own. e.g. Receipt from Stripe for $49"
 msgstr "粘贴邮件内容或自行编写。例如：Stripe 开具的 $49 收据"
@@ -13412,6 +13429,10 @@ msgstr "恢复 {BRAND_NAME} 标签（如 To Reply 和 Newsletter）的默认颜�
 #: app/(app)/[emailAccountId]/storage/raven-drive/FileVersions.tsx
 msgid "Restored"
 msgstr "已恢复"
+
+#: app/(app)/[emailAccountId]/mail/use-thread-actions.ts
+msgid "Restored. Mails whose folder isn't known stayed in Deleted Items."
+msgstr "已恢复。文件夹未知的邮件仍留在“已删除邮件”中。"
 
 #: app/(app)/[emailAccountId]/bulk-unsubscribe/common.tsx
 msgid "Resubscribe"

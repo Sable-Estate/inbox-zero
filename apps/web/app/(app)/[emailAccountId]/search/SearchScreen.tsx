@@ -222,13 +222,19 @@ export function SearchScreen({ emailAccountId }: { emailAccountId: string }) {
       source.state === "ok" &&
       source.indexGroups?.some((group) => group.kind === "event"),
   );
-  const groups = groupSearchItems(items).filter(
-    (group) =>
-      (pageState.kind === "all" || group.kind === pageState.kind) &&
-      (group.kind !== "event" || indexOn),
-  );
+  const groups = groupSearchItems(items)
+    .filter(
+      (group) =>
+        (pageState.kind === "all" || group.kind === pageState.kind) &&
+        (group.kind !== "event" || indexOn),
+    )
+    .map((group) => ({
+      ...group,
+      rows: conversationRows(group.items, pageState.thread),
+    }));
+  // Counts follow the rows on screen: one conversation is one row.
   const visibleCount = groups.reduce(
-    (sum, group) => sum + group.items.length,
+    (sum, group) => sum + group.rows.length,
     0,
   );
   const running = state.phase === "running" && Boolean(apiUrl);
@@ -292,10 +298,10 @@ export function SearchScreen({ emailAccountId }: { emailAccountId: string }) {
   // Only the groups on screen count; a group the index has more of adds its
   // own total, any other adds its rows.
   const headingGroups = groups
-    .filter((group) => group.items.length > 0)
+    .filter((group) => group.rows.length > 0)
     .map((group) => ({
       kind: group.kind,
-      shown: group.items.length,
+      shown: group.rows.length,
       index: indexGroups.find((candidate) => candidate.kind === group.kind),
     }));
   const headingFloor = headingGroups.some(({ kind, shown, index }) =>
@@ -588,7 +594,7 @@ export function SearchScreen({ emailAccountId }: { emailAccountId: string }) {
                         <section key={group.kind} className="mt-6">
                           <h2 className="flex items-baseline gap-2 text-sm font-semibold">
                             {groupLabels[group.kind]} (
-                            {groupCountLabel(group.kind, group.items.length)})
+                            {groupCountLabel(group.kind, group.rows.length)})
                             {running ? (
                               <span className="text-xs font-normal text-muted-foreground">
                                 <Trans>so far</Trans>
@@ -596,10 +602,7 @@ export function SearchScreen({ emailAccountId }: { emailAccountId: string }) {
                             ) : null}
                           </h2>
                           <ul className="mt-2 overflow-hidden rounded-lg border">
-                            {conversationRows(
-                              group.items,
-                              pageState.thread,
-                            ).map(({ item, mailCount }) => (
+                            {group.rows.map(({ item, mailCount }) => (
                               <li key={`${item.kind}:${item.id}`}>
                                 <ResultRow
                                   item={item}
