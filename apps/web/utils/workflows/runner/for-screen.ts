@@ -7,7 +7,11 @@ import {
   findScheduledEmail,
 } from "@/utils/scheduled-email/service";
 import { loadPerson } from "@/utils/workflows/runner/person";
-import { finishStart, startRun } from "@/utils/workflows/runner/start";
+import {
+  finishStart,
+  startRun,
+  type StartResult,
+} from "@/utils/workflows/runner/start";
 import { releaseRunLease, takeRunLease } from "@/utils/workflows/runner/store";
 import { type RunState, runStateSchema } from "@/utils/workflows/runner/state";
 
@@ -63,72 +67,79 @@ export async function startWorkflowByHand({
   }
 
   const runKey = `hand:${clickId}`;
+  const findOpen = () =>
+    prisma.workflowRun.findFirst({
+      where: {
+        personId: person.personId,
+        workflowId,
+        byHand: true,
+        finishedAt: null,
+      },
+      select: { id: true, engineRunId: true, runKey: true, state: true },
+      orderBy: { createdAt: "desc" },
+    });
+
   // A second window, or a press long after the first, opens the run by hand
-  // that is still open; one that is still starting is waited for.
-  const open = await prisma.workflowRun.findFirst({
-    where: {
-      personId: person.personId,
-      workflowId,
-      byHand: true,
-      finishedAt: null,
-    },
-    select: { engineRunId: true, runKey: true },
-    orderBy: { createdAt: "desc" },
-  });
-  if (open?.engineRunId) return { runId: open.engineRunId };
-  if (open && open.runKey !== runKey) return { problem: "starting" };
-
+  // that is still open. The database allows one: an insert that meets it
+  // makes nothing, and the press goes on with the run that is there.
   const now = new Date();
-  const result = await startRun({
-    person,
-    workflowId,
-    runKey,
-    byHand: true,
-    trigger: null,
-    now,
-    logger,
-  });
-
-  const key = {
-    personId_workflowId_runKey: {
-      personId: person.personId,
+  let open = await findOpen();
+  let result: StartResult | null = null;
+  if (!open) {
+    result = await startRun({
+      person,
       workflowId,
       runKey,
-    },
-  };
-  let row = await prisma.workflowRun.findUnique({ where: key });
-  if (result === "exists" && row && !row.engineRunId) {
-    // The first press is still on its way, or died on the way: the engine
-    // answers the same run key with the same run.
-    const lease = await takeRunLease(row.id, now);
-    if (lease) {
-      try {
-        const again = await finishStart({
-          rowId: row.id,
-          lease,
-          person,
-          now,
-          logger,
-        });
-        if (again === "retry") await dropUnstarted(row.id);
-      } finally {
-        await releaseRunLease(lease);
-      }
-    }
-    for (let look = 0; look < WAIT_LOOKS; look++) {
-      row = await prisma.workflowRun.findUnique({ where: key });
-      if (!row || row.engineRunId) break;
-      await sleep(WAIT_STEP_MS);
+      byHand: true,
+      trigger: null,
+      now,
+      logger,
+    });
+    open = await findOpen();
+  }
+  if (open?.engineRunId) return { runId: open.engineRunId };
+
+  if (open && result !== "exists" && result !== null) {
+    // Made by this press and not started: not to be started later behind the
+    // person's back.
+    if (isStarting(open.state)) await dropUnstarted(open.id);
+    return {
+      problem: result === "not_started" ? "not_started" : "unreachable",
+    };
+  }
+  if (!open) {
+    return {
+      problem: result === "not_started" ? "not_started" : "unreachable",
+    };
+  }
+
+  // A start that stopped on its way, or one still at work: take it over when
+  // nobody holds it, then wait for whoever does.
+  const lease = await takeRunLease(open.id, now);
+  if (lease) {
+    try {
+      const again = await finishStart({
+        rowId: open.id,
+        lease,
+        person,
+        now,
+        logger,
+      });
+      if (again === "retry") await dropUnstarted(open.id);
+    } finally {
+      await releaseRunLease(lease);
     }
   }
-  if (row?.engineRunId) return { runId: row.engineRunId };
-
-  // Only the press that made the row may take it away again: not started, and
-  // not to be started later behind the person's back.
-  if (result !== "exists" && row && isStarting(row.state))
-    await dropUnstarted(row.id);
-  if (result === "exists" && row) return { problem: "starting" };
-  return { problem: result === "not_started" ? "not_started" : "unreachable" };
+  for (let look = 0; look < WAIT_LOOKS; look++) {
+    const row = await prisma.workflowRun.findUnique({
+      where: { id: open.id },
+      select: { engineRunId: true },
+    });
+    if (!row) return { problem: "unreachable" };
+    if (row.engineRunId) return { runId: row.engineRunId };
+    await sleep(WAIT_STEP_MS);
+  }
+  return { problem: "starting" };
 }
 
 // Takes the letters of this workflow back that still wait. The run settles at

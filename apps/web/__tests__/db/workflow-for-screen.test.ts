@@ -209,7 +209,32 @@ describe.skipIf(!process.env.RUN_DB_TESTS)("startWorkflowByHand", () => {
     ).toBe(1);
   });
 
-  it("answers that it is starting to a press from another window while the first run is still starting", async () => {
+  it("two presses at the same moment, with different click ids, make one run and both open it", async () => {
+    const a = await seedPerson("a");
+    const engine = engineWith(a, "wf1");
+
+    const [first, second] = await Promise.all([
+      startWorkflowByHand({
+        userId: a.userId,
+        workflowId: "wf1",
+        clickId: "window-1",
+      }),
+      startWorkflowByHand({
+        userId: a.userId,
+        workflowId: "wf1",
+        clickId: "window-2",
+      }),
+    ]);
+
+    expect(first).toMatchObject({ runId: expect.any(String) });
+    expect(second).toEqual(first);
+    expect(engine.runsOf(a.personId)).toHaveLength(1);
+    expect(
+      await prisma.workflowRun.count({ where: { userId: a.userId } }),
+    ).toBe(1);
+  });
+
+  it("takes over a run by hand that stopped while starting, whatever the click id", async () => {
     const a = await seedPerson("a");
     const engine = engineWith(a, "wf1");
     await prisma.workflowRun.create({
@@ -223,14 +248,21 @@ describe.skipIf(!process.env.RUN_DB_TESTS)("startWorkflowByHand", () => {
         nextTryAt: new Date(),
       },
     });
-    expect(
-      await startWorkflowByHand({
-        userId: a.userId,
-        workflowId: "wf1",
-        clickId: "window-2",
-      }),
-    ).toEqual({ problem: "starting" });
-    expect(engine.runsOf(a.personId)).toHaveLength(0);
+
+    const result = await startWorkflowByHand({
+      userId: a.userId,
+      workflowId: "wf1",
+      clickId: "window-2",
+    });
+
+    expect(result).toMatchObject({ runId: expect.any(String) });
+    const rows = await prisma.workflowRun.findMany({
+      where: { userId: a.userId },
+    });
+    expect(rows).toHaveLength(1);
+    expect(rows[0].runKey).toBe("hand:window-1");
+    expect(rows[0].engineRunId).toBe((result as { runId: string }).runId);
+    expect(engine.runsOf(a.personId)).toHaveLength(1);
   });
 
   it("a press after the run has finished starts a new run", async () => {
