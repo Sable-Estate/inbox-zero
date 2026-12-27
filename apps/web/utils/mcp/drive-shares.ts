@@ -2,10 +2,7 @@ import prisma from "@/utils/prisma";
 import { createPdsShareLink, getPdsConfig, pdsCall } from "@/utils/mcp/pds";
 import { resolveDriveSpace, type Base } from "@/utils/mcp/drive-folders";
 import { getShareExpiry } from "@/utils/mcp/save-to-drive";
-import {
-  assertNoUncertainDriveShare,
-  recordDriveShare,
-} from "@/utils/mcp/share-recovery";
+import { claimDriveShare, recordDriveShare } from "@/utils/mcp/share-recovery";
 
 export function shareExpiryOptions(now = new Date()) {
   const defaultDays = getShareExpiry();
@@ -30,11 +27,12 @@ export async function createDriveShare(
   const space = await resolveDriveSpace(input);
   if (space.spaceKind === "team" && !space.driveConfig.userId)
     throw new Error("Sharing needs your Raven Drive user to be set up.");
-  await assertNoUncertainDriveShare({
+  const claimed = await claimDriveShare({
     userId: input.userId,
     driveId: space.driveId,
     itemId: input.itemId,
   });
+  if (!claimed) throw new Error("A link is being made. Try again in a moment.");
   const link = await createPdsShareLink({
     config: space.driveConfig,
     driveId: space.driveId,

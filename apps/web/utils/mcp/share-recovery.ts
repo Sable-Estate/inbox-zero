@@ -5,6 +5,12 @@ import { pdsCall, type PdsConfig } from "@/utils/mcp/pds";
 import type { Logger } from "@/utils/logger";
 
 const ATTEMPTS = 3;
+const CLAIM_TTL_SECONDS = 120;
+
+export type UncertainDriveShare = {
+  shareId: string;
+  expiresAt: string;
+};
 
 export class DriveShareUncertainError extends Error {
   constructor() {
@@ -13,6 +19,37 @@ export class DriveShareUncertainError extends Error {
     );
     this.name = "DriveShareUncertainError";
   }
+}
+
+export async function claimDriveShare({
+  userId,
+  driveId,
+  itemId,
+}: {
+  userId: string;
+  driveId: string;
+  itemId: string;
+}): Promise<boolean> {
+  const result = await redis.set(
+    uncertainShareKey({ userId, driveId, itemId }),
+    { status: "creating" },
+    { nx: true, ex: CLAIM_TTL_SECONDS },
+  );
+  return result !== null;
+}
+
+export async function releaseDriveShare({
+  userId,
+  driveId,
+  itemId,
+}: {
+  userId: string;
+  driveId: string;
+  itemId: string;
+}) {
+  await redis
+    .del(uncertainShareKey({ userId, driveId, itemId }))
+    .catch(() => undefined);
 }
 
 export async function recordDriveShare({

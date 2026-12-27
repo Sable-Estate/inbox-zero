@@ -9,9 +9,17 @@ vi.mock("@/utils/prisma");
 vi.mock("@/utils/redis", () => ({
   redis: {
     get: vi.fn(async (key: string) => uncertainShares.get(key) ?? null),
-    set: vi.fn(async (key: string, value: unknown) => {
-      uncertainShares.set(key, value);
-    }),
+    set: vi.fn(
+      async (
+        key: string,
+        value: unknown,
+        options?: { nx?: boolean; ex?: number },
+      ) => {
+        if (options?.nx && uncertainShares.has(key)) return null;
+        uncertainShares.set(key, value);
+        return "OK";
+      },
+    ),
     del: vi.fn(async (key: string) => {
       uncertainShares.delete(key);
     }),
@@ -112,6 +120,32 @@ describe("Raven Drive sharing", () => {
     );
   });
 
+  it("makes no second link while the first is still being created", async () => {
+    let finishFirst!: (link: {
+      shareId: string;
+      url: string;
+      expiresAt: string;
+    }) => void;
+    vi.mocked(createPdsShareLink).mockReturnValueOnce(
+      new Promise((resolve) => {
+        finishFirst = resolve;
+      }) as never,
+    );
+    const input = { ...base, itemId: "item-one", expiresAt: "2027-01-02" };
+    const first = createDriveShare(input);
+    await vi.waitFor(() => expect(createPdsShareLink).toHaveBeenCalledTimes(1));
+    await expect(createDriveShare(input)).rejects.toThrow(
+      "A link is being made. Try again in a moment.",
+    );
+    finishFirst({
+      shareId: "share-one",
+      url: "https://links.invalid/share-one",
+      expiresAt: "2027-01-02T12:00:00.000Z",
+    });
+    await expect(first).resolves.toMatchObject({ shareId: "share-one" });
+    expect(createPdsShareLink).toHaveBeenCalledTimes(1);
+  });
+
   it("lists team links without an admin key", async () => {
     vi.mocked(getPdsConfig).mockReturnValue({
       shareBaseUrl: "https://links.invalid/",
@@ -176,7 +210,9 @@ describe("Raven Drive sharing", () => {
     );
     expect(prisma.ravenDriveLink.create).toHaveBeenCalledTimes(3);
     expect(pdsCall).toHaveBeenCalledTimes(3);
-    await expect(attempt()).rejects.toThrow("a new link will not be made");
+    await expect(attempt()).rejects.toThrow(
+      "A link is being made. Try again in a moment.",
+    );
     expect(createPdsShareLink).toHaveBeenCalledTimes(1);
     expect(prisma.ravenDriveLink.create).toHaveBeenCalledTimes(3);
   });
