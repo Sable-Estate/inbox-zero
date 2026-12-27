@@ -1094,20 +1094,43 @@ function MoveDialog({
   const [listing, setListing] = useState<GetRavenDriveFilesResponse>();
   const [creating, setCreating] = useState(false);
   const [name, setName] = useState("");
+  const [createError, setCreateError] = useState("");
+  const [loadingMore, setLoadingMore] = useState(false);
+  const requestSequence = useRef(0);
+  const paging = useRef(false);
   const load = useCallback(
     async (marker?: string) => {
-      const page = (await driveFetcher([
-        `/api/user/raven-drive/files?${new URLSearchParams({ folderId: folder, ...(current.kind === "team" ? { spaceId: current.id } : {}), ...(marker ? { marker } : {}) })}`,
-        current.emailAccountId,
-      ])) as GetRavenDriveFilesResponse;
-      setListing((previous) =>
-        marker && previous
-          ? {
-              ...page,
-              items: [...previous.items, ...page.items],
-            }
-          : page,
-      );
+      if (marker && paging.current) return;
+      const requestId = ++requestSequence.current;
+      if (marker) {
+        paging.current = true;
+        setLoadingMore(true);
+      }
+      try {
+        const page = (await driveFetcher([
+          `/api/user/raven-drive/files?${new URLSearchParams({ folderId: folder, ...(current.kind === "team" ? { spaceId: current.id } : {}), ...(marker ? { marker } : {}) })}`,
+          current.emailAccountId,
+        ])) as GetRavenDriveFilesResponse;
+        if (requestId !== requestSequence.current) return;
+        setListing((previous) =>
+          marker && previous
+            ? {
+                ...page,
+                items: [
+                  ...new Map(
+                    [...previous.items, ...page.items].map((item) => [
+                      item.id,
+                      item,
+                    ]),
+                  ).values(),
+                ],
+              }
+            : page,
+        );
+      } finally {
+        if (marker) paging.current = false;
+        if (requestId === requestSequence.current) setLoadingMore(false);
+      }
     },
     [current, folder],
   );
@@ -1161,7 +1184,11 @@ function MoveDialog({
             </button>
           ))}
         {listing?.nextMarker && (
-          <Button variant="ghost" onClick={() => load(listing.nextMarker!)}>
+          <Button
+            variant="ghost"
+            disabled={loadingMore}
+            onClick={() => load(listing.nextMarker!)}
+          >
             <Trans>Show more</Trans>
           </Button>
         )}
@@ -1171,10 +1198,19 @@ function MoveDialog({
           className="flex gap-2"
           onSubmit={async (event) => {
             event.preventDefault();
-            await onCreate(name, folder);
-            setName("");
-            setCreating(false);
-            await load();
+            setCreateError("");
+            try {
+              await onCreate(name, folder);
+              setName("");
+              setCreating(false);
+              await load();
+            } catch (error) {
+              setCreateError(
+                error instanceof Error
+                  ? error.message
+                  : t`Raven Drive could not finish this.`,
+              );
+            }
           }}
         >
           <Input
@@ -1186,6 +1222,11 @@ function MoveDialog({
           <Button type="submit" disabled={!name.trim()}>
             <Trans>Save</Trans>
           </Button>
+          {createError && (
+            <p role="alert" className="text-sm text-destructive">
+              {createError}
+            </p>
+          )}
         </form>
       ) : (
         <Button variant="outline" onClick={() => setCreating(true)}>
