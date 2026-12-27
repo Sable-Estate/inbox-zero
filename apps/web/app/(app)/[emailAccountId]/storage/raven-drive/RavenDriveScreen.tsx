@@ -31,6 +31,7 @@ import {
 } from "@/components/email-list/AttachmentPreview";
 import { toastError, toastSuccess } from "@/components/Toast";
 import { EMAIL_ACCOUNT_HEADER } from "@/utils/config";
+import { isEditableFileName } from "@/utils/collabora/config";
 import { getActionErrorMessage } from "@/utils/error";
 import type { GetRavenDriveSpacesResponse } from "@/app/api/user/raven-drive/spaces/route";
 import type {
@@ -51,6 +52,7 @@ import { formatFileSize, formatWhen, type StorageFileItem } from "../file-list";
 import { FileRow } from "../FileRow";
 import { useIsPhone } from "../use-is-phone";
 import { uploadFiles } from "./upload-client";
+import { EditDocumentButton, NewDocumentMenu } from "./RavenDriveEditorButtons";
 
 type Space = GetRavenDriveSpacesResponse["spaces"][number];
 type Link = { shareId: string; expiresAt: string; url: string };
@@ -479,6 +481,9 @@ function RavenDriveInner() {
           <Trans>Raven Drive</Trans>
         </h1>
         <div className="flex gap-1">
+          {spaceData?.editor && space && (
+            <NewDocumentMenu space={space} folderId={params.folder} />
+          )}
           <Button
             variant="outline"
             className="min-h-[44px]"
@@ -910,8 +915,23 @@ function RavenDriveInner() {
                     {formatWhen(openItem.updatedAt ?? null)}
                   </p>
                   <div className="flex gap-2">
+                    {spaceData?.editor && (
+                      <EditDocumentButton
+                        space={space}
+                        fileId={openItem.id}
+                        fileName={openItem.name}
+                      />
+                    )}
                     {canPreview && (
-                      <Button className="min-h-[44px]" onClick={preview}>
+                      <Button
+                        variant={
+                          spaceData?.editor && isEditableFileName(openItem.name)
+                            ? "outline"
+                            : "default"
+                        }
+                        className="min-h-[44px]"
+                        onClick={preview}
+                      >
                         <Trans>Open</Trans>
                       </Button>
                     )}
