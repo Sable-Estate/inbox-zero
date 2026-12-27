@@ -277,6 +277,7 @@
     "jsdom": "27.3.0",
     "pngjs": "7.0.0",
     "postcss": "8.5.32",
+    "raven-viewer": "workspace:*",
     "serwist": "9.5.13",
     "tailwindcss": "3.4.17",
     "tsconfig": "workspace:*",

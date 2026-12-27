@@ -1052,6 +1052,9 @@ importers:
       postcss:
         specifier: 8.5.32
         version: 8.5.32
+      raven-viewer:
+        specifier: workspace:*
+        version: link:../../packages/raven-viewer
       serwist:
         specifier: 9.5.13
         version: 9.5.13(browserslist@4.29.6)(typescript@6.0.3)

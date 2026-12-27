@@ -44,4 +44,4 @@ Known limits of hosts: a host that blocks frames and objects (the ext-apps refer
 | Privacy page | A public privacy policy page that names the mail, file and calendar data the tools read | The same page |
 | Test account | A made-up account with mail, a calendar, Raven Drive files and the send right, with a login the reviewers can use | The same account |
 
-The icon and the privacy page do not exist yet; they are inputs for the listing, not part of the viewer.
+The icon and the privacy page are not in this repository; they are inputs for the listing, not part of the viewer.
