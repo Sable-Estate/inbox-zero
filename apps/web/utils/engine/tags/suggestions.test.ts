@@ -216,7 +216,7 @@ describe("refusing a suggested project for a place", () => {
     expect(mocks.undoDecision.mock.calls.map((c) => c[1]).sort()).toEqual(
       [...answer.decisionIds].sort(),
     );
-    expect(undone).toEqual({ complete: true });
+    expect(undone).toEqual({ complete: true, left: [] });
   });
 
   it("reads a long conversation page by page, at most 500 emails, and says it is not complete", async () => {
@@ -274,6 +274,25 @@ describe("refusing a suggested project for a place", () => {
       .mockResolvedValueOnce({ undone: true });
     await expect(
       undoSuggestionDecisions(subject, ["a", "b", "c"]),
-    ).resolves.toEqual({ complete: false });
+    ).resolves.toEqual({ complete: false, left: ["b"] });
+  });
+
+  it("an Undo of many stops at the same time limit as refusing and returns the ids that are left", async () => {
+    const ids = Array.from({ length: 40 }, (_, i) => `d${i}`);
+    let now = Date.now();
+    const clock = vi.spyOn(Date, "now").mockImplementation(() => now);
+    mocks.undoDecision.mockImplementation(async () => {
+      now += 31_000;
+      return { undone: true };
+    });
+    try {
+      const undone = await undoSuggestionDecisions(subject, ids);
+      const taken = mocks.undoDecision.mock.calls.map((c) => c[1]);
+      expect(taken.length).toBeLessThan(ids.length);
+      expect(undone.complete).toBe(false);
+      expect([...taken, ...undone.left].sort()).toEqual([...ids].sort());
+    } finally {
+      clock.mockRestore();
+    }
   });
 });
