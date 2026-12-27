@@ -1,3 +1,5 @@
+import type { Metadata } from "next";
+import { getBrandTitle } from "@/utils/branding";
 import { Suspense } from "react";
 import { t } from "@lingui/core/macro";
 import Link from "next/link";
@@ -17,6 +19,11 @@ import {
   getOnboardingStepHref,
 } from "@/app/(app)/[emailAccountId]/onboarding/onboardingFlow";
 import { AutomationTabs } from "@/app/(app)/[emailAccountId]/automation/AutomationTabs";
+
+export async function generateMetadata(): Promise<Metadata> {
+  const i18n = await initLingui();
+  return { title: getBrandTitle(t(i18n)`Rules and assistant`) };
+}
 
 export const maxDuration = 300; // Applies to the actions
 
