@@ -1,3 +1,4 @@
+import { CONVERSATION_STATUS_TYPES } from "@/utils/reply-tracker/conversation-status-config";
 import { afterAll, beforeEach, describe, expect, it, vi } from "vitest";
 import prisma from "@/utils/prisma";
 import { createTestLogger } from "@/__tests__/helpers";
@@ -248,6 +249,44 @@ describe.skipIf(!process.env.RUN_DB_TESTS)(
       });
       expect((await getMailbox(id)).startRulesAt).not.toBeNull();
       expectLooks(1);
+    });
+
+    it("writes no rules once its time is up, and a later run makes each rule once", async () => {
+      const id = await createMailbox("t", null);
+      const controller = new AbortController();
+      controller.abort();
+
+      await expect(
+        startRulesForMailbox({
+          emailAccountId: id,
+          provider: "google",
+          logger,
+          signal: controller.signal,
+        }),
+      ).rejects.toThrow();
+      expect(await getRules(id)).toHaveLength(0);
+
+      await ensure({ userIds: [userId], logger });
+      await ensure({ userIds: [userId], logger });
+      expect(await getRules(id)).toHaveLength(4);
+    });
+
+    it("looks with the four conversation rules only", async () => {
+      const id = await createMailbox("v", null);
+      await startRulesForMailbox({
+        emailAccountId: id,
+        provider: "google",
+        logger,
+      });
+      await lookAtFirstMails({
+        emailAccountId: id,
+        provider: "google",
+        logger,
+      });
+
+      expect(bulkProcessInboxEmails).toHaveBeenCalledWith(
+        expect.objectContaining({ systemTypes: CONVERSATION_STATUS_TYPES }),
+      );
     });
 
     it("does not look at mail with a rule the owner added after the start", async () => {
