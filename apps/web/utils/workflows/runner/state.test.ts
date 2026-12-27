@@ -607,7 +607,10 @@ describe("text leaves the state once the result is saved", () => {
       ),
       {
         type: "step_done",
-        outcome: { patch: { draft: { subject: "S", text: "Written." } } },
+        outcome: {
+          report: null,
+          patch: { draft: { subject: "S", text: "Written." } },
+        },
       },
     );
     expect(ending.phase === "ending" && ending.ctx.pending).toBeTruthy();
@@ -637,7 +640,10 @@ describe("a result that could not be saved", () => {
     );
     const ending = transition(base, {
       type: "step_done",
-      outcome: { patch: { draft: { subject: "S", text: "Written." } } },
+      outcome: {
+        report: null,
+        patch: { draft: { subject: "S", text: "Written." } },
+      },
     });
     expect(ending.phase === "ending" && ending.ctx.pending).toBeTruthy();
     const settled = transition(ending, {
