@@ -14,6 +14,7 @@ import {
   listMessageIds,
   type RunContext,
 } from "@/utils/mail-daily-check/context";
+import { LOOKUP_CHUNK } from "@/utils/mail-daily-check/arrived";
 import type { CheckWindow } from "@/utils/mail-daily-check/window";
 
 const GET_MESSAGES_AT_ONCE = 5;
@@ -265,25 +266,19 @@ export async function countUnknownCopies({
 /** Any mailbox of the user, at any time: so a send at the edge isn't a double. */
 async function findKnownIds(userId: string, ids: string[]) {
   const known = new Set<string>();
-  const accounts = await prisma.emailAccount.findMany({
-    where: { userId },
-    select: { id: true },
-  });
-  const accountIds = accounts.map(({ id }) => id);
-  for (const part of chunk(ids, 1000)) {
-    const [actions, operations] = await Promise.all([
-      prisma.executedAction.findMany({
-        where: {
-          sentMessageIds: { hasSome: part },
-          executedRule: { emailAccountId: { in: accountIds } },
-        },
-        select: { sentMessageIds: true },
-      }),
-      prisma.$queryRaw<{ id: string }[]>`
-        SELECT "result"->>'messageId' AS id FROM "EmailSendOperation"
-        WHERE "emailAccountId" = ANY(${accountIds}::text[])
-          AND "result"->>'messageId' = ANY(${part}::text[])`,
-    ]);
+  for (const part of chunk(ids, LOOKUP_CHUNK)) {
+    const actions = await prisma.executedAction.findMany({
+      where: {
+        sentMessageIds: { hasSome: part },
+        executedRule: { emailAccount: { userId } },
+      },
+      select: { sentMessageIds: true },
+    });
+    const operations = await prisma.$queryRaw<{ id: string }[]>`
+      SELECT o."result"->>'messageId' AS id FROM "EmailSendOperation" o
+      JOIN "EmailAccount" a ON a."id" = o."emailAccountId"
+      WHERE a."userId" = ${userId}
+        AND o."result"->>'messageId' = ANY(${part}::text[])`;
     for (const { sentMessageIds } of actions) {
       for (const id of sentMessageIds) known.add(id);
     }

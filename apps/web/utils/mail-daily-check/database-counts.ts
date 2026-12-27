@@ -6,100 +6,73 @@ import {
   ScheduledEmailStatus,
 } from "@/generated/prisma/enums";
 import { SENDING_ACTION_TYPES } from "@/utils/ai/sending-action";
-import { emptyCounts, type Counts } from "@/utils/mail-daily-check/counts";
+import type { Counts } from "@/utils/mail-daily-check/counts";
+import { chunk } from "@/utils/mail-daily-check/context";
+import { LOOKUP_CHUNK } from "@/utils/mail-daily-check/arrived";
 import {
   isInWindow,
   OVERDUE_AFTER_MS,
   type CheckWindow,
 } from "@/utils/mail-daily-check/window";
 
-export type SendItem = { emailAccountId: string; messageId: string };
-
 type Letter = {
-  emailAccountId: string;
   key: string;
   kind: "uncertain" | "failed" | "overdue";
 };
 
+type CountPart = Partial<Counts>;
+
 const KIND_ORDER = ["uncertain", "failed", "overdue"] as const;
 
 /**
- * Everything that needs only the database: the sends of the window (`sent`,
- * `withoutId`), the rule that ran twice (`sentTwice`) and the mail that didn't
- * leave or may not have (`overdue`, `uncertain`, `failed`).
+ * The parts of one mailbox that need only the database: its sends of the
+ * window (`sent`, `withoutId`), the rule that ran twice (`sentTwice`) and the
+ * mail that didn't leave or may not have (`overdue`, `uncertain`, `failed`).
+ * The parts are independent and each reads one query after the other, so a
+ * mailbox holds one connection.
  */
-export async function countFromDatabase({
+export async function findSends({
+  emailAccountId,
   window,
-  now,
 }: {
+  emailAccountId: string;
   window: CheckWindow;
-  now: Date;
-}) {
-  const perMailbox = new Map<string, Counts>();
-  const countsOf = (emailAccountId: string) => {
-    let counts = perMailbox.get(emailAccountId);
-    if (!counts) {
-      counts = emptyCounts();
-      perMailbox.set(emailAccountId, counts);
-    }
-    return counts;
-  };
+}): Promise<{ counts: CountPart; messageIds: string[] }> {
+  const operations = await prisma.emailSendOperation.findMany({
+    where: {
+      emailAccountId,
+      status: EmailSendOperationStatus.SENT,
+      processingStartedAt: { gte: window.from, lte: window.to },
+    },
+    select: { result: true },
+  });
+  const actions = await prisma.executedAction.findMany({
+    where: {
+      executedRule: { emailAccountId },
+      sentMessageIds: { isEmpty: false },
+      OR: [
+        { executedAt: { gte: window.from, lte: window.to } },
+        { executedAt: null, createdAt: { gte: window.from, lte: window.to } },
+      ],
+    },
+    select: { sentMessageIds: true },
+  });
 
-  const sendItems = await findSends(window, countsOf);
-  await countRuleRunTwice(window, countsOf);
-  await countUnsentLetters(window, now, countsOf);
-  return { perMailbox, sendItems };
-}
-
-async function findSends(
-  window: CheckWindow,
-  countsOf: (emailAccountId: string) => Counts,
-) {
-  const [operations, actions] = await Promise.all([
-    prisma.emailSendOperation.findMany({
-      where: {
-        status: EmailSendOperationStatus.SENT,
-        processingStartedAt: { gte: window.from, lte: window.to },
-      },
-      select: { emailAccountId: true, result: true },
-    }),
-    prisma.executedAction.findMany({
-      where: {
-        sentMessageIds: { isEmpty: false },
-        OR: [
-          { executedAt: { gte: window.from, lte: window.to } },
-          {
-            executedAt: null,
-            createdAt: { gte: window.from, lte: window.to },
-          },
-        ],
-      },
-      select: {
-        sentMessageIds: true,
-        executedRule: { select: { emailAccountId: true } },
-      },
-    }),
-  ]);
-
-  const items = new Map<string, SendItem>();
-  const add = (emailAccountId: string, messageId: string) =>
-    items.set(`${emailAccountId}:${messageId}`, { emailAccountId, messageId });
-
-  for (const { emailAccountId, result } of operations) {
+  const ids = new Set<string>();
+  let withoutId = 0;
+  for (const { result } of operations) {
     const messageId = readSentMessageId(result);
     // Not an error: the provider gave no id.
-    if (messageId) add(emailAccountId, messageId);
-    else countsOf(emailAccountId).withoutId++;
+    if (messageId) ids.add(messageId);
+    else withoutId++;
   }
-  for (const { sentMessageIds, executedRule } of actions) {
-    for (const messageId of sentMessageIds) {
-      add(executedRule.emailAccountId, messageId);
-    }
+  for (const { sentMessageIds } of actions) {
+    for (const messageId of sentMessageIds) ids.add(messageId);
   }
-  for (const { emailAccountId } of items.values()) {
-    countsOf(emailAccountId).sent++;
-  }
-  return [...items.values()];
+  return {
+    counts: { sent: ids.size, withoutId },
+    messageIds: [...ids],
+  };
 }
 
 function readSentMessageId(result: unknown) {
@@ -112,28 +85,28 @@ function readSentMessageId(result: unknown) {
  * The same rule, message, type and recipients sent twice. One message may
  * match several rules that each send, so the rule is part of the key.
  */
-async function countRuleRunTwice(
-  window: CheckWindow,
-  countsOf: (emailAccountId: string) => Counts,
-) {
+export async function countRuleRunTwice({
+  emailAccountId,
+  window,
+}: {
+  emailAccountId: string;
+  window: CheckWindow;
+}): Promise<CountPart> {
   const select = {
     id: true,
     type: true,
     to: true,
     cc: true,
     bcc: true,
-    subject: true,
-    content: true,
     executedAt: true,
     createdAt: true,
     executedRuleId: true,
-    executedRule: {
-      select: { emailAccountId: true, messageId: true, ruleId: true },
-    },
+    executedRule: { select: { messageId: true, ruleId: true } },
   } as const;
 
   const inWindow = await prisma.executedAction.findMany({
     where: {
+      executedRule: { emailAccountId },
       sentMessageIds: { isEmpty: false },
       OR: [
         { executedAt: { gte: window.from, lte: window.to } },
@@ -142,63 +115,87 @@ async function countRuleRunTwice(
     },
     select,
   });
-  if (inWindow.length === 0) return;
+  if (inWindow.length === 0) return {};
 
-  const peers = await prisma.executedAction.findMany({
-    where: {
-      sentMessageIds: { isEmpty: false },
-      executedRule: {
-        OR: [
-          ...new Set(
-            inWindow.map(
-              ({ executedRule }) =>
-                `${executedRule.emailAccountId}\u0000${executedRule.messageId}`,
-            ),
-          ),
-        ].map((pair) => {
-          const [emailAccountId, messageId] = pair.split("\u0000");
-          return { emailAccountId, messageId };
-        }),
+  const messageIds = [
+    ...new Set(inWindow.map(({ executedRule }) => executedRule.messageId)),
+  ];
+  type Action = (typeof inWindow)[number];
+  const groups = new Map<string, Action[]>();
+  for (const part of chunk(messageIds, LOOKUP_CHUNK)) {
+    const peers = await prisma.executedAction.findMany({
+      where: {
+        sentMessageIds: { isEmpty: false },
+        executedRule: { emailAccountId, messageId: { in: part } },
       },
-    },
-    select,
-  });
+      select,
+    });
+    for (const peer of peers) {
+      const key = JSON.stringify([
+        peer.executedRule.messageId,
+        peer.executedRule.ruleId,
+        peer.type,
+        peer.to,
+        peer.cc,
+        peer.bcc,
+      ]);
+      const group = groups.get(key);
+      if (group) group.push(peer);
+      else groups.set(key, [peer]);
+    }
+  }
 
-  type Action = (typeof peers)[number];
   const when = (action: Action) =>
     (action.executedAt ?? action.createdAt).getTime();
   const earlier = (a: Action, b: Action) =>
     when(a) < when(b) || (when(a) === when(b) && a.id < b.id);
-  const sameKey = (a: Action, b: Action) =>
-    a.executedRule.emailAccountId === b.executedRule.emailAccountId &&
-    a.executedRule.messageId === b.executedRule.messageId &&
-    a.executedRule.ruleId === b.executedRule.ruleId &&
-    a.type === b.type &&
-    a.to === b.to &&
-    a.cc === b.cc &&
-    a.bcc === b.bcc;
 
-  for (const action of inWindow) {
-    const isDouble = peers.some((peer) => {
-      if (peer.id === action.id || !sameKey(peer, action)) return false;
-      if (!earlier(peer, action)) return false;
-      if (
-        peer.executedRuleId !== action.executedRuleId &&
-        action.executedRule.ruleId
-      ) {
-        return true;
-      }
-      return peer.subject === action.subject && peer.content === action.content;
+  // The text is read only for keys that occur more than once.
+  const repeated = [...groups.values()].filter((group) => group.length > 1);
+  const texts = new Map<string, string>();
+  for (const part of chunk(
+    repeated.flatMap((group) => group.map(({ id }) => id)),
+    LOOKUP_CHUNK,
+  )) {
+    const rows = await prisma.executedAction.findMany({
+      where: { id: { in: part } },
+      select: { id: true, subject: true, content: true },
     });
-    if (isDouble) countsOf(action.executedRule.emailAccountId).sentTwice++;
+    for (const row of rows) {
+      texts.set(row.id, JSON.stringify([row.subject, row.content]));
+    }
   }
+
+  const inWindowIds = new Set(inWindow.map(({ id }) => id));
+  let sentTwice = 0;
+  for (const group of repeated) {
+    for (const action of group) {
+      if (!inWindowIds.has(action.id)) continue;
+      const isDouble = group.some((peer) => {
+        if (peer.id === action.id || !earlier(peer, action)) return false;
+        if (
+          peer.executedRuleId !== action.executedRuleId &&
+          action.executedRule.ruleId
+        ) {
+          return true;
+        }
+        return texts.get(peer.id) === texts.get(action.id);
+      });
+      if (isDouble) sentTwice++;
+    }
+  }
+  return { sentTwice };
 }
 
-async function countUnsentLetters(
-  window: CheckWindow,
-  now: Date,
-  countsOf: (emailAccountId: string) => Counts,
-) {
+export async function countUnsentLetters({
+  emailAccountId,
+  window,
+  now,
+}: {
+  emailAccountId: string;
+  window: CheckWindow;
+  now: Date;
+}): Promise<CountPart> {
   const overdueBefore = new Date(now.getTime() - OVERDUE_AFTER_MS);
   const range = { gte: window.from, lte: window.to };
   const sending = { in: [...SENDING_ACTION_TYPES] };
@@ -212,106 +209,96 @@ async function countUnsentLetters(
     bcc: string | null;
   }) => `${to}|${cc}|${bcc}`;
 
-  const [operations, scheduledEmails, scheduledActions, executedActions] =
-    await Promise.all([
-      prisma.emailSendOperation.findMany({
-        where: {
+  const operations = await prisma.emailSendOperation.findMany({
+    where: {
+      emailAccountId,
+      status: {
+        in: [
+          EmailSendOperationStatus.PROCESSING,
+          EmailSendOperationStatus.UNCERTAIN,
+        ],
+      },
+      processingStartedAt: range,
+    },
+    select: { clientMutationId: true, status: true },
+  });
+  const scheduledEmails = await prisma.scheduledEmail.findMany({
+    where: {
+      emailAccountId,
+      OR: [
+        {
+          status: {
+            in: [ScheduledEmailStatus.PENDING, ScheduledEmailStatus.PROCESSING],
+          },
+          OR: [
+            { executionQueuedAt: { lt: overdueBefore } },
+            { executionQueuedAt: null, sendAt: { lt: overdueBefore } },
+          ],
+        },
+        {
           status: {
             in: [
-              EmailSendOperationStatus.PROCESSING,
-              EmailSendOperationStatus.UNCERTAIN,
+              ScheduledEmailStatus.UNCERTAIN,
+              ScheduledEmailStatus.FAILED,
+              ScheduledEmailStatus.BLOCKED_AUTH,
             ],
           },
-          processingStartedAt: range,
+          sendAt: range,
         },
-        select: {
-          emailAccountId: true,
-          clientMutationId: true,
-          status: true,
+      ],
+    },
+    select: {
+      clientMutationId: true,
+      status: true,
+      sendAt: true,
+      executionQueuedAt: true,
+    },
+  });
+  const scheduledActions = await prisma.scheduledAction.findMany({
+    where: {
+      emailAccountId,
+      actionType: sending,
+      OR: [
+        {
+          status: ScheduledActionStatus.PENDING,
+          scheduledFor: { lt: overdueBefore },
         },
-      }),
-      prisma.scheduledEmail.findMany({
-        where: {
-          OR: [
-            {
-              status: {
-                in: [
-                  ScheduledEmailStatus.PENDING,
-                  ScheduledEmailStatus.PROCESSING,
-                ],
-              },
-              OR: [
-                { executionQueuedAt: { lt: overdueBefore } },
-                { executionQueuedAt: null, sendAt: { lt: overdueBefore } },
-              ],
-            },
-            {
-              status: {
-                in: [
-                  ScheduledEmailStatus.UNCERTAIN,
-                  ScheduledEmailStatus.FAILED,
-                  ScheduledEmailStatus.BLOCKED_AUTH,
-                ],
-              },
-              sendAt: range,
-            },
-          ],
-        },
-        select: {
-          emailAccountId: true,
-          clientMutationId: true,
-          status: true,
-          sendAt: true,
-          executionQueuedAt: true,
-        },
-      }),
-      prisma.scheduledAction.findMany({
-        where: {
-          actionType: sending,
-          OR: [
-            {
-              status: ScheduledActionStatus.PENDING,
-              scheduledFor: { lt: overdueBefore },
-            },
-            { status: ScheduledActionStatus.EXECUTING, updatedAt: range },
-            { status: ScheduledActionStatus.FAILED, scheduledFor: range },
-          ],
-        },
-        select: {
-          emailAccountId: true,
-          executedRuleId: true,
-          actionType: true,
-          to: true,
-          cc: true,
-          bcc: true,
-          status: true,
-        },
-      }),
-      prisma.executedAction.findMany({
-        where: {
-          type: sending,
-          OR: [
-            { executionStatus: null, executionStartedAt: range },
-            { executionStatus: ExecutedActionStatus.FAILED, executedAt: range },
-          ],
-        },
-        select: {
-          executedRuleId: true,
-          type: true,
-          to: true,
-          cc: true,
-          bcc: true,
-          executionStatus: true,
-          executedRule: { select: { emailAccountId: true } },
-        },
-      }),
-    ]);
+        { status: ScheduledActionStatus.EXECUTING, updatedAt: range },
+        { status: ScheduledActionStatus.FAILED, scheduledFor: range },
+      ],
+    },
+    select: {
+      executedRuleId: true,
+      actionType: true,
+      to: true,
+      cc: true,
+      bcc: true,
+      status: true,
+    },
+  });
+  const executedActions = await prisma.executedAction.findMany({
+    where: {
+      executedRule: { emailAccountId },
+      type: sending,
+      OR: [
+        { executionStatus: null, executionStartedAt: range },
+        { executionStatus: ExecutedActionStatus.FAILED, executedAt: range },
+      ],
+    },
+    select: {
+      executedRuleId: true,
+      type: true,
+      to: true,
+      cc: true,
+      bcc: true,
+      executionStatus: true,
+    },
+  });
 
   const letters: Letter[] = [];
   for (const row of operations) {
     letters.push({
-      emailAccountId: row.emailAccountId,
-      key: `mail:${row.emailAccountId}:${row.clientMutationId}`,
+      key: `mail:${row.clientMutationId}`,
       kind:
         row.status === EmailSendOperationStatus.UNCERTAIN
           ? "uncertain"
@@ -319,23 +306,16 @@ async function countUnsentLetters(
     });
   }
   for (const row of scheduledEmails) {
-    const key = `mail:${row.emailAccountId}:${row.clientMutationId}`;
+    const key = `mail:${row.clientMutationId}`;
     const open =
       row.status === ScheduledEmailStatus.PENDING ||
       row.status === ScheduledEmailStatus.PROCESSING;
     if (open) {
       // The time of the first try: each new try resets the others.
       const since = row.executionQueuedAt ?? row.sendAt;
-      if (since < overdueBefore) {
-        letters.push({
-          emailAccountId: row.emailAccountId,
-          key,
-          kind: "overdue",
-        });
-      }
+      if (since < overdueBefore) letters.push({ key, kind: "overdue" });
     } else if (isInWindow(row.sendAt, window)) {
       letters.push({
-        emailAccountId: row.emailAccountId,
         key,
         kind:
           row.status === ScheduledEmailStatus.UNCERTAIN
@@ -346,14 +326,12 @@ async function countUnsentLetters(
   }
   for (const row of scheduledActions) {
     letters.push({
-      emailAccountId: row.emailAccountId,
       key: `action:${row.executedRuleId}:${row.actionType}:${recipients(row)}`,
       kind: row.status === ScheduledActionStatus.FAILED ? "failed" : "overdue",
     });
   }
   for (const row of executedActions) {
     letters.push({
-      emailAccountId: row.executedRule.emailAccountId,
       key: `action:${row.executedRuleId}:${row.type}:${recipients(row)}`,
       kind: row.executionStatus ? "failed" : "uncertain",
     });
@@ -370,7 +348,7 @@ async function countUnsentLetters(
       first.set(letter.key, letter);
     }
   }
-  for (const { emailAccountId, kind } of first.values()) {
-    countsOf(emailAccountId)[kind]++;
-  }
+  const counts: CountPart = { uncertain: 0, failed: 0, overdue: 0 };
+  for (const { kind } of first.values()) counts[kind]!++;
+  return counts;
 }

@@ -12,7 +12,7 @@ import {
 import type { Counts } from "@/utils/mail-daily-check/counts";
 
 const MARK_READS_AT_ONCE = 20;
-const LOOKUP_CHUNK = 1000;
+export const LOOKUP_CHUNK = 1000;
 
 type ArrivedCounts = Pick<
   Counts,

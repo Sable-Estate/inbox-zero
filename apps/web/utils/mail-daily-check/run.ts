@@ -19,6 +19,7 @@ import {
   emptyMailboxCounts,
   LEFT_OUT_REASONS,
   type LeftOutReason,
+  type Counts,
   type MailboxCounts,
 } from "@/utils/mail-daily-check/counts";
 import {
@@ -27,8 +28,9 @@ import {
   type RunContext,
 } from "@/utils/mail-daily-check/context";
 import {
-  countFromDatabase,
-  type SendItem,
+  countRuleRunTwice,
+  countUnsentLetters,
+  findSends,
 } from "@/utils/mail-daily-check/database-counts";
 import { checkSends, countUnknownCopies } from "@/utils/mail-daily-check/sends";
 import {
@@ -69,7 +71,7 @@ const accountSelect = {
   },
 } as const;
 
-type Entry = {
+type Job = {
   emailAccountId: string;
   arrived: { from: Date; matchingOnly: boolean } | null;
   sends: string[];
@@ -87,6 +89,7 @@ export async function runMailDailyCheck({
   random?: () => number;
   waitMs?: number;
 } = {}) {
+  const startedAt = Date.now();
   const window = getWindow(now);
   const accounts = await prisma.emailAccount.findMany({
     select: accountSelect,
@@ -114,6 +117,7 @@ export async function runMailDailyCheck({
     string,
     { from: Date; matchingOnly: boolean }
   >();
+  const leftOutIds = new Set<string>();
   const migrationFinishedAt = await findMigrationFinishedAt();
 
   for (const account of accounts) {
@@ -151,41 +155,31 @@ export async function runMailDailyCheck({
       ? classifyRefusal(account, decision.reason, window.from)
       : classifyRefusal(account, withoutSignInLoss.reason, window.from);
     if (reason === "signIn") fail(account.id, "Disconnected");
-    else leftOut[reason]++;
+    else {
+      leftOut[reason]++;
+      leftOutIds.add(account.id);
+    }
   }
 
-  const database = await countFromDatabase({ window, now });
-  for (const [id, counts] of database.perMailbox) {
-    Object.assign(resultOf(id), counts);
-  }
   for (const id of arrivedMailboxes.keys()) resultOf(id);
 
-  const sendsOf = new Map<string, string[]>();
-  for (const {
-    emailAccountId,
-    messageId,
-  } of database.sendItems as SendItem[]) {
-    sendsOf.set(emailAccountId, [
-      ...(sendsOf.get(emailAccountId) ?? []),
-      messageId,
-    ]);
-  }
-  const entries: Entry[] = [];
-  for (const id of new Set([...arrivedMailboxes.keys(), ...sendsOf.keys()])) {
-    if (!byId.has(id)) continue;
-    const arrived = arrivedMailboxes.get(id) ?? null;
-    if (arrived && !migrationFinishedAt) {
+  const queue: Job[] = [];
+  for (const [id, arrived] of arrivedMailboxes) {
+    if (!migrationFinishedAt) {
       fail(id, "MigrationNotFinished");
+      continue;
     }
-    entries.push({
+    queue.push({
       emailAccountId: id,
-      arrived: migrationFinishedAt ? arrived : null,
-      sends: sendsOf.get(id) ?? [],
+      arrived,
+      sends: [],
       finished: false,
     });
   }
-  const queue = entries.filter((entry) => entry.arrived || entry.sends.length);
   shuffle(queue, random);
+  const databaseOrder = accounts.map(({ id }) => id);
+  shuffle(databaseOrder, random);
+  const databaseDone = new Set<string>();
 
   let open = true;
   let checked = 0;
@@ -194,8 +188,16 @@ export async function runMailDailyCheck({
     if (open) apply();
   };
   const copiesRead = new Set<string>();
+  const jobs: Job[] = [...queue];
+  let databaseFinished = false;
+  let wakeUp: (() => void)[] = [];
+  const wakeAll = () => {
+    const waiting = wakeUp;
+    wakeUp = [];
+    for (const resolve of waiting) resolve();
+  };
 
-  const workOn = async (entry: Entry) => {
+  const workOn = async (entry: Job) => {
     const account = byId.get(entry.emailAccountId);
     if (!account) return;
     const id = account.id;
@@ -303,24 +305,96 @@ export async function runMailDailyCheck({
     }
   };
 
-  let next = 0;
-  const worker = async () => {
-    while (next < queue.length && !clock.expired() && open) {
-      await workOn(queue[next++]);
+  const countDatabase = async (id: string) => {
+    const add = (counts: Partial<Counts>) =>
+      commit(() => {
+        const result = resultOf(id);
+        for (const name of Object.keys(counts) as (keyof Counts)[]) {
+          result[name] += counts[name] ?? 0;
+        }
+      });
+    try {
+      const { counts, messageIds } = await findSends({
+        emailAccountId: id,
+        window,
+      });
+      add(counts);
+      if (open && messageIds.length > 0) {
+        const job = {
+          emailAccountId: id,
+          arrived: null,
+          sends: messageIds,
+          finished: false,
+        };
+        jobs.push(job);
+        queue.push(job);
+        wakeAll();
+      }
+    } catch (error) {
+      commit(() => fail(id, getErrorName(error)));
+    }
+    try {
+      add(await countRuleRunTwice({ emailAccountId: id, window }));
+    } catch (error) {
+      commit(() => fail(id, getErrorName(error)));
+    }
+    try {
+      add(await countUnsentLetters({ emailAccountId: id, window, now }));
+    } catch (error) {
+      commit(() => fail(id, getErrorName(error)));
+    }
+    databaseDone.add(id);
+  };
+
+  let nextMailbox = 0;
+  const databaseWorker = async () => {
+    while (nextMailbox < databaseOrder.length && !clock.expired() && open) {
+      await countDatabase(databaseOrder[nextMailbox++]);
     }
   };
+  const providerWorker = async () => {
+    while (open && !clock.expired()) {
+      const job = queue.shift();
+      if (job) {
+        await workOn(job);
+        continue;
+      }
+      if (databaseFinished) return;
+      await new Promise<void>((resolve) => wakeUp.push(resolve));
+    }
+  };
+
   let timer: ReturnType<typeof setTimeout> | undefined;
   const deadline = new Promise<void>((resolve) => {
-    timer = setTimeout(resolve, waitMs);
+    timer = setTimeout(
+      resolve,
+      Math.max(0, waitMs - (Date.now() - startedAt)),
+    );
+  });
+  const databaseRun = Promise.all(
+    Array.from({ length: MAILBOXES_AT_ONCE }, databaseWorker),
+  ).then(() => {
+    databaseFinished = true;
+    wakeAll();
   });
   await Promise.race([
-    Promise.all(Array.from({ length: MAILBOXES_AT_ONCE }, worker)),
+    Promise.all([
+      databaseRun,
+      ...Array.from({ length: MAILBOXES_AT_ONCE }, providerWorker),
+    ]),
     deadline,
   ]);
   clearTimeout(timer);
   open = false;
-  for (const entry of queue) {
-    if (!entry.finished) fail(entry.emailAccountId, new OutOfTimeError().name);
+  const outOfTime = new OutOfTimeError().name;
+  for (const job of jobs) {
+    if (!job.finished && !leftOutIds.has(job.emailAccountId)) {
+      fail(job.emailAccountId, outOfTime);
+    }
+  }
+  for (const id of databaseOrder) {
+    // A mailbox that is left out is reported so; its counts may be missing.
+    if (!databaseDone.has(id) && !leftOutIds.has(id)) fail(id, outOfTime);
   }
 
   return report({ window, results, leftOut, checked });
