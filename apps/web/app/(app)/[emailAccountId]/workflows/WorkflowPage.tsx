@@ -135,7 +135,11 @@ function Loaded({
   const copyRequest = useRef(crypto.randomUUID());
   const [started, setStarted] = useState<StartedRun | null>(null);
   const runsUrl = `/api/user/workflows/${encodeURIComponent(workflow.id)}/runs`;
+  // A read that brings the same data does not render again; the end of the
+  // waiting is judged by the clock, so every read renders once.
+  const [, setReads] = useState(0);
   const runs = useSWR<GetWorkflowRunsResponse>(runsUrl, {
+    onSuccess: () => setReads((n) => n + 1),
     refreshInterval: (latest) =>
       waitingFor(started, latest) || hasOpenRunByHand(latest) ? POLL_MS : 0,
   });
