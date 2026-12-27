@@ -15692,6 +15692,10 @@ msgstr "이전 사본을 프로젝트에서 회수하지 못했습니다."
 msgid "The email account has been deleted successfully."
 msgstr "이메일 계정을 삭제했어요."
 
+#: app/(app)/[emailAccountId]/storage/raven-drive/FileVersions.tsx
+msgid "The file changed, so nothing was restored. Try again."
+msgstr "파일이 변경되어 아무것도 복원되지 않았습니다. 다시 시도하세요."
+
 #: app/(app)/[emailAccountId]/workflows/WorkflowPage.tsx
 msgid "The first press is still at work. Nothing is started twice."
 msgstr "첫 번째 누름이 아직 처리 중입니다. 두 번 시작되지 않습니다."

@@ -15692,6 +15692,10 @@ msgstr "La copia anterior no se pudo retirar del proyecto."
 msgid "The email account has been deleted successfully."
 msgstr "La cuenta de correo se ha eliminado correctamente."
 
+#: app/(app)/[emailAccountId]/storage/raven-drive/FileVersions.tsx
+msgid "The file changed, so nothing was restored. Try again."
+msgstr "El archivo cambió, así que no se restauró nada. Inténtalo de nuevo."
+
 #: app/(app)/[emailAccountId]/workflows/WorkflowPage.tsx
 msgid "The first press is still at work. Nothing is started twice."
 msgstr "La primera pulsación sigue en curso. Nada se inicia dos veces."

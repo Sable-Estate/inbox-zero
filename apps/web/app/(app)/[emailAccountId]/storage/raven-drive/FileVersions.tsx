@@ -21,7 +21,11 @@ type Version = {
   isLatest: boolean;
 };
 type VersionPage = { versions: Version[]; nextMarker?: string };
-type RestoreAnswer = { restored: boolean; previous?: Version };
+type RestoreAnswer = {
+  restored: boolean;
+  current?: Version;
+  previous?: Version;
+};
 
 const MAX_PREVIEW_BYTES = 50 * 1024 * 1024;
 
@@ -92,7 +96,9 @@ export function FileVersions({
       toastSuccess({
         description: answer.restored
           ? t`Restored`
-          : t`This version is already current.`,
+          : answer.current?.id === versionId
+            ? t`This version is already current.`
+            : t`The file changed, so nothing was restored. Try again.`,
         action:
           answer.restored && before
             ? {

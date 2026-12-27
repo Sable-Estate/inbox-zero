@@ -15692,6 +15692,10 @@ msgstr "Önceki kopya projeden geri alınamadı."
 msgid "The email account has been deleted successfully."
 msgstr "E-posta hesabı başarıyla silindi."
 
+#: app/(app)/[emailAccountId]/storage/raven-drive/FileVersions.tsx
+msgid "The file changed, so nothing was restored. Try again."
+msgstr "Dosya değişti, bu yüzden hiçbir şey geri yüklenmedi. Tekrar deneyin."
+
 #: app/(app)/[emailAccountId]/workflows/WorkflowPage.tsx
 msgid "The first press is still at work. Nothing is started twice."
 msgstr "İlk basış hâlâ sürüyor. Hiçbir şey iki kez başlatılmaz."

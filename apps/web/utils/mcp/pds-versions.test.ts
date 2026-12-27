@@ -421,6 +421,7 @@ describe("file versions", () => {
     });
     expect(result.restored).toBe(false);
     expect(result.current?.id).toBe("other-server");
+    expect(result.message).not.toBe("This version is already current.");
     expect(calls.some((c) => c.url.endsWith("/restore_revision"))).toBe(false);
   });
 

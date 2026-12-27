@@ -13,6 +13,7 @@ const MAX_SCAN_PAGES = 50;
 const DEFAULT_CHARS = 20_000;
 const RESTORE_LOCK_SECONDS = 5;
 const ALREADY_CURRENT = "This version is already current.";
+const FILE_CHANGED = "The file changed, so nothing was restored. Try again.";
 
 export const listFileVersionsInputShape = {
   ...mcpAccountSelectorShape,
@@ -226,7 +227,7 @@ async function doRestore({
   if (!claimed)
     return {
       restored: false,
-      message: ALREADY_CURRENT,
+      message: FILE_CHANGED,
       current: previous,
       previous,
     };
@@ -238,7 +239,7 @@ async function doRestore({
       const current = latest ? toVersion(latest, new Map()) : undefined;
       return {
         restored: false,
-        message: ALREADY_CURRENT,
+        message: FILE_CHANGED,
         current,
         previous: current,
       };
@@ -330,9 +331,10 @@ async function listRevisionPage(
       },
       space.fetchFn,
     );
+    const marked = (page.items ?? []).some((v) => v.is_latest_version);
     const items = (page.items ?? []).filter((item) => !!item.revision_id);
     // A page without a marked newest version starts with the current one.
-    if (!marker && items.length && !items.some((v) => v.is_latest_version))
+    if (!marker && items.length && !marked)
       items[0] = { ...items[0], is_latest_version: true };
     return { items, next_marker: page.next_marker };
   } catch (error) {

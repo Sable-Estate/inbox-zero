@@ -15692,6 +15692,10 @@ msgstr "以前のコピーをプロジェクトから取り下げられません
 msgid "The email account has been deleted successfully."
 msgstr "メールアカウントを削除しました。"
 
+#: app/(app)/[emailAccountId]/storage/raven-drive/FileVersions.tsx
+msgid "The file changed, so nothing was restored. Try again."
+msgstr "ファイルが変更されたため、何も復元されませんでした。もう一度お試しください。"
+
 #: app/(app)/[emailAccountId]/workflows/WorkflowPage.tsx
 msgid "The first press is still at work. Nothing is started twice."
 msgstr "最初の操作がまだ処理中です。二重に開始されることはありません。"

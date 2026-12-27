@@ -149,7 +149,11 @@ describe("Earlier versions panel", () => {
   it("says the version is already current when nothing was restored", async () => {
     mocks.fetch.mockImplementation(async (_url: string, init?: RequestInit) =>
       init?.method === "POST"
-        ? Response.json({ restored: false, previous: THREE[0] })
+        ? Response.json({
+            restored: false,
+            current: THREE[1],
+            previous: THREE[0],
+          })
         : Response.json({ versions: THREE }),
     );
     mount();
@@ -161,6 +165,30 @@ describe("Earlier versions panel", () => {
     await waitFor(() => expect(mocks.toastSuccess).toHaveBeenCalled());
     const toast = mocks.toastSuccess.mock.calls[0][0];
     expect(toast.description).toBe("This version is already current.");
+    expect(toast.action).toBeUndefined();
+  });
+
+  it("says the file changed when another version became current meanwhile", async () => {
+    mocks.fetch.mockImplementation(async (_url: string, init?: RequestInit) =>
+      init?.method === "POST"
+        ? Response.json({
+            restored: false,
+            current: THREE[0],
+            previous: THREE[0],
+          })
+        : Response.json({ versions: THREE }),
+    );
+    mount();
+    fireEvent.click(screen.getByRole("button", { name: "Earlier versions" }));
+    const dialog = await screen.findByRole("dialog");
+    fireEvent.click(
+      (await within(dialog).findAllByRole("button", { name: "Restore" }))[0],
+    );
+    await waitFor(() => expect(mocks.toastSuccess).toHaveBeenCalled());
+    const toast = mocks.toastSuccess.mock.calls[0][0];
+    expect(toast.description).toBe(
+      "The file changed, so nothing was restored. Try again.",
+    );
     expect(toast.action).toBeUndefined();
   });
 
