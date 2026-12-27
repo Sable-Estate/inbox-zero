@@ -169,6 +169,7 @@ export function registerViewer(
     scope,
     readOnly,
     openWorld,
+    othersContent,
     run,
   }: {
     name: string;
@@ -178,6 +179,8 @@ export function registerViewer(
     scope: "mcp:read" | "mcp:write";
     readOnly: boolean;
     openWorld: boolean;
+    /** The answer holds text other people wrote. */
+    othersContent: boolean;
     run: (args: unknown) => Promise<Record<string, unknown>>;
   }) =>
     server.registerTool(
@@ -197,7 +200,10 @@ export function registerViewer(
       async (args) => {
         assertScope(session.scopes, scope);
         try {
-          return viewerResult(await run(z.object(shape).parse(args)));
+          return viewerResult(
+            await run(z.object(shape).parse(args)),
+            othersContent,
+          );
         } catch (error) {
           logger.warn("Viewer tool failed", {
             tool: name,
@@ -216,6 +222,7 @@ export function registerViewer(
     scope: "mcp:read",
     readOnly: true,
     openWorld: true,
+    othersContent: true,
     run: (args) =>
       loadViewerToday(z.object(viewerTodayInputShape).parse(args), context()),
   });
@@ -227,6 +234,7 @@ export function registerViewer(
     scope: "mcp:read",
     readOnly: true,
     openWorld: true,
+    othersContent: true,
     run: (args) =>
       loadViewerInbox(z.object(viewerInboxInputShape).parse(args), context()),
   });
@@ -238,17 +246,19 @@ export function registerViewer(
     scope: "mcp:read",
     readOnly: true,
     openWorld: true,
+    othersContent: true,
     run: (args) =>
       loadViewerFiles(z.object(viewerFilesInputShape).parse(args), context()),
   });
   appTool({
     name: "viewer_file_chunk",
     title: "File contents for the viewer",
-    description: `One piece (up to 70,000 bytes, base64) of a Raven Drive file under 3 MB, for showing a picture, PDF or text in the ${BRAND_NAME} viewer; ask again with the next offset until done.`,
+    description: `One piece (up to 70,000 bytes, base64) of a Raven Drive file under 3 MB, for showing a picture, PDF or text in the ${BRAND_NAME} viewer; ask again with the next offset until done. ${CONTENT_OF_OTHERS_NOTICE}`,
     shape: viewerFileChunkInputShape,
     scope: "mcp:read",
     readOnly: true,
     openWorld: true,
+    othersContent: true,
     run: (args) =>
       loadViewerFileChunk(
         z.object(viewerFileChunkInputShape).parse(args),
@@ -258,11 +268,12 @@ export function registerViewer(
   appTool({
     name: "viewer_file_share",
     title: "Share link for the viewer",
-    description: `Make a share link for a Raven Drive file with the default end date. For the ${BRAND_NAME} viewer. Requires write permission.`,
+    description: `Makes a share link for a Raven Drive file with the default end date, and can be called again for the same file. For the ${BRAND_NAME} viewer. Requires write permission.`,
     shape: viewerFileShareInputShape,
     scope: "mcp:write",
     readOnly: false,
     openWorld: true,
+    othersContent: false,
     run: (args) =>
       shareViewerFile(
         z.object(viewerFileShareInputShape).parse(args),
@@ -277,6 +288,7 @@ export function registerViewer(
     scope: "mcp:read",
     readOnly: true,
     openWorld: true,
+    othersContent: true,
     run: (args) =>
       loadViewerMessages(z.object(viewerListInputShape).parse(args), context()),
   });
@@ -288,6 +300,7 @@ export function registerViewer(
     scope: "mcp:read",
     readOnly: true,
     openWorld: false,
+    othersContent: false,
     run: (args) =>
       loadViewerProjects(z.object(viewerListInputShape).parse(args), context()),
   });
@@ -362,7 +375,7 @@ async function summarize(
   return [...lines, CONTENT_OF_OTHERS_NOTICE].join("\n");
 }
 
-function viewerResult(data: Record<string, unknown>) {
+function viewerResult(data: Record<string, unknown>, othersContent: boolean) {
   // The viewer reads the full answer; the text an AI reads has no html and no file bytes.
   const readableOf = (value: Record<string, unknown>) =>
     readableData(value, {
@@ -380,6 +393,9 @@ function viewerResult(data: Record<string, unknown>) {
   return {
     content: [
       { type: "text" as const, text: JSON.stringify(readableOf(payload)) },
+      ...(othersContent
+        ? [{ type: "text" as const, text: CONTENT_OF_OTHERS_NOTICE }]
+        : []),
     ],
     structuredContent: payload,
   };

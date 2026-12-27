@@ -117,6 +117,7 @@ export function registerMailClient(
     appOnly: true,
     destructiveHint: false,
     resource: false,
+    othersContent: true,
   });
   register({
     name: "read_mail",
@@ -129,6 +130,7 @@ export function registerMailClient(
     appOnly: true,
     destructiveHint: false,
     resource: false,
+    othersContent: true,
   });
   register({
     name: "save_mail_draft",
@@ -180,6 +182,7 @@ export function registerMailClient(
     appOnly,
     destructiveHint,
     resource,
+    othersContent = false,
   }: {
     name: string;
     title: string;
@@ -195,6 +198,8 @@ export function registerMailClient(
     appOnly: boolean;
     destructiveHint: boolean;
     resource: boolean;
+    /** The answer holds text other people wrote. */
+    othersContent?: boolean;
   }) {
     server.registerTool(
       name,
@@ -222,6 +227,7 @@ export function registerMailClient(
           return result(
             await handler(session.userId, schema.parse(args), logger),
             session.scopes,
+            othersContent,
           );
         } catch (error) {
           logger.warn("MCP tool failed", {
@@ -249,7 +255,11 @@ const readMailOutputSchema = z.object({
   permissions: z.unknown(),
 });
 
-function result(data: Record<string, unknown>, scopes: string[]) {
+function result(
+  data: Record<string, unknown>,
+  scopes: string[],
+  othersContent = false,
+) {
   // The screen reads the full payload; the text an AI reads has no html.
   const readableOf = (value: Record<string, unknown>) =>
     readableData(value, { dropKeys: ["html"], htmlKeys: ["description"] });
@@ -265,6 +275,9 @@ function result(data: Record<string, unknown>, scopes: string[]) {
   return {
     content: [
       { type: "text" as const, text: JSON.stringify(readableOf(payload)) },
+      ...(othersContent
+        ? [{ type: "text" as const, text: CONTENT_OF_OTHERS_NOTICE }]
+        : []),
     ],
     structuredContent: payload,
   };

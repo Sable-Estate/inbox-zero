@@ -7,6 +7,7 @@ import { createTestLogger } from "@/__tests__/helpers";
 import { env } from "@/env";
 import { registerViewer, VIEWER_LIST_TOOLS } from "./viewer";
 import { claudeViewerDomain } from "./viewer-host";
+import { CONTENT_OF_OTHERS_NOTICE } from "./content-notice";
 
 const RESOURCE = "ui://raven/viewer-sdk-test.html";
 
@@ -16,6 +17,16 @@ vi.mock("@/utils/mcp/mail-client-bundle", () => ({
   mailClientSupportsTwoCallSend: () => true,
   readMailClientHtml: async () => "<!doctype html><title>viewer</title>",
 }));
+vi.mock("./viewer-data", async (importActual) => {
+  const actual = await importActual<typeof import("./viewer-data")>();
+  const rows = { rows: [], message: null, permissions: {}, appUrl: "" };
+  return {
+    ...actual,
+    loadViewerInbox: vi.fn().mockResolvedValue({ threads: [] }),
+    loadViewerMessages: vi.fn().mockResolvedValue(rows),
+    loadViewerProjects: vi.fn().mockResolvedValue(rows),
+  };
+});
 vi.mock("@/env", async (importActual) => {
   const actual = await importActual<typeof import("@/env")>();
   return { env: { ...actual.env } };
@@ -137,5 +148,26 @@ describe("the viewer on the real SDK server", () => {
     expect((open?._meta?.ui as { resourceUri?: string }).resourceUri).toBe(
       RESOURCE,
     );
+  });
+
+  it("marks the answers of viewer-only tools that hold other people's text", async () => {
+    const { client } = await connect(asHost("curl/8"));
+    const parts = async (name: string) =>
+      (
+        (await client.callTool({ name, arguments: {} })) as {
+          content: { text: string }[];
+        }
+      ).content.map((part) => part.text);
+    expect(await parts("viewer_inbox")).toContain(CONTENT_OF_OTHERS_NOTICE);
+    expect(await parts("viewer_messages")).toContain(CONTENT_OF_OTHERS_NOTICE);
+    expect(await parts("viewer_projects")).not.toContain(
+      CONTENT_OF_OTHERS_NOTICE,
+    );
+    const { tools } = await client.listTools();
+    const chunk = tools.find((tool) => tool.name === "viewer_file_chunk");
+    expect(chunk?.description).toContain(CONTENT_OF_OTHERS_NOTICE);
+    const share = tools.find((tool) => tool.name === "viewer_file_share");
+    expect(share?.description).toMatch(/makes a share link/i);
+    expect(share?.description).toMatch(/called again/i);
   });
 });
