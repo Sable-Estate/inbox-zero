@@ -501,18 +501,39 @@ describe("useThreadActions", () => {
       }
     });
 
-    it("brings the mails back to the inbox when a later page already shows the delete", async () => {
-      await deleteAndUndo((_key, page) =>
-        page.after
-          ? conversationHandle([{ id: "m101", roles: ["trash"] }])
-          : conversationHandle([{ id: "m1", roles: ["inbox"] }], {
-              nextPage: "page-2",
-            }),
-      );
+    it("keeps the places read before Delete when a later page already shows the delete", async () => {
+      const first = Array.from({ length: 100 }, (_, i) => ({
+        id: `m${i + 1}`,
+        roles: ["inbox"],
+      }));
+      const second = Array.from({ length: 100 }, (_, i) => ({
+        id: `m${i + 101}`,
+        roles: ["trash"],
+      }));
+      const third = Array.from({ length: 50 }, (_, i) => ({
+        id: `m${i + 201}`,
+        roles: ["inbox"],
+      }));
+      await deleteAndUndo((_key, page) => {
+        if (page.after === "page-3") return conversationHandle(third);
+        if (page.after) {
+          return conversationHandle(second, { nextPage: "page-3" });
+        }
+        return conversationHandle(first, { nextPage: "page-2" });
+      });
       expect(mail.client.submitConversations).toHaveBeenCalledWith(
-        expect.objectContaining({ change: { kind: "restore_from_trash" } }),
+        expect.objectContaining({
+          change: { kind: "restore_from_trash", toInbox: false },
+        }),
       );
-      expect(mail.client.submitMetadata).not.toHaveBeenCalled();
+      const unarchive = mail.client.submitMetadata.mock.calls.find(
+        ([command]) => command.change.kind === "unarchive",
+      );
+      expect(unarchive?.[0].targets).toHaveLength(150);
+      expect(unarchive?.[0].targets).not.toContainEqual({
+        accountId: "account",
+        messageId: "m101",
+      });
     });
 
     it("brings the mails back to the inbox when the store has none of them", async () => {

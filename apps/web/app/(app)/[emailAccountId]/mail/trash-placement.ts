@@ -37,19 +37,22 @@ export function lookUpPlacement(
   try {
     const first = readPage(client, target, null);
     if (isPromise(first)) return first.then((page) => readRest(page));
-    if (first && !first.nextPage) return toPlacement(first.messages);
+    if (first && !first.nextPage) return toPlacement(first.messages, 0);
     return readRest(first);
   } catch {
     return null;
   }
 
   async function readRest(first: Page | null): Promise<Placement | null> {
+    let firstPageSize = 0;
     const messages: Page["messages"] = [];
     let page = first;
     for (let count = 0; count < MAX_PAGES; count++) {
       if (!page) return null;
+      // Pages after the first are read once Delete is queued.
+      if (count === 0) firstPageSize = page.messages.length;
       messages.push(...page.messages);
-      if (!page.nextPage) return toPlacement(messages);
+      if (!page.nextPage) return toPlacement(messages, firstPageSize);
       page = await readPage(client, target, page.nextPage);
     }
     return null;
@@ -109,19 +112,31 @@ function readPage(
   });
 }
 
-function toPlacement(messages: Page["messages"]): Placement | null {
+function toPlacement(
+  messages: Page["messages"],
+  firstPageSize: number,
+): Placement | null {
   // Once the delete is queued the store shows the mails as deleted, which says
   // nothing of where they were. An empty answer says nothing either.
   if (!messages.length) return null;
-  if (messages.some(({ metadata }) => metadata.roles.includes("trash"))) {
+  if (
+    messages
+      .slice(0, firstPageSize || messages.length)
+      .some(({ metadata }) => metadata.roles.includes("trash"))
+  ) {
     return null;
   }
   const inboxMessageIds: string[] = [];
   const folders = new Map<string, string[]>();
   let unplacedCount = 0;
-  for (const { key, metadata } of messages) {
+  for (const [index, { key, metadata }] of messages.entries()) {
     const { roles, folderId } = metadata;
     const own = roles.includes("sent") || roles.includes("draft");
+    if (roles.includes("trash")) {
+      // Read after Delete: the folder it sat in is not known for this mail.
+      if (index >= firstPageSize && !own) unplacedCount++;
+      continue;
+    }
     if (roles.includes("inbox") && !own) inboxMessageIds.push(key.messageId);
     else if (folderId) {
       folders.set(folderId, [...(folders.get(folderId) ?? []), key.messageId]);
