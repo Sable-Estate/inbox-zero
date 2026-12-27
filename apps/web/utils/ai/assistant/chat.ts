@@ -556,7 +556,8 @@ function formatFixRuleResultContext({
   return `- ${ruleName}: ${reason}\n  Structured match details:\n${structuredDetails.map((detail) => `  - ${detail}`).join("\n")}`;
 }
 
-function formatSerializedMatchMetadata(
+/** @internal Exported for testing */
+export function formatSerializedMatchMetadata(
   matchMetadata?: SerializedMatchReason[],
 ) {
   if (!matchMetadata?.length) return [];
