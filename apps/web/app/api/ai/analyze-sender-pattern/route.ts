@@ -77,6 +77,11 @@ async function process({
       return NextResponse.json({ success: true });
     }
 
+    if (!emailAccount.aiLabelsEnabled) {
+      logger.info("Skipping sender pattern detection - AI labels are off");
+      return NextResponse.json({ success: true });
+    }
+
     const existingCheck = await prisma.newsletter.findFirst({
       where: {
         emailAccountId: emailAccount.id,
@@ -325,6 +330,7 @@ async function getEmailAccountWithRules({
       email: true,
       about: true,
       multiRuleSelectionEnabled: true,
+      aiLabelsEnabled: true,
       sensitiveDataPolicy: true,
       timezone: true,
       calendarBookingLink: true,

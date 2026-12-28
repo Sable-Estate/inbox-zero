@@ -31,6 +31,7 @@ import {
   buildThreadStatusMessagesForLLM,
   excludeAssistantMessages,
 } from "@/utils/reply-tracker/thread-status-context";
+import { clearAnsweredState } from "@/utils/reply-tracker/clear-answered-state";
 import { isFilebotConversationMessage } from "@/utils/filebot/is-filebot-email";
 
 export async function handleOutboundReply({
@@ -82,6 +83,18 @@ export async function handleOutboundReply({
   let processedSuccessfully = false;
 
   try {
+    if (!emailAccount.aiLabelsEnabled) {
+      await clearAnsweredState({
+        emailAccountId: emailAccount.id,
+        message,
+        trackerType: "NEEDS_REPLY",
+        provider,
+        logger,
+      });
+      processedSuccessfully = true;
+      return;
+    }
+
     logger.info("Determining thread status for outbound message");
 
     const threadMessages = await provider.getThreadMessages(message.threadId);
