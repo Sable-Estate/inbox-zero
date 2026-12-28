@@ -15,9 +15,10 @@ export function createPendingTimers() {
   let spies: { mockRestore: () => void }[] = [];
 
   function startTest() {
-    test++;
-    pending.clear();
+    // Timers set after the last test's cleanup must not run into this one.
+    clearAll();
     stop();
+    test++;
     spies = [
       vi.spyOn(globalThis, "setTimeout").mockImplementation(((
         callback: (...callbackArgs: unknown[]) => void,
@@ -73,16 +74,20 @@ export function createPendingTimers() {
     return new Promise<void>((resolve) => realSet(resolve, ms));
   }
 
-  /** After the last test of a file: no timer of any test may run late. */
-  async function checkAfterLastTest() {
+  /**
+   * After the last test of a file: waits for the timers still recorded, and
+   * fails, naming them with their stacks, if any of them ran after its test
+   * ended or is still waiting after `timeout` ms.
+   */
+  async function checkAfterLastTest({ timeout = 5000 } = {}) {
     try {
-      // Longer than the notice's 200 ms unmount delay in sonner.
-      await settle(500);
-      if (late.length > 0) {
-        throw new Error(`Timers ran after their test ended:\n\n${stacks()}`);
-      }
-      clearAll();
+      endTest();
+      const deadline = performance.now() + timeout;
+      while (pending.size > 0 && performance.now() < deadline) await settle(20);
+      const left = stacks();
+      if (left) throw new Error(`Timers left behind by a test:\n\n${left}`);
     } finally {
+      clearAll();
       stop();
     }
   }
