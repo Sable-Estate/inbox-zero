@@ -13,12 +13,15 @@ import { betterAuthConfig } from "@/utils/auth";
 import { hashSessionToken } from "@/utils/devices/session-hash";
 import { createRavenAssertion } from "@/utils/raven/sso-assertion";
 import { consumeRavenCode, createRavenCode } from "@/utils/raven/sso-code";
+import { getRavenIdentities } from "@/utils/raven/sso-identities";
 import { POST as ravenSignOut } from "@/app/api/raven/sign-out/route";
 
 const secret = process.env.RAVEN_SSO_SECRET as string;
 const userId = "raven-sign-in-db-user";
 const otherUserId = "raven-sign-in-db-other";
-const userIds = [userId, otherUserId];
+const imapUserId = "raven-sign-in-db-imap";
+const googleUserId = "raven-sign-in-db-google";
+const userIds = [userId, otherUserId, imapUserId, googleUserId];
 const verifier = "v".repeat(43);
 const challenge = createHash("sha256").update(verifier).digest("base64url");
 const userAgent = "raven-sign-in-db-agent";
@@ -256,6 +259,56 @@ describe.skipIf(!process.env.RUN_DB_TESTS)(
           where: { userId: otherUserId, event: "SIGNED_IN" },
         }),
       ).toBe(1);
+    });
+
+    it("an IMAP mailbox at the person's own address proves no identity", async () => {
+      const imapEmail = "raven-sign-in-imap@example.test";
+      const googleEmail = "raven-sign-in-google@example.test";
+      await prisma.user.createMany({
+        data: [
+          { id: imapUserId, email: imapEmail },
+          { id: googleUserId, email: googleEmail },
+        ],
+      });
+      // The Account row saveImapMailbox writes: provider imap, keyed on the address.
+      await prisma.emailAccount.create({
+        data: {
+          email: imapEmail,
+          name: null,
+          user: { connect: { id: imapUserId } },
+          account: {
+            create: {
+              userId: imapUserId,
+              provider: "imap",
+              providerAccountId: imapEmail,
+              type: "imap",
+            },
+          },
+        },
+      });
+      const googleAccount = await prisma.account.create({
+        data: {
+          userId: googleUserId,
+          provider: "google",
+          providerAccountId: "raven-sign-in-google-sub",
+        },
+      });
+      await prisma.emailAccount.create({
+        data: {
+          email: googleEmail,
+          userId: googleUserId,
+          accountId: googleAccount.id,
+        },
+      });
+
+      expect(await getRavenIdentities(imapUserId, imapEmail)).toEqual([]);
+      expect(await getRavenIdentities(googleUserId, googleEmail)).toEqual([
+        {
+          provider: "google",
+          subject: "raven-sign-in-google-sub",
+          tenant: "",
+        },
+      ]);
     });
   },
 );
