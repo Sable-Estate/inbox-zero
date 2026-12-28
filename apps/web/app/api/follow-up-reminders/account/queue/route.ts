@@ -59,4 +59,6 @@ const queueHandler = handleCallback<z.infer<typeof queuePayloadSchema>>(
   },
 );
 
-export const POST = withVercelQueueHost(queueHandler);
+const queueRoute = withVercelQueueHost(queueHandler);
+
+export const { GET, HEAD, POST, PUT, PATCH, DELETE, OPTIONS } = queueRoute;

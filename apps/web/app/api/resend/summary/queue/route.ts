@@ -4,7 +4,7 @@ import { sendSummaryEmailBody } from "../validation";
 
 export const maxDuration = 300;
 
-export const POST = withVercelQueueHost(
+const queueRoute = withVercelQueueHost(
   createForwardingQueueHandler({
     loggerScope: "resend/summary/queue",
     schema: sendSummaryEmailBody,
@@ -16,3 +16,5 @@ export const POST = withVercelQueueHost(
     }),
   }),
 );
+
+export const { GET, HEAD, POST, PUT, PATCH, DELETE, OPTIONS } = queueRoute;

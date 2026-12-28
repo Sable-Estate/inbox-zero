@@ -5,7 +5,7 @@ import { bulkInboxActionProcessBody } from "../validation";
 // Forwarding waits for the chunk, which runs for minutes.
 export const maxDuration = 300;
 
-export const POST = withVercelQueueHost(
+const queueRoute = withVercelQueueHost(
   createForwardingQueueHandler({
     loggerScope: "bulk-inbox-action/process/queue",
     schema: bulkInboxActionProcessBody,
@@ -15,3 +15,5 @@ export const POST = withVercelQueueHost(
     getLoggerContext: (payload) => ({ bulkInboxActionJobId: payload.jobId }),
   }),
 );
+
+export const { GET, HEAD, POST, PUT, PATCH, DELETE, OPTIONS } = queueRoute;

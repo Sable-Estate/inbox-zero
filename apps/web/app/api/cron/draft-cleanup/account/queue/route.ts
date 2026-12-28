@@ -4,7 +4,7 @@ import { draftCleanupAccountBody } from "../validation";
 
 export const maxDuration = 300;
 
-export const POST = withVercelQueueHost(
+const queueRoute = withVercelQueueHost(
   createForwardingQueueHandler({
     loggerScope: "cron/draft-cleanup/account/queue",
     schema: draftCleanupAccountBody,
@@ -17,3 +17,5 @@ export const POST = withVercelQueueHost(
     }),
   }),
 );
+
+export const { GET, HEAD, POST, PUT, PATCH, DELETE, OPTIONS } = queueRoute;

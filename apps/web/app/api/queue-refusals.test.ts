@@ -4,6 +4,7 @@ import { forwardQueueMessageToInternalApi } from "@/utils/queue/forward-to-inter
 import { executeAutomationJobRun } from "@/utils/automation-jobs/execute";
 import { processFollowUpRemindersForEmailAccountId } from "@/utils/follow-up/process";
 import {
+  HTTP_METHODS,
   methodKey,
   methodsUsing,
   QUEUE_CHECKS,
@@ -153,17 +154,57 @@ function v2Headers() {
 }
 
 const queueMethods = methodsUsing(QUEUE_CHECKS);
+const postMethods = queueMethods.filter((m) => m.method === "POST");
+const otherMethods = queueMethods.filter((m) => m.method !== "POST");
 
 describe("queue deliveries", () => {
-  it("finds the queue routes through the scanner", () => {
-    expect(
-      new Set(queueMethods.map((m) => m.file)).size,
-    ).toBeGreaterThanOrEqual(11);
-    for (const method of queueMethods) expect(method.method).toBe("POST");
+  it("finds every method of each queue route through the scanner", () => {
+    const files = new Set(queueMethods.map((m) => m.file));
+    expect(files.size).toBeGreaterThanOrEqual(11);
+    for (const file of files) {
+      const methods = queueMethods.filter((m) => m.file === file);
+      expect(methods.map((m) => m.method).sort()).toEqual(
+        [...HTTP_METHODS].sort(),
+      );
+    }
   });
 
   describe.each(
-    queueMethods.map((m) => [methodKey(m), m] as const),
+    otherMethods.map((m) => [methodKey(m), m] as const),
+  )("%s", (_key, method) => {
+    const build = () =>
+      new Request("http://localhost:3000/queue", {
+        method: method.method,
+        headers: v2Headers(),
+      });
+
+    it.each([
+      "forged",
+      "accepted",
+    ] as const)("answers 404 away from the host whose queue delivers to it, calling nothing (%s)", async (mode) => {
+      serviceMode = mode;
+
+      const response = await callRoute(method, build());
+
+      expect(response.status).toBe(404);
+      expectNoWork();
+      expect(serviceCalls).toEqual([]);
+    });
+
+    it("answers 405 on its own host, calling nothing", async () => {
+      setEnv("VERCEL", "1");
+      serviceMode = "accepted";
+
+      const response = await callRoute(method, build());
+
+      expect(response.status).toBe(405);
+      expectNoWork();
+      expect(serviceCalls).toEqual([]);
+    });
+  });
+
+  describe.each(
+    postMethods.map((m) => [methodKey(m), m] as const),
   )("%s", (_key, method) => {
     describe("away from the host whose queue delivers to it", () => {
       describe.each(FORMS)("$name", (form) => {
@@ -188,25 +229,40 @@ describe("queue deliveries", () => {
       });
 
       describe.each(FORMS)("$name", (form) => {
-        // A delivery carrying its own receipt handle and body is taken as
-        // delivered by the queue library itself; there, only the host decides
-        // who reaches the route, and that host is left as it is.
-        it.runIf(form.asksTheService)("refuses a forged delivery", async () => {
+        it("refuses a forged delivery", async () => {
           serviceMode = "forged";
 
-          await callRoute(method, form.build());
+          const response = await callRoute(method, form.build());
 
           expectNoWork();
+          // The library runs a receipt-handle body without asking the
+          // service, so that form is answered before the library is reached.
+          if (!form.asksTheService) {
+            expect(response.status).toBe(404);
+            expect(serviceCalls).toEqual([]);
+          }
         });
 
-        it("reaches the work for a delivery the service accepts", async () => {
-          serviceMode = "accepted";
+        if (form.asksTheService) {
+          it("reaches the work for a delivery the service accepts", async () => {
+            serviceMode = "accepted";
 
-          await callRoute(method, form.build());
+            await callRoute(method, form.build());
 
-          expect(workCalls()).toBe(1);
-          expect(otherNetworkCalls).toEqual([]);
-        });
+            expect(workCalls()).toBe(1);
+            expect(otherNetworkCalls).toEqual([]);
+          });
+        } else {
+          it("answers 404 even to a delivery the service would accept", async () => {
+            serviceMode = "accepted";
+
+            const response = await callRoute(method, form.build());
+
+            expect(response.status).toBe(404);
+            expectNoWork();
+            expect(serviceCalls).toEqual([]);
+          });
+        }
       });
     });
   });

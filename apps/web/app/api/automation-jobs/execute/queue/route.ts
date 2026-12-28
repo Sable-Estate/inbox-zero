@@ -57,4 +57,6 @@ const queueHandler = handleCallback<z.infer<typeof executeAutomationJobBody>>(
   },
 );
 
-export const POST = withVercelQueueHost(queueHandler);
+const queueRoute = withVercelQueueHost(queueHandler);
+
+export const { GET, HEAD, POST, PUT, PATCH, DELETE, OPTIONS } = queueRoute;
