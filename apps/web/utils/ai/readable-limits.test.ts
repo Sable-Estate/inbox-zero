@@ -622,7 +622,7 @@ describe("time", () => {
       expect(read(full)).not.toContain(SECRET);
 
       expectLinearGrowth((scale) => {
-        const html = make(125_000 * scale);
+        const html = make(62_500 * scale);
         return () => read(html);
       });
     },

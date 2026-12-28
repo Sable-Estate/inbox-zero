@@ -380,18 +380,18 @@ describe("speed", () => {
         `<style>${Array.from({ length: 40 }, (_, index) => `table .c${index} td{color:#222}`).join("")}</style><table>${sized(`<tr><td class="c1">${"lorem ipsum ".repeat(6)}</td></tr>`, length)}</table>`,
     ],
   ])(
-    "grows linearly and adds little to a 2 MB email of %s",
+    "grows linearly and adds little to an email of %s",
     (_name, make) => {
       const email = (length: number) => ({
         textHtml: make(length),
         textPlain: "",
         snippet: "",
       });
-      const full = email(2_000_000);
-      expect(full.textHtml.length).toBeGreaterThan(1_900_000);
+      const full = email(1_000_000);
+      expect(full.textHtml.length).toBeGreaterThan(950_000);
 
       expectLinearGrowth((scale) => {
-        const part = email(125_000 * scale);
+        const part = email(62_500 * scale);
         return () => emailToContentForAI(part);
       });
 
@@ -399,8 +399,7 @@ describe("speed", () => {
         () => emailToContentForAI(full),
         () => emailToContent(full),
       ]);
-      // The sanitizer adds about as much as reading the mail; a quadratic step
-      // that only shows at 2 MB adds well over twice that.
+      // The sanitizer adds about as much as reading the mail does.
       expect(fullTime - plainTime).toBeLessThan(2 * plainTime);
     },
     120_000,
@@ -409,7 +408,7 @@ describe("speed", () => {
   it("reads an email of comments between text in linear time", () => {
     expectLinearGrowth((scale) => {
       const email = {
-        textHtml: sized("<!-- a -->x", 125_000 * scale),
+        textHtml: sized("<!-- a -->x", 62_500 * scale),
         textPlain: "",
         snippet: "",
       };

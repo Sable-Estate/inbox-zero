@@ -47,8 +47,8 @@ export function expectLinearGrowth(
   const largeRepeat = repeatsForSample(large);
   const smallRepeat = repeatsForSample(small);
   for (let pair = 0; pair < GROWTH_PAIRS; pair++) {
-    const largeTime = sample(large, largeRepeat) / largeRepeat;
-    const smallTime = sample(small, smallRepeat) / smallRepeat;
+    const largeTime = fastestSample(large, largeRepeat);
+    const smallTime = fastestSample(small, smallRepeat);
     const ratio = largeTime / Math.max(smallTime, Number.EPSILON);
     ratios.push(Math.round(ratio * 10) / 10);
     if (ratio < bound) return;
@@ -60,6 +60,7 @@ export function expectLinearGrowth(
 
 const ROUNDS = 5;
 const GROWTH_PAIRS = 5;
+const SAMPLES_PER_PAIR = 3;
 const MIN_SAMPLE_MS = 10;
 
 function repeatsForSample(work: () => unknown) {
@@ -67,6 +68,13 @@ function repeatsForSample(work: () => unknown) {
   let repeat = 1;
   while (repeat < 4096 && sample(work, repeat) < MIN_SAMPLE_MS) repeat *= 2;
   return repeat;
+}
+
+function fastestSample(work: () => unknown, repeat: number) {
+  let best = Number.POSITIVE_INFINITY;
+  for (let round = 0; round < SAMPLES_PER_PAIR; round++)
+    best = Math.min(best, sample(work, repeat) / repeat);
+  return best;
 }
 
 function sample(work: () => unknown, repeat: number) {
