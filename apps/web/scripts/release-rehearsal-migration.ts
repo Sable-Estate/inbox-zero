@@ -65,6 +65,12 @@ export function migrationChanges(sql: string): MigrationChange[] {
     throw new Error(
       `repair step 3 cannot tell what this migration changes${guards ? " (it has only guards)" : ""}; extend migrationChanges`,
     );
+  // A missing index is also what the database shows when the index never
+  // existed, so it proves the drop only beside a change that can be seen.
+  if (changes.every((change) => change.kind === "dropped index"))
+    throw new Error(
+      "repair step 3 cannot tell whether this migration ran: it only drops indexes; extend migrationChanges",
+    );
   return changes;
 }
 

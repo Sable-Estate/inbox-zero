@@ -87,6 +87,14 @@ describe("migrationChanges", () => {
     );
   });
 
+  it("throws when a migration only drops indexes", () => {
+    const sql = [
+      'DROP INDEX "ssoProvider_domain_idx";',
+      'DROP INDEX IF EXISTS "Chat_teamsThreadId_idx";',
+    ].join("\n");
+    expect(() => migrationChanges(sql)).toThrow(/only drops indexes/);
+  });
+
   it("throws when nothing in the migration is known", () => {
     expect(() =>
       migrationChanges("DO $$ BEGIN RAISE EXCEPTION 'stop'; END $$;"),
