@@ -25,11 +25,20 @@ export async function runImapSync({
   emailAccountId,
   logger,
   network,
+  deferRules,
 }: {
   emailAccountId: string;
   logger: Logger;
   network?: ImapNetwork;
+  /** Store new mail but leave it waiting; the next normal run takes it. */
+  deferRules?: boolean;
 }): Promise<SyncResult | { status: "skipped" }> {
+  // Every way a run can end counts as a turn in the queue, so a mailbox that
+  // keeps failing or being skipped does not hold up the others.
+  await prisma.imapConnection.updateMany({
+    where: { emailAccountId },
+    data: { lastSyncAt: new Date() },
+  });
   const emailAccount = await getWebhookEmailAccount(
     { id: emailAccountId },
     logger,
@@ -53,6 +62,7 @@ export async function runImapSync({
   // Waiting mail is marked done only after its rules ran, so a run that ends
   // in between is taken up by the next one.
   const processWaiting = async (keepLease: () => Promise<boolean>) => {
+    if (deferRules) return;
     for (const { messageId } of await parts.store.listRulesPending(
       PENDING_LIMIT,
     )) {
@@ -107,10 +117,17 @@ export async function runImapSync({
 
 const PENDING_LIMIT = 100;
 
-/** Mailboxes the cron job reads: every linked IMAP mailbox, oldest read first. */
+/**
+ * Mailboxes the cron job reads, the one tried longest ago first. A mailbox
+ * whose server asked us to slow down is left out until that time has passed.
+ */
 export async function listImapMailboxesToSync(limit = 200) {
   const rows = await prisma.imapConnection.findMany({
     where: {
+      OR: [
+        { syncBackoffUntil: null },
+        { syncBackoffUntil: { lt: new Date() } },
+      ],
       password: { not: null },
       emailAccount: { account: { disconnectedAt: null } },
     },

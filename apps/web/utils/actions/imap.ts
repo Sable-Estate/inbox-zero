@@ -1,5 +1,6 @@
 "use server";
 
+import { after } from "next/server";
 import { actionClient, actionClientUser } from "@/utils/actions/safe-action";
 import {
   discoverImapBody,
@@ -7,7 +8,8 @@ import {
   reconnectImapMailboxBody,
 } from "@/utils/actions/imap.validation";
 import { clearAccountDisconnectedErrorIfResolved } from "@/utils/error-messages";
-import { SafeError } from "@/utils/error";
+import { captureException, SafeError } from "@/utils/error";
+import { runWithBackgroundLoggerFlush } from "@/utils/logger-flush";
 import {
   getImapServersForUser,
   ImapAccountConflictError,
@@ -123,6 +125,29 @@ export const reconnectImapMailboxAction = actionClientUser
 export const syncImapMailboxNowAction = actionClient
   .metadata({ name: "syncImapMailboxNow" })
   .action(async ({ ctx: { emailAccountId, logger } }) => {
-    const result = await runImapSync({ emailAccountId, logger });
+    // The answer comes once new mail is stored; the rules run after it.
+    const result = await runImapSync({
+      emailAccountId,
+      logger,
+      deferRules: true,
+    });
+    if (result.status === "synced" && result.newMessageIds.length > 0) {
+      after(() =>
+        runWithBackgroundLoggerFlush({
+          logger,
+          task: async () => {
+            try {
+              await runImapSync({ emailAccountId, logger });
+            } catch (error) {
+              logger.error("Error running rules after an IMAP refresh", {
+                error,
+              });
+              captureException(error, { emailAccountId });
+            }
+          },
+          extra: { operation: "imap-refresh-rules" },
+        }),
+      );
+    }
     return { status: result.status };
   });

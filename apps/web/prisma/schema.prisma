@@ -3892,7 +3892,7 @@ model ImapConnection {
   syncState        Json? // per folder: uidValidity, uidNext, highestModseq
   syncLeaseUntil   DateTime? // one sync run at a time
   syncBackoffUntil DateTime? // the server asked to slow down
-  lastSyncAt       DateTime?
+  lastSyncAt       DateTime? // last turn in the cron queue: set when a run starts, however it ends
 }
 
 // Labels of an IMAP mailbox live here, not on the server.
