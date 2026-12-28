@@ -22,16 +22,19 @@ import {
   isLeaseExpired,
   PROCESSING_LEASE_MS,
   readSendStage,
-  type SendStage,
 } from "@/utils/email/send-operation-stage";
-import { classifyEmailAccountProviderIssue } from "@/utils/email/provider-health";
-import { isEmailProviderRateLimitError } from "@/utils/email/is-provider-rate-limit-error";
 import type { EmailProvider } from "@/utils/email/types";
 import { MAIL_MUTATION_RETRY_WINDOW_MS } from "@/utils/email/send-operation-policy";
-import { MicrosoftAuthExpiredError, SafeError } from "@/utils/error";
+import { SafeError } from "@/utils/error";
 import prisma from "@/utils/prisma";
 import type { Logger } from "@/utils/logger";
-import { isDuplicateError } from "@/utils/prisma-helpers";
+import {
+  classifyProviderRefusal,
+  createAttempt,
+  createEmailSendOperation,
+  findEmailSendOperation,
+  TakenOverError,
+} from "@/utils/email/send-once";
 import { sendHtmlEmailWithOpenTracking } from "@/utils/email/sent-message-open/sent-message-open.server";
 import type { DurableEmailSendBody } from "./durable-email-send.validation";
 
@@ -282,20 +285,16 @@ export async function executeDurableEmailSend({
     const chosenMailboxFailed =
       signInAddress !== null && copyFailure?.side !== "source";
     const failedProvider = chosenMailboxFailed ? senderProvider : provider;
-    if (
-      stage !== "persist_result" &&
-      isEmailProviderRateLimitError({ error, provider: failedProvider })
-    ) {
+    const refusal = classifyProviderRefusal({
+      error,
+      provider: failedProvider,
+    });
+    if (stage !== "persist_result" && refusal === "rate_limit") {
       await removeCopy();
       await prisma.emailSendOperation.deleteMany({ where: ownRow() });
       return { status: "retry" as const };
     }
-    const signInIssue =
-      classifyEmailAccountProviderIssue({
-        error,
-        provider: failedProvider as "google" | "microsoft",
-      }) || error instanceof MicrosoftAuthExpiredError;
-    if (stage !== "persist_result" && signInIssue) {
+    if (stage !== "persist_result" && refusal === "sign_in") {
       await removeCopy();
       await prisma.emailSendOperation.deleteMany({ where: ownRow() });
       // The chosen mailbox's sign-in must not block the home mailbox.
@@ -341,51 +340,6 @@ export async function executeDurableEmailSend({
       data: { status: EmailSendOperationStatus.UNCERTAIN },
     });
     return { status: "uncertain" as const };
-  }
-}
-
-async function findEmailSendOperation(
-  emailAccountId: string,
-  mutationId: string,
-) {
-  return prisma.emailSendOperation.findUnique({
-    where: {
-      emailAccountId_clientMutationId: {
-        emailAccountId,
-        clientMutationId: mutationId,
-      },
-    },
-  });
-}
-
-async function createEmailSendOperation({
-  emailAccountId,
-  mutationId,
-  payloadHash,
-  result,
-}: {
-  emailAccountId: string;
-  mutationId: string;
-  payloadHash: string;
-  result?: SendStage;
-}) {
-  try {
-    const operation = await prisma.emailSendOperation.create({
-      data: {
-        clientMutationId: mutationId,
-        emailAccountId,
-        payloadHash,
-        ...(result ? { result } : {}),
-      },
-    });
-    return { ...operation, created: true };
-  } catch (error) {
-    if (!isDuplicateError(error, ["emailAccountId", "clientMutationId"])) {
-      throw error;
-    }
-    const operation = await findEmailSendOperation(emailAccountId, mutationId);
-    if (!operation) throw error;
-    return { ...operation, created: false };
   }
 }
 
@@ -451,42 +405,3 @@ async function removeReplacedDrafts({
 }
 
 const RETRY = { status: "retry" as const };
-
-class TakenOverError extends Error {
-  constructor() {
-    super("Another attempt has taken over this send");
-  }
-}
-
-// One attempt at a row is known by its processingStartedAt value. Every move
-// of the row is conditional on that value, so an attempt another call has taken
-// over finds it out at its next step and stops.
-function createAttempt(operationId: string, initial: Date) {
-  let current = initial;
-  async function move(data: { result?: SendStage }) {
-    const next = new Date(Math.max(Date.now(), current.getTime() + 1));
-    const { count } = await prisma.emailSendOperation.updateMany({
-      where: {
-        id: operationId,
-        status: EmailSendOperationStatus.PROCESSING,
-        processingStartedAt: current,
-      },
-      data: { processingStartedAt: next, ...data },
-    });
-    if (!count) throw new TakenOverError();
-    current = next;
-  }
-  return {
-    startedAt: () => current,
-    advance: (stage: SendStage) => move({ result: stage }),
-    renew: () => move({}),
-    takeOver: (stage: SendStage) =>
-      move({ result: stage }).then(
-        () => true,
-        (error) => {
-          if (error instanceof TakenOverError) return false;
-          throw error;
-        },
-      ),
-  };
-}

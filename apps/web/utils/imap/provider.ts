@@ -1058,7 +1058,7 @@ export class ImapProvider implements EmailProvider {
     },
   ): Promise<{ messageId: string }> {
     if (!args.to?.trim())
-      throw new Error("Recipient address is required for forwarding email");
+      throw new SafeError("Recipient address is required for forwarding email");
     const files = [...(email.attachments ?? []), ...(email.inline ?? [])];
     const attachments: MailAttachment[] = [];
     for (const file of files) {

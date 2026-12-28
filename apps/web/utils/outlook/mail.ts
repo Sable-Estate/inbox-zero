@@ -133,10 +133,6 @@ export async function replyToEmail(
     timeZone: options?.timeZone,
   });
 
-  const html = options?.finishHtml
-    ? await options.finishHtml(replyHtml)
-    : replyHtml;
-
   // Use createReply to create a properly threaded draft
   // Microsoft Graph's sendMail doesn't support setting In-Reply-To/References headers
   // Only createReply/createReplyAll endpoints ensure proper threading
@@ -161,6 +157,11 @@ export async function replyToEmail(
   const ccRecipients = buildGraphRecipients(redirected.cc);
   const bccRecipients = buildGraphRecipients(redirected.bcc);
   const replyToRecipients = buildGraphRecipients(options?.replyTo);
+
+  // Finished last, directly before the draft gets its content and is sent.
+  const html = options?.finishHtml
+    ? await options.finishHtml(replyHtml)
+    : replyHtml;
 
   // Update the draft with our content
   await withMicrosoftGraphWriteRetry(
@@ -220,11 +221,12 @@ export async function forwardEmail(
 ) {
   ensureEmailSendingEnabled();
 
-  if (!options.to.trim()) throw new Error("Recipient address is required");
+  if (!options.to.trim()) throw new SafeError("Recipient address is required");
 
   const redirected = redirectToEmailTestSink(options);
   const toRecipients = buildGraphRecipients(redirected.to);
-  if (!toRecipients?.length) throw new Error("Recipient address is required");
+  if (!toRecipients?.length)
+    throw new SafeError("Recipient address is required");
   const ccRecipients = buildGraphRecipients(redirected.cc);
   const bccRecipients = buildGraphRecipients(redirected.bcc);
 

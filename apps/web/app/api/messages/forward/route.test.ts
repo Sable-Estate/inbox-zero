@@ -88,7 +88,7 @@ describe("POST /api/messages/forward", () => {
     });
 
     it("treats a missing and an empty cc, bcc and comment as the same request", async () => {
-      await forward(body());
+      await forward(body({ content: undefined }));
       await forward(body({ cc: "", bcc: null, content: "" }));
 
       expect(forwardEmail).toHaveBeenCalledTimes(1);
