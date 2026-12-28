@@ -434,10 +434,7 @@ export async function uploadToPds({
     // Ownership is checked immediately before complete. A later loss cannot be
     // undone, so this attempt still returns the file it finished.
     const current = await getUploadLedgerEntry(key).catch(() => undefined);
-    if (
-      current &&
-      (current.status === "creating" || current.uploadId !== entry.uploadId)
-    )
+    if (current && recordIsForeign(current, entry, token, staleUploadId))
       return recoverLostUpload({
         config,
         driveId,
@@ -1096,10 +1093,7 @@ async function uploadRemainingParts({
     ).catch(() => null);
     if (!updated) {
       const current = await getUploadLedgerEntry(key).catch(() => undefined);
-      if (
-        current &&
-        (current.status === "creating" || current.uploadId !== entry.uploadId)
-      )
+      if (current && recordIsForeign(current, entry, token, staleUploadId))
         throw new UploadRecordLost(current);
       // An empty key is not lost: the own upload may be saved again. A link
       // save joins only on its existing final-address-and-size hash.
@@ -1120,6 +1114,19 @@ async function uploadRemainingParts({
       `The file source delivered ${uploadedBytes} of the declared ${size} bytes, in ${partNumber} of ${total} parts.`,
     );
   }
+}
+
+function recordIsForeign(
+  current: NonNullable<Awaited<ReturnType<typeof getUploadLedgerEntry>>>,
+  entry: UploadLedgerEntry,
+  token: string,
+  staleUploadId?: string,
+) {
+  if (current.status === "creating") return current.token !== token;
+  return (
+    current.uploadId !== entry.uploadId &&
+    (current.status !== "uploaded" || current.uploadId !== staleUploadId)
+  );
 }
 
 class UploadRecordLost extends Error {

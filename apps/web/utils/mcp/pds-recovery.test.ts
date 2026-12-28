@@ -87,7 +87,9 @@ describe("server upload record recovery", () => {
       }
       return realSet(key, value, options);
     });
-    await save("owned.pdf", content, drive.fetchFn);
+    await expect(save("owned.pdf", content, drive.fetchFn)).rejects.toThrow(
+      "still being saved",
+    );
     expect(memoryEntry("owned.pdf", content)).toEqual(other);
     expect(drive.created).toBe(1);
   });
@@ -167,7 +169,7 @@ describe("server upload record recovery", () => {
   });
 
   it("stops without completing when the record is lost after reading begins", async () => {
-    const content = Buffer.from("stream bytes");
+    const content = Buffer.from("owned");
     const drive = makeDrive();
     const other = {
       ...entry("other-file", "other-upload"),
@@ -426,6 +428,17 @@ function makeDrive() {
             upload_url: `https://uploads.invalid/${created}/${index + 1}`,
           }),
         ),
+      });
+    }
+    if (url.endsWith("/v2/file/get_upload_url")) {
+      const partNumber = body.part_info_list?.[0]?.part_number ?? 1;
+      return Response.json({
+        part_info_list: [
+          {
+            part_number: partNumber,
+            upload_url: `https://uploads.invalid/other/${partNumber}`,
+          },
+        ],
       });
     }
     if (url.endsWith("/v2/file/complete")) {

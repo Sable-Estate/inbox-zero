@@ -73,6 +73,7 @@ const input = {
 beforeEach(() => {
   memory.store.clear();
   vi.clearAllMocks();
+  vi.restoreAllMocks();
   resolveDriveSpace.mockResolvedValue({
     driveId: "space-one",
     driveConfig: config,

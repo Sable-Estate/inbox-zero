@@ -57,6 +57,7 @@ describe.skipIf(!process.env.RUN_INTEGRATION_TESTS)(
         lazyConnect: true,
         maxRetriesPerRequest: 0,
       });
+      client.on("error", () => undefined);
       await vi.waitFor(async () => {
         if (client.status === "wait") await client.connect();
         expect(await client.ping()).toBe("PONG");
