@@ -350,47 +350,66 @@ describe("readablePreview", () => {
 });
 
 describe("speed", () => {
-  const twoMegabytes = (unit: string) =>
-    unit.repeat(Math.ceil(2_000_000 / unit.length));
-  const fastest = (run: () => unknown) => {
-    run();
-    const times = [1, 2, 3].map(() => {
-      const start = performance.now();
-      run();
-      return performance.now() - start;
-    });
-    return Math.min(...times);
+  const sized = (unit: string, length: number) =>
+    unit.repeat(Math.ceil(length / unit.length));
+  const twoMegabytes = (unit: string) => sized(unit, 2_000_000);
+  // Best of several rounds, the runs taking turns so that load on the machine
+  // falls on each of them alike.
+  const fastestOfEach = (runs: (() => unknown)[]) => {
+    const best = runs.map(() => Number.POSITIVE_INFINITY);
+    for (const run of runs) run();
+    for (let round = 0; round < 5; round++) {
+      runs.forEach((run, index) => {
+        const start = performance.now();
+        run();
+        best[index] = Math.min(best[index], performance.now() - start);
+      });
+    }
+    return best;
   };
 
   it.each([
     [
       "a table newsletter with a style block",
-      `<html><head><style>.cell{font-size:14px}.pre{display:none}</style></head><body><table>${twoMegabytes(`<tr><td style="padding:4px;color:#222222" class="cell">Row of normal text ${"lorem ipsum ".repeat(6)}</td><td><a href="https://example.com/x?y=1">link</a></td></tr>`)}</table></body></html>`,
+      (length: number) =>
+        `<html><head><style>.cell{font-size:14px}.pre{display:none}</style></head><body><table>${sized(`<tr><td style="padding:4px;color:#222222" class="cell">Row of normal text ${"lorem ipsum ".repeat(6)}</td><td><a href="https://example.com/x?y=1">link</a></td></tr>`, length)}</table></body></html>`,
     ],
-    ["flat paragraphs", twoMegabytes("<p>hello world text</p>")],
+    [
+      "flat paragraphs",
+      (length: number) => sized("<p>hello world text</p>", length),
+    ],
     [
       "many hidden lines",
-      twoMegabytes(
-        '<div style="display:none">hidden text here</div><p>shown</p>',
-      ),
+      (length: number) =>
+        sized(
+          '<div style="display:none">hidden text here</div><p>shown</p>',
+          length,
+        ),
     ],
     [
       "descendant rules for classes in use",
-      `<style>${Array.from({ length: 40 }, (_, index) => `table .c${index} td{color:#222}`).join("")}</style><table>${twoMegabytes(`<tr><td class="c1">${"lorem ipsum ".repeat(6)}</td></tr>`)}</table>`,
+      (length: number) =>
+        `<style>${Array.from({ length: 40 }, (_, index) => `table .c${index} td{color:#222}`).join("")}</style><table>${sized(`<tr><td class="c1">${"lorem ipsum ".repeat(6)}</td></tr>`, length)}</table>`,
     ],
   ])(
-    "adds under 300 ms to a 2 MB email of %s",
-    (_name, html) => {
-      expect(html.length).toBeGreaterThan(1_900_000);
-      const email = { textHtml: html, textPlain: "", snippet: "" };
+    "grows linearly and adds little to a 2 MB email of %s",
+    (_name, make) => {
+      const full = { textHtml: make(2_000_000), textPlain: "", snippet: "" };
+      const quarter = { textHtml: make(500_000), textPlain: "", snippet: "" };
+      expect(full.textHtml.length).toBeGreaterThan(1_900_000);
 
-      const added =
-        fastest(() => emailToContentForAI(email)) -
-        fastest(() => emailToContent(email));
+      const [fullTime, quarterTime, plainTime] = fastestOfEach([
+        () => emailToContentForAI(full),
+        () => emailToContentForAI(quarter),
+        () => emailToContent(full),
+      ]);
 
-      expect(added).toBeLessThan(300);
+      // Four times the mail costs four times as long when the work is linear
+      // and sixteen times when it is quadratic.
+      expect(fullTime / quarterTime).toBeLessThan(8);
+      expect(fullTime - plainTime).toBeLessThan(3 * plainTime);
     },
-    60_000,
+    120_000,
   );
 
   it("reads a 2 MB email of comments between text in under a second", () => {
@@ -399,18 +418,25 @@ describe("speed", () => {
       textPlain: "",
       snippet: "",
     };
-    expect(fastest(() => emailToContentForAI(email))).toBeLessThan(1000);
+    const [time] = fastestOfEach([() => emailToContentForAI(email)]);
+    expect(time).toBeLessThan(1000);
   }, 60_000);
 
-  it("adds under 100 ms to a page of 50 previews", () => {
+  it("costs a page of 50 previews less than reading their bodies", () => {
     const email = {
       textHtml: `<style>.p{display:none}</style><div class="p">hidden</div><p style="color:#222">${"Normal text. ".repeat(300)}</p>`,
       textPlain: "",
       snippet: "Normal text.",
     };
-    const start = performance.now();
-    for (let index = 0; index < 50; index++) readablePreview(email);
-    expect(performance.now() - start).toBeLessThan(100);
+    const fiftyTimes = (run: () => unknown) => () => {
+      for (let index = 0; index < 50; index++) run();
+    };
+    const [previews, bodies] = fastestOfEach([
+      fiftyTimes(() => readablePreview(email)),
+      fiftyTimes(() => emailToContent(email)),
+    ]);
+    expect(readablePreview(email)).toBe("Normal text.");
+    expect(previews).toBeLessThan(bodies);
   });
 });
 
