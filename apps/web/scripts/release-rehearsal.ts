@@ -19,6 +19,7 @@ import {
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { Client } from "pg";
+import { migrationChanges } from "./release-rehearsal-migration";
 import { getTestDatabaseUrl } from "./test-database-url";
 
 type Snapshot = Map<string, { rows: number; checksum: string }>;
@@ -450,42 +451,26 @@ async function repairStep4() {
 }
 
 async function migrationIsInDatabase(sql: string) {
-  const checks: Promise<boolean>[] = [];
-  for (const match of sql.matchAll(
-    /CREATE\s+(?:UNIQUE\s+)?INDEX\s+(?:CONCURRENTLY\s+)?"([^"]+)"/g,
-  )) {
-    checks.push(
-      db
-        .query(
-          "SELECT i.indisvalid FROM pg_index i JOIN pg_class c ON c.oid = i.indexrelid WHERE c.relname = $1",
-          [match[1]],
-        )
-        .then((r) => r.rows.length === 1 && r.rows[0].indisvalid === true),
-    );
-  }
-  for (const match of sql.matchAll(
-    /ALTER TABLE "([^"]+)"\s+ADD COLUMN\s+"([^"]+)"/g,
-  )) {
-    checks.push(
-      db
-        .query(
-          `SELECT 1 FROM information_schema.columns WHERE table_schema = 'public' AND table_name = $1 AND column_name = $2`,
-          [match[1], match[2]],
-        )
-        .then((r) => r.rows.length === 1),
-    );
-  }
-  for (const match of sql.matchAll(/CREATE TABLE "([^"]+)"/g)) {
-    checks.push(
-      db
-        .query("SELECT to_regclass($1) AS t", [`public."${match[1]}"`])
-        .then((r) => r.rows[0].t !== null),
-    );
-  }
-  if (!checks.length)
-    throw new Error(
-      "repair step 3 cannot tell what this migration changes; extend migrationIsInDatabase",
-    );
+  const checks = migrationChanges(sql).map(async (change) => {
+    if (change.kind === "index") {
+      const r = await db.query(
+        "SELECT i.indisvalid FROM pg_index i JOIN pg_class c ON c.oid = i.indexrelid WHERE c.relname = $1",
+        [change.name],
+      );
+      return r.rows.length === 1 && r.rows[0].indisvalid === true;
+    }
+    if (change.kind === "column") {
+      const r = await db.query(
+        `SELECT 1 FROM information_schema.columns WHERE table_schema = 'public' AND table_name = $1 AND column_name = $2`,
+        [change.table, change.column],
+      );
+      return r.rows.length === 1;
+    }
+    const r = await db.query("SELECT to_regclass($1) AS t", [
+      `public."${change.table}"`,
+    ]);
+    return r.rows[0].t !== null;
+  });
   return (await Promise.all(checks)).every(Boolean);
 }
 
