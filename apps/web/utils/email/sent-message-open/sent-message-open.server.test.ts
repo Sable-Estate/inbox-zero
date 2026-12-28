@@ -885,7 +885,10 @@ describe("send hooks", () => {
         order.push("onAccepted");
       });
 
-      const result = await sendWithOpenTracking({
+      const result = await sendWithOpenTracking<{
+        messageId: string;
+        threadId: string;
+      }>({
         emailAccountId: "account-1",
         logger: createTestLogger(),
         onAccepted,
