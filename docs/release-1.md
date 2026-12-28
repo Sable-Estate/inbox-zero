@@ -184,22 +184,27 @@ holds the migration lock (error P1002), start again when it has finished.
 2. Start the old version (the commit of `LIVE_SHA`) on the same database and
    check `/api/health`, sign-in and reading mail. The rehearsal proves the old
    version's migrate, reads and writes work on the upgraded database.
-3. The new version leaves waiting work. The rehearsal adds one row of each kind,
-   and the old version reads them and leaves them unchanged. What the old
-   version does with each once the regular calls run again:
-   - `ScheduledEmail` waiting (`PENDING`), held for undo or not: the old
-     version knows them; `/api/cron/scheduled-actions` sends each one when its
-     `sendAt` has passed. A row left `PROCESSING` longer than the lease is sent
-     again, which can send it twice.
-   - `ScheduledAction` waiting: run by the same call when due.
-   - `SnoozedThread` waiting: brought back by the same call when due.
+3. The new version leaves waiting work. The rehearsal adds one row of each kind;
+   the old version reads each row of a table it knows and leaves it unchanged,
+   and it skips the tables and columns it does not know (`MailWork`,
+   `Chat.teamsThreadId`). The rehearsal does not run the old version's regular
+   calls. What the old version does with each once they run again:
+   - `ScheduledEmail` waiting (`PENDING`): `/api/cron/scheduled-actions` sends
+     each one when its `sendAt` has passed. A row left `PROCESSING` longer than
+     the 5-minute lease is sent again, which can send it twice. The old version
+     has no `heldForUndo` column and does not hold a send for undo. (read in the
+     old code, not run)
+   - `ScheduledAction` waiting: run by the same call when due. (read in the old
+     code, not run)
+   - `SnoozedThread` waiting: brought back by the same call when due. (read in
+     the old code, not run)
    - `MailWork`: the old version has no such table; this work is not done and
      waits for the new version.
    - `Chat` with `teamsThreadId`: the old version does not know the column; it
      shows the chat as an ordinary one, and replies in Teams are not routed.
    - `ExecutedAction` with `draftId`: the old version knows the column; its
      draft tracking and `/api/cron/draft-cleanup` treat the draft as its own
-     and may delete it when it is old.
+     and may delete it when it is old. (read in the old code, not run)
 
 Restarting the calls: OPEN, harm-check fills this
 

@@ -123,5 +123,5 @@ function bulletText(section, bullet) {
     if (/^\s+- /.test(line) || !/^\s{5,}\S/.test(line)) break;
     out.push(line);
   }
-  return out.join(" ");
+  return out.join(" ").replace(/\s+/g, " ");
 }
