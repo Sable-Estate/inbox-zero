@@ -58,7 +58,9 @@ describe("handleOutboundReply", () => {
     prisma.rule.findMany.mockResolvedValue([
       { systemType: SystemType.TO_REPLY },
     ] as any);
-    prisma.threadTracker.findMany.mockResolvedValue([{ id: "tracker-1" }] as any);
+    prisma.threadTracker.findMany.mockResolvedValue([
+      { id: "tracker-1" },
+    ] as any);
     vi.mocked(removeConflictingThreadStatusLabels).mockResolvedValue(true);
 
     await handleOutboundReply({

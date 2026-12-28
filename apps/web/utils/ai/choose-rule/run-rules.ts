@@ -404,7 +404,8 @@ async function executeMatchedRule(
   skipArchive?: boolean,
   skipDraftReplies?: boolean,
 ) {
-  const ruleWithoutBlockedActions = withoutOrganizationBlockedActions(matchedRule);
+  const ruleWithoutBlockedActions =
+    withoutOrganizationBlockedActions(matchedRule);
   const rule = emailAccount.aiLabelsEnabled
     ? ruleWithoutBlockedActions
     : withoutAiLabelActions(ruleWithoutBlockedActions);
@@ -444,12 +445,11 @@ async function executeMatchedRule(
   });
 
   const skippedDraftOnlyRule = skipDraftReplies && rule.actions.length === 0;
-    const skippedTeamActions =
+  const skippedTeamActions =
     matchedRule.actions.length > 0 &&
     ruleWithoutBlockedActions.actions.length === 0;
   const skippedAiLabelActions =
-    rule.actions.length === 0 &&
-    ruleWithoutBlockedActions.actions.length > 0;
+    rule.actions.length === 0 && ruleWithoutBlockedActions.actions.length > 0;
 
   if (
     actionItems.length === 0 &&
@@ -463,8 +463,8 @@ async function executeMatchedRule(
       : skippedAiLabelActions
         ? AI_LABELS_OFF_REASON
         : skippedDraftOnlyRule
-        ? "Draft replies were disabled for this bulk run"
-        : LOW_TRUST_STATIC_FROM_OUTBOUND_MESSAGE;
+          ? "Draft replies were disabled for this bulk run"
+          : LOW_TRUST_STATIC_FROM_OUTBOUND_MESSAGE;
     const reasonToUse = reason ? `${reason}. ${skipReason}` : skipReason;
     let executedRule = null;
 
@@ -1090,13 +1090,18 @@ function withoutAiLabelActions(rule: RuleWithActions): RuleWithActions {
     (action) => action.type === ActionType.LABEL,
   );
   const actions = rule.actions.filter(
-    (action) => !(action.type === ActionType.LABEL && hasVariables(action.label)),
+    (action) =>
+      !(action.type === ActionType.LABEL && hasVariables(action.label)),
   );
-  const hasLabelLeft = actions.some((action) => action.type === ActionType.LABEL);
+  const hasLabelLeft = actions.some(
+    (action) => action.type === ActionType.LABEL,
+  );
   if (!hadLabel || hasLabelLeft) return { ...rule, actions };
   return {
     ...rule,
-    actions: actions.filter((action) => !INBOX_LEAVING_ACTION_TYPES.has(action.type)),
+    actions: actions.filter(
+      (action) => !INBOX_LEAVING_ACTION_TYPES.has(action.type),
+    ),
   };
 }
 

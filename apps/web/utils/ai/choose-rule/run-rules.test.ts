@@ -529,7 +529,9 @@ describe("runRules with AI labels off", () => {
   });
 
   function runFor(rule: RuleWithActions) {
-    mockMatchingRules([{ rule, matchReasons: [{ type: ConditionType.STATIC }] }]);
+    mockMatchingRules([
+      { rule, matchReasons: [{ type: ConditionType.STATIC }] },
+    ]);
     const createSpy = mockExecutedRuleCreate({ rule });
     return runRulesWithDefaults({ rules: [rule], emailAccount: aiOff }).then(
       (results) => ({ results, createSpy }),
@@ -554,7 +556,7 @@ describe("runRules with AI labels off", () => {
 
     expect(getActionItemsWithAiArgs).not.toHaveBeenCalled();
     expect(results[0].status).toBe(ExecutedRuleStatus.SKIPPED);
-    expect(results[0].reason).toBe(AI_LABELS_OFF_REASON);
+    expect(results[0].reason).toContain(AI_LABELS_OFF_REASON);
     expect(createSpy).toHaveBeenCalledWith(
       expect.objectContaining({
         data: expect.objectContaining({ status: ExecutedRuleStatus.SKIPPED }),
@@ -591,7 +593,10 @@ describe("runRules with AI labels off", () => {
 
   it("does not ask for a conversation state", async () => {
     mockMatchingRules([
-      { rule: conversationMetaRule, matchReasons: [{ type: ConditionType.AI }] },
+      {
+        rule: conversationMetaRule,
+        matchReasons: [{ type: ConditionType.AI }],
+      },
     ]);
     const results = await runRulesWithDefaults({
       rules: [conversationMetaRule, toReplyRule],

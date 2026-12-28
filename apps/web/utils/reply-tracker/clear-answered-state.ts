@@ -38,7 +38,10 @@ export async function clearAnsweredState({
       type: trackerType,
       sentAt: { lt: internalDateToDate(message.internalDate) },
       // A reminded tracker is resolved by the follow-up code, which leaves the label on.
-      OR: [{ resolved: false }, { resolved: true, followUpAppliedAt: { not: null } }],
+      OR: [
+        { resolved: false },
+        { resolved: true, followUpAppliedAt: { not: null } },
+      ],
     },
     select: { id: true },
   });

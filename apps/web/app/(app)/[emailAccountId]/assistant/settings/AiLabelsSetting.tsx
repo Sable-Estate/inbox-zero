@@ -17,15 +17,18 @@ export function AiLabelsSetting() {
   const { data, isLoading, error, mutate } = useEmailAccountFull();
   const { hasAiAccess, isLoading: isLoadingPremium } = usePremium();
 
-  const { execute } = useAction(enableAiLabelsAction.bind(null, data?.id ?? ""), {
-    onSuccess: () => {
-      mutate();
+  const { execute } = useAction(
+    enableAiLabelsAction.bind(null, data?.id ?? ""),
+    {
+      onSuccess: () => {
+        mutate();
+      },
+      onError: createSettingActionErrorHandler({
+        mutate,
+        prefix: t`There was an error`,
+      }),
     },
-    onError: createSettingActionErrorHandler({
-      mutate,
-      prefix: t`There was an error`,
-    }),
-  });
+  );
 
   const handleToggle = useCallback(
     (enable: boolean) => {
