@@ -11,6 +11,7 @@ import prisma from "@/utils/prisma";
 import { SafeError } from "@/utils/error";
 import {
   isGoogleProvider,
+  isImapProvider,
   isMicrosoftProvider,
 } from "@/utils/email/provider-types";
 import type { Logger } from "@/utils/logger";
@@ -20,6 +21,17 @@ export const checkPermissionsAction = actionClient
   .action(async ({ ctx: { emailAccountId, provider, logger } }) => {
     if (isMicrosoftProvider(provider)) {
       return checkOutlookPermissions({ emailAccountId, logger });
+    }
+
+    if (isImapProvider(provider)) {
+      const account = await prisma.emailAccount.findUnique({
+        where: { id: emailAccountId },
+        select: { account: { select: { disconnectedAt: true } } },
+      });
+      return {
+        hasAllPermissions: !account?.account?.disconnectedAt,
+        hasRefreshToken: true,
+      };
     }
 
     if (!isGoogleProvider(provider)) {

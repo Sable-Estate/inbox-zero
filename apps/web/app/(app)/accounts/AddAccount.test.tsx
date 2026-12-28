@@ -9,6 +9,16 @@ vi.mock("next/image", () => ({
 vi.mock("@/components/Toast", () => ({ toastError: vi.fn() }));
 vi.mock("@/utils/account-linking", () => ({ getAccountLinkingUrl: vi.fn() }));
 vi.mock("@/utils/redirect", () => ({ redirectToSafeUrl: vi.fn() }));
+vi.mock("@/utils/actions/imap", () => ({
+  linkImapMailboxAction: vi.fn(),
+  reconnectImapMailboxAction: vi.fn(),
+}));
+vi.mock("next/navigation", () => ({
+  useRouter: () => ({ push: vi.fn(), refresh: vi.fn() }),
+}));
+vi.mock("next-safe-action/hooks", () => ({
+  useAction: () => ({ isExecuting: false, executeAsync: vi.fn() }),
+}));
 
 import { AddAccount } from "./AddAccount";
 

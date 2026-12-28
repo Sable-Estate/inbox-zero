@@ -367,7 +367,7 @@ function isAllDay(start: string | null, end: string | null): boolean {
   return Date.parse(end) - Date.parse(start) >= 24 * 60 * 60 * 1000;
 }
 
-const MAIL_SOURCES = ["gmail", "microsoft_mail"] as const;
+const MAIL_SOURCES = ["gmail", "microsoft_mail", "imap_mail"] as const;
 
 export const ENGINE_SOURCE_LINES: EngineSourceLine[] = [
   ...MAIL_SOURCES.map(

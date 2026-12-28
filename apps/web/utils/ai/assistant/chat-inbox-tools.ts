@@ -1697,6 +1697,9 @@ function formatSearchInboxResult({
     hasMore: Boolean(searchResult.nextPageToken),
     summary: summarizeSearchResults(items),
     messages: items,
+    ...(searchResult.notice && {
+      note: "Message bodies were not searched; only subjects and names.",
+    }),
     ...(noMatches && {
       [taxonomyNamesKey === "categoryNames"
         ? "availableCategoryNames"
