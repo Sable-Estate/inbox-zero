@@ -37,6 +37,18 @@ export const ORG_ADMIN_CHECK: Binding = {
   name: "fetchAndCheckIsAdmin",
 };
 
+/** Checks that the caller belongs to the organisation in the path. */
+export const ORG_MEMBER_CHECKS: Record<string, Binding> = {
+  fetchAndCheckIsMember: {
+    module: "@/utils/organizations/access",
+    name: "fetchAndCheckIsMember",
+  },
+  getTeamAccess: {
+    module: "@/utils/organizations/team-access",
+    name: "getTeamAccess",
+  },
+};
+
 /** Checks of a secret the app shares with its own cron, queue or workers. */
 export const SECRET_CHECKS: Record<string, Binding> = {
   hasCronSecret: { module: "@/utils/cron", name: "hasCronSecret" },
