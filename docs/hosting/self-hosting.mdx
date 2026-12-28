@@ -157,7 +157,7 @@ The Docker Compose setup includes a `cron` container that handles these schedule
 
 If you previously scheduled `/api/cron/reasoning-retention` or `/api/cron/draft-cleanup` outside Compose, you can remove those schedules; the bundled `cron` service now runs them. `reasoning-retention` only redacts data when `REASONING_RETENTION_DAYS` or `DRAFT_SENT_TEXT_RETENTION_DAYS` is configured, and `draft-cleanup` only affects users who enable automatic cleanup of unused AI-generated drafts.
 
-**If you're not using Docker Compose** you need to set up cron jobs manually:
+**If you're not using Docker Compose** the worker service makes these calls itself (it needs `CRON_SECRET` and `INTERNAL_API_URL`). Only if you keep an own timer, such as the cron jobs below, set `REGULAR_CALLS_ENABLED=false` on the worker, or both would call:
 
 ```bash
 # Scheduled actions (without QStash) and snooze fallback (always) - every 15 minutes
@@ -296,7 +296,7 @@ docker compose --profile queue-worker up -d
 
 This runs a separate worker process that pulls jobs from Redis and forwards them to the web app over the internal network.
 
-By default the worker subscribes to the built-in queues. If you need to tune which queues it listens to, or adjust concurrency, you can override `WORKER_QUEUES` in your environment.
+By default the worker subscribes to the built-in queues. If you need to tune which queues it listens to, or adjust concurrency, you can override `WORKER_QUEUES` in your environment. The worker also makes the regular calls of `vercel.json`; the bundled Compose `cron` service keeps its own timers, so the Compose worker has `REGULAR_CALLS_ENABLED: "false"`.
 
 ## Building from Source (Optional)
 

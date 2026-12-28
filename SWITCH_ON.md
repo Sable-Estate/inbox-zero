@@ -19,7 +19,8 @@
 | `MCP_PUBLIC_ADDRESSES` | extra public addresses the MCP server answers on, besides `NEXT_PUBLIC_BASE_URL` | off (unset: only `NEXT_PUBLIC_BASE_URL`) | comma-separated addresses | `utils/mcp/viewer-host.ts` |
 | `PDS_TEAM_QUOTA_GB` | a size limit other than 50 GB for every new team space in Raven Drive | off (unset: 50 GB, `utils/mcp/pds.ts`) | a positive number | `utils/mcp/pds.ts` |
 | `WORKER_QUEUES` | a queue list other than the built-in one for the worker | off (unset: the built-in list) | comma-separated `name:concurrency`; with BullMQ, sending to a queue not in the list fails | `utils/queue/dispatch.ts` |
+| `REGULAR_CALLS_ENABLED` | the worker making the 24 regular calls of `vercel.json` | on (unset or empty); `false` in any capitals turns it off | `false` where another timer makes the calls; the worker needs the same `CRON_SECRET` as web | `apps/worker/src/runtime.mjs` |
 
-Not switches, so not in the table: the daily mail check (`GET /api/cron/mail-daily-check`, #117) has none and runs once the platform calls it; the AI labels setting (#124, branch `rjjr61g/labels-2`, not yet merged here) is per mailbox in Settings, on by default (`EmailAccount.aiLabelsEnabled`), with no name in `env.ts`.
+Not switches, so not in the table: the daily mail check (`GET /api/cron/mail-daily-check`, #117) has none and runs once the worker calls it; the AI labels setting (#124, branch `rjjr61g/labels-2`, not yet merged here) is per mailbox in Settings, on by default (`EmailAccount.aiLabelsEnabled`), with no name in `env.ts`.
 
 The calendar reader stores an all-day event as midnight UTC of the provider's own date string (Google's `date`, Microsoft's `isAllDay`), so its day reads the same in every zone and is not shifted into the calendar's own zone.
