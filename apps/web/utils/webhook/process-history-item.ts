@@ -331,19 +331,13 @@ export async function processHistoryItem(
     }
 
     if (emailAccount.aiLabelsEnabled === false) {
-      let cleared: Awaited<ReturnType<typeof clearAnsweredState>> | undefined;
-      try {
-        cleared = await clearAnsweredState({
-          emailAccountId,
-          message: parsedMessage,
-          trackerType: "AWAITING",
-          provider,
-          logger,
-        });
-      } catch (error) {
-        logger.error("Error clearing Awaiting Reply on inbound", { error });
-        captureException(error, { emailAccountId });
-      }
+      const cleared = await clearAnsweredState({
+        emailAccountId,
+        message: parsedMessage,
+        trackerType: "AWAITING",
+        provider,
+        logger,
+      });
       // The label is still on and the tracker open, so the whole message is
       // tried again: its rules are already recorded and do not run twice, and
       // the follow-up clear below waits for the retry so that it does not

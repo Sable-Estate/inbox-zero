@@ -66,6 +66,8 @@ export async function clearAnsweredState({
   });
   if (!trackers.length) return "nothing";
 
+  // A provider error while the labels are looked up leaves the label on just
+  // as a failed removal does, so the mail is tried again.
   const removed = await removeConflictingThreadStatusLabels({
     emailAccountId,
     threadId: message.threadId,
@@ -73,6 +75,9 @@ export async function clearAnsweredState({
     only: STATUS_FOR_TRACKER[trackerType],
     provider,
     logger,
+  }).catch((error) => {
+    logger.error("Error looking up the status label to remove", { error });
+    return false;
   });
   if (!removed) return "failed";
 
