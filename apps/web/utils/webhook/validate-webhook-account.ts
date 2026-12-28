@@ -285,6 +285,7 @@ type WebhookDecisionInput = {
   sentMessageOpenTrackingChoice: boolean | null;
   rules: unknown[];
   account: {
+    provider?: string | null;
     disconnectedAt: Date | null;
     access_token: string | null;
     refresh_token: string | null;
