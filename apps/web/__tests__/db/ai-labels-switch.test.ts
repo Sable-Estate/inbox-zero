@@ -619,6 +619,43 @@ describe.skipIf(!RUN_DB_TESTS)(
         ).toBe(0);
       });
 
+      test("a calendar invite gets the Calendar rule without starting sender analysis", async () => {
+        const calendar = await prisma.rule.create({
+          data: {
+            emailAccountId: accountA,
+            name: "Calendar",
+            systemType: SystemType.CALENDAR,
+            instructions: "Meeting invites",
+            actions: {
+              create: { type: ActionType.LABEL, label: "Calendar" },
+            },
+          },
+        });
+
+        await deliver(
+          mail("invite", {
+            threadId: "t-invite",
+            attachments: [
+              {
+                filename: "invite.ics",
+                mimeType: "text/calendar",
+                size: 10,
+                attachmentId: "a1",
+                headers: {} as never,
+              },
+            ],
+          }),
+        );
+
+        expect(state.modelCalls).toBe(0);
+        expect(analyzeSenderPattern).not.toHaveBeenCalled();
+        const executed = await prisma.executedRule.findFirst({
+          where: { emailAccountId: accountA, messageId: "invite" },
+          select: { ruleId: true },
+        });
+        expect(executed?.ruleId).toBe(calendar.id);
+      });
+
       test("a carried Calendar rule and a carried label ask no model", async () => {
         const calendar = await prisma.rule.create({
           data: {

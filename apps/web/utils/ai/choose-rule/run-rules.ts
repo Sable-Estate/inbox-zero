@@ -813,6 +813,8 @@ export function shouldAnalyzeSenderPattern({
   modelType: ModelType;
 }) {
   if (isTest) return false;
+  // The analysis asks a model; a preset match such as a calendar invite needs none.
+  if (emailAccount.aiLabelsEnabled === false) return false;
   if (
     !shouldLearnAiSenderPatterns({
       user: emailAccount.user,
