@@ -3980,7 +3980,8 @@ describe("findMatchingRules - labels carried along a conversation", () => {
       });
       useFakeDb({ executed: source });
       await run([aiRule, meta], "m2", acme, thread());
-      const asked = vi.mocked(aiChooseRule).mock.calls[0][0].rules as {
+      const asked = vi.mocked(aiChooseRule).mock.calls[0][0]
+        .rules as unknown as {
         id: string;
       }[];
       expect(asked.map((r) => r.id)).toEqual([
