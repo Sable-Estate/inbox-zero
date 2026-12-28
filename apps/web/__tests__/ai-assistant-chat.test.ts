@@ -40,12 +40,17 @@ const {
   mockUnsubscribeSenderAndMark: vi.fn(),
   mockPrisma: {
     $queryRaw: vi.fn(),
+    $transaction: vi.fn((operations: Promise<unknown>[]) =>
+      Promise.all(operations),
+    ),
     emailAccount: {
       findUnique: vi.fn(),
       update: vi.fn(),
     },
     rule: {
       findUnique: vi.fn(),
+      // No rule has waiting actions to cancel.
+      findMany: vi.fn().mockResolvedValue([]),
       update: vi.fn(),
     },
     ruleHistory: {
