@@ -145,7 +145,6 @@ async function makeMailbox(userId: string) {
 }
 
 async function makeRule(
-  userId: string,
   emailAccountId: string,
   opts: {
     name?: string;
@@ -232,8 +231,8 @@ describe.skipIf(!process.env.RUN_DB_TESTS)("short ids (real database)", () => {
     const old = await makeOutput(USER, {
       madeAt: new Date("2026-12-01T00:00:00Z"),
     });
-    const screen = await makeRule(USER, mailbox);
-    const onboarding = await makeRule(USER, mailbox, {
+    const screen = await makeRule(mailbox);
+    const onboarding = await makeRule(mailbox, {
       systemType: "TO_REPLY",
     });
     const org = await prisma.organization.create({
@@ -242,7 +241,7 @@ describe.skipIf(!process.env.RUN_DB_TESTS)("short ids (real database)", () => {
     const orgRule = await prisma.organizationRule.create({
       data: { organizationId: org.id, name: "Org rule" },
     });
-    const copy = await makeRule(USER, mailbox, {
+    const copy = await makeRule(mailbox, {
       organizationRuleId: orgRule.id,
     });
 
@@ -461,7 +460,7 @@ describe.skipIf(!process.env.RUN_DB_TESTS)("short ids (real database)", () => {
   it("open_by_id reads any case, O as 0 and I or L as 1, and returns a rule's own mailbox", async () => {
     await makePerson(USER);
     const mailbox = await makeMailbox(USER);
-    const rule = await makeRule(USER, mailbox, { name: "Open me" });
+    const rule = await makeRule(mailbox, { name: "Open me" });
     await storeRef(USER, "rule", rule.id, "00K7Q2X");
     for (const typed of ["00K7Q2X", "00k7q2x", "O0K7Q2X", "00K7Q2X"]) {
       const opened = await openByRef({ userId: USER, ref: typed });
@@ -489,7 +488,7 @@ describe.skipIf(!process.env.RUN_DB_TESTS)("short ids (real database)", () => {
 
     // A rule now owned by OTHER, but a row still at USER.
     const mailbox = await makeMailbox(OTHER);
-    const rule = await makeRule(OTHER, mailbox);
+    const rule = await makeRule(mailbox);
     await storeRef(USER, "rule", rule.id, refFor(702));
     const opened = await openByRef({ userId: USER, ref: refFor(702) });
     expect(opened.status).toBe("unknown");
@@ -523,7 +522,7 @@ describe.skipIf(!process.env.RUN_DB_TESTS)("short ids (real database)", () => {
     ).toBe(1);
 
     const mailbox = await makeMailbox(USER);
-    const rule = await makeRule(USER, mailbox);
+    const rule = await makeRule(mailbox);
     await storeRef(USER, "rule", rule.id, refFor(801));
     await prisma.rule.delete({ where: { id: rule.id } });
     expect((await openByRef({ userId: USER, ref: refFor(801) })).status).toBe(
@@ -539,7 +538,7 @@ describe.skipIf(!process.env.RUN_DB_TESTS)("short ids (real database)", () => {
 
     const sourceOnly = await makeOutput(USER, { requestKey: "source-only" });
     await storeRef(USER, "output", sourceOnly.id, refFor(1000));
-    const sourceRule = await makeRule(USER, sourceMailbox);
+    const sourceRule = await makeRule(sourceMailbox);
     await storeRef(USER, "rule", sourceRule.id, refFor(1001));
 
     // Both saved the same reply; both have ids -> dropped becomes alias.
@@ -648,9 +647,9 @@ describe.skipIf(!process.env.RUN_DB_TESTS)("short ids (real database)", () => {
     await makePerson(USER);
     const moved = await makeMailbox(USER);
     const stays = await makeMailbox(USER);
-    const movedRule = await makeRule(USER, moved);
-    const staysRule = await makeRule(USER, stays);
-    const deletedRule = await makeRule(USER, moved);
+    const movedRule = await makeRule(moved);
+    const staysRule = await makeRule(stays);
+    const deletedRule = await makeRule(moved);
     await storeRef(USER, "rule", movedRule.id, refFor(1100));
     await storeRef(USER, "rule", staysRule.id, refFor(1101));
     await storeRef(USER, "rule", deletedRule.id, refFor(1102));
