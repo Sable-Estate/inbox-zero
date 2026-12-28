@@ -6,6 +6,7 @@ export const COUNT_NAMES = [
   "missed",
   "sent",
   "sentNotFound",
+  "notInImap",
   "sentTwice",
   "withoutId",
   "overdue",
@@ -27,6 +28,7 @@ export const LEFT_OUT_REASONS = [
   "noPlan",
   "noAiAccess",
   "nothingOn",
+  "imap",
 ] as const;
 
 export type LeftOutReason = (typeof LEFT_OUT_REASONS)[number];

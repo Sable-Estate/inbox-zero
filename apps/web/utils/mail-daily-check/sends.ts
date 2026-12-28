@@ -1,5 +1,4 @@
 import { createHash } from "node:crypto";
-import sortBy from "lodash/sortBy";
 import prisma from "@/utils/prisma";
 import { internalDateToDate } from "@/utils/date";
 import { createEmailProvider } from "@/utils/email/provider";
@@ -13,7 +12,6 @@ import type { ParsedMessage } from "@/utils/types";
 import {
   chunk,
   ensureTime,
-  ImapNotCheckedError,
   listMessageIds,
   OutOfTimeError,
   type RunContext,
@@ -36,13 +34,15 @@ type OtherMailboxes = {
 type Lookup =
   | { status: "found"; mailbox: Mailbox }
   | { status: "not-found" }
+  | { status: "not-in-imap" }
   | { status: "unknown"; error: unknown };
 
 /**
  * Asks the provider for each id of a send that the Sent list doesn't show,
  * the home mailbox first and then the other mailboxes of the user. Each
  * finished send is handed to `onSend`; a send that can't be asked is handed
- * over with its error and counts nothing.
+ * over with its error and counts nothing. A send that no other mailbox holds
+ * but an IMAP mailbox of the user might is handed over as `notInImap`.
  */
 export async function checkSends({
   ctx,
@@ -59,7 +59,11 @@ export async function checkSends({
   userId: string;
   messageIds: string[];
   window: CheckWindow;
-  onSend: (result: { notFound: boolean; error?: unknown }) => void;
+  onSend: (result: {
+    notFound: boolean;
+    notInImap?: boolean;
+    error?: unknown;
+  }) => void;
   onSender: (mailbox: Mailbox) => void;
   logger: RunContext["logger"];
 }) {
@@ -93,6 +97,8 @@ export async function checkSends({
         onSend({ notFound: false });
       } else if (result.status === "not-found") {
         onSend({ notFound: true });
+      } else if (result.status === "not-in-imap") {
+        onSend({ notFound: false, notInImap: true });
       } else {
         if (result.error instanceof OutOfTimeError) throw result.error;
         onSend({ notFound: false, error: result.error });
@@ -111,13 +117,19 @@ async function lookUp(
   const asked = await ask(ctx, home, messageId);
   if (asked !== "not-found") return result(asked, home);
 
+  let imapLeft = false;
   for (const candidate of await others.list()) {
+    // The daily check doesn't read IMAP mailboxes yet.
+    if (isImapProvider(candidate.providerName)) {
+      imapLeft = true;
+      continue;
+    }
     const mailbox = await others.open(candidate);
     if ("error" in mailbox) return { status: "unknown", error: mailbox.error };
     const answer = await ask(ctx, mailbox, messageId);
     if (answer !== "not-found") return result(answer, mailbox);
   }
-  return { status: "not-found" };
+  return { status: imapLeft ? "not-in-imap" : "not-found" };
 }
 
 function result(
@@ -175,9 +187,6 @@ function createOtherMailboxes({
   const opened = new Map<string, Promise<Mailbox | { error: unknown }>>();
 
   const openNew = async ({ emailAccountId, providerName }: OtherMailbox) => {
-    // Can't tell whether it holds the send, so the send isn't `sentNotFound`.
-    if (isImapProvider(providerName))
-      return { error: new ImapNotCheckedError() };
     try {
       ensureTime(ctx);
       const target = { emailAccountId, providerName };
@@ -210,14 +219,10 @@ function createOtherMailboxes({
           select: { id: true, account: { select: { provider: true } } },
         })
         .then((accounts) =>
-          sortBy(
-            accounts.map(({ id, account }) => ({
-              emailAccountId: id,
-              providerName: account.provider,
-            })),
-            // The mailboxes that can answer first.
-            ({ providerName }) => isImapProvider(providerName),
-          ),
+          accounts.map(({ id, account }) => ({
+            emailAccountId: id,
+            providerName: account.provider,
+          })),
         );
       return others;
     },

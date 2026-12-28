@@ -1615,26 +1615,28 @@ describe.skipIf(!process.env.RUN_DB_TESTS)("Daily mail check", () => {
         .mocked(createEmailProvider)
         .mock.calls.filter(([args]) => args.provider === "imap");
 
-    it("makes an IMAP mailbox not checked without a provider call, and saves nothing", async () => {
+    it("leaves an IMAP mailbox out without a provider call or an alarm, and saves nothing", async () => {
       await seedPerson({ "p-i": "imap" });
       await seedSend("p-i", "sent-imap");
-      inbox.push({ id: "m-imap", receivedAt: new Date(Date.now() - 3 * HOUR) });
 
       const result = await run();
 
       expect(imapCalls()).toHaveLength(0);
+      expect(result.total.leftOut.imap).toBe(1);
+      expect(result.total.notChecked).toBe(0);
       expect(result.mailboxes["p-i"]).toMatchObject({
         arrived: 0,
         missed: 0,
         sentNotFound: 0,
-        notChecked: "ImapNotChecked",
+        notChecked: null,
       });
       expect(
         await prisma.mailWork.count({ where: { emailAccountId: "p-i" } }),
       ).toBe(0);
+      expect(captureException).not.toHaveBeenCalled();
     });
 
-    it("makes a send not checked, not sentNotFound, when only an IMAP mailbox is left to ask", async () => {
+    it("counts a send that may lie only in an IMAP mailbox as notInImap, without an alarm", async () => {
       await seedPerson({ "p-a": "google", "p-i": "imap" });
       await seedSend("p-a", "sent-elsewhere");
 
@@ -1643,8 +1645,24 @@ describe.skipIf(!process.env.RUN_DB_TESTS)("Daily mail check", () => {
       expect(imapCalls()).toHaveLength(0);
       expect(result.mailboxes["p-a"]).toMatchObject({
         sentNotFound: 0,
-        notChecked: "ImapNotChecked",
+        notInImap: 1,
+        notChecked: null,
       });
+      expect(result.total.notInImap).toBe(1);
+      expect(captureException).not.toHaveBeenCalled();
+    });
+
+    it("still counts a send that no mailbox holds as sentNotFound when no IMAP mailbox is left", async () => {
+      await seedPerson({ "p-a": "google", "p-b": "microsoft" });
+      await seedSend("p-a", "sent-nowhere");
+
+      const result = await run();
+
+      expect(result.mailboxes["p-a"]).toMatchObject({
+        sentNotFound: 1,
+        notInImap: 0,
+      });
+      expect(captureException).toHaveBeenCalledTimes(1);
     });
   });
 

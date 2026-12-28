@@ -33,14 +33,6 @@ export class OutOfTimeError extends Error {
   }
 }
 
-/** The daily check doesn't read IMAP mailboxes yet. */
-export class ImapNotCheckedError extends Error {
-  constructor() {
-    super("The daily check does not read IMAP mailboxes");
-    this.name = "ImapNotChecked";
-  }
-}
-
 export class TooManyMessagesError extends Error {
   constructor() {
     super("More messages than the check reads");

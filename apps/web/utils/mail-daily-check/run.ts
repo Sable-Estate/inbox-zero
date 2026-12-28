@@ -21,7 +21,6 @@ import {
 import {
   createCallGuard,
   ensureTime,
-  ImapNotCheckedError,
   OutOfTimeError,
   type RunContext,
 } from "@/utils/mail-daily-check/context";
@@ -145,8 +144,9 @@ export async function runMailDailyCheck({
 
     for (const account of accounts) {
       const decision = decideWebhookAccount(account);
+      // The daily check doesn't read IMAP mailboxes yet.
       if (decision.ok && isImapProvider(account.account?.provider)) {
-        fail(account.id, new ImapNotCheckedError().name);
+        leftOut.imap++;
         continue;
       }
       if (decision.ok) {
@@ -296,9 +296,10 @@ export async function runMailDailyCheck({
             messageIds: entry.sends,
             window,
             logger: log,
-            onSend: ({ notFound, error }) =>
+            onSend: ({ notFound, notInImap, error }) =>
               commit(() => {
                 if (error) fail(id, getErrorName(error));
+                else if (notInImap) result.notInImap++;
                 else if (notFound) result.sentNotFound++;
               }),
             onSender: (sender) =>
