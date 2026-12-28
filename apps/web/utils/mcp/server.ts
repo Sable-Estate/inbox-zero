@@ -171,6 +171,12 @@ import {
   WorkflowToolError,
 } from "@/utils/mcp/saved-workflow-tools";
 import { saveOutputFromMcp } from "@/utils/outputs/save-output-from-mcp";
+import {
+  askRefForThing,
+  getStoredRef,
+  getStoredRefs,
+} from "@/utils/refs/store";
+import { openByRef } from "@/utils/refs/open";
 
 const logger = createScopedLogger("mcp-server");
 type ToolResultData = Record<string, unknown>;
@@ -217,6 +223,11 @@ export async function handleMcpServerRequest(
     userId,
     ...(session.clientId ? { clientId: session.clientId } : {}),
   });
+
+  // Short ids are answered only when open_by_id is registered: mailbox tools
+  // on and the engine on. With either off, answers stay as today.
+  const refsEnabled =
+    env.MCP_MAILBOX_TOOLS_ENABLED && Boolean(getEngineConfig());
 
   const server = new McpServer(
     { name: `${BRAND_NAME} MCP`, version: "1.0.0" },
@@ -869,8 +880,8 @@ export async function handleMcpServerRequest(
         inputSchema: saveOutputInputShape,
         annotations: { ...mailboxWriteAnnotations, title: "Save output" },
       },
-      runTool("save_output", "mcp:write", async (args) =>
-        saveOutputFromMcp({
+      runTool("save_output", "mcp:write", async (args) => {
+        const saved = await saveOutputFromMcp({
           userId,
           clientId: session.clientId,
           title: String(args.title),
@@ -885,11 +896,34 @@ export async function handleMcpServerRequest(
               }>)
             : [],
           logger: toolLogger,
-        }),
-      ),
+        });
+        // Beside the save: a slow or off engine still saves the output, and
+        // the engine-sync job adds the id later.
+        const ref = refsEnabled
+          ? await askRefForThing({
+              userId,
+              kind: "output",
+              targetId: saved.outputId,
+            })
+          : null;
+        return ref ? { ...saved, ref } : saved;
+      }),
     );
 
     if (getEngineConfig()) {
+      server.registerTool(
+        "open_by_id",
+        {
+          title: "Open by id",
+          description: `Open one saved output or rule by the 7-character short id shown beside it in ${BRAND_NAME}. Call it when the person gives such an id, such as 'open 00K7Q2X'. Returns kind, title, link and date; for an output also its text and sources. Read-only: it changes nothing. An id the person does not have answers as unknown; a deleted thing answers as deleted, without its title or text. ${CONTENT_OF_OTHERS_NOTICE}`,
+          inputSchema: { ref: z.string() },
+          annotations: { ...readOnlyAnnotations, title: "Open by id" },
+        },
+        runTool("open_by_id", "mcp:read", async (args) =>
+          openByRef({ userId, ref: String(args.ref) }),
+        ),
+      );
+
       server.registerTool(
         "list_workflows",
         {
@@ -1547,10 +1581,21 @@ export async function handleMcpServerRequest(
         select: apiRuleSelect,
         orderBy: { createdAt: "asc" },
       });
+      // One query for the whole list; stored ids only, no engine call.
+      const refs = refsEnabled
+        ? await getStoredRefs({
+            userId,
+            kind: "rule",
+            targetIds: rules.map((rule) => rule.id),
+          })
+        : new Map<string, string>();
 
       return {
         emailAccount,
-        rules: rules.map(serializeRule),
+        rules: rules.map((rule) => {
+          const ref = refs.get(rule.id);
+          return ref ? { ...serializeRule(rule), ref } : serializeRule(rule);
+        }),
       };
     }),
   );
@@ -1580,9 +1625,13 @@ export async function handleMcpServerRequest(
         throw new Error("Rule not found for the selected email account.");
       }
 
+      const ref = refsEnabled
+        ? await getStoredRef({ userId, kind: "rule", targetId: rule.id })
+        : null;
       return {
         emailAccount,
         rule: serializeRule(rule),
+        ...(ref && { ref }),
       };
     }),
   );
@@ -1647,7 +1696,20 @@ export async function handleMcpServerRequest(
             throw new Error("Created rule could not be loaded.");
           }
 
-          return { emailAccount, rule: serializeRule(storedRule) };
+          // Beside the save, not inside createRule: a slow or off engine
+          // still saves the rule, and the engine-sync job adds the id later.
+          const ref = refsEnabled
+            ? await askRefForThing({
+                userId,
+                kind: "rule",
+                targetId: createdRule.id,
+              })
+            : null;
+          return {
+            emailAccount,
+            rule: serializeRule(storedRule),
+            ...(ref && { ref }),
+          };
         },
       });
     }),
@@ -1734,7 +1796,18 @@ export async function handleMcpServerRequest(
             throw new Error("Updated rule could not be loaded.");
           }
 
-          return { emailAccount, rule: serializeRule(updatedRule) };
+          const ref = refsEnabled
+            ? await getStoredRef({
+                userId,
+                kind: "rule",
+                targetId: updatedRule.id,
+              })
+            : null;
+          return {
+            emailAccount,
+            rule: serializeRule(updatedRule),
+            ...(ref && { ref }),
+          };
         },
       });
     }),
