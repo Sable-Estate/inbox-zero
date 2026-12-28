@@ -78,6 +78,17 @@ type Stored = {
 };
 type Claim = { sub: string; org: string };
 type Result = { status: number; body: unknown };
+type CreateInput = z.infer<typeof createBody>;
+type AnswerInput = z.infer<typeof answerBody>;
+type Receipt =
+  | {
+      kind: "create";
+      ref: string;
+      body: CreateInput;
+      asked: boolean;
+      similar: string[];
+    }
+  | { kind: "answer"; ref: string; body: AnswerInput };
 
 export class FakeQuestions {
   questions = new Map<string, Stored>();
@@ -87,7 +98,7 @@ export class FakeQuestions {
   similar: string[] = [];
   score: unknown = null;
   estimate = true;
-  private readonly receipts = new Map<string, string>();
+  private readonly receipts = new Map<string, Receipt>();
   private sequence = 0;
   private readonly projects: FakeProjects;
 
@@ -187,6 +198,21 @@ export class FakeQuestions {
     const parsed = createBody.safeParse(body);
     if (!parsed.success) return fail(400, "invalid_question-create");
     const input = parsed.data;
+    const key = `${claim.sub}|create|${input.request_id}`;
+    const receipt = this.receipts.get(key);
+    if (receipt?.kind === "create") {
+      const existing = this.questions.get(receipt.ref);
+      if (!existing) return fail(409, "request_deleted");
+      if (input.subject_id && !this.member(input.subject_id, claim))
+        return fail(404, "not_found");
+      if (JSON.stringify(receipt.body) !== JSON.stringify(input))
+        return fail(409, "request_reused");
+      return ok({
+        question: this.view(existing, claim.sub),
+        asked: receipt.asked,
+        similar: this.questionsByRefs(receipt.similar, claim.sub),
+      });
+    }
     if (
       !input.options.some(
         (_option, index) => letter(index) === input.recommended,
@@ -195,26 +221,22 @@ export class FakeQuestions {
       return fail(400, "invalid_question-create");
     if (input.subject_id && !this.member(input.subject_id, claim))
       return fail(404, "not_found");
-    const key = `${claim.sub}|create|${input.request_id}`;
-    const receipt = this.receipts.get(key);
-    if (receipt) {
-      const existing = this.questions.get(receipt);
-      if (!existing) return fail(409, "request_deleted");
-      return ok({
-        question: this.view(existing, claim.sub),
-        asked: this.asked,
-        similar: this.similarQuestions(existing.ref, claim.sub),
-      });
-    }
     if (!this.asked) {
       const earlier = this.questions.get(this.similar[0]);
       this.asked = true;
       if (earlier) {
-        this.receipts.set(key, earlier.ref);
+        const similar = this.similarQuestions(earlier.ref, claim.sub);
+        this.receipts.set(key, {
+          kind: "create",
+          ref: earlier.ref,
+          body: input,
+          asked: false,
+          similar: similar.map((question) => question.ref),
+        });
         return ok({
           question: this.view(earlier, claim.sub),
           asked: false,
-          similar: this.similarQuestions(earlier.ref, claim.sub),
+          similar,
         });
       }
     }
@@ -249,12 +271,19 @@ export class FakeQuestions {
       sequence: this.sequence++,
     };
     this.questions.set(ref, stored);
-    this.receipts.set(key, ref);
     if (input.replaces) this.replace(input.replaces, ref);
+    const similar = this.similarQuestions(ref, claim.sub);
+    this.receipts.set(key, {
+      kind: "create",
+      ref,
+      body: input,
+      asked: this.asked,
+      similar: similar.map((question) => question.ref),
+    });
     const answer = {
       question: this.view(stored, claim.sub),
       asked: this.asked,
-      similar: this.similarQuestions(ref, claim.sub),
+      similar,
     };
     if (!this.asked) this.asked = true;
     return ok(answer);
@@ -273,8 +302,13 @@ export class FakeQuestions {
       return fail(400, "invalid_question-answer");
     const key = `${claim.sub}|answer|${input.request_id}`;
     const receipt = this.receipts.get(key);
-    if (receipt) {
-      const existing = this.questions.get(receipt);
+    if (receipt?.kind === "answer") {
+      if (
+        receipt.ref !== question.ref ||
+        JSON.stringify(receipt.body) !== JSON.stringify(input)
+      )
+        return fail(409, "request_reused");
+      const existing = this.questions.get(receipt.ref);
       return existing
         ? ok(this.view(existing, claim.sub))
         : fail(404, "not_found");
@@ -287,7 +321,7 @@ export class FakeQuestions {
     };
     question.state = "answered";
     question.change = randomUUID();
-    this.receipts.set(key, question.ref);
+    this.receipts.set(key, { kind: "answer", ref: question.ref, body: input });
     return ok(this.view(question, claim.sub));
   }
 
@@ -355,11 +389,17 @@ export class FakeQuestions {
   }
 
   private similarQuestions(except: string, person: string) {
-    return this.similar
-      .filter((ref) => ref !== except)
+    return this.questionsByRefs(
+      this.similar.filter((ref) => ref !== except),
+      person,
+    );
+  }
+
+  private questionsByRefs(refs: string[], person: string) {
+    return refs
       .flatMap((ref) => {
         const question = this.questions.get(ref);
-        return question && this.canRead(question, { sub: person, org: "" })
+        return question && question.owner === person
           ? [this.view(question, person)]
           : [];
       })

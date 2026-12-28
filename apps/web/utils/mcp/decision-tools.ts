@@ -560,6 +560,10 @@ function refusal(
       return new WorkflowToolError(
         "The earlier request's decision was deleted, so it cannot be repeated.",
       );
+    if (error.code === "request_reused")
+      return new WorkflowToolError(
+        "That request was already used for a different decision or answer.",
+      );
   }
   return unreachable();
 }
