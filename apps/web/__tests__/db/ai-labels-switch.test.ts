@@ -248,7 +248,7 @@ describe.skipIf(!RUN_DB_TESTS)(
         minutesAgo?: number;
         threadId?: string;
         headers?: Partial<ParsedMessage["headers"]>;
-      } & Partial<ParsedMessage> = {},
+      } & Omit<Partial<ParsedMessage>, "headers"> = {},
     ) {
       const date = new Date(Date.now() - minutesAgo * 60_000);
       return getMockParsedMessage({
@@ -260,6 +260,7 @@ describe.skipIf(!RUN_DB_TESTS)(
         headers: {
           from: outbound ? ownEmail : them,
           to: outbound ? them : ownEmail,
+          subject: "Made-up subject",
           date: date.toISOString(),
           "message-id": `<${id}@example.net>`,
           ...headers,
