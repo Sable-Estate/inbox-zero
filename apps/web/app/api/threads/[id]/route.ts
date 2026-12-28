@@ -4,6 +4,7 @@ import { withEmailProvider } from "@/utils/middleware";
 import type { EmailProvider, GetThreadOptions } from "@/utils/email/types";
 import { parseMessageReply } from "@/utils/email/parse-message-reply";
 import { getEmailProviderRateLimitMessage, SafeError } from "@/utils/error";
+import { toRateLimitProvider } from "@/utils/email/rate-limit-mode-error";
 import { isEmailProviderRateLimitError } from "@/utils/email/is-provider-rate-limit-error";
 import { isThreadNotFoundError } from "@/utils/email/thread-not-found";
 
@@ -61,14 +62,16 @@ export const GET = withEmailProvider(
       );
       return NextResponse.json(thread);
     } catch (error) {
+      const rateLimitProvider = toRateLimitProvider(emailProvider.name);
       if (
+        rateLimitProvider &&
         isEmailProviderRateLimitError({
           error,
           provider: emailProvider.name,
         })
       ) {
         throw new SafeError(
-          getEmailProviderRateLimitMessage(emailProvider.name),
+          getEmailProviderRateLimitMessage(rateLimitProvider),
           429,
         );
       }

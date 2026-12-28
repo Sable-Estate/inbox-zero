@@ -29,6 +29,7 @@ import {
 } from "@/utils/mcp/pds";
 import type { Logger } from "@/utils/logger";
 import prisma from "@/utils/prisma";
+import { recordDriveShare } from "@/utils/mcp/share-recovery";
 
 const { fromMessageId, attachmentId, url, contentBase64, filename, mimeType } =
   attachToDraftInputShape;
@@ -303,26 +304,16 @@ export async function saveToDriveForMcp({
         password: linkPassword,
         fetchFn,
       });
-      try {
-        await prisma.ravenDriveLink.create({
-          data: {
-            userId,
-            spaceId: file.driveId,
-            itemId: file.fileId,
-            shareId: providerLink.shareId,
-            expiresAt: new Date(providerLink.expiresAt),
-          },
-        });
-      } catch (error) {
-        await pdsCall(
-          driveConfig,
-          "/v2/share_link/cancel",
-          { drive_id: file.driveId, share_id: providerLink.shareId },
-          fetchFn ?? fetch,
-          { retryable: false, logger },
-        ).catch(() => undefined);
-        throw error;
-      }
+      await recordDriveShare({
+        config: driveConfig,
+        driveId: file.driveId,
+        itemId: file.fileId,
+        shareId: providerLink.shareId,
+        expiresAt: providerLink.expiresAt,
+        userId,
+        fetchFn: fetchFn ?? fetch,
+        logger,
+      });
       link = {
         ...providerLink,
         url: await createSentFileLink({

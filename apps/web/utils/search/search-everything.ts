@@ -1,4 +1,5 @@
 import type { ChatReadProvider } from "@/generated/prisma/enums";
+import { ImapConnectionError } from "@/utils/imap/errors";
 import { splitRecipientList } from "@/utils/email";
 import { getMessageTimestamp } from "@/utils/email/message-timestamp";
 import { createEmailProvider } from "@/utils/email/provider";
@@ -2074,6 +2075,21 @@ function classifySourceError(
       ).toISOString(),
       retryAfterSeconds: error.retryAfterSeconds,
     };
+  }
+
+  if (error instanceof ImapConnectionError) {
+    if (error.kind === "password_refused" || error.kind === "imap_disabled") {
+      return { state: "link_expired" };
+    }
+    if (error.kind === "throttled") {
+      return {
+        state: "busy",
+        retryAt: new Date(
+          Date.now() + DEFAULT_BUSY_RETRY_SECONDS * 1000,
+        ).toISOString(),
+        retryAfterSeconds: DEFAULT_BUSY_RETRY_SECONDS,
+      };
+    }
   }
 
   const rateLimitProvider = toRateLimitProvider(provider);

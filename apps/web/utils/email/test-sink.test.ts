@@ -70,4 +70,13 @@ describe("email test sink", () => {
     const message = { to: "person@example.test", subject: "Update" };
     expect(redirectToEmailTestSink(message)).toBe(message);
   });
+
+  it("redirects a raw message that has no blank line after its headers", () => {
+    process.env.EMAIL_TEST_SINK = "sink@example.test";
+    const redirected = redirectRawMessageToEmailTestSink(
+      "From: me@example.test\r\nTo: ann@example.test\r\nSubject: Plan\r\n",
+    );
+    expect(redirected).toMatch(/^To: sink@example\.test$/m);
+    expect(redirected).not.toContain("To: ann@example.test");
+  });
 });

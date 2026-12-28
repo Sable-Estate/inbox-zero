@@ -2167,6 +2167,11 @@ msgstr "按年"
 msgid "Another device"
 msgstr "其他设备"
 
+#: app/(app)/accounts/AddAccount.tsx
+#: app/(app)/accounts/ImapLinkDialog.tsx
+msgid "Another email provider"
+msgstr "其他邮箱服务商"
+
 #: components/app-navigation.ts
 msgid "Answers from the assistant that you saved"
 msgstr "你保存的助手回答"
@@ -3701,6 +3706,10 @@ msgstr "查看 {address} 的已发送邮件"
 msgid "Check Sent in {address} before retrying."
 msgstr "重试之前，请查看 {address} 的已发送邮件。"
 
+#: app/(app)/accounts/ImapLinkDialog.tsx
+msgid "Check the address and password."
+msgstr "请检查地址和密码。"
+
 #: app/(app)/shared/[conversationId]/SharedConversationReader.tsx
 msgid "Checking access…"
 msgstr "正在检查访问权限…"
@@ -3974,6 +3983,10 @@ msgstr "关闭邮件设置"
 msgid "Close sender profile"
 msgstr "关闭发件人资料"
 
+#: app/(app)/[emailAccountId]/storage/RavenDriveUploadPanel.tsx
+msgid "Close upload"
+msgstr "关闭上传"
+
 #: app/(app)/[emailAccountId]/mail/ThreadRow.tsx
 msgid "Code copied"
 msgstr "代码已复制"
@@ -4150,6 +4163,7 @@ msgstr "确认保存"
 #: app/(app)/[emailAccountId]/integrations/SalesforceRow.tsx
 #: app/(app)/[emailAccountId]/settings/McpSection.tsx
 #: app/(app)/[emailAccountId]/setup/SetupContent.tsx
+#: app/(app)/accounts/ImapLinkDialog.tsx
 #: components/assistant-chat/messaging-channel-hint.tsx
 msgid "Connect"
 msgstr "连接"
@@ -4418,6 +4432,7 @@ msgid "Contracts go to Transactions by property address.\n"
 msgstr "合同按房产地址归入“Transactions”。\n"
 "收据按月份归入“Receipts”。"
 
+#: app/(app)/[emailAccountId]/assistant/condition-messages.ts
 #: app/(app)/[emailAccountId]/mail/chats/ChatInbox.tsx
 #: app/(app)/[emailAccountId]/mail/ThreadReader.tsx
 msgid "Conversation"
@@ -4569,6 +4584,10 @@ msgstr "无法确认此邮件操作。"
 #: app/(app)/[emailAccountId]/compose/useComposeSend.ts
 msgid "Could not confirm this reply was queued. Check the thread delivery status before retrying."
 msgstr "无法确认此回复已加入队列。重试前请先检查会话的送达状态。"
+
+#: app/(app)/accounts/ImapLinkDialog.tsx
+msgid "Could not connect this mailbox"
+msgstr "无法连接此邮箱"
 
 #. placeholder {0}: integration.displayName
 #: app/(app)/[emailAccountId]/integrations/IntegrationRow.tsx
@@ -6218,6 +6237,7 @@ msgid "Email Actions"
 msgstr "邮件操作"
 
 #: app/(app)/[emailAccountId]/stats/EmailAnalytics.tsx
+#: app/(app)/accounts/ImapLinkDialog.tsx
 msgid "Email address"
 msgstr "邮箱地址"
 
@@ -6488,6 +6508,15 @@ msgstr "输入邮箱地址，用逗号分隔"
 #: components/InviteMemberModal.tsx
 msgid "Enter email addresses to invite team members."
 msgstr "输入邮箱地址以邀请团队成员。"
+
+#. placeholder {0}: reconnect.email
+#: app/(app)/accounts/ImapLinkDialog.tsx
+msgid "Enter the password for {0} again."
+msgstr "请重新输入 {0} 的密码。"
+
+#: app/(app)/accounts/ImapLinkDialog.tsx
+msgid "Enter your email address and password."
+msgstr "请输入邮箱地址和密码。"
 
 #: app/(app)/[emailAccountId]/assistant/settings/PersonalSignatureSetting.tsx
 msgid "Enter your email signature..."
@@ -7540,6 +7569,7 @@ msgid "Folder created!"
 msgstr "文件夹已创建！"
 
 #: app/(app)/[emailAccountId]/drive/AllowedFolders.tsx
+#: app/(app)/[emailAccountId]/storage/raven-drive/RavenDriveScreen.tsx
 #: app/(app)/organization/[organizationId]/rules/OrgActionSteps.tsx
 #: utils/action-item.ts
 msgid "Folder name"
@@ -8576,6 +8606,10 @@ msgstr "如果你的组织限制了用户授权，请让你的 Microsoft 365 管
 #: app/(app)/[emailAccountId]/storage/FilesScreen.tsx
 msgid "Image"
 msgstr "图片"
+
+#: app/(app)/accounts/ImapLinkDialog.tsx
+msgid "IMAP server"
+msgstr "IMAP 服务器"
 
 #: app/(app)/[emailAccountId]/assistant/settings/RuleImportExportSetting.tsx
 msgid "Import"
@@ -10584,6 +10618,10 @@ msgstr "将 {0} 上移"
 msgid "Move conversations"
 msgstr "移动会话"
 
+#: app/(app)/[emailAccountId]/storage/raven-drive/RavenDriveScreen.tsx
+msgid "Move here"
+msgstr "移动到此处"
+
 #. placeholder {0}: index + 1
 #: app/(app)/[emailAccountId]/workflows/WorkflowEditor.tsx
 msgid "Move step {0} down"
@@ -10615,11 +10653,6 @@ msgstr "移至收件箱"
 msgid "Move to review"
 msgstr "移至待审核"
 
-#. placeholder {0}: current.name
-#: app/(app)/[emailAccountId]/storage/raven-drive/RavenDriveScreen.tsx
-msgid "Move to the top of {0}, or enter a folder ID."
-msgstr "移动到 {0} 的顶层，或输入文件夹 ID。"
-
 #: components/assistant-chat/tools.tsx
 msgid "Move to trash"
 msgstr "移到废纸篓"
@@ -10648,7 +10681,7 @@ msgstr "正在移到废纸篓..."
 
 #: app/(app)/[emailAccountId]/storage/raven-drive/RavenDriveScreen.tsx
 msgid "Moving..."
-msgstr ""
+msgstr "正在移动..."
 
 #: app/(app)/[emailAccountId]/mail/LabelPickerDialog.tsx
 msgid "Moving…"
@@ -12163,6 +12196,10 @@ msgstr "已部分恢复。部分邮件尚未回到原位。"
 msgid "Partly restored. Trying once more."
 msgstr "已部分恢复。正在再试一次。"
 
+#: app/(app)/accounts/ImapLinkDialog.tsx
+msgid "Password"
+msgstr "密码"
+
 #: app/(app)/[emailAccountId]/assistant/TestCustomEmailForm.tsx
 msgid "Paste in email content or write your own. e.g. Receipt from Stripe for $49"
 msgstr "粘贴邮件内容或自行编写。例如：Stripe 开具的 $49 收据"
@@ -12999,6 +13036,7 @@ msgstr "收件人"
 #: app/(app)/[emailAccountId]/integrations/IntegrationRow.tsx
 #: app/(app)/[emailAccountId]/integrations/SalesforceRow.tsx
 #: app/(app)/[emailAccountId]/search/SalesforceSearchGroup.tsx
+#: app/(app)/accounts/ImapLinkDialog.tsx
 #: components/SalesforcePart.tsx
 msgid "Reconnect"
 msgstr "重新连接"
@@ -13030,6 +13068,10 @@ msgstr "重新连接你的日历"
 #: app/(app)/[emailAccountId]/compose/compose-error-messages.ts
 msgid "Reconnect your email account to send this reply."
 msgstr "请重新连接你的邮箱账户以发送此回复。"
+
+#: app/(app)/accounts/ImapLinkDialog.tsx
+msgid "Reconnect your mailbox"
+msgstr "重新连接邮箱"
 
 #: app/(app)/[emailAccountId]/integrations/IntegrationRow.tsx
 msgid "Reconnecting..."
@@ -14526,6 +14568,10 @@ msgstr "服务器已添加"
 msgid "Server removed"
 msgstr "服务器已移除"
 
+#: app/(app)/accounts/ImapLinkDialog.tsx
+msgid "Server settings"
+msgstr "服务器设置"
+
 #: app/(app)/[emailAccountId]/integrations/AddCustomMcpServerDialog.tsx
 msgid "Server URL"
 msgstr "服务器 URL"
@@ -15066,6 +15112,10 @@ msgstr "Slack 工作区"
 #: app/(app)/[emailAccountId]/onboarding/StepWho.tsx
 msgid "Small Business Owner"
 msgstr "小企业主"
+
+#: app/(app)/accounts/ImapLinkDialog.tsx
+msgid "SMTP server"
+msgstr "SMTP 服务器"
 
 #: components/snippets/SnippetForm.tsx
 msgid "Snippet created"
@@ -15859,6 +15909,10 @@ msgstr "本地草稿将被丢弃。邮箱中可能仍存在草稿；请在 Gmail
 msgid "The mail is in another mailbox"
 msgstr "邮件在另一个邮箱中"
 
+#: components/PermissionsConsent.tsx
+msgid "The mail server no longer accepts the sign-in for this mailbox."
+msgstr "邮件服务器不再接受此邮箱的登录。"
+
 #: app/(app)/[emailAccountId]/workflows/workflow-words.ts
 msgid "The mailbox isn't linked any more"
 msgstr "邮箱已不再关联"
@@ -16266,6 +16320,10 @@ msgstr "此密钥仅适用于所选的收件箱账号。"
 #: utils/email/sent-file-link/sent-file-link-page.ts
 msgid "This link doesn't work"
 msgstr "此链接无法使用"
+
+#: components/PermissionsConsent.tsx
+msgid "This mailbox needs to be reconnected"
+msgstr "需要重新连接此邮箱"
 
 #: app/(app)/[emailAccountId]/assistant/settings/FollowUpRemindersSetting.tsx
 msgid "This may take a few minutes depending on how many emails need to be checked."

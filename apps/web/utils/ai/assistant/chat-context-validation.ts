@@ -49,6 +49,9 @@ const serializedMatchReasonSchema = z.union([
     type: z.literal("PRESET"),
     systemType: z.nativeEnum(SystemType),
   }),
+  z.object({
+    type: z.literal("CONVERSATION"),
+  }),
 ]);
 
 export const serializedMatchMetadataSchema = z

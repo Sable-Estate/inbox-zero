@@ -154,7 +154,7 @@ export function deleteItems(messageId: string, files: number, version: number) {
   return items;
 }
 
-function people(
+export function people(
   header: string | undefined,
   role: "from" | "to" | "cc" | "bcc",
 ) {
