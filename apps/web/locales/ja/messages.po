@@ -2167,6 +2167,11 @@ msgstr "年払い"
 msgid "Another device"
 msgstr "別のデバイス"
 
+#: app/(app)/accounts/AddAccount.tsx
+#: app/(app)/accounts/ImapLinkDialog.tsx
+msgid "Another email provider"
+msgstr "その他のメールプロバイダー"
+
 #: components/app-navigation.ts
 msgid "Answers from the assistant that you saved"
 msgstr "保存したアシスタントの回答"
@@ -3701,6 +3706,10 @@ msgstr "{address} の送信済みを確認"
 msgid "Check Sent in {address} before retrying."
 msgstr "再試行する前に {address} の送信済みを確認してください。"
 
+#: app/(app)/accounts/ImapLinkDialog.tsx
+msgid "Check the address and password."
+msgstr "アドレスとパスワードを確認してください。"
+
 #: app/(app)/shared/[conversationId]/SharedConversationReader.tsx
 msgid "Checking access…"
 msgstr "アクセスを確認中…"
@@ -3974,6 +3983,10 @@ msgstr "メール設定を閉じる"
 msgid "Close sender profile"
 msgstr "送信者プロフィールを閉じる"
 
+#: app/(app)/[emailAccountId]/storage/RavenDriveUploadPanel.tsx
+msgid "Close upload"
+msgstr "アップロードを閉じる"
+
 #: app/(app)/[emailAccountId]/mail/ThreadRow.tsx
 msgid "Code copied"
 msgstr "コードをコピーしました"
@@ -4150,6 +4163,7 @@ msgstr "保存を確認"
 #: app/(app)/[emailAccountId]/integrations/SalesforceRow.tsx
 #: app/(app)/[emailAccountId]/settings/McpSection.tsx
 #: app/(app)/[emailAccountId]/setup/SetupContent.tsx
+#: app/(app)/accounts/ImapLinkDialog.tsx
 #: components/assistant-chat/messaging-channel-hint.tsx
 msgid "Connect"
 msgstr "接続"
@@ -4570,6 +4584,10 @@ msgstr "このメール操作を確認できませんでした。"
 #: app/(app)/[emailAccountId]/compose/useComposeSend.ts
 msgid "Could not confirm this reply was queued. Check the thread delivery status before retrying."
 msgstr "この返信がキューに追加されたか確認できませんでした。再試行する前にスレッドの配信状況を確認してください。"
+
+#: app/(app)/accounts/ImapLinkDialog.tsx
+msgid "Could not connect this mailbox"
+msgstr "このメールボックスに接続できませんでした"
 
 #. placeholder {0}: integration.displayName
 #: app/(app)/[emailAccountId]/integrations/IntegrationRow.tsx
@@ -6219,6 +6237,7 @@ msgid "Email Actions"
 msgstr "メールのアクション"
 
 #: app/(app)/[emailAccountId]/stats/EmailAnalytics.tsx
+#: app/(app)/accounts/ImapLinkDialog.tsx
 msgid "Email address"
 msgstr "メールアドレス"
 
@@ -6489,6 +6508,15 @@ msgstr "メールアドレスをカンマ区切りで入力してください"
 #: components/InviteMemberModal.tsx
 msgid "Enter email addresses to invite team members."
 msgstr "チームメンバーを招待するメールアドレスを入力してください。"
+
+#. placeholder {0}: reconnect.email
+#: app/(app)/accounts/ImapLinkDialog.tsx
+msgid "Enter the password for {0} again."
+msgstr "{0} のパスワードをもう一度入力してください。"
+
+#: app/(app)/accounts/ImapLinkDialog.tsx
+msgid "Enter your email address and password."
+msgstr "メールアドレスとパスワードを入力してください。"
 
 #: app/(app)/[emailAccountId]/assistant/settings/PersonalSignatureSetting.tsx
 msgid "Enter your email signature..."
@@ -7541,6 +7569,7 @@ msgid "Folder created!"
 msgstr "フォルダを作成しました!"
 
 #: app/(app)/[emailAccountId]/drive/AllowedFolders.tsx
+#: app/(app)/[emailAccountId]/storage/raven-drive/RavenDriveScreen.tsx
 #: app/(app)/organization/[organizationId]/rules/OrgActionSteps.tsx
 #: utils/action-item.ts
 msgid "Folder name"
@@ -8577,6 +8606,10 @@ msgstr "組織でユーザーの同意が制限されている場合は、Micros
 #: app/(app)/[emailAccountId]/storage/FilesScreen.tsx
 msgid "Image"
 msgstr "画像"
+
+#: app/(app)/accounts/ImapLinkDialog.tsx
+msgid "IMAP server"
+msgstr "IMAP サーバー"
 
 #: app/(app)/[emailAccountId]/assistant/settings/RuleImportExportSetting.tsx
 msgid "Import"
@@ -10585,6 +10618,10 @@ msgstr "{0}を上に移動"
 msgid "Move conversations"
 msgstr "会話を移動"
 
+#: app/(app)/[emailAccountId]/storage/raven-drive/RavenDriveScreen.tsx
+msgid "Move here"
+msgstr "ここに移動"
+
 #. placeholder {0}: index + 1
 #: app/(app)/[emailAccountId]/workflows/WorkflowEditor.tsx
 msgid "Move step {0} down"
@@ -10616,11 +10653,6 @@ msgstr "受信トレイに移動"
 msgid "Move to review"
 msgstr "確認待ちに移動"
 
-#. placeholder {0}: current.name
-#: app/(app)/[emailAccountId]/storage/raven-drive/RavenDriveScreen.tsx
-msgid "Move to the top of {0}, or enter a folder ID."
-msgstr "{0}の最上位へ移動するか、フォルダーIDを入力してください。"
-
 #: components/assistant-chat/tools.tsx
 msgid "Move to trash"
 msgstr "ゴミ箱に移動"
@@ -10649,7 +10681,7 @@ msgstr "ゴミ箱に移動しています..."
 
 #: app/(app)/[emailAccountId]/storage/raven-drive/RavenDriveScreen.tsx
 msgid "Moving..."
-msgstr ""
+msgstr "移動中..."
 
 #: app/(app)/[emailAccountId]/mail/LabelPickerDialog.tsx
 msgid "Moving…"
@@ -12164,6 +12196,10 @@ msgstr "一部のみ元に戻しました。元の場所に戻っていないメ
 msgid "Partly restored. Trying once more."
 msgstr "一部のみ元に戻しました。もう一度試します。"
 
+#: app/(app)/accounts/ImapLinkDialog.tsx
+msgid "Password"
+msgstr "パスワード"
+
 #: app/(app)/[emailAccountId]/assistant/TestCustomEmailForm.tsx
 msgid "Paste in email content or write your own. e.g. Receipt from Stripe for $49"
 msgstr "メールの内容を貼り付けるか、自分で入力してください。例:Stripeからの$49の領収書"
@@ -13000,6 +13036,7 @@ msgstr "宛先"
 #: app/(app)/[emailAccountId]/integrations/IntegrationRow.tsx
 #: app/(app)/[emailAccountId]/integrations/SalesforceRow.tsx
 #: app/(app)/[emailAccountId]/search/SalesforceSearchGroup.tsx
+#: app/(app)/accounts/ImapLinkDialog.tsx
 #: components/SalesforcePart.tsx
 msgid "Reconnect"
 msgstr "再接続"
@@ -13031,6 +13068,10 @@ msgstr "カレンダーを再接続"
 #: app/(app)/[emailAccountId]/compose/compose-error-messages.ts
 msgid "Reconnect your email account to send this reply."
 msgstr "この返信を送信するには、メールアカウントを再接続してください。"
+
+#: app/(app)/accounts/ImapLinkDialog.tsx
+msgid "Reconnect your mailbox"
+msgstr "メールボックスを再接続"
 
 #: app/(app)/[emailAccountId]/integrations/IntegrationRow.tsx
 msgid "Reconnecting..."
@@ -14527,6 +14568,10 @@ msgstr "サーバーを追加しました"
 msgid "Server removed"
 msgstr "サーバーを削除しました"
 
+#: app/(app)/accounts/ImapLinkDialog.tsx
+msgid "Server settings"
+msgstr "サーバー設定"
+
 #: app/(app)/[emailAccountId]/integrations/AddCustomMcpServerDialog.tsx
 msgid "Server URL"
 msgstr "サーバー URL"
@@ -15067,6 +15112,10 @@ msgstr "Slack ワークスペース"
 #: app/(app)/[emailAccountId]/onboarding/StepWho.tsx
 msgid "Small Business Owner"
 msgstr "小規模事業主"
+
+#: app/(app)/accounts/ImapLinkDialog.tsx
+msgid "SMTP server"
+msgstr "SMTP サーバー"
 
 #: components/snippets/SnippetForm.tsx
 msgid "Snippet created"
@@ -15860,6 +15909,10 @@ msgstr "ローカルの下書きは破棄されます。メールボックスの
 msgid "The mail is in another mailbox"
 msgstr "メールは別のメールボックスにあります"
 
+#: components/PermissionsConsent.tsx
+msgid "The mail server no longer accepts the sign-in for this mailbox."
+msgstr "メールサーバーがこのメールボックスのサインインを受け付けなくなりました。"
+
 #: app/(app)/[emailAccountId]/workflows/workflow-words.ts
 msgid "The mailbox isn't linked any more"
 msgstr "メールボックスの連携が解除されています"
@@ -16267,6 +16320,10 @@ msgstr "このキーは、選択した受信トレイのアカウントでのみ
 #: utils/email/sent-file-link/sent-file-link-page.ts
 msgid "This link doesn't work"
 msgstr "このリンクは使えません"
+
+#: components/PermissionsConsent.tsx
+msgid "This mailbox needs to be reconnected"
+msgstr "このメールボックスの再接続が必要です"
 
 #: app/(app)/[emailAccountId]/assistant/settings/FollowUpRemindersSetting.tsx
 msgid "This may take a few minutes depending on how many emails need to be checked."

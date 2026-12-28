@@ -2167,6 +2167,11 @@ msgstr "Jährlich"
 msgid "Another device"
 msgstr "Anderes Gerät"
 
+#: app/(app)/accounts/AddAccount.tsx
+#: app/(app)/accounts/ImapLinkDialog.tsx
+msgid "Another email provider"
+msgstr "Anderer E-Mail-Anbieter"
+
 #: components/app-navigation.ts
 msgid "Answers from the assistant that you saved"
 msgstr "Antworten des Assistenten, die du gespeichert hast"
@@ -3701,6 +3706,10 @@ msgstr "Gesendet-Ordner von {address} prüfen"
 msgid "Check Sent in {address} before retrying."
 msgstr "Prüfe den Gesendet-Ordner von {address}, bevor du es erneut versuchst."
 
+#: app/(app)/accounts/ImapLinkDialog.tsx
+msgid "Check the address and password."
+msgstr "Prüfen Sie Adresse und Passwort."
+
 #: app/(app)/shared/[conversationId]/SharedConversationReader.tsx
 msgid "Checking access…"
 msgstr "Zugriff wird geprüft…"
@@ -3974,6 +3983,10 @@ msgstr "Mail-Einrichtung schließen"
 msgid "Close sender profile"
 msgstr "Absenderprofil schließen"
 
+#: app/(app)/[emailAccountId]/storage/RavenDriveUploadPanel.tsx
+msgid "Close upload"
+msgstr "Upload schließen"
+
 #: app/(app)/[emailAccountId]/mail/ThreadRow.tsx
 msgid "Code copied"
 msgstr "Code kopiert"
@@ -4150,6 +4163,7 @@ msgstr "Speichern bestätigen"
 #: app/(app)/[emailAccountId]/integrations/SalesforceRow.tsx
 #: app/(app)/[emailAccountId]/settings/McpSection.tsx
 #: app/(app)/[emailAccountId]/setup/SetupContent.tsx
+#: app/(app)/accounts/ImapLinkDialog.tsx
 #: components/assistant-chat/messaging-channel-hint.tsx
 msgid "Connect"
 msgstr "Verbinden"
@@ -4570,6 +4584,10 @@ msgstr "Diese E-Mail-Aktion konnte nicht bestätigt werden."
 #: app/(app)/[emailAccountId]/compose/useComposeSend.ts
 msgid "Could not confirm this reply was queued. Check the thread delivery status before retrying."
 msgstr "Es konnte nicht bestätigt werden, dass diese Antwort in die Warteschlange gestellt wurde. Prüfe den Zustellstatus der Unterhaltung, bevor du es erneut versuchst."
+
+#: app/(app)/accounts/ImapLinkDialog.tsx
+msgid "Could not connect this mailbox"
+msgstr "Dieses Postfach konnte nicht verbunden werden"
 
 #. placeholder {0}: integration.displayName
 #: app/(app)/[emailAccountId]/integrations/IntegrationRow.tsx
@@ -6219,6 +6237,7 @@ msgid "Email Actions"
 msgstr "E-Mail-Aktionen"
 
 #: app/(app)/[emailAccountId]/stats/EmailAnalytics.tsx
+#: app/(app)/accounts/ImapLinkDialog.tsx
 msgid "Email address"
 msgstr "E-Mail-Adresse"
 
@@ -6489,6 +6508,15 @@ msgstr "E-Mail-Adressen durch Kommas getrennt eingeben"
 #: components/InviteMemberModal.tsx
 msgid "Enter email addresses to invite team members."
 msgstr "Gib E-Mail-Adressen ein, um Teammitglieder einzuladen."
+
+#. placeholder {0}: reconnect.email
+#: app/(app)/accounts/ImapLinkDialog.tsx
+msgid "Enter the password for {0} again."
+msgstr "Geben Sie das Passwort für {0} erneut ein."
+
+#: app/(app)/accounts/ImapLinkDialog.tsx
+msgid "Enter your email address and password."
+msgstr "Geben Sie Ihre E-Mail-Adresse und Ihr Passwort ein."
 
 #: app/(app)/[emailAccountId]/assistant/settings/PersonalSignatureSetting.tsx
 msgid "Enter your email signature..."
@@ -7541,6 +7569,7 @@ msgid "Folder created!"
 msgstr "Ordner erstellt!"
 
 #: app/(app)/[emailAccountId]/drive/AllowedFolders.tsx
+#: app/(app)/[emailAccountId]/storage/raven-drive/RavenDriveScreen.tsx
 #: app/(app)/organization/[organizationId]/rules/OrgActionSteps.tsx
 #: utils/action-item.ts
 msgid "Folder name"
@@ -8577,6 +8606,10 @@ msgstr "Wenn deine Organisation die Benutzereinwilligung einschränkt, bitte dei
 #: app/(app)/[emailAccountId]/storage/FilesScreen.tsx
 msgid "Image"
 msgstr "Bild"
+
+#: app/(app)/accounts/ImapLinkDialog.tsx
+msgid "IMAP server"
+msgstr "IMAP-Server"
 
 #: app/(app)/[emailAccountId]/assistant/settings/RuleImportExportSetting.tsx
 msgid "Import"
@@ -10585,6 +10618,10 @@ msgstr "{0} nach oben verschieben"
 msgid "Move conversations"
 msgstr "Unterhaltungen verschieben"
 
+#: app/(app)/[emailAccountId]/storage/raven-drive/RavenDriveScreen.tsx
+msgid "Move here"
+msgstr "Hierhin verschieben"
+
 #. placeholder {0}: index + 1
 #: app/(app)/[emailAccountId]/workflows/WorkflowEditor.tsx
 msgid "Move step {0} down"
@@ -10616,11 +10653,6 @@ msgstr "In den Posteingang verschieben"
 msgid "Move to review"
 msgstr "Zur Prüfung verschieben"
 
-#. placeholder {0}: current.name
-#: app/(app)/[emailAccountId]/storage/raven-drive/RavenDriveScreen.tsx
-msgid "Move to the top of {0}, or enter a folder ID."
-msgstr "In die oberste Ebene von {0} verschieben oder eine Ordner-ID eingeben."
-
 #: components/assistant-chat/tools.tsx
 msgid "Move to trash"
 msgstr "In den Papierkorb verschieben"
@@ -10649,7 +10681,7 @@ msgstr "Wird in den Papierkorb verschoben..."
 
 #: app/(app)/[emailAccountId]/storage/raven-drive/RavenDriveScreen.tsx
 msgid "Moving..."
-msgstr ""
+msgstr "Wird verschoben …"
 
 #: app/(app)/[emailAccountId]/mail/LabelPickerDialog.tsx
 msgid "Moving…"
@@ -12164,6 +12196,10 @@ msgstr "Teilweise wiederhergestellt. Einige E-Mails sind noch nicht wieder an ih
 msgid "Partly restored. Trying once more."
 msgstr "Teilweise wiederhergestellt. Es wird noch einmal versucht."
 
+#: app/(app)/accounts/ImapLinkDialog.tsx
+msgid "Password"
+msgstr "Passwort"
+
 #: app/(app)/[emailAccountId]/assistant/TestCustomEmailForm.tsx
 msgid "Paste in email content or write your own. e.g. Receipt from Stripe for $49"
 msgstr "Füge E-Mail-Inhalt ein oder schreib deinen eigenen. z. B. Beleg von Stripe über $49"
@@ -13000,6 +13036,7 @@ msgstr "Empfänger"
 #: app/(app)/[emailAccountId]/integrations/IntegrationRow.tsx
 #: app/(app)/[emailAccountId]/integrations/SalesforceRow.tsx
 #: app/(app)/[emailAccountId]/search/SalesforceSearchGroup.tsx
+#: app/(app)/accounts/ImapLinkDialog.tsx
 #: components/SalesforcePart.tsx
 msgid "Reconnect"
 msgstr "Erneut verbinden"
@@ -13031,6 +13068,10 @@ msgstr "Verbinde deinen Kalender erneut"
 #: app/(app)/[emailAccountId]/compose/compose-error-messages.ts
 msgid "Reconnect your email account to send this reply."
 msgstr "Verbinde dein E-Mail-Konto erneut, um diese Antwort zu senden."
+
+#: app/(app)/accounts/ImapLinkDialog.tsx
+msgid "Reconnect your mailbox"
+msgstr "Postfach erneut verbinden"
 
 #: app/(app)/[emailAccountId]/integrations/IntegrationRow.tsx
 msgid "Reconnecting..."
@@ -14527,6 +14568,10 @@ msgstr "Server hinzugefügt"
 msgid "Server removed"
 msgstr "Server entfernt"
 
+#: app/(app)/accounts/ImapLinkDialog.tsx
+msgid "Server settings"
+msgstr "Servereinstellungen"
+
 #: app/(app)/[emailAccountId]/integrations/AddCustomMcpServerDialog.tsx
 msgid "Server URL"
 msgstr "Server-URL"
@@ -15067,6 +15112,10 @@ msgstr "Slack-Workspace"
 #: app/(app)/[emailAccountId]/onboarding/StepWho.tsx
 msgid "Small Business Owner"
 msgstr "Kleinunternehmer"
+
+#: app/(app)/accounts/ImapLinkDialog.tsx
+msgid "SMTP server"
+msgstr "SMTP-Server"
 
 #: components/snippets/SnippetForm.tsx
 msgid "Snippet created"
@@ -15860,6 +15909,10 @@ msgstr "Der lokale Entwurf wird verworfen. Im Postfach kann noch ein Entwurf exi
 msgid "The mail is in another mailbox"
 msgstr "Die Mail liegt in einem anderen Postfach"
 
+#: components/PermissionsConsent.tsx
+msgid "The mail server no longer accepts the sign-in for this mailbox."
+msgstr "Der Mailserver akzeptiert die Anmeldung für dieses Postfach nicht mehr."
+
 #: app/(app)/[emailAccountId]/workflows/workflow-words.ts
 msgid "The mailbox isn't linked any more"
 msgstr "Das Postfach ist nicht mehr verknüpft"
@@ -16267,6 +16320,10 @@ msgstr "Dieser Schlüssel funktioniert nur für das ausgewählte Posteingangskon
 #: utils/email/sent-file-link/sent-file-link-page.ts
 msgid "This link doesn't work"
 msgstr "Dieser Link funktioniert nicht"
+
+#: components/PermissionsConsent.tsx
+msgid "This mailbox needs to be reconnected"
+msgstr "Dieses Postfach muss neu verbunden werden"
 
 #: app/(app)/[emailAccountId]/assistant/settings/FollowUpRemindersSetting.tsx
 msgid "This may take a few minutes depending on how many emails need to be checked."

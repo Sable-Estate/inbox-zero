@@ -3,7 +3,12 @@
 import { useEffect } from "react";
 import { Trans, useLingui } from "@lingui/react/macro";
 import { Button } from "@/components/ui/button";
-import { cancelUpload, useUploadJobs } from "./raven-drive/upload-client";
+import { XIcon } from "lucide-react";
+import {
+  cancelUpload,
+  dismissUpload,
+  useUploadJobs,
+} from "./raven-drive/upload-client";
 
 export function RavenDriveUploadPanel() {
   const { t } = useLingui();
@@ -58,6 +63,17 @@ export function RavenDriveUploadPanel() {
               onClick={job.retry}
             >
               <Trans>Try again</Trans>
+            </Button>
+          )}
+          {(job.status === "failed" || job.status === "cancelled") && (
+            <Button
+              variant="ghost"
+              size="icon"
+              aria-label={t`Close upload`}
+              className="min-h-[44px] min-w-[44px]"
+              onClick={() => dismissUpload(job.id)}
+            >
+              <XIcon />
             </Button>
           )}
         </div>

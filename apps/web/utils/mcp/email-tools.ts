@@ -298,6 +298,9 @@ export async function searchInboxForMcp({
     nextPageToken: searchResult.nextPageToken,
     hasMore: Boolean(searchResult.nextPageToken),
     messages: searchResult.messages.map(toSearchResultMessage),
+    ...(searchResult.notice
+      ? { note: "Message bodies were not searched; only subjects and names." }
+      : {}),
   };
 }
 

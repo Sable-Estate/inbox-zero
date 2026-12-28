@@ -25,6 +25,7 @@ import {
 } from "@/utils/engine/outbox";
 import { messagesWantedByProjects } from "@/utils/projects/wanted";
 import type { RunClock } from "@/utils/engine/run-clock";
+import type { MailEngineSource } from "@/utils/engine/types";
 import { openAdapter } from "@/utils/engine/mail/adapters";
 import { deleteItems } from "@/utils/engine/mail/gmail-map";
 import {
@@ -77,14 +78,14 @@ export async function runMailReader(connectionId: string, clock: RunClock) {
   const connection = await prisma.engineConnection.findFirst({
     where: {
       id: connectionId,
-      source: { in: ["gmail", "microsoft_mail"] },
+      source: { in: ["gmail", "microsoft_mail", "imap_mail"] },
       retiredAt: null,
       signedOut: false,
     },
   });
   if (!connection) return { ran: false };
   const link = await ensureEngineConnection({
-    source: connection.source as "gmail" | "microsoft_mail",
+    source: connection.source as MailEngineSource,
     sourceRowId: connection.sourceRowId,
     now: clock.now(),
   });
@@ -144,7 +145,7 @@ export async function runMailReader(connectionId: string, clock: RunClock) {
     const outcome = await new Pass({
       connectionId,
       emailAccountId: connection.sourceRowId,
-      source: link.source as "gmail" | "microsoft_mail",
+      source: link.source as MailEngineSource,
       link,
       lease,
       clock,
@@ -182,7 +183,7 @@ export async function runMailReader(connectionId: string, clock: RunClock) {
 type PassContext = {
   connectionId: string;
   emailAccountId: string;
-  source: "gmail" | "microsoft_mail";
+  source: MailEngineSource;
   link: EngineLink;
   lease: Lease;
   clock: RunClock;

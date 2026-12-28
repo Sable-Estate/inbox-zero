@@ -20,7 +20,7 @@ export function liveSourcesSql() {
     .filter(Boolean);
 
   return Prisma.sql`
-    SELECT CASE a.provider WHEN 'google' THEN 'gmail' ELSE 'microsoft_mail' END AS source,
+    SELECT CASE a.provider WHEN 'google' THEN 'gmail' WHEN 'imap' THEN 'imap_mail' ELSE 'microsoft_mail' END AS source,
       ea.id AS row_id, ea."userId" AS user_id,
       ${Prisma.raw(hash(`'mail:' || a."providerAccountId"`))} AS account_hash,
       a."disconnectedAt" IS NOT NULL AS signed_out
@@ -181,7 +181,9 @@ async function createConnection({
 // Only the mail link of a mailbox holds letters; other links (drive, calendar)
 // share the row id of the mailbox.
 export function isMailLink(source: string) {
-  return source === "gmail" || source === "microsoft_mail";
+  return (
+    source === "gmail" || source === "microsoft_mail" || source === "imap_mail"
+  );
 }
 
 // Marks the identity retired, drops its unsent bodies and queues the removal,

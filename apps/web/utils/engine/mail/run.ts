@@ -44,7 +44,7 @@ export async function findDue(now: Date) {
   const rows = await prisma.$queryRaw<{ id: string }[]>`
     SELECT c.id FROM "EngineConnection" c
     LEFT JOIN "EngineMailReader" r ON r."connectionId" = c.id
-    WHERE c.source IN ('gmail', 'microsoft_mail')
+    WHERE c.source IN ('gmail', 'microsoft_mail', 'imap_mail')
       AND c."retiredAt" IS NULL AND NOT c."signedOut"
       AND (r."connectionId" IS NULL
         OR (r."nextReadAt" <= ${now.toISOString()}::timestamp AND (r."leaseUntil" IS NULL OR r."leaseUntil" < ${now.toISOString()}::timestamp)))

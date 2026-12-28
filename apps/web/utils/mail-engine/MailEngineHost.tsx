@@ -41,7 +41,10 @@ import {
   selectMailEngineRuntimeMode,
   shouldStartMailEngine,
 } from "@/utils/mail-engine/runtime-mode";
-import { isMicrosoftProvider } from "@/utils/email/provider-types";
+import {
+  isImapProvider,
+  isMicrosoftProvider,
+} from "@/utils/email/provider-types";
 import { fetchEmailAccounts } from "@/utils/fetch-email-accounts";
 import { followMailboxChanges } from "@/utils/mail-engine/follow-mailbox-changes";
 import { hydrateReplyDrafts } from "@/utils/mail-engine/reply-drafts";
@@ -186,6 +189,8 @@ function MailEngineRuntimeInner({ children }: { children: ReactNode }) {
     if (mode === "unavailable") {
       return;
     }
+    // The local mail engine speaks Google and Microsoft only.
+    if (isImapProvider(provider)) return;
     const mailProvider = isMicrosoftProvider(provider) ? "microsoft" : "google";
     const abort = new AbortController();
     let published: MailClient | undefined;

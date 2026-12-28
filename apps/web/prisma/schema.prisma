@@ -133,20 +133,20 @@ model User {
   surveyImprovements String? // open text: what user wants to improve
 
   // settings
-  mcpServerEnabled     Boolean  @default(false)
-  mcpTokenVersion      Int      @default(0)
-  pdsUserId            String?  @unique // Raven Drive user id, stored when first confirmed
-  ravenDriveEnabled    Boolean  @default(true)
-  driveProvisioningAt           DateTime?
-  driveProvisioningAttemptedAt  DateTime?
-  driveLinkEndedAt     DateTime? // set when the person leaves; cleared when they are added back
-  emailOtpEnabled      Boolean  @default(false)
-  emailOtpVersion      Int      @default(0)
-  aiProvider           String?
-  aiModel              String?
-  aiApiKey             String?
-  decisionModelEnabled Boolean? // null follows DEFAULT_DECISION_MODEL_ENABLED
-  webhookSecret        String?
+  mcpServerEnabled             Boolean   @default(false)
+  mcpTokenVersion              Int       @default(0)
+  pdsUserId                    String?   @unique // Raven Drive user id, stored when first confirmed
+  ravenDriveEnabled            Boolean   @default(true)
+  driveProvisioningAt          DateTime?
+  driveProvisioningAttemptedAt DateTime?
+  driveLinkEndedAt             DateTime? // set when the person leaves; cleared when they are added back
+  emailOtpEnabled              Boolean   @default(false)
+  emailOtpVersion              Int       @default(0)
+  aiProvider                   String?
+  aiModel                      String?
+  aiApiKey                     String?
+  decisionModelEnabled         Boolean? // null follows DEFAULT_DECISION_MODEL_ENABLED
+  webhookSecret                String?
 
   // referral system
   referralCode String? @unique // User's own referral code
@@ -337,6 +337,9 @@ model EmailAccount {
   mcpIntegrations        McpIntegration[]
   meetingBriefings       MeetingBriefing[]
   meetings               Meeting[]
+  imapConnection         ImapConnection?
+  imapLabels             ImapLabel[]
+  imapMessages           ImapMessageIndex[]
   meetingRecordings      MeetingRecording[]
   driveConnections       DriveConnection[]
   messagingChannels      MessagingChannel[]
@@ -485,10 +488,10 @@ model Member {
   conversationParticipants ConversationParticipant[]
   conversationComments     ConversationComment[]
 
+  orgTeamMemberships OrgTeamMember[]
+
   @@unique([organizationId, emailAccountId])
   @@unique([emailAccountId])
-
-  orgTeamMemberships OrgTeamMember[]
 }
 
 model Conversation {
@@ -1242,8 +1245,8 @@ model SentFileLink {
   emailAccount   EmailAccount @relation(fields: [emailAccountId], references: [id], onDelete: Cascade)
 
   // The first email that carried the link. Empty until a send ties it.
-  sentMessageOpenId String?
-  sentMessageOpen   SentMessageOpen? @relation(fields: [sentMessageOpenId], references: [id], onDelete: SetNull)
+  sentMessageOpenId  String?
+  sentMessageOpen    SentMessageOpen? @relation(fields: [sentMessageOpenId], references: [id], onDelete: SetNull)
   // Set when the link also appeared in another conversation: nobody can tell which email it was.
   leftConversationAt DateTime?
 
@@ -2417,8 +2420,8 @@ model StorageFile {
   checksum           String?
 
   // The team space / Shared Drive a file lives in; null for a person's own files.
-  spaceId    String?
-  spaceName  String?
+  spaceId   String?
+  spaceName String?
 
   sourceMessageId    String?
   sourceAttachmentId String?
@@ -2426,12 +2429,12 @@ model StorageFile {
   lastSeenAt DateTime  @default(now())
   deletedAt  DateTime?
 
-  driveConnectionId String?
-  driveConnection   DriveConnection? @relation(fields: [driveConnectionId], references: [id], onDelete: Cascade)
+  driveConnectionId   String?
+  driveConnection     DriveConnection?   @relation(fields: [driveConnectionId], references: [id], onDelete: Cascade)
   storageConnectionId String?
   storageConnection   StorageConnection? @relation(fields: [storageConnectionId], references: [id], onDelete: Cascade)
-  emailAccountId    String
-  emailAccount      EmailAccount     @relation(fields: [emailAccountId], references: [id], onDelete: Cascade)
+  emailAccountId      String
+  emailAccount        EmailAccount       @relation(fields: [emailAccountId], references: [id], onDelete: Cascade)
 
   @@unique([connectionKey, fileId])
   @@index([emailAccountId, deletedAt, providerModifiedAt])
@@ -2458,7 +2461,7 @@ model StorageConnection {
   accessToken       String?
   refreshToken      String?
   expiresAt         DateTime?
-  isConnected       Boolean   @default(true)
+  isConnected       Boolean         @default(true)
 
   emailAccountId String
   emailAccount   EmailAccount @relation(fields: [emailAccountId], references: [id], onDelete: Cascade)
@@ -2486,15 +2489,15 @@ model StorageSyncState {
   leaseExpiresAt DateTime?
 
   // The team space / Shared Drive this state reads; null for the link's own pass.
-  spaceId    String?
-  spaceName  String?
+  spaceId   String?
+  spaceName String?
 
-  driveConnectionId String?
-  driveConnection   DriveConnection? @relation(fields: [driveConnectionId], references: [id], onDelete: Cascade)
+  driveConnectionId   String?
+  driveConnection     DriveConnection?   @relation(fields: [driveConnectionId], references: [id], onDelete: Cascade)
   storageConnectionId String?
   storageConnection   StorageConnection? @relation(fields: [storageConnectionId], references: [id], onDelete: Cascade)
-  emailAccountId    String
-  emailAccount      EmailAccount     @relation(fields: [emailAccountId], references: [id], onDelete: Cascade)
+  emailAccountId      String
+  emailAccount        EmailAccount       @relation(fields: [emailAccountId], references: [id], onDelete: Cascade)
 
   @@index([emailAccountId])
 }
@@ -3635,13 +3638,13 @@ model EngineMailReader {
 model EngineMailItem {
   connectionId String
   messageId    String
-  seq          Int     @default(autoincrement())
+  seq          Int       @default(autoincrement())
   version      BigInt? // empty until sent
   mark         String? // Gmail historyId, Outlook changeKey and folder, stored-feed payload hash, or event content hash
-  files        Int     @default(0)
-  due          Int     @default(0)
+  files        Int       @default(0)
+  due          Int       @default(0)
   checkSeen    Int? // the check for permanent deletions that last named it
-  tries        Int     @default(0) // failed reads of this message in a row
+  tries        Int       @default(0) // failed reads of this message in a row
   nextTryAt    DateTime?
 
   connection EngineConnection @relation(fields: [connectionId], references: [id], onDelete: Cascade)
@@ -3651,18 +3654,18 @@ model EngineMailItem {
 }
 
 model EngineOutbox {
-  seq          Int       @id @default(autoincrement())
+  seq          Int      @id @default(autoincrement())
   personId     String
   connectionId String? // null for a person removal
   kind         String // "batch" | "remove_connection" | "remove_person"
   body         Json? // {items}; deleted with the row once sent
   batchId      String? // of the part that is sent next
   partSize     Int? // set after a refusal: only the first items of the body are sent
-  tries        Int       @default(0)
-  nextTryAt    DateTime  @default(now())
+  tries        Int      @default(0)
+  nextTryAt    DateTime @default(now())
   parkedCode   String?
   parkedItems  Json? // [item id, version] of a parked batch; its body is gone
-  createdAt    DateTime  @default(now())
+  createdAt    DateTime @default(now())
 
   @@index([connectionId, seq])
   @@index([personId])
@@ -3673,28 +3676,28 @@ model EngineOutbox {
 // from User or EmailAccount: a copy outlives the unlinked mailbox. Titles are
 // shown to the adder and members only and never logged.
 model ProjectItem {
-  id           String    @id @default(cuid())
-  createdAt    DateTime  @default(now())
-  personId     String // engine person id of the adder
-  projectId    String // engine project id
-  connectionId String // engine connection id
-  itemId       String
-  source       String
-  kind         String // "email" | "file"
-  state        String    @default("waiting")
-  shareId      String?
-  title        String?
-  threadId     String?
-  mime         String?
-  size         BigInt?
-  sentAt       DateTime?
-  failReason   String?
-  tries        Int       @default(0)
-  nextTryAt    DateTime  @default(now())
-  leaseUntil   DateTime?
-  hiddenAt     DateTime? // hidden for everybody; Undo clears it before removeAt
-  removeAt     DateTime? // the engine is told then
-  removedBy    String? // engine person id who removed it
+  id            String    @id @default(cuid())
+  createdAt     DateTime  @default(now())
+  personId      String // engine person id of the adder
+  projectId     String // engine project id
+  connectionId  String // engine connection id
+  itemId        String
+  source        String
+  kind          String // "email" | "file"
+  state         String    @default("waiting")
+  shareId       String?
+  title         String?
+  threadId      String?
+  mime          String?
+  size          BigInt?
+  sentAt        DateTime?
+  failReason    String?
+  tries         Int       @default(0)
+  nextTryAt     DateTime  @default(now())
+  leaseUntil    DateTime?
+  hiddenAt      DateTime? // hidden for everybody; Undo clears it before removeAt
+  removeAt      DateTime? // the engine is told then
+  removedBy     String? // engine person id who removed it
   standingSince DateTime? // a failed row's share the engine did not take back, since then
 
   // A hidden row (waiting for its removal) does not stop the same item being added again.
@@ -3771,11 +3774,11 @@ model EngineTagChange {
   personId     String
   state        String // "on" | "suggested" | "off"
   prelude      String? // a call to send first: a refused suggestion comes back as on, then suggested
-  revision     Int      @default(1) // a new random number for every press
-  tries        Int      @default(0)
-  nextTryAt    DateTime @default(now()) // when to try again after a failure
+  revision     Int       @default(1) // a new random number for every press
+  tries        Int       @default(0)
+  nextTryAt    DateTime  @default(now()) // when to try again after a failure
   leaseUntil   DateTime? // a send is in flight until then
-  createdAt    DateTime @default(now())
+  createdAt    DateTime  @default(now())
 
   connection EngineConnection @relation(fields: [connectionId], references: [id], onDelete: Cascade)
 
@@ -3869,6 +3872,81 @@ model WorkflowRun {
   @@index([userId])
   @@index([finishedAt, nextTryAt])
   @@index([engineRunId])
+}
+
+// A mailbox linked through IMAP and SMTP. The password is encrypted at rest
+// (see utils/prisma-extensions.ts).
+model ImapConnection {
+  id               String       @id @default(cuid())
+  createdAt        DateTime     @default(now())
+  updatedAt        DateTime     @updatedAt
+  emailAccountId   String       @unique
+  emailAccount     EmailAccount @relation(fields: [emailAccountId], references: [id], onDelete: Cascade)
+  username         String
+  password         String?
+  imapHost         String
+  imapPort         Int
+  imapSecurity     String // "tls" | "starttls"
+  smtpHost         String
+  smtpPort         Int
+  smtpSecurity     String // "tls" | "starttls"
+  syncState        Json? // per folder: uidValidity, uidNext, highestModseq
+  syncLeaseUntil   DateTime? // one sync run at a time
+  syncBackoffUntil DateTime? // the server asked to slow down
+  lastSyncAt       DateTime? // last turn in the cron queue: set when a run starts, however it ends
+}
+
+// Labels of an IMAP mailbox live here, not on the server.
+model ImapLabel {
+  id             String             @id @default(cuid())
+  createdAt      DateTime           @default(now())
+  emailAccountId String
+  emailAccount   EmailAccount       @relation(fields: [emailAccountId], references: [id], onDelete: Cascade)
+  name           String
+  color          Json?
+  messages       ImapMessageLabel[]
+
+  @@unique([emailAccountId, name])
+}
+
+model ImapMessageLabel {
+  emailAccountId String
+  messageKey     String // the message's objectId when the server has one, else its id
+  labelId        String
+  label          ImapLabel @relation(fields: [labelId], references: [id], onDelete: Cascade)
+
+  @@id([emailAccountId, messageKey, labelId])
+  @@index([labelId])
+}
+
+// What we know of each message we have read: where it lives, its threading
+// headers and the text search falls back to.
+model ImapMessageIndex {
+  id              String       @id @default(cuid())
+  emailAccountId  String
+  emailAccount    EmailAccount @relation(fields: [emailAccountId], references: [id], onDelete: Cascade)
+  messageId       String // folder, UIDVALIDITY and UID, see utils/imap/ids.ts
+  folder          String
+  uidValidity     BigInt
+  uid             Int
+  objectId        String?
+  headerMessageId String?
+  inReplyTo       String?
+  referencesText  String?
+  threadId        String
+  subject         String
+  fromText        String
+  toText          String
+  internalDate    DateTime
+  hasAttachment   Boolean      @default(false)
+  rulesPending    Boolean      @default(false) // new mail waits for the rules until this is cleared
+  rulesTries      Int          @default(0)
+
+  @@unique([emailAccountId, messageId])
+  @@index([emailAccountId, threadId])
+  @@index([emailAccountId, headerMessageId])
+  @@index([emailAccountId, folder, internalDate])
+  @@index([emailAccountId, rulesPending])
 }
 
 // One person's own Salesforce sign-in. Tokens are encrypted; nothing from

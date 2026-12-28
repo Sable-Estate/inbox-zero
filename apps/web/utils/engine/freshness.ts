@@ -20,7 +20,7 @@ export async function indexFreshness(
 ): Promise<IndexFreshness> {
   const connections = await prisma.engineConnection.findMany({
     where: {
-      source: { in: ["gmail", "microsoft_mail"] },
+      source: { in: ["gmail", "microsoft_mail", "imap_mail"] },
       retiredAt: null,
       signedOut: false,
       person: { userId, retiredAt: null },
