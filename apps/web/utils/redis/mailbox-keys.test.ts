@@ -39,6 +39,7 @@ function mailboxKeys(accountId: string, email: string) {
     `filing-reply-answer:${accountId}:message`,
     `processing-message:${email}:message`,
     `message-done:${email}:message`,
+    `message-moved-in:${email}:message`,
     `thread:${accountId}:job:thread`,
     `draft-attachment-upload:${accountId}:upload`,
     `compose-session-draft:${accountId}:session`,

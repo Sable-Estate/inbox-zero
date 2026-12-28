@@ -27,6 +27,7 @@ import {
 import {
   getFilingReplyAnswerKey,
   getMessageDoneKey,
+  getMessageMovedInKey,
   getOutboundMessageKey,
   getProcessingMessageKey,
 } from "@/utils/redis/message-processing";
@@ -130,6 +131,7 @@ async function clearKeys(input: {
     `${getFilingReplyAnswerKey({ emailAccountId: id, messageId: suffix }).slice(0, -(suffix.length + 1))}:*`,
     `${getProcessingMessageKey({ userEmail: email, messageId: suffix }).slice(0, -(suffix.length + 1))}:*`,
     `${getMessageDoneKey({ userEmail: email, messageId: suffix }).slice(0, -(suffix.length + 1))}:*`,
+    `${getMessageMovedInKey({ userEmail: email, messageId: suffix }).slice(0, -(suffix.length + 1))}:*`,
     `${threadKey({ emailAccountId: id, jobId: suffix, threadId: suffix }).slice(0, -(suffix.length * 2 + 2))}:*`,
     `${uploadKey(id, suffix).slice(0, -(suffix.length + 1))}:*`,
     `${sessionKey(id, suffix).slice(0, -(suffix.length + 1))}:*`,

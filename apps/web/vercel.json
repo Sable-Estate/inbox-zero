@@ -197,6 +197,10 @@
       "schedule": "0 4 * * *"
     },
     {
+      "path": "/api/cron/mail-daily-check",
+      "schedule": "15 5 * * *"
+    },
+    {
       "path": "/api/cron/indexnow",
       "schedule": "30 6 * * *"
     },

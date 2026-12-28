@@ -5,6 +5,8 @@ import {
   clearOutboundMessageLock,
   claimFilingReplyAnswer,
   isMessageDone,
+  markMessageMovedIn,
+  readMessageMarks,
   withMessageProcessingLock,
   markOutboundMessageProcessed,
 } from "@/utils/redis/message-processing";
@@ -188,5 +190,36 @@ describe("message-processing redis locks", () => {
       ["reply-tracker:outbound-message:account-1:message-1"],
       ["lock-token-1"],
     );
+  });
+});
+
+describe("message marks", () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+  });
+
+  const message = { userEmail: "user@example.com", messageId: "message-1" };
+
+  it("reads both marks", async () => {
+    vi.mocked(redis.get).mockImplementation(async (key) =>
+      String(key).startsWith("message-moved-in:") ? "1" : null,
+    );
+    expect(await readMessageMarks(message)).toEqual({
+      done: false,
+      movedIn: true,
+    });
+  });
+
+  it("throws when Redis can't tell, while isMessageDone says false", async () => {
+    vi.mocked(redis.get).mockRejectedValue(new Error("Redis unavailable"));
+    await expect(readMessageMarks(message)).rejects.toThrow(
+      "Redis unavailable",
+    );
+    expect(await isMessageDone(message)).toBe(false);
+  });
+
+  it("keeps a failed write of the moved mark to itself", async () => {
+    vi.mocked(redis.set).mockRejectedValue(new Error("Redis unavailable"));
+    await expect(markMessageMovedIn(message)).resolves.toBeUndefined();
   });
 });
