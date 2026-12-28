@@ -294,7 +294,11 @@ describe("withMailSplits", () => {
   const ownPath = "/api/mail/accounts/ea-alice/splits";
 
   function splitsRoute() {
-    const handler = vi.fn(async () => ({ splits: [] }));
+    const handler = vi.fn(
+      async (_request: unknown, _params: unknown, _body: unknown) => ({
+        splits: [],
+      }),
+    );
     return { handler, route: withMailSplits("test", handler) };
   }
 
