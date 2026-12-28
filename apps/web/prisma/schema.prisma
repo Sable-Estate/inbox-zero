@@ -162,6 +162,7 @@ model User {
 
   emailAccounts EmailAccount[]
   savedOutputs  SavedOutput[]
+  refs          Ref[]
 
   // Referral relationships
   referralsMade    Referral[]        @relation("ReferrerUser")
@@ -1824,6 +1825,38 @@ model SavedOutputSource {
 
   @@index([savedOutputId, order])
   @@index([emailAccountId])
+}
+
+// The kinds of work a short id can name. Only the engine hands out ids.
+enum RefKind {
+  output
+  rule
+}
+
+// A short id for one piece of work, per person. The row goes with the User,
+// not with the output or rule, so a deleted thing's id is still known. An
+// `alias` row is the id of a copy dropped in a merge: it opens the surviving
+// thing, but screens, lists and tool answers show only the non-alias id.
+model Ref {
+  id        String   @id @default(cuid())
+  createdAt DateTime @default(now())
+
+  userId String
+  user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  kind     RefKind
+  targetId String // the output's or rule's own id
+  shortId  String? // null until the engine answers; a refused try keeps it null
+  alias    Boolean  @default(false)
+
+  lastTryAt DateTime // last ask without a stored id
+  nextTryAt DateTime // refused things wait an hour; errors retry as before
+
+  // One id per person across all rows; one own row per thing. The partial
+  // index lets an alias share the thing's own id.
+  @@unique([userId, shortId])
+  @@unique([userId, kind, targetId], map: "Ref_user_kind_target_key", where: raw("\"alias\" = false"))
+  @@index([userId, kind, targetId])
 }
 
 model ChatCompaction {

@@ -4,6 +4,10 @@ import {
 } from "@/utils/engine/claim";
 import { requireEngineConfig, type EngineConfig } from "@/utils/engine/config";
 import type {
+  RefsCreateRequest,
+  RefsCreateResponse,
+} from "@/utils/refs/contract";
+import type {
   EngineSharedItem,
   EngineSubject,
   EngineSubjectDetail,
@@ -108,6 +112,21 @@ export function search(
     subject,
     timeoutMs: options?.timeoutMs ?? DEFAULT_TIMEOUT_MS,
     signal: options?.signal,
+  });
+}
+
+// The same person/kind/target_id answers the same short id.
+export function createRefs(
+  subject: EngineClaimSubject,
+  request: RefsCreateRequest,
+  options?: { timeoutMs?: number },
+) {
+  return call<RefsCreateResponse>({
+    method: "POST",
+    path: "/v1/refs",
+    body: request,
+    subject,
+    timeoutMs: options?.timeoutMs ?? DEFAULT_TIMEOUT_MS,
   });
 }
 
