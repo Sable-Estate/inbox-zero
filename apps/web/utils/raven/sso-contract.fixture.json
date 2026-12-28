@@ -1,0 +1,36 @@
+{
+  "secret": "YOUR_RAVEN_SSO_SECRET_0123456789_ABCDEFGHIJK",
+  "now": 1800000000,
+  "token": {
+    "body": "{\"code\":\"ravenCode0123456789abcdefghijklmnopqrstuvwx\",\"code_verifier\":\"ravenVerifier0123456789abcdefghijklmnopqrstuvwxyz._~-AB\"}",
+    "signature": "a9oWSzal_5VDA1Ng4kbKa0fRrDzJdAxoKu7whRPWato"
+  },
+  "signOut": {
+    "body": "{\"assertion\":\"eyJpc3MiOiJyYXZlbi1lbGl0ZSIsImF1ZCI6InJhdmVuIiwiaWF0IjoxODAwMDAwMDAwLCJleHAiOjE4MDAwMDAzMDAsInNpZCI6InNlc3Npb25fZml4dHVyZV8xIiwicGVyc29uSWQiOiJ1c2VyX2ZpeHR1cmVfMSIsImVtYWlsIjoiYWRhQGV4YW1wbGUudGVzdCIsIm5hbWUiOiJBZGEgTG92ZWxhY2UiLCJlbWFpbFZlcmlmaWVkIjp0cnVlLCJpZGVudGl0aWVzIjpbeyJwcm92aWRlciI6Imdvb2dsZSIsInN1YmplY3QiOiJnb29nbGUtc3ViamVjdC1maXh0dXJlLTAwMDEiLCJ0ZW5hbnQiOiIifSx7InByb3ZpZGVyIjoibWljcm9zb2Z0Iiwic3ViamVjdCI6IjExMTExMTExLTIyMjItMzMzMy00NDQ0LTU1NTU1NTU1NTU1NSIsInRlbmFudCI6IjY2NjY2NjY2LTc3NzctODg4OC05OTk5LWFhYWFhYWFhYWFhYSJ9XX0._Rdc_MbDFu1ghNjaoXfPxt2nzrfDyS9WHfwhdd0kDec\"}",
+    "signature": "CFE8RzG0pdy02UJiNxnMmfBvaqBS2UFjeNpobbLDbec"
+  },
+  "assertion": "eyJpc3MiOiJyYXZlbi1lbGl0ZSIsImF1ZCI6InJhdmVuIiwiaWF0IjoxODAwMDAwMDAwLCJleHAiOjE4MDAwMDAzMDAsInNpZCI6InNlc3Npb25fZml4dHVyZV8xIiwicGVyc29uSWQiOiJ1c2VyX2ZpeHR1cmVfMSIsImVtYWlsIjoiYWRhQGV4YW1wbGUudGVzdCIsIm5hbWUiOiJBZGEgTG92ZWxhY2UiLCJlbWFpbFZlcmlmaWVkIjp0cnVlLCJpZGVudGl0aWVzIjpbeyJwcm92aWRlciI6Imdvb2dsZSIsInN1YmplY3QiOiJnb29nbGUtc3ViamVjdC1maXh0dXJlLTAwMDEiLCJ0ZW5hbnQiOiIifSx7InByb3ZpZGVyIjoibWljcm9zb2Z0Iiwic3ViamVjdCI6IjExMTExMTExLTIyMjItMzMzMy00NDQ0LTU1NTU1NTU1NTU1NSIsInRlbmFudCI6IjY2NjY2NjY2LTc3NzctODg4OC05OTk5LWFhYWFhYWFhYWFhYSJ9XX0._Rdc_MbDFu1ghNjaoXfPxt2nzrfDyS9WHfwhdd0kDec",
+  "claims": {
+    "iss": "raven-elite",
+    "aud": "raven",
+    "iat": 1800000000,
+    "exp": 1800000300,
+    "sid": "session_fixture_1",
+    "personId": "user_fixture_1",
+    "email": "ada@example.test",
+    "name": "Ada Lovelace",
+    "emailVerified": true,
+    "identities": [
+      {
+        "provider": "google",
+        "subject": "google-subject-fixture-0001",
+        "tenant": ""
+      },
+      {
+        "provider": "microsoft",
+        "subject": "11111111-2222-3333-4444-555555555555",
+        "tenant": "66666666-7777-8888-9999-aaaaaaaaaaaa"
+      }
+    ]
+  }
+}
