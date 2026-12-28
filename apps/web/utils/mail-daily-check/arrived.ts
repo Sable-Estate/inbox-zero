@@ -87,6 +87,7 @@ export async function countArrivedMail({
   const ids = [...whole.keys()].filter((id) => !recent.has(id));
   counts.arrived = ids.length;
 
+  ensureTime(ctx);
   const [executed, rows] = await Promise.all([
     findExecuted(emailAccountId, ids),
     findRows(emailAccountId, ids),

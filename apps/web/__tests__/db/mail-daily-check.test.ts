@@ -1068,6 +1068,77 @@ describe.skipIf(!process.env.RUN_DB_TESTS)("Daily mail check", () => {
       ).toBe(0);
     });
 
+    it("starts no database read when the last listing of arrived mail answers late", async () => {
+      let answer: (value: { messages: never[] }) => void = () => {};
+      const recentFrom = Date.now() - HOUR;
+      let hung = false;
+      behaviours.set("daily-a", {
+        listIds: async (args) => {
+          const { folder, after } = args as { folder: string; after: Date };
+          const recent = after.getTime() > recentFrom;
+          if (folder === "sent" && recent) {
+            hung = true;
+            return new Promise((resolve) => {
+              answer = resolve as typeof answer;
+            });
+          }
+          return {
+            messages:
+              folder === "inbox" && !recent
+                ? [{ id: "m-late", threadId: "t" }]
+                : [],
+          };
+        },
+      });
+      const reads = watchReadsOf("daily-a");
+
+      const result = await Promise.race([runFor(1500), afterMs(10_000)]);
+      const before = reads.count();
+      answer({ messages: [] });
+      await new Promise((resolve) => setTimeout(resolve, 300));
+      reads.stop();
+
+      expect(hung).toBe(true);
+      expect(result.mailboxes["daily-a"].notChecked).toBe("OutOfTime");
+      expect(reads.count()).toBe(before);
+    });
+
+    it("starts no database read when the last batch of Sent copies answers late", async () => {
+      await seedPerson({ "p-a": "google" });
+      await seedSend("p-a", "known-1");
+      known.add("known-1");
+      let answer: (value: unknown[]) => void = () => {};
+      behaviours.set("p-a", {
+        listIds: async ({ folder }) => ({
+          messages:
+            folder === "sent"
+              ? ["known-1", "copy-1"].map((id) => ({ id, threadId: "t" }))
+              : [],
+        }),
+        getMessagesBatch: () =>
+          new Promise((resolve) => {
+            answer = resolve;
+          }),
+      });
+      const reads = watchReadsOf("daily-p");
+
+      const result = await Promise.race([runFor(1500), afterMs(10_000)]);
+      const before = reads.count();
+      const copy = (id: string) =>
+        getMockParsedMessage({
+          id,
+          subject: "Made up subject",
+          textPlain: "Made up text",
+          internalDate: String(Date.now() - 2 * HOUR),
+        });
+      answer([copy("known-1"), copy("copy-1")]);
+      await new Promise((resolve) => setTimeout(resolve, 300));
+      reads.stop();
+
+      expect(result.mailboxes["p-a"].notChecked).toBe("OutOfTime");
+      expect(reads.count()).toBe(before);
+    });
+
     describe("time used up in the middle of a mailbox", () => {
       let elapsed = 0;
       const runWithClock = (random = () => 0) => {
@@ -2430,6 +2501,28 @@ function afterMs(ms: number) {
 function runFor(waitMs: number) {
   const now = new Date();
   return runMailDailyCheck({ now, clock: createRunClock(now), waitMs });
+}
+
+/** Reads that name a mailbox or a person; a late answer must start none. */
+function watchReadsOf(id: string) {
+  let count = 0;
+  const spies: { mockRestore: () => void }[] = [];
+  for (const model of ["executedRule", "mailWork", "executedAction"] as const) {
+    const delegate = prisma[model] as any;
+    const original = delegate.findMany.bind(delegate);
+    spies.push(
+      vi.spyOn(delegate, "findMany").mockImplementation(((args: unknown) => {
+        if (JSON.stringify(args ?? {}).includes(`"${id}"`)) count++;
+        return original(args);
+      }) as never),
+    );
+  }
+  return {
+    count: () => count,
+    stop: () => {
+      for (const spy of spies) spy.mockRestore();
+    },
+  };
 }
 
 /** The longest array in the arguments of any Prisma read of the run. */

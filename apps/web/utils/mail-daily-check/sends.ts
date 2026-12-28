@@ -263,6 +263,7 @@ export async function countUnknownCopies({
   });
   if (inWindow.length < 2) return 0;
 
+  ensureTime(ctx);
   const known = await findKnownIds(
     userId,
     inWindow.map(({ id }) => id),
