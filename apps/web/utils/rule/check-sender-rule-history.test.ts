@@ -122,6 +122,7 @@ describe("checkSenderRuleHistory", () => {
       select: {
         messageId: true,
         threadId: true,
+        matchMetadata: true,
         rule: {
           select: {
             id: true,
@@ -413,5 +414,59 @@ describe("checkSenderRuleHistory", () => {
     expect(result.ruleMatches.size).toBe(1);
     expect(result.hasConsistentRule).toBe(true); // Single rule type
     expect(result.consistentRuleName).toBe("Newsletter");
+  });
+});
+
+describe("checkSenderRuleHistory - copies of an earlier label", () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+  });
+
+  it("ignores copies, but counts rows without metadata", async () => {
+    const provider = createMockEmailProvider();
+    vi.mocked(provider.getMessagesFromSender).mockResolvedValue({
+      messages: ["a", "b", "c"].map((id) =>
+        getMockMessage({ id, threadId: id }),
+      ),
+      nextPageToken: undefined,
+    });
+    const row = (
+      messageId: string,
+      ruleId: string,
+      matchMetadata: unknown,
+    ) => ({
+      ...getMockExecutedRule({
+        messageId,
+        threadId: messageId,
+        ruleId,
+        ruleName: ruleId,
+      }),
+      matchMetadata,
+    });
+
+    prisma.executedRule.findMany.mockResolvedValue([
+      row("a", "news", null),
+      row("b", "other", [{ type: "CONVERSATION" }]),
+      row("c", "other", [{ type: "CONVERSATION" }, { type: "AI" }]),
+    ] as any);
+    const result = await checkSenderRuleHistory({
+      emailAccountId: "acc",
+      from: "test@example.com",
+      provider,
+      logger,
+    });
+    expect(result.hasConsistentRule).toBe(true);
+    expect(result.consistentRuleName).toBe("news");
+
+    prisma.executedRule.findMany.mockResolvedValue([
+      row("b", "other", [{ type: "CONVERSATION" }]),
+    ] as any);
+    const onlyCopies = await checkSenderRuleHistory({
+      emailAccountId: "acc",
+      from: "test@example.com",
+      provider,
+      logger,
+    });
+    expect(onlyCopies.hasConsistentRule).toBe(false);
   });
 });

@@ -56,6 +56,8 @@ function conditionTypeToString(
       return i18n._(msg`Group`);
     case ConditionType.PRESET:
       return i18n._(msg`Preset`);
+    case ConditionType.CONVERSATION:
+      return i18n._(msg`Conversation`);
     default: {
       const exhaustiveCheck: never = conditionType;
       return exhaustiveCheck;

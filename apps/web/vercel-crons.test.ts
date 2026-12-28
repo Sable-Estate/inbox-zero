@@ -30,4 +30,9 @@ describe("engine crons", () => {
     expect(text).toContain("/api/cron/engine-sync");
     expect(text).toContain("/api/cron/engine-calendar");
   });
+
+  it.each(files)("%s names imap-sync", (file) => {
+    const text = readFileSync(join(root, file), "utf8");
+    expect(text).toContain("/api/cron/imap-sync");
+  });
 });
