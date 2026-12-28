@@ -14,6 +14,7 @@ import {
 } from "@/__tests__/helpers";
 import { ActionType, SystemType } from "@/generated/prisma/enums";
 import { CONVERSATION_TRACKING_META_RULE_ID } from "@/utils/reply-tracker/conversation-status-config";
+import { AI_LABELS_OFF_REASON } from "@/utils/ai/choose-rule/match-rules";
 import type { RuleWithActions } from "@/utils/types";
 
 // Only the model layer is replaced, and every call is counted, because some
@@ -43,10 +44,6 @@ vi.mock("@/utils/redis/outbound-thread-status", () => ({
   acquireOutboundThreadStatusLock: vi.fn().mockResolvedValue("token"),
   clearOutboundThreadStatusLock: vi.fn().mockResolvedValue(true),
   markOutboundThreadStatusProcessed: vi.fn().mockResolvedValue(true),
-}));
-vi.mock("@/utils/reply-tracker/label-helpers", () => ({
-  removeConflictingThreadStatusLabels: vi.fn().mockResolvedValue(true),
-  applyThreadStatusLabel: vi.fn(),
 }));
 
 const logger = createTestLogger();
@@ -85,7 +82,14 @@ function provider(overrides: Record<string, unknown> = {}) {
     isReplyInThread: () => false,
     getThreadMessages: vi.fn().mockResolvedValue([]),
     getMessagesFromSender: vi.fn().mockResolvedValue({ messages: [] }),
-    getLabels: vi.fn().mockResolvedValue([]),
+    getLabels: vi
+      .fn()
+      .mockResolvedValue([
+        { id: "label-to-reply", name: "To Reply", type: "user" },
+      ]),
+    getLabelById: vi.fn().mockResolvedValue(null),
+    getLabelByName: vi.fn().mockResolvedValue(null),
+    removeThreadLabels: vi.fn().mockResolvedValue(undefined),
     hasPreviousCommunicationsWithSenderOrDomain: vi
       .fn()
       .mockResolvedValue(false),
@@ -125,7 +129,22 @@ describe("AI labels off: no model is asked", () => {
     expect(modelCalls.count).toBe(0);
     expect(createGenerateObject).not.toHaveBeenCalled();
     expect(createGenerateText).not.toHaveBeenCalled();
-    expect(results[0].status).toBe("SKIPPED");
+    expect(results).toHaveLength(1);
+    expect(results[0]).toMatchObject({
+      rule: null,
+      status: "SKIPPED",
+      reason: expect.stringContaining(AI_LABELS_OFF_REASON),
+    });
+    const stored = prisma.executedRule.create.mock.calls.map(
+      ([args]) => args.data,
+    );
+    expect(stored).toEqual([
+      expect.objectContaining({
+        status: "SKIPPED",
+        reason: expect.stringContaining(AI_LABELS_OFF_REASON),
+      }),
+    ]);
+    expect(stored[0]).not.toHaveProperty("rule");
   });
 
   it("a variable in a label name does not reach the model", async () => {
@@ -180,19 +199,25 @@ describe("AI labels off: no model is asked", () => {
 
   it("sent mail, with or without a thread that has an earlier state", async () => {
     prisma.rule.findMany.mockResolvedValue([
-      { systemType: SystemType.TO_REPLY },
-      { systemType: SystemType.AWAITING_REPLY },
+      { systemType: SystemType.TO_REPLY, actions: [] },
+      { systemType: SystemType.AWAITING_REPLY, actions: [] },
     ] as never);
     prisma.threadTracker.findMany.mockResolvedValue([{ id: "t" }] as never);
+
+    const mailProvider = provider();
 
     await handleOutboundReply({
       emailAccount,
       message: getMockMessage({ id: "sent", threadId: "t1" }),
-      provider: provider(),
+      provider: mailProvider,
       logger,
     });
 
     expect(modelCalls.count).toBe(0);
     expect(createGenerateObject).not.toHaveBeenCalled();
+    expect(
+      (mailProvider as { removeThreadLabels: ReturnType<typeof vi.fn> })
+        .removeThreadLabels,
+    ).toHaveBeenCalledWith("t1", ["label-to-reply"]);
   });
 });
