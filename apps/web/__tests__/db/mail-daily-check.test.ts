@@ -1602,6 +1602,45 @@ describe.skipIf(!process.env.RUN_DB_TESTS)("Daily mail check", () => {
     }
   });
 
+  describe("IMAP mailboxes", () => {
+    const imapCalls = () =>
+      vi
+        .mocked(createEmailProvider)
+        .mock.calls.filter(([args]) => args.provider === "imap");
+
+    it("makes an IMAP mailbox not checked without a provider call, and saves nothing", async () => {
+      await seedPerson({ "p-i": "imap" });
+      await seedSend("p-i", "sent-imap");
+      inbox.push({ id: "m-imap", receivedAt: new Date(Date.now() - 3 * HOUR) });
+
+      const result = await run();
+
+      expect(imapCalls()).toHaveLength(0);
+      expect(result.mailboxes["p-i"]).toMatchObject({
+        arrived: 0,
+        missed: 0,
+        sentNotFound: 0,
+        notChecked: "ImapNotChecked",
+      });
+      expect(
+        await prisma.mailWork.count({ where: { emailAccountId: "p-i" } }),
+      ).toBe(0);
+    });
+
+    it("makes a send not checked, not sentNotFound, when only an IMAP mailbox is left to ask", async () => {
+      await seedPerson({ "p-a": "google", "p-i": "imap" });
+      await seedSend("p-a", "sent-elsewhere");
+
+      const result = await run();
+
+      expect(imapCalls()).toHaveLength(0);
+      expect(result.mailboxes["p-a"]).toMatchObject({
+        sentNotFound: 0,
+        notChecked: "ImapNotChecked",
+      });
+    });
+  });
+
   it("never opens a mailbox of another person, and does not know their ids", async () => {
     await seedSend("daily-a", "gone");
     await seedSend("daily-b", "stored-for-two");
@@ -2428,7 +2467,9 @@ async function cleanup() {
 }
 
 /** Mailboxes of one person, each with its own provider. */
-async function seedPerson(mailboxes: Record<string, "google" | "microsoft">) {
+async function seedPerson(
+  mailboxes: Record<string, "google" | "microsoft" | "imap">,
+) {
   await prisma.user.create({
     data: { id: "daily-p", email: "owner-daily-p@example.invalid" },
   });

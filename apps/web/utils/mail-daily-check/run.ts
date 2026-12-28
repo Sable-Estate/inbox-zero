@@ -2,6 +2,7 @@ import prisma from "@/utils/prisma";
 import { createScopedLogger } from "@/utils/logger";
 import { captureException } from "@/utils/error";
 import { createEmailProvider } from "@/utils/email/provider";
+import { isImapProvider } from "@/utils/email/provider-types";
 import { getEmailProviderRateLimitState } from "@/utils/email/rate-limit";
 import { createRunClock, type RunClock } from "@/utils/engine/run-clock";
 import { premiumEntitlementSelect } from "@/utils/premium";
@@ -20,6 +21,7 @@ import {
 import {
   createCallGuard,
   ensureTime,
+  ImapNotCheckedError,
   OutOfTimeError,
   type RunContext,
 } from "@/utils/mail-daily-check/context";
@@ -143,6 +145,10 @@ export async function runMailDailyCheck({
 
     for (const account of accounts) {
       const decision = decideWebhookAccount(account);
+      if (decision.ok && isImapProvider(account.account?.provider)) {
+        fail(account.id, new ImapNotCheckedError().name);
+        continue;
+      }
       if (decision.ok) {
         const filingOn = account.filingEnabled && !!account.filingPrompt;
         const oldestRule = account.rules.length
@@ -361,7 +367,8 @@ export async function runMailDailyCheck({
           window,
         });
         add(counts);
-        if (open && messageIds.length > 0) {
+        const imap = isImapProvider(byId.get(id)?.account?.provider);
+        if (open && messageIds.length > 0 && !imap) {
           const job = {
             emailAccountId: id,
             arrived: null,

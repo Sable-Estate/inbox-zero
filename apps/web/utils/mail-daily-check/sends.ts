@@ -1,7 +1,9 @@
 import { createHash } from "node:crypto";
+import sortBy from "lodash/sortBy";
 import prisma from "@/utils/prisma";
 import { internalDateToDate } from "@/utils/date";
 import { createEmailProvider } from "@/utils/email/provider";
+import { isImapProvider } from "@/utils/email/provider-types";
 import type { EmailProvider } from "@/utils/email/types";
 import { isMessageNotFoundError } from "@/utils/email/is-message-not-found-error";
 import { isOutlookItemNotFoundError } from "@/utils/error";
@@ -11,6 +13,7 @@ import type { ParsedMessage } from "@/utils/types";
 import {
   chunk,
   ensureTime,
+  ImapNotCheckedError,
   listMessageIds,
   OutOfTimeError,
   type RunContext,
@@ -172,6 +175,9 @@ function createOtherMailboxes({
   const opened = new Map<string, Promise<Mailbox | { error: unknown }>>();
 
   const openNew = async ({ emailAccountId, providerName }: OtherMailbox) => {
+    // Can't tell whether it holds the send, so the send isn't `sentNotFound`.
+    if (isImapProvider(providerName))
+      return { error: new ImapNotCheckedError() };
     try {
       ensureTime(ctx);
       const target = { emailAccountId, providerName };
@@ -204,10 +210,14 @@ function createOtherMailboxes({
           select: { id: true, account: { select: { provider: true } } },
         })
         .then((accounts) =>
-          accounts.map(({ id, account }) => ({
-            emailAccountId: id,
-            providerName: account.provider,
-          })),
+          sortBy(
+            accounts.map(({ id, account }) => ({
+              emailAccountId: id,
+              providerName: account.provider,
+            })),
+            // The mailboxes that can answer first.
+            ({ providerName }) => isImapProvider(providerName),
+          ),
         );
       return others;
     },
