@@ -10,6 +10,7 @@ import { runSignatureLinks } from "@/utils/engine/address-books/signature-links"
 import { createRunClock } from "@/utils/engine/run-clock";
 import { sendDueTagChanges } from "@/utils/engine/tags/changes";
 import { runStoreFeeds } from "@/utils/engine/store-feeds/run";
+import { runRefSync } from "@/utils/refs/sync";
 import { createScopedLogger } from "@/utils/logger";
 
 const logger = createScopedLogger("engine-store-feeds");
@@ -66,6 +67,15 @@ async function run() {
     await runSignatureLinks(clock);
   } catch (error) {
     logger.error("Signature links crashed", {
+      error: error instanceof Error ? error.name : "error",
+    });
+  }
+  // Short ids last, on the same clock, so a slow engine cannot hold up the
+  // steps above. One refused thing or person does not stop the others.
+  try {
+    await runRefSync(clock);
+  } catch (error) {
+    logger.error("Ref sync crashed", {
       error: error instanceof Error ? error.name : "error",
     });
   }
