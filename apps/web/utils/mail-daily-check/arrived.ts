@@ -120,6 +120,9 @@ export async function countArrivedMail({
   }
 
   ensureTime(ctx);
+  // A save still running at the deadline may finish after the mailbox is
+  // reported out of time: its rows stay, only today's `missed` is low, and the
+  // next run finds them as `waiting`.
   await saveMailWork(toSave, 0, now);
   return counts;
 }
