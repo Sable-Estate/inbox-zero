@@ -879,6 +879,45 @@ describe.skipIf(!RUN_DB_TESTS)(
         await expectRan([first, second]);
       });
 
+      test("a stale id refreshed by another rule's run does not cancel a waiting label that has only that id", async () => {
+        mailbox.staleLabelIds.set("label-stale", "label-fresh");
+        const namedRuleId = await seedRuleWithAction({
+          type: ActionType.LABEL,
+          label: "Receipts",
+          labelId: "label-stale",
+        });
+        const idOnlyRuleId = await seedRuleWithAction({
+          type: ActionType.LABEL,
+          labelId: "label-stale",
+        });
+        const named = await seedScheduledAction({
+          ruleId: namedRuleId,
+          type: ActionType.LABEL,
+          fromOrganizationRule: false,
+          fields: { label: "Receipts", labelId: "label-stale" },
+        });
+        const idOnly = await seedScheduledAction({
+          ruleId: idOnlyRuleId,
+          type: ActionType.LABEL,
+          fromOrganizationRule: false,
+          fields: { labelId: "label-stale" },
+        });
+
+        await runEntry("queue", named);
+        await runAfterCallbacks();
+        const action = await prisma.action.findFirstOrThrow({
+          where: { ruleId: idOnlyRuleId },
+        });
+        expect(action.labelId).toBe("label-fresh");
+        await runEntry("queue", idOnly);
+
+        await expectRan([named, idOnly]);
+        const idOnlyAction = await prisma.scheduledAction.findUniqueOrThrow({
+          where: { id: idOnly },
+        });
+        expect(idOnlyAction.labelId).toBe("label-fresh");
+      });
+
       test("the same label name in another mailbox keeps its own id and its waiting action runs", async () => {
         const otherAccountId = await seedAccount(OTHER_ACCOUNT_EMAIL);
         const ruleId = await seedRuleWithAction({
