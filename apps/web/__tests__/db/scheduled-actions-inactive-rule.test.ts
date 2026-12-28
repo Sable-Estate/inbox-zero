@@ -13,8 +13,16 @@ import {
   ExecutedRuleStatus,
   ScheduledActionStatus,
 } from "@/generated/prisma/enums";
+import { ORGANIZATION_RULE_BLOCKED_ACTION_MESSAGE } from "@/utils/organizations/rule-action-types";
 
 const sends = vi.hoisted(() => ({ count: 0 }));
+// A made-up mailbox: label and folder names to ids, and ids that are stale.
+const mailbox = vi.hoisted(() => ({
+  labels: new Map<string, string>(),
+  folders: new Map<string, string>(),
+  staleLabelIds: new Map<string, string>(),
+}));
+const afterCallbacks = vi.hoisted(() => [] as (() => unknown)[]);
 const session = vi.hoisted(() => ({
   current: null as { user: { id: string; email: string } } | null,
 }));
@@ -22,7 +30,9 @@ const session = vi.hoisted(() => ({
 vi.mock("server-only", () => ({}));
 vi.mock("next/server", async (importOriginal) => ({
   ...(await importOriginal<typeof import("next/server")>()),
-  after: vi.fn(),
+  after: vi.fn((callback: () => unknown) => {
+    afterCallbacks.push(callback);
+  }),
 }));
 vi.mock("@/env", async (importOriginal) => {
   const original = await importOriginal<typeof import("@/env")>();
@@ -76,18 +86,52 @@ vi.mock("@/utils/email/provider", () => ({
       attachments: [],
       internalDate: "1767225600000",
     })),
+    getLabelByName: vi.fn(async (name: string) => {
+      const id = mailbox.labels.get(name);
+      return id ? { id, name } : null;
+    }),
+    createLabel: vi.fn(async (name: string) => {
+      const id = `label-${name}`;
+      mailbox.labels.set(name, id);
+      return { id, name };
+    }),
+    labelMessage: vi.fn(async ({ labelId }: { labelId: string }) => {
+      const actualLabelId = mailbox.staleLabelIds.get(labelId);
+      return actualLabelId
+        ? { usedFallback: true, actualLabelId }
+        : { usedFallback: false, actualLabelId: labelId };
+    }),
+    getOrCreateFolderIdByName: vi.fn(async (name: string) => {
+      const id = mailbox.folders.get(name) ?? `folder-${name}`;
+      mailbox.folders.set(name, id);
+      return id;
+    }),
+    moveThreadToFolder: vi.fn(async () => undefined),
   })),
 }));
-// Every delayed action that reaches the mailbox goes through here.
-vi.mock("@/utils/ai/actions", () => ({
-  runActionFunction: vi.fn(async () => {
-    sends.count += 1;
-    return {};
-  }),
-}));
+// Every delayed action that reaches the mailbox goes through here. Labels and
+// folders run the real code, which fills in and refreshes the rule's ids.
+vi.mock("@/utils/ai/actions", async (importOriginal) => {
+  const original = await importOriginal<typeof import("@/utils/ai/actions")>();
+  return {
+    runActionFunction: vi.fn(
+      async (options: Parameters<typeof original.runActionFunction>[0]) => {
+        sends.count += 1;
+        if (
+          options.action.type === "LABEL" ||
+          options.action.type === "MOVE_FOLDER"
+        ) {
+          return original.runActionFunction(options);
+        }
+        return {};
+      },
+    ),
+  };
+});
 
 const RUN_DB_TESTS = process.env.RUN_DB_TESTS;
 const ACCOUNT_EMAIL = "waiting-actions-test@example.com";
+const OTHER_ACCOUNT_EMAIL = "waiting-actions-test-other@example.com";
 const ORGANIZATION_SLUG = "waiting-actions-test-org";
 
 const SWITCHED_OFF =
@@ -136,6 +180,10 @@ describe.skipIf(!RUN_DB_TESTS)(
 
     beforeEach(async () => {
       sends.count = 0;
+      mailbox.labels.clear();
+      mailbox.folders.clear();
+      mailbox.staleLabelIds.clear();
+      afterCallbacks.length = 0;
       await cleanUp();
       emailAccountId = await seedAccount();
     });
@@ -740,6 +788,380 @@ describe.skipIf(!RUN_DB_TESTS)(
       expect(sends.count).toBe(2);
     });
 
+    describe("label and folder ids the app fills in by itself", () => {
+      test("a label id filled in by the first run does not cancel the second waiting action", async () => {
+        const ruleId = await seedRuleWithAction({
+          type: ActionType.LABEL,
+          label: "Receipts",
+        });
+        const first = await seedScheduledAction({
+          ruleId,
+          type: ActionType.LABEL,
+          fromOrganizationRule: false,
+          fields: { label: "Receipts" },
+        });
+        const second = await seedScheduledAction({
+          ruleId,
+          type: ActionType.LABEL,
+          fromOrganizationRule: false,
+          fields: { label: "Receipts" },
+        });
+
+        await runEntry("queue", first);
+        await runAfterCallbacks();
+        const action = await prisma.action.findFirstOrThrow({
+          where: { ruleId },
+        });
+        expect(action.labelId).toBe("label-Receipts");
+        await runEntry("queue", second);
+
+        await expectRan([first, second]);
+      });
+
+      test("a folder id filled in by the first run does not cancel the second waiting action", async () => {
+        const ruleId = await seedRuleWithAction({
+          type: ActionType.MOVE_FOLDER,
+          folderName: "Made-up folder",
+        });
+        const first = await seedScheduledAction({
+          ruleId,
+          type: ActionType.MOVE_FOLDER,
+          fromOrganizationRule: false,
+          fields: { folderName: "Made-up folder" },
+        });
+        const second = await seedScheduledAction({
+          ruleId,
+          type: ActionType.MOVE_FOLDER,
+          fromOrganizationRule: false,
+          fields: { folderName: "Made-up folder" },
+        });
+
+        await runEntry("queue", first);
+        await runAfterCallbacks();
+        const action = await prisma.action.findFirstOrThrow({
+          where: { ruleId },
+        });
+        expect(action.folderId).toBe("folder-Made-up folder");
+        await runEntry("queue", second);
+
+        await expectRan([first, second]);
+      });
+
+      test("a stale label id refreshed by the first run does not cancel the second waiting action", async () => {
+        mailbox.staleLabelIds.set("label-stale", "label-fresh");
+        const ruleId = await seedRuleWithAction({
+          type: ActionType.LABEL,
+          label: "Receipts",
+          labelId: "label-stale",
+        });
+        const fields = { label: "Receipts", labelId: "label-stale" };
+        const first = await seedScheduledAction({
+          ruleId,
+          type: ActionType.LABEL,
+          fromOrganizationRule: false,
+          fields,
+        });
+        const second = await seedScheduledAction({
+          ruleId,
+          type: ActionType.LABEL,
+          fromOrganizationRule: false,
+          fields,
+        });
+
+        await runEntry("queue", first);
+        await runAfterCallbacks();
+        const action = await prisma.action.findFirstOrThrow({
+          where: { ruleId },
+        });
+        expect(action.labelId).toBe("label-fresh");
+        await runEntry("queue", second);
+
+        await expectRan([first, second]);
+      });
+
+      test("the same label name in another mailbox keeps its own id and its waiting action runs", async () => {
+        const otherAccountId = await seedAccount(OTHER_ACCOUNT_EMAIL);
+        const ruleId = await seedRuleWithAction({
+          type: ActionType.LABEL,
+          label: "Receipts",
+        });
+        const otherRuleId = await seedRuleWithAction(
+          {
+            type: ActionType.LABEL,
+            label: "Receipts",
+            labelId: "label-other-mailbox",
+          },
+          otherAccountId,
+        );
+        const own = await seedScheduledAction({
+          ruleId,
+          type: ActionType.LABEL,
+          fromOrganizationRule: false,
+          fields: { label: "Receipts" },
+        });
+        const other = await seedScheduledAction({
+          ruleId: otherRuleId,
+          type: ActionType.LABEL,
+          fromOrganizationRule: false,
+          fields: { label: "Receipts", labelId: "label-other-mailbox" },
+          accountId: otherAccountId,
+        });
+
+        await runEntry("queue", own);
+        await runAfterCallbacks();
+        await runEntry("queue", other);
+
+        await expectRan([own, other]);
+        const [ownAction, otherAction] = await Promise.all(
+          [ruleId, otherRuleId].map((id) =>
+            prisma.action.findFirstOrThrow({ where: { ruleId: id } }),
+          ),
+        );
+        expect(ownAction.labelId).toBe("label-Receipts");
+        expect(otherAction.labelId).toBe("label-other-mailbox");
+      });
+
+      test.each([
+        {
+          name: "with names",
+          before: { label: "Label A", labelId: "label-a" },
+          after: { label: "Label B", labelId: "label-b" },
+        },
+        {
+          name: "without names",
+          before: { labelId: "label-a" },
+          after: { labelId: "label-b" },
+        },
+      ])("label A replaced by label B by the person, $name, is cancelled as changed", async ({
+        before,
+        after,
+      }) => {
+        const ruleId = await seedRuleWithAction({
+          type: ActionType.LABEL,
+          ...before,
+        });
+        const scheduledActionId = await seedScheduledAction({
+          ruleId,
+          type: ActionType.LABEL,
+          fromOrganizationRule: false,
+          fields: before,
+        });
+
+        await rules.replaceRuleWithResolvedActions({
+          ruleId,
+          emailAccountId,
+          data: {},
+          actions: [{ type: ActionType.LABEL, ...after, delayInMinutes: 60 }],
+        });
+        await expectCancelled(scheduledActionId, ACTION_CHANGED);
+
+        await runEntry("queue", scheduledActionId);
+        await expectCancelled(scheduledActionId, ACTION_CHANGED);
+      });
+
+      test("a folder replaced by another folder by the person is cancelled as changed", async () => {
+        const ruleId = await seedRuleWithAction({
+          type: ActionType.MOVE_FOLDER,
+          folderName: "Folder A",
+          folderId: "folder-a",
+        });
+        const scheduledActionId = await seedScheduledAction({
+          ruleId,
+          type: ActionType.MOVE_FOLDER,
+          fromOrganizationRule: false,
+          fields: { folderName: "Folder A", folderId: "folder-a" },
+        });
+        await prisma.action.updateMany({
+          where: { ruleId },
+          data: { folderName: "Folder B", folderId: "folder-b" },
+        });
+
+        await runEntry("queue", scheduledActionId);
+
+        await expectCancelled(scheduledActionId, ACTION_CHANGED);
+      });
+    });
+
+    describe("template fields", () => {
+      test("a waiting action with no stored value is cancelled once the field becomes a template", async () => {
+        const ruleId = await seedRuleWithAction({
+          type: ActionType.REPLY,
+          content: "{{write a reply}}",
+        });
+        const scheduledActionId = await seedScheduledAction({
+          ruleId,
+          type: ActionType.REPLY,
+          fromOrganizationRule: false,
+          fields: {},
+        });
+
+        await runEntry("queue", scheduledActionId);
+
+        await expectCancelled(scheduledActionId, ACTION_CHANGED);
+      });
+
+      test("an empty text the AI wrote for a template still runs", async () => {
+        const ruleId = await seedRuleWithAction({
+          type: ActionType.REPLY,
+          content: "{{write a reply}}",
+        });
+        const scheduledActionId = await seedScheduledAction({
+          ruleId,
+          type: ActionType.REPLY,
+          fromOrganizationRule: false,
+          fields: { content: "" },
+        });
+
+        await runEntry("queue", scheduledActionId);
+
+        await expectRan([scheduledActionId]);
+      });
+
+      test.each([
+        {
+          name: "%",
+          template: "Save 50% {{write the offer}}",
+          stored: "Save 50% today",
+        },
+        { name: "_", template: "ref_{{write the number}}", stored: "ref_42" },
+        {
+          name: "\\",
+          template: "C:\\{{write the path}}",
+          stored: "C:\\made-up",
+        },
+      ])("$name next to a template keeps its own meaning and still runs", async ({
+        template,
+        stored,
+      }) => {
+        const ruleId = await seedRuleWithAction({
+          type: ActionType.REPLY,
+          content: template,
+        });
+        const scheduledActionId = await seedScheduledAction({
+          ruleId,
+          type: ActionType.REPLY,
+          fromOrganizationRule: false,
+          fields: { content: stored },
+        });
+
+        await runEntry("queue", scheduledActionId);
+
+        await expectRan([scheduledActionId]);
+      });
+
+      test.each([
+        {
+          name: "%",
+          template: "Save 50% {{write the offer}}",
+          stored: "Save 50 dollars today",
+        },
+        { name: "_", template: "ref_{{write the number}}", stored: "refX42" },
+        { name: "\\", template: "C:\\{{write the path}}", stored: "C:made-up" },
+      ])("$name next to a template is not a wildcard, so other text is cancelled as changed", async ({
+        template,
+        stored,
+      }) => {
+        const ruleId = await seedRuleWithAction({
+          type: ActionType.REPLY,
+          content: template,
+        });
+        const scheduledActionId = await seedScheduledAction({
+          ruleId,
+          type: ActionType.REPLY,
+          fromOrganizationRule: false,
+          fields: { content: stored },
+        });
+
+        await runEntry("queue", scheduledActionId);
+
+        await expectCancelled(scheduledActionId, ACTION_CHANGED);
+      });
+    });
+
+    describe("an action a team rule may not take", () => {
+      test.each([
+        { origin: true, reason: ORGANIZATION_RULE_BLOCKED_ACTION_MESSAGE },
+        {
+          origin: null,
+          reason: "Delayed action skipped because its rule origin is unknown",
+        },
+      ])("is cancelled with its reason (origin $origin)", async ({
+        origin,
+        reason,
+      }) => {
+        const ruleId = await seedRuleWithAction(actionFor(ActionType.REPLY));
+        const scheduledActionId = await seedScheduledAction({
+          ruleId,
+          type: ActionType.REPLY,
+          fromOrganizationRule: origin,
+        });
+
+        await runEntry("queue", scheduledActionId);
+
+        await expectCancelled(scheduledActionId, reason);
+      });
+
+      test("a stop between its writes leaves no cancelled action without its reason", async () => {
+        const ruleId = await seedRuleWithAction(actionFor(ActionType.REPLY));
+        const scheduledActionId = await seedScheduledAction({
+          ruleId,
+          type: ActionType.REPLY,
+          fromOrganizationRule: true,
+        });
+        const findRun = prisma.executedRule.findUnique.bind(
+          prisma.executedRule,
+        );
+        // Lets the origin check read the run, then stops every later write.
+        const stops = [
+          vi.spyOn(prisma.executedRule, "update"),
+          vi.spyOn(prisma.executedRule, "findUnique"),
+        ];
+        stops[0].mockRejectedValue(new Error("Made-up stop"));
+        stops[1].mockImplementation(((args: never) => {
+          if (JSON.stringify(args).includes("fromOrganizationRule")) {
+            return findRun(args);
+          }
+          throw new Error("Made-up stop");
+        }) as never);
+
+        try {
+          await runEntry("queue", scheduledActionId).catch(() => undefined);
+        } finally {
+          for (const stop of stops) stop.mockRestore();
+        }
+
+        await expectAllOrNothing(
+          scheduledActionId,
+          ORGANIZATION_RULE_BLOCKED_ACTION_MESSAGE,
+        );
+      });
+    });
+
+    async function seedRuleWithAction(
+      action: { type: ActionType } & Record<string, string>,
+      accountId = emailAccountId,
+    ) {
+      const rule = await prisma.rule.create({
+        data: {
+          emailAccountId: accountId,
+          name: "Made-up rule",
+          instructions: "Made-up instructions",
+          actions: { create: [{ ...action, delayInMinutes: 60 }] },
+        },
+      });
+      return rule.id;
+    }
+
+    async function expectRan(scheduledActionIds: string[]) {
+      expect(sends.count).toBe(scheduledActionIds.length);
+      const actions = await prisma.scheduledAction.findMany({
+        where: { id: { in: scheduledActionIds } },
+      });
+      expect(actions.map((a) => a.status)).toEqual(
+        scheduledActionIds.map(() => ScheduledActionStatus.COMPLETED),
+      );
+    }
+
     async function expectCancelled(scheduledActionId: string, reason: string) {
       expect(sends.count).toBe(0);
       const action = await prisma.scheduledAction.findUniqueOrThrow({
@@ -856,16 +1278,18 @@ describe.skipIf(!RUN_DB_TESTS)(
       type,
       fromOrganizationRule,
       fields = withoutType(actionFor(type)),
+      accountId = emailAccountId,
     }: {
       ruleId: string;
       type: ActionType;
-      fromOrganizationRule: boolean;
+      fromOrganizationRule: boolean | null;
       fields?: Record<string, string>;
+      accountId?: string;
     }) {
       const messageId = `message-${crypto.randomUUID()}`;
       const executedRule = await prisma.executedRule.create({
         data: {
-          emailAccountId,
+          emailAccountId: accountId,
           ruleId,
           fromOrganizationRule,
           messageId,
@@ -877,7 +1301,7 @@ describe.skipIf(!RUN_DB_TESTS)(
       const scheduledAction = await prisma.scheduledAction.create({
         data: {
           executedRuleId: executedRule.id,
-          emailAccountId,
+          emailAccountId: accountId,
           messageId,
           threadId: "thread-1",
           actionType: type,
@@ -888,28 +1312,39 @@ describe.skipIf(!RUN_DB_TESTS)(
       return scheduledAction.id;
     }
 
-    async function seedAccount() {
-      const user = await prisma.user.create({ data: { email: ACCOUNT_EMAIL } });
+    async function seedAccount(email = ACCOUNT_EMAIL) {
+      const user = await prisma.user.create({ data: { email } });
       const account = await prisma.account.create({
         data: {
           userId: user.id,
           provider: "google",
-          providerAccountId: "provider-waiting-actions-test",
+          providerAccountId: `provider-${email}`,
           type: "oauth",
         },
       });
       const emailAccount = await prisma.emailAccount.create({
-        data: { accountId: account.id, email: ACCOUNT_EMAIL, userId: user.id },
+        data: { accountId: account.id, email, userId: user.id },
       });
-      session.current = { user: { id: user.id, email: ACCOUNT_EMAIL } };
+      if (email === ACCOUNT_EMAIL) {
+        session.current = { user: { id: user.id, email } };
+      }
       return emailAccount.id;
+    }
+
+    // Runs what the app does after a response, such as filling in ids.
+    async function runAfterCallbacks() {
+      while (afterCallbacks.length > 0) {
+        await afterCallbacks.shift()?.();
+      }
     }
 
     async function cleanUp() {
       await prisma.organization.deleteMany({
         where: { slug: ORGANIZATION_SLUG },
       });
-      await prisma.user.deleteMany({ where: { email: ACCOUNT_EMAIL } });
+      await prisma.user.deleteMany({
+        where: { email: { in: [ACCOUNT_EMAIL, OTHER_ACCOUNT_EMAIL] } },
+      });
     }
   },
 );
