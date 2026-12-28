@@ -425,11 +425,22 @@ describe("checkSenderRuleHistory - copies of an earlier label", () => {
   it("ignores copies, but counts rows without metadata", async () => {
     const provider = createMockEmailProvider();
     vi.mocked(provider.getMessagesFromSender).mockResolvedValue({
-      messages: ["a", "b", "c"].map((id) => getMockMessage({ id, threadId: id })),
+      messages: ["a", "b", "c"].map((id) =>
+        getMockMessage({ id, threadId: id }),
+      ),
       nextPageToken: undefined,
     });
-    const row = (messageId: string, ruleId: string, matchMetadata: unknown) => ({
-      ...getMockExecutedRule({ messageId, threadId: messageId, ruleId, ruleName: ruleId }),
+    const row = (
+      messageId: string,
+      ruleId: string,
+      matchMetadata: unknown,
+    ) => ({
+      ...getMockExecutedRule({
+        messageId,
+        threadId: messageId,
+        ruleId,
+        ruleName: ruleId,
+      }),
       matchMetadata,
     });
 

@@ -417,7 +417,10 @@ describe("ensureConversationRuleForAiCalendarMatch - carried labels", () => {
       conversationRules: [toReplyRule],
       regularRules: [calendarRule, conversationMetaRule],
       matches: [
-        { rule: calendarRule, matchReasons: [{ type: ConditionType.CONVERSATION }] },
+        {
+          rule: calendarRule,
+          matchReasons: [{ type: ConditionType.CONVERSATION }],
+        },
       ],
       logger,
     });

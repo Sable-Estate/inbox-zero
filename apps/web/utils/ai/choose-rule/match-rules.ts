@@ -1071,7 +1071,10 @@ async function getCarryCandidates({
   for (const rule of candidates) {
     if (rule.groupId) {
       const groups = await learnedPatternsLoader.getGroups(rule.emailAccountId);
-      if (groups?.length && matchesGroupRule(rule, groups, message).ruleExcluded)
+      if (
+        groups?.length &&
+        matchesGroupRule(rule, groups, message).ruleExcluded
+      )
         continue;
     }
     result.push(rule);

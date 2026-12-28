@@ -870,11 +870,10 @@ export async function ensureConversationRuleContinuity({
     return matches;
   }
 
-  const hadConversationRuleInThread =
-    await hasPreviousConversationStatusRule({
-      emailAccountId,
-      threadId,
-    });
+  const hadConversationRuleInThread = await hasPreviousConversationStatusRule({
+    emailAccountId,
+    threadId,
+  });
 
   if (!hadConversationRuleInThread) {
     return matches;

@@ -1,4 +1,12 @@
-import { afterAll, beforeAll, beforeEach, describe, expect, test, vi } from "vitest";
+import {
+  afterAll,
+  beforeAll,
+  beforeEach,
+  describe,
+  expect,
+  test,
+  vi,
+} from "vitest";
 import {
   ActionType,
   ClassificationFeedbackEventType,
@@ -54,8 +62,8 @@ describe.skipIf(!RUN_DB_TESTS)(
       ruleA = await createRule(accountA);
       ruleB = await createRule(accountB);
       provider.getThreadMessages.mockResolvedValue([
-        getMockMessage({ id: "m1", threadId: "t1", headers: { from: sender } as any }),
-        getMockMessage({ id: "m2", threadId: "t1", headers: { from: sender } as any }),
+        getMockMessage({ id: "m1", threadId: "t1", from: sender }),
+        getMockMessage({ id: "m2", threadId: "t1", from: sender }),
       ]);
     });
 
@@ -81,7 +89,11 @@ describe.skipIf(!RUN_DB_TESTS)(
           name: "Newsletter",
           emailAccountId,
           actions: {
-            create: { type: ActionType.LABEL, label: "News", labelId: "label-1" },
+            create: {
+              type: ActionType.LABEL,
+              label: "News",
+              labelId: "label-1",
+            },
           },
         },
       });
@@ -136,7 +148,7 @@ describe.skipIf(!RUN_DB_TESTS)(
         message: getMockMessage({
           id: "m2",
           threadId: "t1",
-          headers: { from: sender } as any,
+          from: sender,
         }),
         emailAccountId,
         provider,
@@ -157,16 +169,36 @@ describe.skipIf(!RUN_DB_TESTS)(
 
     test("a copy is no source, and neither is a label-added row beside a run", async () => {
       await executed(accountA, ruleA, "m1", [{ type: "CONVERSATION" }]);
-      await feedback(accountA, ruleA, "m1", ClassificationFeedbackEventType.LABEL_ADDED);
+      await feedback(
+        accountA,
+        ruleA,
+        "m1",
+        ClassificationFeedbackEventType.LABEL_ADDED,
+      );
       expect(await carriedIds(accountA)).toEqual([]);
     });
 
     test("the user's own label is a source, until the label is taken off", async () => {
-      await feedback(accountA, ruleA, "m1", ClassificationFeedbackEventType.LABEL_ADDED);
-      await feedback(accountB, ruleB, "m1", ClassificationFeedbackEventType.LABEL_ADDED);
+      await feedback(
+        accountA,
+        ruleA,
+        "m1",
+        ClassificationFeedbackEventType.LABEL_ADDED,
+      );
+      await feedback(
+        accountB,
+        ruleB,
+        "m1",
+        ClassificationFeedbackEventType.LABEL_ADDED,
+      );
       expect(await carriedIds(accountA)).toEqual([ruleA]);
 
-      await feedback(accountA, ruleA, "m3", ClassificationFeedbackEventType.LABEL_ADDED);
+      await feedback(
+        accountA,
+        ruleA,
+        "m3",
+        ClassificationFeedbackEventType.LABEL_ADDED,
+      );
 
       await handleLabelRemovedEvent(
         { message: { id: "m1", threadId: "t1" }, labelIds: ["label-1"] },
@@ -180,16 +212,23 @@ describe.skipIf(!RUN_DB_TESTS)(
         where: { emailAccountId: { in: [accountA, accountB] } },
       });
       // no removal feedback is written; other mails and mailboxes keep theirs
-      expect(left.filter((row) => row.eventType === "LABEL_REMOVED")).toEqual([]);
-      expect(left).toHaveLength(2);
-      expect(left.map((row) => `${row.emailAccountId}:${row.messageId}`).sort()).toEqual(
-        [`${accountA}:m3`, `${accountB}:m1`].sort(),
+      expect(left.filter((row) => row.eventType === "LABEL_REMOVED")).toEqual(
+        [],
       );
+      expect(left).toHaveLength(2);
+      expect(
+        left.map((row) => `${row.emailAccountId}:${row.messageId}`).sort(),
+      ).toEqual([`${accountA}:m3`, `${accountB}:m1`].sort());
     });
 
     test("a label removed in the conversation refuses the carry", async () => {
       await executed(accountA, ruleA, "m1");
-      await feedback(accountA, ruleA, "m1", ClassificationFeedbackEventType.LABEL_REMOVED);
+      await feedback(
+        accountA,
+        ruleA,
+        "m1",
+        ClassificationFeedbackEventType.LABEL_REMOVED,
+      );
       expect(await carriedIds(accountA)).toEqual([]);
     });
   },

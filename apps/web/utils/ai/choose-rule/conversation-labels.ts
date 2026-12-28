@@ -38,7 +38,9 @@ export function isCarriableRule(
     (action) => action.type === ActionType.LABEL,
   );
   if (!labelActions.length) return false;
-  if (!rule.actions.every((action) => CARRIED_ACTION_TYPES.includes(action.type)))
+  if (
+    !rule.actions.every((action) => CARRIED_ACTION_TYPES.includes(action.type))
+  )
     return false;
 
   return !labelActions.some((action) => hasVariables(action.label));
@@ -54,7 +56,9 @@ export function isConversationReason(reason: unknown) {
 }
 
 export function hasConversationReason(matchMetadata: unknown) {
-  return Array.isArray(matchMetadata) && matchMetadata.some(isConversationReason);
+  return (
+    Array.isArray(matchMetadata) && matchMetadata.some(isConversationReason)
+  );
 }
 
 // A copy that the AI did not also pick says nothing new about the rule.
