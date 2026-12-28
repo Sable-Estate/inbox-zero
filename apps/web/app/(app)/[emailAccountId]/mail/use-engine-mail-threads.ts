@@ -7,6 +7,8 @@ import type {
   ConversationSummary,
   MailPredicate,
 } from "@inboxzero/mail-core/queries";
+import { useAccounts } from "@/hooks/useAccounts";
+import { syncImapMailboxNowAction } from "@/utils/actions/imap";
 import { useOptionalMailClient } from "@inboxzero/mail-react/MailEngineProvider";
 import { useMailboxWindow } from "@inboxzero/mail-react/use-mailbox-window";
 import type { ListThread } from "@/app/(app)/[emailAccountId]/mail/types";
@@ -37,6 +39,7 @@ export function useEngineMailThreads({
 }) {
   const { t } = useLingui();
   const client = useOptionalMailClient();
+  const { data: accountsData } = useAccounts();
   const resolvedAccountIds = useMemo(
     () => accountIds ?? [emailAccountId],
     [accountIds, emailAccountId],
@@ -123,6 +126,15 @@ export function useEngineMailThreads({
     refetch: async () => {
       if (mailbox.error || mailbox.data?.searchStatus === "error")
         mailbox.refetch();
+      // An IMAP mailbox has no push; the refresh reads it from the server now.
+      const imapAccountIds = resolvedAccountIds.filter(
+        (id) =>
+          accountsData?.emailAccounts.find((a) => a.id === id)?.account
+            .provider === "imap",
+      );
+      await Promise.allSettled(
+        imapAccountIds.map((id) => syncImapMailboxNowAction(id)),
+      );
       await client?.requestSync(resolvedAccountIds);
     },
   };

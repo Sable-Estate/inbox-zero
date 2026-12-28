@@ -1,6 +1,10 @@
+// The sources whose mailbox is read into the mail index.
+export type MailEngineSource = "gmail" | "microsoft_mail" | "imap_mail";
+
 export type EngineSource =
   | "gmail"
   | "microsoft_mail"
+  | "imap_mail"
   | "slack"
   | "teams"
   | "raven_drive"

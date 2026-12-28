@@ -20,6 +20,11 @@ import { MailboxDisplayProvider } from "./MailboxDisplayContext";
 import { useCombinedMailThreads } from "./use-combined-mail-threads";
 import { MAILBOX_COLORS } from "@/utils/mailbox/mailbox-display";
 
+vi.mock("@/utils/actions/imap", () => ({ syncImapMailboxNowAction: vi.fn() }));
+vi.mock("@/hooks/useAccounts", () => ({
+  useAccounts: () => ({ data: { emailAccounts: [] } }),
+}));
+
 (globalThis as { React?: typeof React }).React = React;
 
 const i18n = setupI18n({ locale: "en", messages: { en } });

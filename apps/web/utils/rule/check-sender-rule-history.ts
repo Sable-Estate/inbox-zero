@@ -1,4 +1,5 @@
 import sumBy from "lodash/sumBy";
+import { hasConversationReason } from "@/utils/ai/choose-rule/conversation-labels";
 import prisma from "@/utils/prisma";
 import type { Logger } from "@/utils/logger";
 import type { EmailProvider } from "@/utils/email/types";
@@ -59,6 +60,7 @@ export async function checkSenderRuleHistory({
     select: {
       messageId: true,
       threadId: true,
+      matchMetadata: true,
       rule: { select: { id: true, name: true } },
     },
   });
@@ -73,6 +75,8 @@ export async function checkSenderRuleHistory({
 
   for (const executedRule of executedRules) {
     if (!executedRule.rule) continue;
+    // A copy of an earlier label is no sign of what the rule fits
+    if (hasConversationReason(executedRule.matchMetadata)) continue;
 
     // Avoid double-counting if we match both messageId and threadId for the same message
     const messageKey = executedRule.messageId || executedRule.threadId;

@@ -1,8 +1,13 @@
 // @vitest-environment jsdom
 
 import { renderHook } from "@testing-library/react";
-import { beforeEach, describe, expect, it, vi } from "vitest";
-import { cancelUpload, uploadFiles, useUploadJobs } from "./upload-client";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import {
+  cancelUpload,
+  dismissUpload,
+  uploadFiles,
+  useUploadJobs,
+} from "./upload-client";
 
 const fetchMock = vi.fn();
 
@@ -23,6 +28,10 @@ if (!Blob.prototype.arrayBuffer) {
 beforeEach(() => {
   fetchMock.mockReset();
   vi.stubGlobal("fetch", fetchMock);
+});
+
+afterEach(() => {
+  vi.restoreAllMocks();
 });
 
 describe("browser upload client", () => {
@@ -121,6 +130,42 @@ describe("browser upload client", () => {
           init?.method === "POST" && !String(init.body).includes("partHashes"),
       ),
     ).toBe(false);
+  });
+
+  it("cancels while bytes are read and dismisses the cancelled row", async () => {
+    const file = new File(["made-up"], "large.bin");
+    let finishReading!: (bytes: ArrayBuffer) => void;
+    vi.spyOn(Blob.prototype, "arrayBuffer").mockImplementation(
+      () => new Promise((resolve) => (finishReading = resolve)),
+    );
+    const { result } = renderHook(() => useUploadJobs());
+    const uploading = uploadFiles(base([file]));
+    await vi.waitFor(() =>
+      expect(result.current.at(-1)?.status).toBe("hashing"),
+    );
+    cancelUpload(result.current.at(-1)!.id);
+    finishReading(new ArrayBuffer(7));
+    await uploading;
+    expect(result.current.at(-1)?.status).toBe("cancelled");
+    expect(fetchMock).not.toHaveBeenCalled();
+    dismissUpload(result.current.at(-1)!.id);
+    await vi.waitFor(() => expect(result.current).toHaveLength(0));
+  });
+
+  it("clears finished rows on a new upload and names the uploaded folder", async () => {
+    const first = new File(["one"], "one.txt") as File & {
+      webkitRelativePath?: string;
+    };
+    first.webkitRelativePath = "Holiday/nested/one.txt";
+    fetchMock.mockImplementation(async () =>
+      json({ uploadId: "one", completedParts: [], status: "uploaded" }),
+    );
+    const { result } = renderHook(() => useUploadJobs());
+    await uploadFiles(base([first]));
+    expect(result.current.at(-1)?.name).toBe("Holiday");
+    await uploadFiles(base([new File(["two"], "two.txt")]));
+    expect(result.current).toHaveLength(1);
+    expect(result.current[0].name).toBe("two.txt");
   });
 
   it("names several loose files by their count", async () => {

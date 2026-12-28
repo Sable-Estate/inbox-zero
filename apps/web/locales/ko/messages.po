@@ -2167,6 +2167,11 @@ msgstr "연간"
 msgid "Another device"
 msgstr "다른 기기"
 
+#: app/(app)/accounts/AddAccount.tsx
+#: app/(app)/accounts/ImapLinkDialog.tsx
+msgid "Another email provider"
+msgstr "다른 이메일 제공업체"
+
 #: components/app-navigation.ts
 msgid "Answers from the assistant that you saved"
 msgstr "저장한 어시스턴트의 답변"
@@ -3701,6 +3706,10 @@ msgstr "{address}의 보낸편지함 확인"
 msgid "Check Sent in {address} before retrying."
 msgstr "다시 시도하기 전에 {address}의 보낸편지함을 확인하세요."
 
+#: app/(app)/accounts/ImapLinkDialog.tsx
+msgid "Check the address and password."
+msgstr "주소와 비밀번호를 확인하세요."
+
 #: app/(app)/shared/[conversationId]/SharedConversationReader.tsx
 msgid "Checking access…"
 msgstr "접근 권한 확인 중…"
@@ -3974,6 +3983,10 @@ msgstr "메일 설정 닫기"
 msgid "Close sender profile"
 msgstr "보낸 사람 프로필 닫기"
 
+#: app/(app)/[emailAccountId]/storage/RavenDriveUploadPanel.tsx
+msgid "Close upload"
+msgstr "업로드 닫기"
+
 #: app/(app)/[emailAccountId]/mail/ThreadRow.tsx
 msgid "Code copied"
 msgstr "코드를 복사했어요"
@@ -4150,6 +4163,7 @@ msgstr "저장 확인"
 #: app/(app)/[emailAccountId]/integrations/SalesforceRow.tsx
 #: app/(app)/[emailAccountId]/settings/McpSection.tsx
 #: app/(app)/[emailAccountId]/setup/SetupContent.tsx
+#: app/(app)/accounts/ImapLinkDialog.tsx
 #: components/assistant-chat/messaging-channel-hint.tsx
 msgid "Connect"
 msgstr "연결"
@@ -4418,6 +4432,7 @@ msgid "Contracts go to Transactions by property address.\n"
 msgstr "계약서는 부동산 주소별로 Transactions 폴더에 정리하세요.\n"
 "영수증은 월별로 Receipts 폴더에 정리하세요."
 
+#: app/(app)/[emailAccountId]/assistant/condition-messages.ts
 #: app/(app)/[emailAccountId]/mail/chats/ChatInbox.tsx
 #: app/(app)/[emailAccountId]/mail/ThreadReader.tsx
 msgid "Conversation"
@@ -4569,6 +4584,10 @@ msgstr "이 이메일 작업을 확인하지 못했어요."
 #: app/(app)/[emailAccountId]/compose/useComposeSend.ts
 msgid "Could not confirm this reply was queued. Check the thread delivery status before retrying."
 msgstr "이 답장이 대기열에 추가되었는지 확인하지 못했어요. 다시 시도하기 전에 스레드 전달 상태를 확인해 주세요."
+
+#: app/(app)/accounts/ImapLinkDialog.tsx
+msgid "Could not connect this mailbox"
+msgstr "이 메일함을 연결할 수 없습니다"
 
 #. placeholder {0}: integration.displayName
 #: app/(app)/[emailAccountId]/integrations/IntegrationRow.tsx
@@ -6218,6 +6237,7 @@ msgid "Email Actions"
 msgstr "이메일 작업"
 
 #: app/(app)/[emailAccountId]/stats/EmailAnalytics.tsx
+#: app/(app)/accounts/ImapLinkDialog.tsx
 msgid "Email address"
 msgstr "이메일 주소"
 
@@ -6488,6 +6508,15 @@ msgstr "쉼표로 구분해 이메일 주소를 입력하세요"
 #: components/InviteMemberModal.tsx
 msgid "Enter email addresses to invite team members."
 msgstr "팀원을 초대할 이메일 주소를 입력하세요."
+
+#. placeholder {0}: reconnect.email
+#: app/(app)/accounts/ImapLinkDialog.tsx
+msgid "Enter the password for {0} again."
+msgstr "{0}의 비밀번호를 다시 입력하세요."
+
+#: app/(app)/accounts/ImapLinkDialog.tsx
+msgid "Enter your email address and password."
+msgstr "이메일 주소와 비밀번호를 입력하세요."
 
 #: app/(app)/[emailAccountId]/assistant/settings/PersonalSignatureSetting.tsx
 msgid "Enter your email signature..."
@@ -7540,6 +7569,7 @@ msgid "Folder created!"
 msgstr "폴더를 만들었어요!"
 
 #: app/(app)/[emailAccountId]/drive/AllowedFolders.tsx
+#: app/(app)/[emailAccountId]/storage/raven-drive/RavenDriveScreen.tsx
 #: app/(app)/organization/[organizationId]/rules/OrgActionSteps.tsx
 #: utils/action-item.ts
 msgid "Folder name"
@@ -8576,6 +8606,10 @@ msgstr "조직에서 사용자 동의를 제한한다면 Microsoft 365 관리자
 #: app/(app)/[emailAccountId]/storage/FilesScreen.tsx
 msgid "Image"
 msgstr "이미지"
+
+#: app/(app)/accounts/ImapLinkDialog.tsx
+msgid "IMAP server"
+msgstr "IMAP 서버"
 
 #: app/(app)/[emailAccountId]/assistant/settings/RuleImportExportSetting.tsx
 msgid "Import"
@@ -10584,6 +10618,10 @@ msgstr "{0} 위로 이동"
 msgid "Move conversations"
 msgstr "대화 이동"
 
+#: app/(app)/[emailAccountId]/storage/raven-drive/RavenDriveScreen.tsx
+msgid "Move here"
+msgstr "여기로 이동"
+
 #. placeholder {0}: index + 1
 #: app/(app)/[emailAccountId]/workflows/WorkflowEditor.tsx
 msgid "Move step {0} down"
@@ -10615,11 +10653,6 @@ msgstr "받은편지함으로 이동"
 msgid "Move to review"
 msgstr "검토로 이동"
 
-#. placeholder {0}: current.name
-#: app/(app)/[emailAccountId]/storage/raven-drive/RavenDriveScreen.tsx
-msgid "Move to the top of {0}, or enter a folder ID."
-msgstr "{0}의 최상위로 이동하거나 폴더 ID를 입력하세요."
-
 #: components/assistant-chat/tools.tsx
 msgid "Move to trash"
 msgstr "휴지통으로 이동"
@@ -10648,7 +10681,7 @@ msgstr "휴지통으로 옮기는 중..."
 
 #: app/(app)/[emailAccountId]/storage/raven-drive/RavenDriveScreen.tsx
 msgid "Moving..."
-msgstr ""
+msgstr "이동 중..."
 
 #: app/(app)/[emailAccountId]/mail/LabelPickerDialog.tsx
 msgid "Moving…"
@@ -12163,6 +12196,10 @@ msgstr "일부만 복원했습니다. 일부 메일이 원래 위치로 돌아�
 msgid "Partly restored. Trying once more."
 msgstr "일부만 복원했습니다. 한 번 더 시도합니다."
 
+#: app/(app)/accounts/ImapLinkDialog.tsx
+msgid "Password"
+msgstr "비밀번호"
+
 #: app/(app)/[emailAccountId]/assistant/TestCustomEmailForm.tsx
 msgid "Paste in email content or write your own. e.g. Receipt from Stripe for $49"
 msgstr "이메일 내용을 붙여 넣거나 직접 작성하세요. 예: Stripe에서 온 $49 영수증"
@@ -12999,6 +13036,7 @@ msgstr "수신자"
 #: app/(app)/[emailAccountId]/integrations/IntegrationRow.tsx
 #: app/(app)/[emailAccountId]/integrations/SalesforceRow.tsx
 #: app/(app)/[emailAccountId]/search/SalesforceSearchGroup.tsx
+#: app/(app)/accounts/ImapLinkDialog.tsx
 #: components/SalesforcePart.tsx
 msgid "Reconnect"
 msgstr "다시 연결"
@@ -13030,6 +13068,10 @@ msgstr "캘린더 다시 연결"
 #: app/(app)/[emailAccountId]/compose/compose-error-messages.ts
 msgid "Reconnect your email account to send this reply."
 msgstr "이 답장을 보내려면 이메일 계정을 다시 연결하세요."
+
+#: app/(app)/accounts/ImapLinkDialog.tsx
+msgid "Reconnect your mailbox"
+msgstr "메일함 다시 연결"
 
 #: app/(app)/[emailAccountId]/integrations/IntegrationRow.tsx
 msgid "Reconnecting..."
@@ -14526,6 +14568,10 @@ msgstr "서버를 추가했어요"
 msgid "Server removed"
 msgstr "서버를 제거했어요"
 
+#: app/(app)/accounts/ImapLinkDialog.tsx
+msgid "Server settings"
+msgstr "서버 설정"
+
 #: app/(app)/[emailAccountId]/integrations/AddCustomMcpServerDialog.tsx
 msgid "Server URL"
 msgstr "서버 URL"
@@ -15066,6 +15112,10 @@ msgstr "Slack 워크스페이스"
 #: app/(app)/[emailAccountId]/onboarding/StepWho.tsx
 msgid "Small Business Owner"
 msgstr "소규모 사업자"
+
+#: app/(app)/accounts/ImapLinkDialog.tsx
+msgid "SMTP server"
+msgstr "SMTP 서버"
 
 #: components/snippets/SnippetForm.tsx
 msgid "Snippet created"
@@ -15859,6 +15909,10 @@ msgstr "로컬 초안은 삭제돼요. 메일함에 초안이 남아 있을 수 
 msgid "The mail is in another mailbox"
 msgstr "메일이 다른 메일함에 있습니다"
 
+#: components/PermissionsConsent.tsx
+msgid "The mail server no longer accepts the sign-in for this mailbox."
+msgstr "메일 서버가 이 메일함의 로그인을 더 이상 허용하지 않습니다."
+
 #: app/(app)/[emailAccountId]/workflows/workflow-words.ts
 msgid "The mailbox isn't linked any more"
 msgstr "메일함이 더 이상 연결되어 있지 않습니다"
@@ -16266,6 +16320,10 @@ msgstr "이 키는 선택한 받은편지함 계정에서만 작동해요."
 #: utils/email/sent-file-link/sent-file-link-page.ts
 msgid "This link doesn't work"
 msgstr "이 링크는 작동하지 않습니다"
+
+#: components/PermissionsConsent.tsx
+msgid "This mailbox needs to be reconnected"
+msgstr "이 메일함을 다시 연결해야 합니다"
 
 #: app/(app)/[emailAccountId]/assistant/settings/FollowUpRemindersSetting.tsx
 msgid "This may take a few minutes depending on how many emails need to be checked."

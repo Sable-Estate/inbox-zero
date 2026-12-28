@@ -10,6 +10,7 @@ import {
 } from "@/generated/prisma/enums";
 import prisma from "@/utils/prisma";
 import { createTestLogger } from "@/__tests__/helpers";
+import { fetchSenderFromMessage } from "@/utils/webhook/google/fetch-sender-from-message";
 import { saveClassificationFeedback } from "@/utils/rule/classification-feedback";
 
 const logger = createTestLogger();
@@ -32,6 +33,7 @@ vi.mock("@/utils/prisma", () => ({
         .mockResolvedValue({ createdAt: new Date("2026-01-01T12:00:00Z") }),
       findFirst: vi.fn().mockResolvedValue({ id: "earlier-removal" }),
       count: vi.fn().mockResolvedValue(0),
+      deleteMany: vi.fn().mockResolvedValue({ count: 1 }),
     },
   },
 }));
@@ -139,6 +141,30 @@ describe("process-label-removed-event", () => {
   };
 
   describe("handleLabelRemovedEvent", () => {
+    it("deletes the label-added feedback of that mail, even when the sender lookup fails", async () => {
+      vi.mocked(fetchSenderFromMessage).mockResolvedValueOnce(null);
+
+      await handleLabelRemovedEvent(
+        createLabelRemovedHistoryItem("m-1", "t-1", ["label-1"]).item,
+        defaultOptions,
+        logger,
+      );
+
+      expect(prisma.classificationFeedback.deleteMany).toHaveBeenCalledWith({
+        where: {
+          emailAccountId: "email-account-id",
+          messageId: "m-1",
+          eventType: "LABEL_ADDED",
+          rule: {
+            emailAccountId: "email-account-id",
+            actions: { some: { type: "LABEL", labelId: { in: ["label-1"] } } },
+          },
+        },
+      });
+      expect(saveClassificationFeedback).not.toHaveBeenCalled();
+      expect(saveLearnedPattern).not.toHaveBeenCalled();
+    });
+
     it("should process Cold Email label removal and call saveLearnedPattern with exclude: true", async () => {
       mockRulesThatAppliedLabel([
         { id: "rule-123", systemType: SystemType.COLD_EMAIL },

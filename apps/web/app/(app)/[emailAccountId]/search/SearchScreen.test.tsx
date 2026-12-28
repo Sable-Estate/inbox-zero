@@ -21,6 +21,12 @@ const mocks = vi.hoisted(() => ({
   toastError: vi.fn(),
   getAccountLinkingUrl: vi.fn(),
   redirectToSafeUrl: vi.fn(),
+  push: vi.fn(),
+}));
+
+vi.mock("next/navigation", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("next/navigation")>()),
+  useRouter: () => ({ push: mocks.push }),
 }));
 
 vi.mock("@/hooks/useAccounts", () => ({
@@ -408,6 +414,33 @@ describe("SearchScreen", () => {
     expect(
       screen.getByText("Try fewer words, a name, or another mailbox."),
     ).toBeTruthy();
+  });
+
+  it("sends an IMAP mailbox to the consent page to reconnect", async () => {
+    mocks.fetch.mockResolvedValue(
+      streamResponse([
+        doneLine(
+          [],
+          [
+            status({
+              id: "mail:imap",
+              label: "Imap mailbox",
+              emailAccountId: "account-imap",
+              provider: "imap",
+              state: "link_expired",
+            }),
+          ],
+        ),
+      ]),
+    );
+    renderScreen("?q=lease");
+    fireEvent.click(
+      await screen.findByRole("button", { name: "Connect again" }),
+    );
+    expect(mocks.push).toHaveBeenCalledWith(
+      "/account-imap/permissions/consent",
+    );
+    expect(mocks.getAccountLinkingUrl).not.toHaveBeenCalled();
   });
 
   it("says the answer broke off and searches again on click", async () => {
