@@ -25,6 +25,122 @@ type Node = {
   content?: Node;
 };
 
+const ADDRESS = "https://pictures.example/a.png";
+
+// The inputs of the cleaner this one replaces: [name, html, what that one gave].
+// Only the first two are used; the cleaner here may write other text.
+const LIVE_CASES: [string, string, string][] = [
+  ["an image", `<p>a<img src="${ADDRESS}" alt="cat">b</p>`, "<p>acatb</p>"],
+  ["an image without alt text", `<p>a<img src="${ADDRESS}">b</p>`, "<p>ab</p>"],
+  [
+    "an image with blank alt text",
+    `<p>a<img src="${ADDRESS}" alt="  ">b</p>`,
+    "<p>ab</p>",
+  ],
+  [
+    "alt text with markup characters",
+    `<img src="${ADDRESS}" alt="a &lt;b&gt; &amp; c">`,
+    "a &lt;b&gt; &amp; c",
+  ],
+  ["an image element", `<image src="${ADDRESS}" alt="dog">x`, "dogx"],
+  [
+    "an image input",
+    `<input type="IMAGE" src="${ADDRESS}" alt="go"><input type="text" src="${ADDRESS}">`,
+    'go<input type="text">',
+  ],
+  [
+    "a picture",
+    `<picture><source srcset="${ADDRESS} 2x"><img src="${ADDRESS}" alt="pic"></picture>!`,
+    "pic!",
+  ],
+  [
+    "a picture without alt text",
+    `<picture><img src="${ADDRESS}"></picture>!`,
+    "!",
+  ],
+  [
+    "elements that load",
+    `<video src="${ADDRESS}" poster="${ADDRESS}"><track src="${ADDRESS}"></video><audio src="${ADDRESS}"></audio><svg><image href="${ADDRESS}"/></svg><object data="${ADDRESS}"></object><embed src="${ADDRESS}"><iframe src="${ADDRESS}"></iframe><link rel="stylesheet" href="${ADDRESS}">ok`,
+    "ok",
+  ],
+  [
+    "an unclosed video",
+    `<div><video src="${ADDRESS}"><b>x</div>after`,
+    "<div></div>after",
+  ],
+  [
+    "a style element with an address",
+    `<style>p{background:URL(${ADDRESS})}</style><style>@import "x.css";</style><style>p{color:red}</style>`,
+    "<style>p{color:red}</style>",
+  ],
+  [
+    "a refresh",
+    `<meta http-equiv="Refresh" content="0;url=${ADDRESS}"><meta charset="utf-8">`,
+    '<meta charset="utf-8">',
+  ],
+  [
+    "attributes that load",
+    `<table background="${ADDRESS}"><tr><td ping="${ADDRESS}" width="5">x</td></tr></table>`,
+    '<table><tr><td width="5">x</td></tr></table>',
+  ],
+  [
+    "style declarations with an address",
+    `<div style="color:red; background : url(${ADDRESS}) ;width:1px;border-image:image-set('${ADDRESS}' 1x)">x</div>`,
+    '<div style="color:red;width:1px">x</div>',
+  ],
+  [
+    "an address written with escapes or comments",
+    `<div style="color:red;background:\\75 rl(${ADDRESS});width:1px;/*c*/background-image:ur\\6c (1);list-style:\\000075rl('${ADDRESS}')">x</div>`,
+    '<div style="color:red;width:1px">x</div>',
+  ],
+  [
+    "a style attribute that holds only addresses",
+    `<div style="background:url(${ADDRESS})" class="k">x</div>`,
+    '<div class="k">x</div>',
+  ],
+  [
+    "an address with a semicolon in it",
+    `<div style="background:url(data:image/png;base64,AAAA);color:red">x</div>`,
+    '<div style="color:red">x</div>',
+  ],
+  [
+    "a closing tag with a space",
+    '<p>Hi</p ><img src="u" alt="cat"> Hello <b>you</b>',
+    "<p>Hi</p >cat Hello <b>you</b>",
+  ],
+  [
+    "a removed element closed with a space",
+    '<video src="u"></video >after',
+    "after",
+  ],
+  [
+    "a picture closed with a space",
+    '<picture ><img src="u" alt="k"></picture >x',
+    "kx",
+  ],
+  [
+    "attributes with no space between",
+    '<td background="u"id="a">x</td>',
+    '<td id="a">x</td>',
+  ],
+  [
+    "a style with no space after it",
+    '<div background="u"style="color:red">x</div>',
+    '<div style="color:red">x</div>',
+  ],
+  ["a slash after an attribute", '<img src="u"/>x', "x"],
+  [
+    "an address after a slash in a string",
+    '<style>a::after{content:"/*"} b{background:url(u)}</style>',
+    "",
+  ],
+  [
+    "an address after a slash in a style attribute",
+    `<div style='content:"/*" url(u)'>x</div>`,
+    "<div>x</div>",
+  ],
+];
+
 const LOADING_CSS = /url\s*\(|image-set\s*\(|@import/i;
 
 function cssLoadsByItself(css: string) {
@@ -263,6 +379,33 @@ describe("sanitizeAiHtml compared with a parser that follows the standard", () =
 
     expect(findLoading(output)).toBeNull();
     expect(findLoading(sanitizeAiHtml(output))).toBeNull();
+  });
+
+  it.each(
+    LIVE_CASES,
+  )("leaves nothing that loads for the input %s", (_name, html) => {
+    const output = sanitizeAiHtml(html);
+
+    expect(findLoading(output)).toBeNull();
+    expect(output).not.toContain(ADDRESS);
+    expect(findLoading(sanitizeAiHtml(output))).toBeNull();
+  });
+
+  it("shows the alt text of a picture and no address", () => {
+    expect(sanitizeAiHtml(`<p>a<img src="${ADDRESS}" alt="cat">b</p>`)).toBe(
+      "<p>acatb</p>",
+    );
+    expect(sanitizeAiHtml(`<picture><img src="${ADDRESS}"></picture>!`)).toBe(
+      "!",
+    );
+  });
+
+  it("counts plain text after too many tags as removed, never as loading", () => {
+    const html = `${"<b>".repeat(20_001)}<img src="${ADDRESS}" alt="x">text`;
+    const output = sanitizeAiHtml(html);
+
+    expect(output).not.toContain("<img");
+    expect(findLoading(output)).toBeNull();
   });
 
   it("leaves nothing that loads, and no comment, in 1,000 quiet bodies", () => {
