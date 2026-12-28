@@ -1858,9 +1858,21 @@ msgstr "AI がメールから判断"
 msgid "AI files into these folders and can create subfolders inside them. When none fits, it can create a new folder at the drive root."
 msgstr "AI がこれらのフォルダにファイルを振り分け、その中にサブフォルダを作成できます。どれも合わない場合は、ドライブのルートに新しいフォルダを作成できます。"
 
+#: app/(app)/[emailAccountId]/assistant/settings/AiLabelsSetting.tsx
+msgid "AI labels"
+msgstr "AIラベル"
+
+#: app/(app)/[emailAccountId]/cold-email-blocker/TestRules.tsx
+msgid "AI labels are off, so no AI checked whether this is a cold email."
+msgstr "AIラベルがオフのため、コールドメールかどうかをAIは確認していません。"
+
 #: app/(app)/[emailAccountId]/onboarding/StepIntent.tsx
 msgid "AI labels emails and drafts replies. Keep using Gmail or Outlook."
 msgstr "AI がメールにラベルを付け、返信の下書きを作成します。Gmail や Outlook はそのまま使えます。"
+
+#: app/(app)/[emailAccountId]/assistant/settings/AiLabelsSetting.tsx
+msgid "AI labels need AI access on your plan."
+msgstr "AIラベルを使うには、プランでAIへのアクセスが必要です。"
 
 #: app/(app)/config/page.tsx
 msgid "AI Model Settings"
@@ -16049,6 +16061,7 @@ msgstr "すでに下書きがあります"
 msgid "There is no AI access"
 msgstr "AIにアクセスできません"
 
+#: app/(app)/[emailAccountId]/assistant/settings/AiLabelsSetting.tsx
 #: app/(app)/[emailAccountId]/assistant/settings/MultiRuleSetting.tsx
 msgid "There was an error"
 msgstr "エラーが発生しました"
@@ -17904,6 +17917,10 @@ msgstr "有効にすると、このパターンには一致しなくなります
 #: app/(app)/organization/[organizationId]/rules/OrgRuleDialog.tsx
 msgid "When I get an email"
 msgstr "メールを受信したとき"
+
+#: app/(app)/[emailAccountId]/assistant/settings/AiLabelsSetting.tsx
+msgid "When off, these keep working: rules with fixed conditions, learned patterns, labels carried along a conversation, and workflows. These stop: matching by a rule's written instructions, finding new cold senders, sender categories, and label names with a variable. To Reply and the other states are no longer set, nor the automatic drafts that hang on them."
+msgstr "オフの間も動作するもの: 固定条件のルール、学習済みパターン、会話に引き継がれるラベル、ワークフロー。停止するもの: ルールに書かれた指示による照合、新しいコールド送信者の検出、送信者カテゴリ、変数を含むラベル名。To Reply などの状態は設定されなくなり、それに基づく自動下書きも作成されません。"
 
 #: components/CommandK.tsx
 msgid "When should it return? Try Friday at 3pm"

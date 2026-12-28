@@ -1858,9 +1858,21 @@ msgstr "KI entscheidet anhand der E-Mail"
 msgid "AI files into these folders and can create subfolders inside them. When none fits, it can create a new folder at the drive root."
 msgstr "Die KI legt Dateien in diesen Ordnern ab und kann darin Unterordner erstellen. Wenn keiner passt, kann sie einen neuen Ordner im Stammverzeichnis des Laufwerks erstellen."
 
+#: app/(app)/[emailAccountId]/assistant/settings/AiLabelsSetting.tsx
+msgid "AI labels"
+msgstr "KI-Labels"
+
+#: app/(app)/[emailAccountId]/cold-email-blocker/TestRules.tsx
+msgid "AI labels are off, so no AI checked whether this is a cold email."
+msgstr "KI-Labels sind aus, daher hat keine KI geprüft, ob das eine Kalt-E-Mail ist."
+
 #: app/(app)/[emailAccountId]/onboarding/StepIntent.tsx
 msgid "AI labels emails and drafts replies. Keep using Gmail or Outlook."
 msgstr "Die KI labelt E-Mails und entwirft Antworten. Du nutzt weiter Gmail oder Outlook."
+
+#: app/(app)/[emailAccountId]/assistant/settings/AiLabelsSetting.tsx
+msgid "AI labels need AI access on your plan."
+msgstr "KI-Labels brauchen KI-Zugriff in deinem Tarif."
 
 #: app/(app)/config/page.tsx
 msgid "AI Model Settings"
@@ -16049,6 +16061,7 @@ msgstr "Dafür gibt es schon einen Entwurf"
 msgid "There is no AI access"
 msgstr "Es gibt keinen KI-Zugriff"
 
+#: app/(app)/[emailAccountId]/assistant/settings/AiLabelsSetting.tsx
 #: app/(app)/[emailAccountId]/assistant/settings/MultiRuleSetting.tsx
 msgid "There was an error"
 msgstr "Es ist ein Fehler aufgetreten"
@@ -17904,6 +17917,10 @@ msgstr "Wenn aktiviert, wird dieses Muster nie abgeglichen."
 #: app/(app)/organization/[organizationId]/rules/OrgRuleDialog.tsx
 msgid "When I get an email"
 msgstr "Wenn ich eine E-Mail bekomme"
+
+#: app/(app)/[emailAccountId]/assistant/settings/AiLabelsSetting.tsx
+msgid "When off, these keep working: rules with fixed conditions, learned patterns, labels carried along a conversation, and workflows. These stop: matching by a rule's written instructions, finding new cold senders, sender categories, and label names with a variable. To Reply and the other states are no longer set, nor the automatic drafts that hang on them."
+msgstr "Wenn aus, funktioniert weiter: Regeln mit festen Bedingungen, gelernte Muster, Labels, die in einer Unterhaltung mitgeführt werden, und Workflows. Es stoppt: der Abgleich anhand der geschriebenen Anweisungen einer Regel, das Erkennen neuer Kaltabsender, Absenderkategorien und Labelnamen mit einer Variablen. To Reply und die anderen Status werden nicht mehr gesetzt, ebenso wenig die automatischen Entwürfe, die daran hängen."
 
 #: components/CommandK.tsx
 msgid "When should it return? Try Friday at 3pm"

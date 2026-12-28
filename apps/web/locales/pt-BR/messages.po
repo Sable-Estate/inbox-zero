@@ -1858,9 +1858,21 @@ msgstr "A IA decide com base no e-mail"
 msgid "AI files into these folders and can create subfolders inside them. When none fits, it can create a new folder at the drive root."
 msgstr "A IA arquiva nessas pastas e pode criar subpastas dentro delas. Quando nenhuma se encaixa, ela pode criar uma nova pasta na raiz do drive."
 
+#: app/(app)/[emailAccountId]/assistant/settings/AiLabelsSetting.tsx
+msgid "AI labels"
+msgstr "Marcadores com IA"
+
+#: app/(app)/[emailAccountId]/cold-email-blocker/TestRules.tsx
+msgid "AI labels are off, so no AI checked whether this is a cold email."
+msgstr "Os marcadores com IA estão desativados, então nenhuma IA verificou se este é um e-mail frio."
+
 #: app/(app)/[emailAccountId]/onboarding/StepIntent.tsx
 msgid "AI labels emails and drafts replies. Keep using Gmail or Outlook."
 msgstr "A IA marca e-mails e redige respostas. Continue usando o Gmail ou o Outlook."
+
+#: app/(app)/[emailAccountId]/assistant/settings/AiLabelsSetting.tsx
+msgid "AI labels need AI access on your plan."
+msgstr "Os marcadores com IA exigem acesso à IA no seu plano."
 
 #: app/(app)/config/page.tsx
 msgid "AI Model Settings"
@@ -16049,6 +16061,7 @@ msgstr "Já existe um rascunho para isso"
 msgid "There is no AI access"
 msgstr "Não há acesso à IA"
 
+#: app/(app)/[emailAccountId]/assistant/settings/AiLabelsSetting.tsx
 #: app/(app)/[emailAccountId]/assistant/settings/MultiRuleSetting.tsx
 msgid "There was an error"
 msgstr "Ocorreu um erro"
@@ -17904,6 +17917,10 @@ msgstr "Quando ativado, nunca corresponder a este padrão."
 #: app/(app)/organization/[organizationId]/rules/OrgRuleDialog.tsx
 msgid "When I get an email"
 msgstr "Quando eu receber um e-mail"
+
+#: app/(app)/[emailAccountId]/assistant/settings/AiLabelsSetting.tsx
+msgid "When off, these keep working: rules with fixed conditions, learned patterns, labels carried along a conversation, and workflows. These stop: matching by a rule's written instructions, finding new cold senders, sender categories, and label names with a variable. To Reply and the other states are no longer set, nor the automatic drafts that hang on them."
+msgstr "Quando desativados, continuam funcionando: regras com condições fixas, padrões aprendidos, marcadores mantidos ao longo de uma conversa e fluxos de trabalho. Param: a correspondência pelas instruções escritas de uma regra, a detecção de novos remetentes frios, as categorias de remetentes e nomes de marcador com uma variável. To Reply e os outros estados deixam de ser definidos, assim como os rascunhos automáticos que dependem deles."
 
 #: components/CommandK.tsx
 msgid "When should it return? Try Friday at 3pm"
