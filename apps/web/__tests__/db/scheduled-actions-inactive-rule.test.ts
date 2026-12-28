@@ -15,6 +15,9 @@ import {
 } from "@/generated/prisma/enums";
 
 const sends = vi.hoisted(() => ({ count: 0 }));
+const session = vi.hoisted(() => ({
+  current: null as { user: { id: string; email: string } } | null,
+}));
 
 vi.mock("server-only", () => ({}));
 vi.mock("next/server", async (importOriginal) => ({
@@ -27,6 +30,7 @@ vi.mock("@/env", async (importOriginal) => {
     CRON_SECRET: "made-up-cron-secret",
     INTERNAL_API_KEY: "made-up-internal-key",
     QSTASH_TOKEN: undefined,
+    ADMINS: ["waiting-actions-test@example.com"],
   };
   const env = new Proxy(original.env, {
     get: (target, key) =>
@@ -36,6 +40,10 @@ vi.mock("@/env", async (importOriginal) => {
   });
   return { ...original, env };
 });
+vi.mock("@/utils/auth", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@/utils/auth")>()),
+  auth: async () => session.current,
+}));
 vi.mock("@/utils/middleware", async () => {
   const { createWithErrorTestMiddleware } = await import("@/__tests__/helpers");
   return createWithErrorTestMiddleware();
@@ -87,6 +95,8 @@ const SWITCHED_OFF =
 const DELETED = "Delayed action cancelled because its rule was deleted";
 const ACTION_REMOVED =
   "Delayed action cancelled because the action was removed from its rule";
+const ACTION_CHANGED =
+  "Delayed action cancelled because the action was changed";
 
 const PERSONAL_TYPES = [
   ActionType.REPLY,
@@ -106,6 +116,8 @@ describe.skipIf(!RUN_DB_TESTS)(
     let organizationRules: typeof import("@/utils/organizations/rules");
     let executeRoute: typeof import("@/app/api/scheduled-actions/execute/route");
     let cronRoute: typeof import("@/app/api/cron/scheduled-actions/route");
+    let ruleActions: typeof import("@/utils/actions/rule");
+    let adminActions: typeof import("@/utils/actions/admin");
     let logger: import("@/utils/logger").Logger;
     let emailAccountId: string;
 
@@ -115,6 +127,8 @@ describe.skipIf(!RUN_DB_TESTS)(
       organizationRules = await import("@/utils/organizations/rules");
       executeRoute = await import("@/app/api/scheduled-actions/execute/route");
       cronRoute = await import("@/app/api/cron/scheduled-actions/route");
+      ruleActions = await import("@/utils/actions/rule");
+      adminActions = await import("@/utils/actions/admin");
       logger = (await import("@/utils/logger")).createScopedLogger(
         "waiting-actions-test",
       );
@@ -338,6 +352,358 @@ describe.skipIf(!RUN_DB_TESTS)(
       });
     });
 
+    describe.each(ENTRIES)("an edited action through the %s entry", (entry) => {
+      test("of two labels, the removed one is cancelled and the kept one runs", async () => {
+        const rule = await prisma.rule.create({
+          data: {
+            emailAccountId,
+            name: "Made-up rule",
+            instructions: "Made-up instructions",
+            actions: {
+              create: [
+                {
+                  type: ActionType.LABEL,
+                  label: "Label A",
+                  delayInMinutes: 60,
+                },
+                {
+                  type: ActionType.LABEL,
+                  label: "Label B",
+                  delayInMinutes: 60,
+                },
+              ],
+            },
+          },
+        });
+        const removed = await seedScheduledAction({
+          ruleId: rule.id,
+          type: ActionType.LABEL,
+          fromOrganizationRule: false,
+          fields: { label: "Label A" },
+        });
+        const kept = await seedScheduledAction({
+          ruleId: rule.id,
+          type: ActionType.LABEL,
+          fromOrganizationRule: false,
+          fields: { label: "Label B" },
+        });
+
+        await rules.replaceRuleWithResolvedActions({
+          ruleId: rule.id,
+          emailAccountId,
+          data: {},
+          actions: [
+            { type: ActionType.LABEL, label: "Label B", delayInMinutes: 60 },
+          ],
+        });
+        await runEntry(entry, removed);
+        await runEntry(entry, kept);
+
+        expect(sends.count).toBe(1);
+        const [removedAction, keptAction] = await Promise.all(
+          [removed, kept].map((id) =>
+            prisma.scheduledAction.findUniqueOrThrow({ where: { id } }),
+          ),
+        );
+        expect(removedAction.status).toBe(ScheduledActionStatus.CANCELLED);
+        expect(removedAction.executedActionId).toBeNull();
+        expect(keptAction.status).toBe(ScheduledActionStatus.COMPLETED);
+      });
+
+      test("a label replaced by another label is cancelled as changed", async () => {
+        const { ruleId, scheduledActionId } = await seedWaitingAction(
+          ActionType.LABEL,
+        );
+
+        await rules.replaceRuleWithResolvedActions({
+          ruleId,
+          emailAccountId,
+          data: {},
+          actions: [
+            {
+              type: ActionType.LABEL,
+              label: "Other label",
+              delayInMinutes: 60,
+            },
+          ],
+        });
+        await expectCancelled(scheduledActionId, ACTION_CHANGED);
+
+        await runEntry(entry, scheduledActionId);
+        await expectCancelled(scheduledActionId, ACTION_CHANGED);
+      });
+
+      test("a reply whose text changed is cancelled as changed", async () => {
+        const { ruleId, scheduledActionId } = await seedWaitingAction(
+          ActionType.REPLY,
+        );
+
+        await rules.updateRuleActions({
+          ruleId,
+          emailAccountId,
+          actions: [
+            {
+              type: ActionType.REPLY,
+              fields: { content: "Made-up changed reply" },
+              delayInMinutes: 60,
+            },
+          ],
+          provider: "google",
+          logger,
+        });
+        await expectCancelled(scheduledActionId, ACTION_CHANGED);
+
+        await runEntry(entry, scheduledActionId);
+        await expectCancelled(scheduledActionId, ACTION_CHANGED);
+      });
+
+      test("a reply changed while waiting, written straight to the row, does not run", async () => {
+        const { ruleId, scheduledActionId } = await seedWaitingAction(
+          ActionType.REPLY,
+        );
+        await prisma.action.updateMany({
+          where: { ruleId },
+          data: { content: "Made-up changed reply" },
+        });
+
+        await runEntry(entry, scheduledActionId);
+
+        await expectCancelled(scheduledActionId, ACTION_CHANGED);
+      });
+
+      test("the same action saved again unchanged keeps waiting and runs", async () => {
+        const { ruleId, scheduledActionId } = await seedWaitingAction(
+          ActionType.SEND_EMAIL,
+        );
+
+        await rules.replaceRuleWithResolvedActions({
+          ruleId,
+          emailAccountId,
+          data: {},
+          actions: [
+            { ...actionFor(ActionType.SEND_EMAIL), delayInMinutes: 60 },
+          ],
+        });
+        const waiting = await prisma.scheduledAction.findUniqueOrThrow({
+          where: { id: scheduledActionId },
+        });
+        expect(waiting.status).toBe(ScheduledActionStatus.PENDING);
+
+        await runEntry(entry, scheduledActionId);
+
+        expect(sends.count).toBe(1);
+        const action = await prisma.scheduledAction.findUniqueOrThrow({
+          where: { id: scheduledActionId },
+        });
+        expect(action.status).toBe(ScheduledActionStatus.COMPLETED);
+      });
+
+      test("a reply written from a template keeps waiting while the template is unchanged", async () => {
+        const template =
+          "Hello {{write the name}},\n\n{{write a reply}}\n\n100% sure_";
+        const rule = await prisma.rule.create({
+          data: {
+            emailAccountId,
+            name: "Made-up rule",
+            instructions: "Made-up instructions",
+            actions: {
+              create: [
+                {
+                  type: ActionType.REPLY,
+                  content: template,
+                  delayInMinutes: 60,
+                },
+              ],
+            },
+          },
+        });
+        const scheduledActionId = await seedScheduledAction({
+          ruleId: rule.id,
+          type: ActionType.REPLY,
+          fromOrganizationRule: false,
+          fields: { content: "Hello Sam,\n\nMade-up\nanswer\n\n100% sure_" },
+        });
+
+        await rules.replaceRuleWithResolvedActions({
+          ruleId: rule.id,
+          emailAccountId,
+          data: {},
+          actions: [
+            { type: ActionType.REPLY, content: template, delayInMinutes: 60 },
+          ],
+        });
+        await runEntry(entry, scheduledActionId);
+
+        expect(sends.count).toBe(1);
+      });
+
+      test("a reply whose template text changed is cancelled as changed", async () => {
+        const rule = await prisma.rule.create({
+          data: {
+            emailAccountId,
+            name: "Made-up rule",
+            instructions: "Made-up instructions",
+            actions: {
+              create: [
+                {
+                  type: ActionType.REPLY,
+                  content: "Hello {{write the name}}",
+                  delayInMinutes: 60,
+                },
+              ],
+            },
+          },
+        });
+        const scheduledActionId = await seedScheduledAction({
+          ruleId: rule.id,
+          type: ActionType.REPLY,
+          fromOrganizationRule: false,
+          fields: { content: "Hello Sam" },
+        });
+        await prisma.action.updateMany({
+          where: { ruleId: rule.id },
+          data: { content: "Goodbye {{write the name}}" },
+        });
+
+        await runEntry(entry, scheduledActionId);
+
+        await expectCancelled(scheduledActionId, ACTION_CHANGED);
+      });
+    });
+
+    describe("writes that stop halfway", () => {
+      test("a failing follow-up write leaves no cancelled action without its reason", async () => {
+        const { ruleId, scheduledActionId } = await seedWaitingAction(
+          ActionType.REPLY,
+        );
+        const update = vi
+          .spyOn(prisma.executedRule, "update")
+          .mockRejectedValue(new Error("Made-up stop"));
+
+        try {
+          await rules
+            .setRuleEnabled({ ruleId, emailAccountId, enabled: false })
+            .catch(() => undefined);
+        } finally {
+          update.mockRestore();
+        }
+
+        await expectAllOrNothing(scheduledActionId, SWITCHED_OFF);
+      });
+
+      test("a failing follow-up write at run time leaves no cancelled action without its reason", async () => {
+        const { ruleId, scheduledActionId } = await seedWaitingAction(
+          ActionType.REPLY,
+        );
+        await prisma.rule.update({
+          where: { id: ruleId },
+          data: { enabled: false },
+        });
+        const update = vi
+          .spyOn(prisma.executedRule, "update")
+          .mockRejectedValue(new Error("Made-up stop"));
+
+        try {
+          await runEntry("queue", scheduledActionId);
+        } finally {
+          update.mockRestore();
+        }
+
+        await expectAllOrNothing(scheduledActionId, SWITCHED_OFF);
+      });
+
+      test("a failing rule write cancels nothing", async () => {
+        const { ruleId, scheduledActionId } = await seedWaitingAction(
+          ActionType.REPLY,
+        );
+
+        await expect(
+          rules.replaceRuleWithResolvedActions({
+            ruleId,
+            emailAccountId,
+            data: {},
+            actions: [{ type: ActionType.ARCHIVE }],
+            expectedUpdatedAt: new Date(0),
+          }),
+        ).rejects.toThrow();
+
+        const action = await prisma.scheduledAction.findUniqueOrThrow({
+          where: { id: scheduledActionId },
+          include: { executedRule: true },
+        });
+        expect(action.status).toBe(ScheduledActionStatus.PENDING);
+        expect(action.executedRule.status).toBe(ExecutedRuleStatus.APPLYING);
+        expect(action.executedRule.reason).toBeNull();
+      });
+    });
+
+    describe("switching off or resetting many rules at once", () => {
+      test("toggling all rules off cancels their waiting actions", async () => {
+        const first = await seedWaitingAction(ActionType.REPLY, "Rule one");
+        const second = await seedWaitingAction(ActionType.LABEL, "Rule two");
+
+        const result = await ruleActions.toggleAllRulesAction(emailAccountId, {
+          enabled: false,
+        });
+        expect(result?.serverError).toBeUndefined();
+
+        for (const { scheduledActionId } of [first, second]) {
+          await expectCancelled(scheduledActionId, SWITCHED_OFF);
+          await runEntry("cron", scheduledActionId);
+          await expectCancelled(scheduledActionId, SWITCHED_OFF);
+        }
+      });
+
+      test("an admin disabling all rules cancels their waiting actions", async () => {
+        const first = await seedWaitingAction(ActionType.FORWARD, "Rule one");
+        const second = await seedWaitingAction(
+          ActionType.SEND_EMAIL,
+          "Rule two",
+        );
+
+        const result = await adminActions.adminDisableAllRulesAction({
+          email: ACCOUNT_EMAIL,
+        });
+        expect(result?.serverError).toBeUndefined();
+
+        for (const { scheduledActionId } of [first, second]) {
+          await expectCancelled(scheduledActionId, SWITCHED_OFF);
+          await runEntry("queue", scheduledActionId);
+          await expectCancelled(scheduledActionId, SWITCHED_OFF);
+        }
+      });
+
+      test("an onboarding reset that deletes a system rule cancels its waiting action", async () => {
+        const rule = await prisma.rule.create({
+          data: {
+            emailAccountId,
+            name: "Made-up newsletters",
+            instructions: "Made-up instructions",
+            systemType: "NEWSLETTER",
+            actions: {
+              create: [{ ...actionFor(ActionType.LABEL), delayInMinutes: 60 }],
+            },
+          },
+        });
+        const scheduledActionId = await seedScheduledAction({
+          ruleId: rule.id,
+          type: ActionType.LABEL,
+          fromOrganizationRule: false,
+        });
+
+        const result = await ruleActions.createRulesOnboardingAction(
+          emailAccountId,
+          [],
+        );
+        expect(result?.serverError).toBeUndefined();
+        expect(await prisma.rule.count({ where: { id: rule.id } })).toBe(0);
+
+        await expectCancelled(scheduledActionId, DELETED);
+        await runEntry("cron", scheduledActionId);
+        await expectCancelled(scheduledActionId, DELETED);
+      });
+    });
+
     test("a waiting action of an active rule still runs through both entries", async () => {
       const first = await seedWaitingAction(ActionType.REPLY, "Rule one");
       const second = await seedWaitingAction(ActionType.REPLY, "Rule two");
@@ -356,6 +722,26 @@ describe.skipIf(!RUN_DB_TESTS)(
       });
       expect(action.status).toBe(ScheduledActionStatus.CANCELLED);
       expect(action.executedActionId).toBeNull();
+      expect(action.executedRule.status).toBe(ExecutedRuleStatus.SKIPPED);
+      expect(action.executedRule.reason).toBe(reason);
+    }
+
+    // Either the cancel and its reason both landed, or neither did.
+    async function expectAllOrNothing(
+      scheduledActionId: string,
+      reason: string,
+    ) {
+      expect(sends.count).toBe(0);
+      const action = await prisma.scheduledAction.findUniqueOrThrow({
+        where: { id: scheduledActionId },
+        include: { executedRule: true },
+      });
+      if (action.status === ScheduledActionStatus.PENDING) {
+        expect(action.executedRule.status).toBe(ExecutedRuleStatus.APPLYING);
+        expect(action.executedRule.reason).toBeNull();
+        return;
+      }
+      expect(action.status).toBe(ScheduledActionStatus.CANCELLED);
       expect(action.executedRule.status).toBe(ExecutedRuleStatus.SKIPPED);
       expect(action.executedRule.reason).toBe(reason);
     }
@@ -441,12 +827,13 @@ describe.skipIf(!RUN_DB_TESTS)(
       ruleId,
       type,
       fromOrganizationRule,
+      fields = withoutType(actionFor(type)),
     }: {
       ruleId: string;
       type: ActionType;
       fromOrganizationRule: boolean;
+      fields?: Record<string, string>;
     }) {
-      const { type: _type, ...fields } = actionFor(type);
       const messageId = `message-${crypto.randomUUID()}`;
       const executedRule = await prisma.executedRule.create({
         data: {
@@ -486,6 +873,7 @@ describe.skipIf(!RUN_DB_TESTS)(
       const emailAccount = await prisma.emailAccount.create({
         data: { accountId: account.id, email: ACCOUNT_EMAIL, userId: user.id },
       });
+      session.current = { user: { id: user.id, email: ACCOUNT_EMAIL } };
       return emailAccount.id;
     }
 
@@ -516,4 +904,8 @@ function actionFor(type: ActionType) {
     default:
       return { type };
   }
+}
+
+function withoutType({ type: _type, ...fields }: ReturnType<typeof actionFor>) {
+  return fields as Record<string, string>;
 }
