@@ -91,7 +91,7 @@ export async function updateDriveFileForMcp({
   }
 
   let meta: DriveMeta;
-  let source: ReturnType<typeof bufferSource>;
+  let source: { size: number; chunks: AsyncIterable<Uint8Array> };
   let saved: { name?: string };
   let closeDownload: (() => Promise<void>) | undefined;
   const renew = setInterval(() => {
