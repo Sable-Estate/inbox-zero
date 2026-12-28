@@ -1,7 +1,13 @@
 import prisma from "@/utils/prisma";
-import { createPdsShareLink, pdsCall } from "@/utils/mcp/pds";
+import {
+  createPdsShareLink,
+  getPdsConfig,
+  pdsCall,
+  type PdsConfig,
+} from "@/utils/mcp/pds";
 import { resolveDriveSpace, type Base } from "@/utils/mcp/drive-folders";
 import { getShareExpiry } from "@/utils/mcp/save-to-drive";
+import { recordDriveShare } from "@/utils/mcp/share-recovery";
 
 export function shareExpiryOptions(now = new Date()) {
   const defaultDays = getShareExpiry();
@@ -34,26 +40,16 @@ export async function createDriveShare(
     expiration: `${input.expiresAt}T23:59:59.999Z`,
     fetchFn: space.fetchFn,
   });
-  try {
-    await prisma.ravenDriveLink.create({
-      data: {
-        userId: input.userId,
-        spaceId: space.driveId,
-        itemId: input.itemId,
-        shareId: link.shareId,
-        expiresAt: new Date(link.expiresAt),
-      },
-    });
-  } catch {
-    await pdsCall(
-      space.driveConfig,
-      "/v2/share_link/cancel",
-      { drive_id: space.driveId, share_id: link.shareId },
-      space.fetchFn,
-      { retryable: false, logger: input.logger },
-    ).catch(() => undefined);
-    throw new Error("No share link was made. Try again.");
-  }
+  await recordDriveShare({
+    config: space.driveConfig,
+    driveId: space.driveId,
+    itemId: input.itemId,
+    shareId: link.shareId,
+    expiresAt: link.expiresAt,
+    userId: input.userId,
+    fetchFn: space.fetchFn,
+    logger: input.logger,
+  });
   input.logger.info("Created Raven Drive share link");
   return link;
 }
@@ -61,19 +57,22 @@ export async function createDriveShare(
 export async function listDriveShares(
   input: Base & { spaceId?: string; itemId: string },
 ) {
-  const space = await resolveDriveSpace(input);
+  const space = input.spaceId ? null : await resolveDriveSpace(input);
+  const driveId = input.spaceId ?? space!.driveId;
+  const shareBaseUrl =
+    (input.spaceId ? getPdsConfig()?.shareBaseUrl : undefined) ??
+    space?.driveConfig.shareBaseUrl ??
+    "";
   const rows = await prisma.ravenDriveLink.findMany({
     where: {
       userId: input.userId,
-      spaceId: space.driveId,
+      spaceId: driveId,
       itemId: input.itemId,
       expiresAt: { gt: new Date() },
     },
     orderBy: { expiresAt: "asc" },
   });
-  const base = space.driveConfig.shareBaseUrl.endsWith("/")
-    ? space.driveConfig.shareBaseUrl
-    : `${space.driveConfig.shareBaseUrl}/`;
+  const base = shareBaseUrl.endsWith("/") ? shareBaseUrl : `${shareBaseUrl}/`;
   return rows.map((row) => ({
     shareId: row.shareId,
     expiresAt: row.expiresAt.toISOString(),
@@ -86,17 +85,63 @@ export async function stopDriveShare(input: Base & { shareId: string }) {
     where: { userId: input.userId, shareId: input.shareId },
   });
   if (!row) throw new Error("Share link not found.");
-  const space = await resolveDriveSpace({ ...input, spaceId: row.spaceId });
-  await pdsCall(
-    space.driveConfig,
-    "/v2/share_link/cancel",
-    { drive_id: space.driveId, share_id: row.shareId },
-    space.fetchFn,
-    { retryable: false, logger: input.logger },
-  );
+  const driveId = row.spaceId;
+  let callerSpace: Awaited<ReturnType<typeof resolveDriveSpace>> | null = null;
+  try {
+    callerSpace = await resolveDriveSpace({ ...input, spaceId: driveId });
+  } catch {}
+  let cancelled = false;
+  if (callerSpace) {
+    try {
+      await cancelShare({ input, driveId, config: callerSpace.driveConfig });
+      cancelled = true;
+    } catch {}
+  }
+  if (!cancelled) {
+    const space = serverDriveSpace(driveId);
+    await cancelShare({ input, driveId, config: space.driveConfig });
+  }
   await prisma.ravenDriveLink.deleteMany({
     where: { userId: input.userId, shareId: row.shareId },
   });
   input.logger.info("Stopped Raven Drive share link");
   return { stopped: true };
+}
+
+async function cancelShare({
+  input,
+  driveId,
+  config,
+}: {
+  input: Base & { shareId: string };
+  driveId: string;
+  config: PdsConfig;
+}): Promise<void> {
+  try {
+    await pdsCall(
+      config,
+      "/v2/share_link/cancel",
+      { drive_id: driveId, share_id: input.shareId },
+      input.fetchFn ?? fetch,
+      { retryable: false, logger: input.logger },
+    );
+    return;
+  } catch (error) {
+    const status =
+      error instanceof Error
+        ? (error as { status?: number }).status
+        : undefined;
+    if (status === 404 || status === 410) return;
+    throw error;
+  }
+}
+
+function serverDriveSpace(driveId: string) {
+  const config = getPdsConfig();
+  if (!config?.accessKeyId || !config.accessKeySecret)
+    throw new Error("The Raven Drive admin key is not set up.");
+  return {
+    driveId,
+    driveConfig: { ...config, apiKey: undefined },
+  };
 }

@@ -3983,6 +3983,10 @@ msgstr "메일 설정 닫기"
 msgid "Close sender profile"
 msgstr "보낸 사람 프로필 닫기"
 
+#: app/(app)/[emailAccountId]/storage/RavenDriveUploadPanel.tsx
+msgid "Close upload"
+msgstr "업로드 닫기"
+
 #: app/(app)/[emailAccountId]/mail/ThreadRow.tsx
 msgid "Code copied"
 msgstr "코드를 복사했어요"
@@ -7565,6 +7569,7 @@ msgid "Folder created!"
 msgstr "폴더를 만들었어요!"
 
 #: app/(app)/[emailAccountId]/drive/AllowedFolders.tsx
+#: app/(app)/[emailAccountId]/storage/raven-drive/RavenDriveScreen.tsx
 #: app/(app)/organization/[organizationId]/rules/OrgActionSteps.tsx
 #: utils/action-item.ts
 msgid "Folder name"
@@ -10613,6 +10618,10 @@ msgstr "{0} 위로 이동"
 msgid "Move conversations"
 msgstr "대화 이동"
 
+#: app/(app)/[emailAccountId]/storage/raven-drive/RavenDriveScreen.tsx
+msgid "Move here"
+msgstr "여기로 이동"
+
 #. placeholder {0}: index + 1
 #: app/(app)/[emailAccountId]/workflows/WorkflowEditor.tsx
 msgid "Move step {0} down"
@@ -10643,11 +10652,6 @@ msgstr "받은편지함으로 이동"
 #: app/(app)/[emailAccountId]/bulk-unsubscribe/common.tsx
 msgid "Move to review"
 msgstr "검토로 이동"
-
-#. placeholder {0}: current.name
-#: app/(app)/[emailAccountId]/storage/raven-drive/RavenDriveScreen.tsx
-msgid "Move to the top of {0}, or enter a folder ID."
-msgstr "{0}의 최상위로 이동하거나 폴더 ID를 입력하세요."
 
 #: components/assistant-chat/tools.tsx
 msgid "Move to trash"
