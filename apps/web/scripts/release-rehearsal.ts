@@ -888,14 +888,15 @@ function fillOrder(tables: string[], keys: ForeignKey[]) {
 
 // ---------------------------------------------------------------- processes
 
-function childEnv(): NodeJS.ProcessEnv {
+function childEnv(cwd: string): NodeJS.ProcessEnv {
   const env: NodeJS.ProcessEnv = { ...process.env };
   for (const key of Object.keys(env))
     if (key.startsWith("PREVIEW_")) env[key] = undefined;
   env.DATABASE_URL_UNPOOLED = undefined;
   env.DATABASE_URL = databaseUrl;
   env.DIRECT_URL = databaseUrl;
-  env.pnpm_config_node_linker = "hoisted";
+  // The old version is installed hoisted like the image; the new one is not.
+  env.pnpm_config_node_linker = cwd === oldWeb ? "hoisted" : undefined;
   return env;
 }
 
@@ -912,7 +913,7 @@ function prismaBin(dir: string) {
 function startPrisma(args: string[], cwd: string) {
   const child = spawn(process.execPath, [prismaBin(cwd), ...args], {
     cwd,
-    env: childEnv(),
+    env: childEnv(cwd),
     stdio: ["ignore", "pipe", "pipe"],
   });
   let output = "";
@@ -991,7 +992,7 @@ async function oldClient(ids?: Record<string, string[]>) {
   }
   const run = spawnSync(process.execPath, [tsx, script, ...args], {
     cwd: oldWeb,
-    env: childEnv(),
+    env: childEnv(oldWeb),
     encoding: "utf8",
   });
   process.stdout.write(
@@ -1010,7 +1011,7 @@ async function runOldDatabaseTests(label: string) {
   const dir = mkdtempSync(path.join(tmpdir(), "release-rehearsal-"));
   const report = path.join(dir, "report.json");
   const env = {
-    ...childEnv(),
+    ...childEnv(oldWeb),
     AUTH_SECRET: "secret",
     GOOGLE_CLIENT_ID: "client_id",
     GOOGLE_CLIENT_SECRET: "client_secret",
