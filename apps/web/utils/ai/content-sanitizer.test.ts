@@ -1,4 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
+import { fastestCpuTimesMs } from "@/__tests__/helpers/cpu-time";
 import {
   emailToContentForAI,
   readableData,
@@ -353,21 +354,6 @@ describe("speed", () => {
   const sized = (unit: string, length: number) =>
     unit.repeat(Math.ceil(length / unit.length));
   const twoMegabytes = (unit: string) => sized(unit, 2_000_000);
-  // Best of several rounds, the runs taking turns so that load on the machine
-  // falls on each of them alike.
-  const fastestOfEach = (runs: (() => unknown)[]) => {
-    const best = runs.map(() => Number.POSITIVE_INFINITY);
-    for (const run of runs) run();
-    for (let round = 0; round < 5; round++) {
-      runs.forEach((run, index) => {
-        const start = performance.now();
-        run();
-        best[index] = Math.min(best[index], performance.now() - start);
-      });
-    }
-    return best;
-  };
-
   it.each([
     [
       "a table newsletter with a style block",
@@ -398,7 +384,7 @@ describe("speed", () => {
       const quarter = { textHtml: make(500_000), textPlain: "", snippet: "" };
       expect(full.textHtml.length).toBeGreaterThan(1_900_000);
 
-      const [fullTime, quarterTime, plainTime] = fastestOfEach([
+      const [fullTime, quarterTime, plainTime] = fastestCpuTimesMs([
         () => emailToContentForAI(full),
         () => emailToContentForAI(quarter),
         () => emailToContent(full),
@@ -407,7 +393,9 @@ describe("speed", () => {
       // Four times the mail costs four times as long when the work is linear
       // and sixteen times when it is quadratic.
       expect(fullTime / quarterTime).toBeLessThan(8);
-      expect(fullTime - plainTime).toBeLessThan(3 * plainTime);
+      // The sanitizer adds about as much as reading the mail; a quadratic step
+      // that only shows at 2 MB adds well over twice that.
+      expect(fullTime - plainTime).toBeLessThan(2 * plainTime);
     },
     120_000,
   );
@@ -418,7 +406,7 @@ describe("speed", () => {
       textPlain: "",
       snippet: "",
     };
-    const [time] = fastestOfEach([() => emailToContentForAI(email)]);
+    const [time] = fastestCpuTimesMs([() => emailToContentForAI(email)]);
     expect(time).toBeLessThan(1000);
   }, 60_000);
 
@@ -431,7 +419,7 @@ describe("speed", () => {
     const fiftyTimes = (run: () => unknown) => () => {
       for (let index = 0; index < 50; index++) run();
     };
-    const [previews, bodies] = fastestOfEach([
+    const [previews, bodies] = fastestCpuTimesMs([
       fiftyTimes(() => readablePreview(email)),
       fiftyTimes(() => emailToContent(email)),
     ]);

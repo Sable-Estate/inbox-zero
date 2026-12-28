@@ -1,4 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
+import { fastestCpuTimesMs } from "@/__tests__/helpers/cpu-time";
 import {
   emailToContentForAI,
   readableData,
@@ -595,14 +596,35 @@ describe("time", () => {
   });
 
   it.each([
-    ["an unclosed comment", `<p>Hello</p><!--${"x".repeat(2_000_000)}`],
-    ["an unclosed style", `<p>Hello</p><style>${distinctRules("p", 100_000)}`],
-    ["one text of 2 MB", `<p>${"word ".repeat(400_000)}</p>`],
-    ["a 2 MB newsletter", newsletter(2_000_000)],
-  ])("reads a mail of 2 MB with %s quickly", (_name, html) => {
-    const start = performance.now();
-    const text = read(html);
-    expect(performance.now() - start).toBeLessThan(900);
-    expect(text).not.toContain(SECRET);
-  });
+    [
+      "an unclosed comment",
+      (size: number) => `<p>Hello</p><!--${"x".repeat(size)}`,
+    ],
+    [
+      "an unclosed style",
+      (size: number) => `<p>Hello</p><style>${distinctRules("p", size / 16)}`,
+    ],
+    [
+      "one text of 2 MB",
+      (size: number) => `<p>${"word ".repeat(size / 5)}</p>`,
+    ],
+    ["a 2 MB newsletter", newsletter],
+  ])(
+    "reads a mail of 2 MB with %s in linear time",
+    (_name, make) => {
+      const full = make(2_000_000);
+      const quarter = make(500_000);
+      expect(full.length).toBeGreaterThan(1_900_000);
+      expect(read(full)).not.toContain(SECRET);
+
+      const [fullTime, quarterTime] = fastestCpuTimesMs([
+        () => read(full),
+        () => read(quarter),
+      ]);
+      // Four times the input takes four times as long when the work is linear
+      // and sixteen times when it is quadratic.
+      expect(fullTime / quarterTime).toBeLessThan(8);
+    },
+    60_000,
+  );
 });

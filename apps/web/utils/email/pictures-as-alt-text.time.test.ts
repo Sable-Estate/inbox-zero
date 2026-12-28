@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { fastestCpuTimesMs } from "@/__tests__/helpers/cpu-time";
 import { picturesAsAltText } from "./pictures-as-alt-text";
 
 const UNITS = [
@@ -43,15 +44,18 @@ describe("picturesAsAltText time", () => {
     const input = piece
       .repeat(Math.ceil(length / piece.length))
       .slice(0, length);
+    const quarter = input.slice(0, length / 4);
 
-    picturesAsAltText(input.slice(0, 2000));
-    const start = performance.now();
-    picturesAsAltText(input);
+    const [fullTime, quarterTime] = fastestCpuTimesMs([
+      () => picturesAsAltText(input),
+      () => picturesAsAltText(quarter),
+    ]);
 
-    // Targets are 100 ms to 249,000 and 400 ms to 1 MB; five times that.
-    expect(performance.now() - start).toBeLessThan(
-      length > 500_000 ? 2000 : 500,
-    );
+    // Four times the input takes four times as long when the work is linear
+    // and sixteen times when it is quadratic.
+    expect(fullTime / quarterTime).toBeLessThan(8);
+    // The target is 400 ms to 1 MB; five times that.
+    if (length > 500_000) expect(fullTime).toBeLessThan(2000);
   });
 
   it("still replaces 50 pictures in a 50,000 character answer", () => {

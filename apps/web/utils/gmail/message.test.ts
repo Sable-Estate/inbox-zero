@@ -1,4 +1,5 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
+import { fastestCpuTimesMs } from "@/__tests__/helpers/cpu-time";
 import {
   getMessagesBatch,
   hasPreviousCommunicationsWithSenderOrDomain,
@@ -404,30 +405,36 @@ describe("parseMessage", () => {
   });
 
   it("scans unterminated style and img tags in linear time", () => {
-    const pathologicalHtml = `${"<style>".repeat(10_000)}${"<img src='x' ".repeat(10_000)}`;
-    const start = performance.now();
-    const message = parseMessage({
-      attachments: [],
-      inline: [inlineImage],
-      headers: { date: "", subject: "" },
-      id: "message-pathological",
-      threadId: "thread-1",
-      payload: {
-        mimeType: "multipart/mixed",
-        parts: [
-          {
-            mimeType: "text/html",
-            body: {
-              data: Buffer.from(pathologicalHtml).toString("base64url"),
+    const parse = (count: number) => {
+      const pathologicalHtml = `${"<style>".repeat(count)}${"<img src='x' ".repeat(count)}`;
+      return parseMessage({
+        attachments: [],
+        inline: [inlineImage],
+        headers: { date: "", subject: "" },
+        id: "message-pathological",
+        threadId: "thread-1",
+        payload: {
+          mimeType: "multipart/mixed",
+          parts: [
+            {
+              mimeType: "text/html",
+              body: {
+                data: Buffer.from(pathologicalHtml).toString("base64url"),
+              },
             },
-          },
-        ],
-      },
-    } as never);
-    const elapsedMs = performance.now() - start;
+          ],
+        },
+      } as never);
+    };
 
-    expect(message.attachments).toEqual([inlineImage]);
-    expect(elapsedMs).toBeLessThan(200);
+    expect(parse(10_000).attachments).toEqual([inlineImage]);
+    const [fullTime, quarterTime] = fastestCpuTimesMs([
+      () => parse(10_000),
+      () => parse(2500),
+    ]);
+    // Four times the input takes four times as long when the work is linear
+    // and sixteen times when it is quadratic.
+    expect(fullTime / quarterTime).toBeLessThan(8);
   });
 });
 
