@@ -301,13 +301,7 @@ export async function searchDecisionsForMcp({
   }
   if (!subject) {
     if (id) throw settingUp();
-    return {
-      decisions: [],
-      nextCursor: null,
-      notices: [],
-      score: undefined,
-      message: "Raven Elite is still setting up. Try again in a minute.",
-    };
+    return emptySearchResult();
   }
   let project: string | undefined;
   if (!id) project = await projectId(userId, args.project);
@@ -342,6 +336,13 @@ export async function searchDecisionsForMcp({
     };
     return result;
   } catch (error) {
+    if (
+      !id &&
+      error instanceof EngineHttpError &&
+      error.status === 403 &&
+      error.code === "person_forbidden"
+    )
+      return emptySearchResult();
     throw refusal(error, "search", {
       id: Boolean(id),
       project: args.project !== undefined,
@@ -573,6 +574,16 @@ function refusal(
       );
   }
   return unreachable();
+}
+
+function emptySearchResult() {
+  return {
+    decisions: [],
+    nextCursor: null,
+    notices: [],
+    score: undefined,
+    message: "Raven Elite is still setting up. Try again in a minute.",
+  };
 }
 
 function settingUp() {
