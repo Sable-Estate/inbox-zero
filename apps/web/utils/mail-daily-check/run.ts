@@ -295,15 +295,16 @@ export async function runMailDailyCheck({
                 if (error) fail(id, getErrorName(error));
                 else if (notFound) result.sentNotFound++;
               }),
-            onSender: (sender) => {
-              entry.senders.push(sender);
-              if (!copies.has(sender.emailAccountId)) {
-                copies.set(sender.emailAccountId, {
-                  mailbox: sender,
-                  state: "found",
-                });
-              }
-            },
+            onSender: (sender) =>
+              commit(() => {
+                entry.senders.push(sender);
+                if (!copies.has(sender.emailAccountId)) {
+                  copies.set(sender.emailAccountId, {
+                    mailbox: sender,
+                    state: "found",
+                  });
+                }
+              }),
           }).catch((error) => {
             stop.error = error;
             commit(() => fail(id, getErrorName(error)));
