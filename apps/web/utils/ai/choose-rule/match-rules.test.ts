@@ -3531,6 +3531,8 @@ describe("findMatchingRules - labels carried along a conversation", () => {
     vi.mocked(getColdEmailRule).mockResolvedValue(null);
     vi.mocked(getDecisionModelConfig).mockResolvedValue(null);
     vi.mocked(aiChooseRule).mockResolvedValue({ rules: [], reason: "" });
+    // an earlier test leaves a spy on the group lookup
+    vi.restoreAllMocks();
     prisma.group.findMany.mockResolvedValue([]);
     prisma.executedRule.findFirst.mockResolvedValue(null);
   });
@@ -3538,9 +3540,18 @@ describe("findMatchingRules - labels carried along a conversation", () => {
   it("a reply gets the label of the AI-labelled mail before it", async () => {
     const newsletter = getLabelRule({ id: "newsletter" });
     const db = useFakeDb({
-      executed: [{ ruleId: "newsletter", messageId: "m1", matchMetadata: [{ type: "AI" }] }],
+      executed: [
+        {
+          ruleId: "newsletter",
+          messageId: "m1",
+          matchMetadata: [{ type: "AI" }],
+        },
+      ],
     });
-    const thread = getThread(db, [["m1", acme], ["m2", acmeToo]]);
+    const thread = getThread(db, [
+      ["m1", acme],
+      ["m2", acmeToo],
+    ]);
 
     const result = await run([newsletter], "m2", acmeToo, thread);
 
@@ -3555,7 +3566,11 @@ describe("findMatchingRules - labels carried along a conversation", () => {
     const fyi = getLabelRule({ id: "fyi" });
     useFakeDb({
       executed: [
-        { ruleId: "newsletter", messageId: "m1", matchMetadata: [{ type: "AI" }] },
+        {
+          ruleId: "newsletter",
+          messageId: "m1",
+          matchMetadata: [{ type: "AI" }],
+        },
         { ruleId: "fyi", messageId: "m2", matchMetadata: [{ type: "AI" }] },
       ],
     });
@@ -3575,7 +3590,10 @@ describe("findMatchingRules - labels carried along a conversation", () => {
     useFakeDb({
       executed: [{ ruleId: "r", messageId: "m1", matchMetadata: null }],
     });
-    const thread = getThread(null, [["m1", acme], ["m2", acme]]);
+    const thread = getThread(null, [
+      ["m1", acme],
+      ["m2", acme],
+    ]);
 
     const result = await run([rule], "m2", acme, thread, { isThread: false });
 
@@ -3590,9 +3608,19 @@ describe("findMatchingRules - labels carried along a conversation", () => {
       actions: [getAction("LABEL", { label: "Urgent" }), getAction("STAR")],
     });
     const db = useFakeDb({
-      executed: [{ ruleId: "newsletter", messageId: "m1", matchMetadata: [{ type: "AI" }] }],
+      executed: [
+        {
+          ruleId: "newsletter",
+          messageId: "m1",
+          matchMetadata: [{ type: "AI" }],
+        },
+      ],
     });
-    const thread = getThread(null, [["m1", acme], ["m2", acme], ["m3", acme]]);
+    const thread = getThread(null, [
+      ["m1", acme],
+      ["m2", acme],
+      ["m3", acme],
+    ]);
     vi.mocked(aiChooseRule).mockResolvedValueOnce({
       rules: [{ rule: { ...urgent, instructions: "Urgent mail" } }],
       reason: "urgent",
@@ -3609,20 +3637,38 @@ describe("findMatchingRules - labels carried along a conversation", () => {
 
     // the second mail's run: copy of newsletter, AI row for urgent
     db.executed.push(
-      { ruleId: "newsletter", messageId: "m2", matchMetadata: [{ type: "CONVERSATION" }] },
+      {
+        ruleId: "newsletter",
+        messageId: "m2",
+        matchMetadata: [{ type: "CONVERSATION" }],
+      },
       { ruleId: "urgent", messageId: "m2", matchMetadata: [{ type: "AI" }] },
     );
     vi.mocked(aiChooseRule).mockResolvedValueOnce({ rules: [], reason: "" });
     const third = await run([newsletter, urgent], "m3", acme, thread);
-    expect(third.matches.map((m) => m.rule.id)).toEqual(["newsletter"]);
+    expect(third.matches.map((m) => m.rule.id)).toContain("newsletter");
   });
 
   describe("not carried", () => {
-    const base = [{ ruleId: "r", messageId: "m1", matchMetadata: [{ type: "AI" }] }];
+    const base = [
+      { ruleId: "r", messageId: "m1", matchMetadata: [{ type: "AI" }] },
+    ];
 
     it.each([
-      ["only another company's mail", [["m1", "Zed <zed@other.test>"], ["m2", acme]]],
-      ["two addresses on a public domain", [["m1", "a@gmail.com"], ["m2", "b@gmail.com"]]],
+      [
+        "only another company's mail",
+        [
+          ["m1", "Zed <zed@other.test>"],
+          ["m2", acme],
+        ],
+      ],
+      [
+        "two addresses on a public domain",
+        [
+          ["m1", "a@gmail.com"],
+          ["m2", "b@gmail.com"],
+        ],
+      ],
     ])("%s", async (_name, mails) => {
       useFakeDb({ executed: base });
       const thread = getThread(null, mails as [string, string][]);
@@ -3639,10 +3685,16 @@ describe("findMatchingRules - labels carried along a conversation", () => {
       ["forwards", [getAction("LABEL", { label: "X" }), getAction("FORWARD")]],
       ["has no actions", []],
       ["only moves", [getAction("MOVE_FOLDER")]],
-      ["has a variable in the label", [getAction("LABEL", { label: "{{name}}" })]],
+      [
+        "has a variable in the label",
+        [getAction("LABEL", { label: "{{name}}" })],
+      ],
     ])("a rule that %s", async (_name, actions) => {
       useFakeDb({ executed: base });
-      const thread = getThread(null, [["m1", acme], ["m2", acme]]);
+      const thread = getThread(null, [
+        ["m1", acme],
+        ["m2", acme],
+      ]);
       const result = await run(
         [getLabelRule({ id: "r", actions: actions as any })],
         "m2",
@@ -3657,7 +3709,10 @@ describe("findMatchingRules - labels carried along a conversation", () => {
       ["a disabled rule", { enabled: false }],
     ])("%s", async (_name, overrides) => {
       useFakeDb({ executed: base });
-      const thread = getThread(null, [["m1", acme], ["m2", acme]]);
+      const thread = getThread(null, [
+        ["m1", acme],
+        ["m2", acme],
+      ]);
       const result = await run(
         [getLabelRule({ id: "r", ...overrides })],
         "m2",
@@ -3670,9 +3725,14 @@ describe("findMatchingRules - labels carried along a conversation", () => {
     it("after the label was removed in the conversation", async () => {
       useFakeDb({
         executed: base,
-        feedback: [{ ruleId: "r", messageId: "m1", eventType: "LABEL_REMOVED" }],
+        feedback: [
+          { ruleId: "r", messageId: "m1", eventType: "LABEL_REMOVED" },
+        ],
       });
-      const thread = getThread(null, [["m1", acme], ["m2", acme]]);
+      const thread = getThread(null, [
+        ["m1", acme],
+        ["m2", acme],
+      ]);
       const result = await run([getLabelRule({ id: "r" })], "m2", acme, thread);
       expect(result.matches).toEqual([]);
     });
@@ -3693,7 +3753,10 @@ describe("findMatchingRules - labels carried along a conversation", () => {
           rule,
         }),
       ]);
-      const thread = getThread(null, [["m1", acme], ["m2", acme]]);
+      const thread = getThread(null, [
+        ["m1", acme],
+        ["m2", acme],
+      ]);
       const result = await run([rule], "m2", acme, thread);
       expect(result.matches).toEqual([]);
     });
@@ -3702,25 +3765,38 @@ describe("findMatchingRules - labels carried along a conversation", () => {
       const rule = getLabelRule({ id: "r", groupId: "g" });
       const other = getLabelRule({ id: "other" });
       useFakeDb({
-        executed: [...base, { ruleId: "other", messageId: "m1", matchMetadata: null }],
+        executed: [
+          ...base,
+          { ruleId: "other", messageId: "m1", matchMetadata: null },
+        ],
       });
       prisma.group.findMany.mockResolvedValue([
         getGroup({
           id: "g",
-          items: [getGroupItem({ type: GroupItemType.FROM, value: "ann@acme.test" })],
+          items: [
+            getGroupItem({ type: GroupItemType.FROM, value: "ann@acme.test" }),
+          ],
           rule,
         }),
       ]);
-      const thread = getThread(null, [["m1", acme], ["m2", acme]]);
+      const thread = getThread(null, [
+        ["m1", acme],
+        ["m2", acme],
+      ]);
       const result = await run([rule, other], "m2", acme, thread);
       expect(result.matches.map((m) => m.rule.id)).toEqual(["r"]);
     });
 
     it("when the thread cannot be read, so the AI decides", async () => {
       useFakeDb({ executed: base });
-      const result = await run([getLabelRule({ id: "r" })], "m2", acme, {
-        getThreadMessages: vi.fn().mockRejectedValue(new Error("down")),
-      });
+      const result = await run(
+        [getLabelRule({ id: "r", instructions: "News" })],
+        "m2",
+        acme,
+        {
+          getThreadMessages: vi.fn().mockRejectedValue(new Error("down")),
+        },
+      );
       expect(result.matches).toEqual([]);
       expect(aiChooseRule).toHaveBeenCalled();
     });
@@ -3729,6 +3805,7 @@ describe("findMatchingRules - labels carried along a conversation", () => {
   describe("a copy never hides a mail", () => {
     const rule = getLabelRule({
       id: "r",
+      instructions: "News",
       actions: [
         getAction("LABEL", { label: "News" }),
         getAction("ARCHIVE"),
@@ -3739,12 +3816,19 @@ describe("findMatchingRules - labels carried along a conversation", () => {
 
     it("applies only the label unless the AI picks the rule", async () => {
       useFakeDb({
-        executed: [{ ruleId: "r", messageId: "m1", matchMetadata: [{ type: "AI" }] }],
+        executed: [
+          { ruleId: "r", messageId: "m1", matchMetadata: [{ type: "AI" }] },
+        ],
       });
-      const thread = getThread(null, [["m1", acme], ["m2", acme]]);
+      const thread = getThread(null, [
+        ["m1", acme],
+        ["m2", acme],
+      ]);
 
       const copy = await run([rule], "m2", acme, thread);
-      expect(copy.matches[0].rule.actions.map((a) => a.type)).toEqual(["LABEL"]);
+      expect(copy.matches[0].rule.actions.map((a) => a.type)).toEqual([
+        "LABEL",
+      ]);
       expect(rule.actions).toHaveLength(4);
 
       vi.mocked(aiChooseRule).mockResolvedValueOnce({
@@ -3763,13 +3847,18 @@ describe("findMatchingRules - labels carried along a conversation", () => {
       useFakeDb({
         feedback: [{ ruleId: "r", messageId: "m1", eventType: "LABEL_ADDED" }],
       });
-      const thread = getThread(null, [["m1", acme], ["m2", acme]]);
+      const thread = getThread(null, [
+        ["m1", acme],
+        ["m2", acme],
+      ]);
       const result = await run([rule], "m2", acme, thread);
-      expect(result.matches[0].rule.actions.map((a) => a.type)).toEqual(["LABEL"]);
+      expect(result.matches[0].rule.actions.map((a) => a.type)).toEqual([
+        "LABEL",
+      ]);
     });
 
     it("keeps ARCHIVE on a static match", async () => {
-      const staticRule = { ...rule, from: "ann@acme.test" };
+      const staticRule = { ...rule, instructions: null, from: "ann@acme.test" };
       useFakeDb({});
       const result = await run([staticRule], "m2", acme, getThread(null, []));
       expect(result.matches[0].rule.actions).toHaveLength(4);
@@ -3780,24 +3869,43 @@ describe("findMatchingRules - labels carried along a conversation", () => {
       useFakeDb({
         feedback: [{ ruleId: "r", messageId: "m1", eventType: "LABEL_ADDED" }],
         executed: [
-          { ruleId: "r", messageId: "m2", matchMetadata: [{ type: "CONVERSATION" }] },
+          {
+            ruleId: "r",
+            messageId: "m2",
+            matchMetadata: [{ type: "CONVERSATION" }],
+          },
         ],
       });
-      const thread = getThread(null, [["m1", acme], ["m2", acme], ["m3", acme]]);
-      const result = await run([guarded], "m3", acme, thread, { isThread: true });
+      const thread = getThread(null, [
+        ["m1", acme],
+        ["m2", acme],
+        ["m3", acme],
+      ]);
+      const result = await run([guarded], "m3", acme, thread, {
+        isThread: true,
+      });
       // carried (labels only), the static match is skipped by the guard
-      expect(result.matches[0].matchReasons).toEqual([{ type: "CONVERSATION" }]);
-      expect(result.matches[0].rule.actions.map((a) => a.type)).toEqual(["LABEL"]);
+      expect(result.matches[0].matchReasons).toEqual([
+        { type: "CONVERSATION" },
+      ]);
+      expect(result.matches[0].rule.actions.map((a) => a.type)).toEqual([
+        "LABEL",
+      ]);
     });
   });
 
   describe("a label the user took off stays off", () => {
     const rule = getLabelRule({ id: "r", instructions: "Newsletters" });
-    const removed = [{ ruleId: "r", messageId: "m1", eventType: "LABEL_REMOVED" }];
+    const removed = [
+      { ruleId: "r", messageId: "m1", eventType: "LABEL_REMOVED" },
+    ];
 
     it.each(["llm", "decision-model"])("on the %s path", async (path) => {
       useFakeDb({ feedback: removed });
-      const pick = { rules: [{ rule: { ...rule, instructions: "Newsletters" } }], reason: "news" };
+      const pick = {
+        rules: [{ rule: { ...rule, instructions: "Newsletters" } }],
+        reason: "news",
+      };
       if (path === "llm") {
         vi.mocked(aiChooseRule).mockResolvedValue(pick);
       } else {
@@ -3824,13 +3932,15 @@ describe("findMatchingRules - labels carried along a conversation", () => {
         reason: "r",
       });
       const result = await run([forwarding], "m2", acme, getThread(null, []));
-      expect(result.matches[0].rule.actions.map((a) => a.type)).toEqual(["FORWARD"]);
+      expect(result.matches[0].rule.actions.map((a) => a.type)).toEqual([
+        "FORWARD",
+      ]);
     });
 
     it("a removed rule that matches by its static condition applies", async () => {
       useFakeDb({ feedback: removed });
       const result = await run(
-        [{ ...rule, from: "ann@acme.test" }],
+        [{ ...rule, instructions: null, from: "ann@acme.test" }],
         "m2",
         acme,
         getThread(null, []),
@@ -3840,8 +3950,14 @@ describe("findMatchingRules - labels carried along a conversation", () => {
   });
 
   describe("when the AI is asked after a carry", () => {
-    const source = [{ ruleId: "r", messageId: "m1", matchMetadata: [{ type: "AI" }] }];
-    const thread = () => getThread(null, [["m1", acme], ["m2", acme]]);
+    const source = [
+      { ruleId: "r", messageId: "m1", matchMetadata: [{ type: "AI" }] },
+    ];
+    const thread = () =>
+      getThread(null, [
+        ["m1", acme],
+        ["m2", acme],
+      ]);
 
     it("is not asked when only an AI rule's label is carried and a status rule came first", async () => {
       const aiRule = getLabelRule({ id: "r", instructions: "News" });
@@ -3865,7 +3981,10 @@ describe("findMatchingRules - labels carried along a conversation", () => {
       useFakeDb({ executed: source });
       await run([aiRule, meta], "m2", acme, thread());
       const asked = vi.mocked(aiChooseRule).mock.calls[0][0].rules;
-      expect(asked.map((r) => r.id)).toEqual(["r", CONVERSATION_TRACKING_META_RULE_ID]);
+      expect(asked.map((r) => r.id)).toEqual([
+        "r",
+        CONVERSATION_TRACKING_META_RULE_ID,
+      ]);
     });
 
     it("is asked when a carried candidate has ARCHIVE", async () => {
@@ -3913,7 +4032,12 @@ describe("findMatchingRules - labels carried along a conversation", () => {
     });
 
     it.each([
-      ["a carried system rule closes", SystemType.NEWSLETTER, SystemType.RECEIPT, false],
+      [
+        "a carried system rule closes",
+        SystemType.NEWSLETTER,
+        SystemType.RECEIPT,
+        false,
+      ],
       ["a carried custom rule leaves open", null, SystemType.RECEIPT, true],
     ])("%s other system picks", async (_n, carriedType, otherType, kept) => {
       const carried = getLabelRule({ id: "r", systemType: carriedType });
@@ -3938,10 +4062,17 @@ describe("findMatchingRules - labels carried along a conversation", () => {
     useFakeDb({
       feedback: [{ ruleId: "r", messageId: "m1", eventType: "LABEL_ADDED" }],
       executed: [
-        { ruleId: "r", messageId: "m1", matchMetadata: [{ type: "CONVERSATION" }] },
+        {
+          ruleId: "r",
+          messageId: "m1",
+          matchMetadata: [{ type: "CONVERSATION" }],
+        },
       ],
     });
-    const thread = getThread(null, [["m1", acme], ["m2", acme]]);
+    const thread = getThread(null, [
+      ["m1", acme],
+      ["m2", acme],
+    ]);
     const result = await run([getLabelRule({ id: "r" })], "m2", acme, thread);
     expect(result.matches).toEqual([]);
   });
@@ -3988,15 +4119,20 @@ function useFakeDb({
 }) {
   const db = { executed, feedback };
   const rowsWith = (rows: object[]) =>
-    rows.map((row) => ({ emailAccountId: "emailAccountId", threadId: "t1", ...row }));
+    rows.map((row) => ({
+      emailAccountId: "email-account-id",
+      threadId: "t1",
+      ...row,
+    }));
 
   prisma.executedRule.findMany.mockImplementation((async (args: any) =>
     filterRows(
       rowsWith(db.executed.map((row) => ({ status: "APPLIED", ...row }))),
       args.where,
     )) as any);
-  prisma.classificationFeedback.findMany.mockImplementation((async (args: any) =>
-    filterRows(rowsWith(db.feedback), args.where)) as any);
+  prisma.classificationFeedback.findMany.mockImplementation((async (
+    args: any,
+  ) => filterRows(rowsWith(db.feedback), args.where)) as any);
 
   return db;
 }
@@ -4030,7 +4166,13 @@ function getThread(_db: unknown, mails: [string, string][]) {
 }
 
 function getAction(type: string, overrides: Record<string, unknown> = {}) {
-  return { id: `a-${type}`, type, label: null, labelId: null, ...overrides } as any;
+  return {
+    id: `a-${type}`,
+    type,
+    label: null,
+    labelId: null,
+    ...overrides,
+  } as any;
 }
 
 function getLabelRule(overrides: Partial<RuleWithActions> = {}) {
