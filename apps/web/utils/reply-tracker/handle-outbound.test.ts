@@ -162,7 +162,7 @@ describe("handleOutboundMessage", () => {
 
     expect(markOutboundMessageProcessed).not.toHaveBeenCalled();
     expect(clearOutboundMessageLock).toHaveBeenCalled();
-    expect(clearFollowUpLabel).toHaveBeenCalled();
+    expect(clearFollowUpLabel).not.toHaveBeenCalled();
   });
 
   it("clears the outbound message lock when core tracking fails", async () => {

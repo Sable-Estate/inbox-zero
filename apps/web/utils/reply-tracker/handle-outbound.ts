@@ -142,12 +142,15 @@ export async function handleOutboundMessage({
 
   // Remove follow-up label if present (user replied, so follow-up no longer needed)
   try {
-    await clearFollowUpLabel({
-      emailAccountId: emailAccount.id,
-      threadId: message.threadId,
-      provider,
-      logger,
-    });
+    // It would resolve the tracker the retry still needs to find, so it waits
+    // for the retry.
+    if (!answeredStateNotCleared)
+      await clearFollowUpLabel({
+        emailAccountId: emailAccount.id,
+        threadId: message.threadId,
+        provider,
+        logger,
+      });
   } catch (error) {
     logger.error("Error removing follow-up label", { error });
     captureException(error, { emailAccountId: emailAccount.id });
