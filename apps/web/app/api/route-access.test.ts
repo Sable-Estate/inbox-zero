@@ -55,18 +55,20 @@ describe("route scanner", () => {
     expect(isSignedInWrapper(summary?.wrapper ?? null)).toBe(true);
     expect(isSignedInWrapper(summaryPost?.wrapper ?? null)).toBe(false);
     expect(
-      usesBinding(summaryPost!, SECRET_CHECKS.isAuthorizedCronOrInternalRequest),
+      usesBinding(
+        summaryPost!,
+        SECRET_CHECKS.isAuthorizedCronOrInternalRequest,
+      ),
     ).toBe(true);
   });
 });
 
 describe("every route method has a named group", () => {
-  it.each(methods.map((method) => [methodKey(method), method] as const))(
-    "%s",
-    (key, method) => {
-      expect(groupOf(method), `${key} has no group`).not.toBe("none");
-    },
-  );
+  it.each(
+    methods.map((method) => [methodKey(method), method] as const),
+  )("%s", (key, method) => {
+    expect(groupOf(method), `${key} has no group`).not.toBe("none");
+  });
 });
 
 describe("platform admin", () => {
@@ -119,30 +121,30 @@ describe("organisation routes", () => {
     ).toBe(true);
   });
 
-  it.each(Object.entries(ORGANISATION_METHODS))(
-    "%s uses its check",
-    (key, { role, check }) => {
-      const method = byKey.get(key);
-      expect(method, `${key} no longer exists`).toBeDefined();
-      expect(isSignedInWrapper(method!.wrapper)).toBe(true);
+  it.each(Object.entries(ORGANISATION_METHODS))("%s uses its check", (key, {
+    role,
+    check,
+  }) => {
+    const method = byKey.get(key);
+    expect(method, `${key} no longer exists`).toBeDefined();
+    expect(isSignedInWrapper(method!.wrapper)).toBe(true);
 
-      if (role === "admin" && check === "createOrgStatsRoute") {
-        expect(method!.wrapper?.name).toBe("createOrgStatsRoute");
-        expect(method!.wrapper?.module).toBe(
-          SIGNED_IN_WRAPPERS.createOrgStatsRoute,
-        );
-        return;
-      }
-      if (role === "admin") {
-        expect(check).toBe("fetchAndCheckIsAdmin");
-        expect(usesBinding(method!, ORG_ADMIN_CHECK)).toBe(true);
-        return;
-      }
-      const binding = ORG_MEMBER_CHECKS[check];
-      expect(binding, `the scanner doesn't know ${check}`).toBeDefined();
-      expect(usesBinding(method!, binding)).toBe(true);
-    },
-  );
+    if (role === "admin" && check === "createOrgStatsRoute") {
+      expect(method!.wrapper?.name).toBe("createOrgStatsRoute");
+      expect(method!.wrapper?.module).toBe(
+        SIGNED_IN_WRAPPERS.createOrgStatsRoute,
+      );
+      return;
+    }
+    if (role === "admin") {
+      expect(check).toBe("fetchAndCheckIsAdmin");
+      expect(usesBinding(method!, ORG_ADMIN_CHECK)).toBe(true);
+      return;
+    }
+    const binding = ORG_MEMBER_CHECKS[check];
+    expect(binding, `the scanner doesn't know ${check}`).toBeDefined();
+    expect(usesBinding(method!, binding)).toBe(true);
+  });
 });
 
 describe("methods without a signed-in wrapper", () => {
@@ -186,9 +188,7 @@ describe("queue routes", () => {
   });
 
   it.each(queueFiles)("%s has a queue trigger in vercel.json", (file) => {
-    expect(vercel.functions?.[file]?.experimentalTriggers?.length ?? 0).toBe(
-      1,
-    );
+    expect(vercel.functions?.[file]?.experimentalTriggers?.length ?? 0).toBe(1);
   });
 });
 

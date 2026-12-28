@@ -3,7 +3,15 @@ import { existsSync } from "node:fs";
 import path from "node:path";
 import { exportJWK, generateKeyPair, SignJWT } from "jose";
 import { NextRequest } from "next/server";
-import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
+import {
+  afterEach,
+  beforeAll,
+  beforeEach,
+  describe,
+  expect,
+  it,
+  vi,
+} from "vitest";
 import { buildSignedAssetProxyUrl } from "@inboxzero/image-proxy/proxy-url";
 import {
   methodKey,
@@ -100,7 +108,12 @@ const MICROSOFT_KEYS_URL =
   "https://login.microsoftonline.com/common/discovery/v2.0/keys";
 
 const TELEGRAM_IDENTITY = {
-  getMe: { id: 123_456, is_bot: true, first_name: "Made up", username: "madeup_bot" },
+  getMe: {
+    id: 123_456,
+    is_bot: true,
+    first_name: "Made up",
+    username: "madeup_bot",
+  },
   getWebhookInfo: {
     url: "https://app.example.invalid/api/telegram/events",
     pending_update_count: 0,
@@ -401,14 +414,16 @@ const CASES: Record<string, ProviderCases> = {
         settings: { GOOGLE_PUBSUB_VERIFICATION_TOKEN: SECRETS.google },
         build: () =>
           post(`google/webhook?token=${SECRETS.google}`, googleBody()),
-        expect: () => expect(work.getWebhookEmailAccount).toHaveBeenCalledOnce(),
+        expect: () =>
+          expect(work.getWebhookEmailAccount).toHaveBeenCalledOnce(),
       },
       {
         // By design: an empty setting leaves the check to an upstream gateway.
         name: "empty setting lets the call through",
         settings: { GOOGLE_PUBSUB_VERIFICATION_TOKEN: "" },
         build: () => post("google/webhook", googleBody()),
-        expect: () => expect(work.getWebhookEmailAccount).toHaveBeenCalledOnce(),
+        expect: () =>
+          expect(work.getWebhookEmailAccount).toHaveBeenCalledOnce(),
       },
     ],
   },
@@ -418,8 +433,7 @@ const CASES: Record<string, ProviderCases> = {
       {
         name: "setting unset",
         settings: { MICROSOFT_WEBHOOK_CLIENT_STATE: undefined },
-        build: () =>
-          post("outlook/webhook", outlookBody([SECRETS.outlook])),
+        build: () => post("outlook/webhook", outlookBody([SECRETS.outlook])),
         status: 500,
       },
       {
@@ -490,7 +504,10 @@ const CASES: Record<string, ProviderCases> = {
   "POST app/api/chat-read/slack/events/route.ts": slackCases({
     route: "chat-read/slack/events",
     settings: CHAT_READ_SLACK_SETTINGS,
-    unset: { ...CHAT_READ_SLACK_SETTINGS, CHAT_READ_SLACK_SIGNING_SECRET: undefined },
+    unset: {
+      ...CHAT_READ_SLACK_SETTINGS,
+      CHAT_READ_SLACK_SIGNING_SECRET: undefined,
+    },
     secret: SECRETS.chatReadSlack,
     body: SLACK_EVENT,
     contentType: "application/json",
@@ -586,9 +603,7 @@ const CASES: Record<string, ProviderCases> = {
           );
           expect(lookups).toHaveLength(1);
           expect(JSON.stringify(lookups[0].args)).toContain("sub-made-up-0");
-          expect(JSON.stringify(state.database)).not.toContain(
-            "sub-made-up-1",
-          );
+          expect(JSON.stringify(state.database)).not.toContain("sub-made-up-1");
         },
       },
     ],
@@ -793,24 +808,20 @@ const NAMED_TEST_FILES: Record<string, string> = {
 const signatureMethods = methodsUsing(SIGNATURE_CHECKS);
 
 describe("provider-signed methods", () => {
-  it.each(signatureMethods.map((method) => [methodKey(method)]))(
-    "%s has refusal cases or a named test file",
-    (key) => {
-      const named = NAMED_TEST_FILES[key];
-      if (named) {
-        expect(existsSync(path.join(WEB_ROOT, named))).toBe(true);
-        return;
-      }
-      expect(CASES[key]?.refusals.length ?? 0).toBeGreaterThan(0);
-    },
-  );
+  it.each(
+    signatureMethods.map((method) => [methodKey(method)]),
+  )("%s has refusal cases or a named test file", (key) => {
+    const named = NAMED_TEST_FILES[key];
+    if (named) {
+      expect(existsSync(path.join(WEB_ROOT, named))).toBe(true);
+      return;
+    }
+    expect(CASES[key]?.refusals.length ?? 0).toBeGreaterThan(0);
+  });
 
   it("has no case for a method the scanner doesn't find", () => {
     const found = new Set(signatureMethods.map(methodKey));
-    for (const key of [
-      ...Object.keys(CASES),
-      ...Object.keys(NAMED_TEST_FILES),
-    ])
+    for (const key of [...Object.keys(CASES), ...Object.keys(NAMED_TEST_FILES)])
       expect(found).toContain(key);
   });
 });
@@ -1082,7 +1093,8 @@ function imageProxyCases(method: "GET" | "HEAD"): ProviderCases {
         name: "right signature reaches the image fetch",
         settings,
         build: async () => get(await signedUrl()),
-        expect: () => expect(work.createSafeImageProxyFetch).toHaveBeenCalledOnce(),
+        expect: () =>
+          expect(work.createSafeImageProxyFetch).toHaveBeenCalledOnce(),
       },
     ],
   };
@@ -1121,7 +1133,9 @@ async function addInToken(
   }
   return new SignJWT(claims)
     .setProtectedHeader({ alg: "RS256", kid: "made-up-key" })
-    .sign(options.key === "other" ? otherKeys.privateKey : addInKeys.privateKey);
+    .sign(
+      options.key === "other" ? otherKeys.privateKey : addInKeys.privateKey,
+    );
 }
 
 function addInRequest(token: string) {
@@ -1266,7 +1280,7 @@ function recordingProxy(root: string): unknown {
   const make = (pathName: string): unknown =>
     new Proxy(() => undefined, {
       get: (_target, prop) => {
-        if (prop === "then") return undefined;
+        if (prop === "then") return;
         return make(`${pathName}.${String(prop)}`);
       },
       apply: (_target, _this, args) => {

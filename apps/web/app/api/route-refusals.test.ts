@@ -353,13 +353,12 @@ describe("shared-secret methods", () => {
     expect(secretMethods.length).toBeGreaterThan(40);
   });
 
-  it.each(Object.entries(NAMED_TEST_FILES))(
-    "%s is proved in %s",
-    (key, file) => {
-      expect(secretMethods.map(methodKey)).toContain(key);
-      expect(existsSync(path.join(WEB_ROOT, file))).toBe(true);
-    },
-  );
+  it.each(
+    Object.entries(NAMED_TEST_FILES),
+  )("%s is proved in %s", (key, file) => {
+    expect(secretMethods.map(methodKey)).toContain(key);
+    expect(existsSync(path.join(WEB_ROOT, file))).toBe(true);
+  });
 });
 
 describe.each(
@@ -375,36 +374,37 @@ describe.each(
     expect(cases).toBeDefined();
   });
 
-  it.each(cases?.refusals ?? [])(
-    "refuses: $name",
-    async ({ settings, build, status }) => {
-      Object.assign(state.settings, settings);
-      applyProcessSettings(settings);
+  it.each(cases?.refusals ?? [])("refuses: $name", async ({
+    settings,
+    build,
+    status,
+  }) => {
+    Object.assign(state.settings, settings);
+    applyProcessSettings(settings);
 
-      const response = await call(method, build(method));
+    const response = await call(method, build(method));
 
-      expect(response.status).toBe(status ?? refusalStatus);
-      expectNoWork();
-    },
-  );
+    expect(response.status).toBe(status ?? refusalStatus);
+    expectNoWork();
+  });
 
-  it.each(cases?.controls ?? [])(
-    "lets through: $name",
-    async ({ settings, build }) => {
-      Object.assign(state.settings, settings, CONTROL_SETTINGS[key]);
-      applyProcessSettings(settings);
+  it.each(cases?.controls ?? [])("lets through: $name", async ({
+    settings,
+    build,
+  }) => {
+    Object.assign(state.settings, settings, CONTROL_SETTINGS[key]);
+    applyProcessSettings(settings);
 
-      const response = await call(method, build(method));
+    const response = await call(method, build(method));
 
-      const reached =
-        state.databaseCalls +
-          state.providerCalls +
-          networkCalls.length +
-          vi.mocked(enqueueBackgroundJob).mock.calls.length >
-        0;
-      expect(response.status !== refusalStatus || reached).toBe(true);
-    },
-  );
+    const reached =
+      state.databaseCalls +
+        state.providerCalls +
+        networkCalls.length +
+        vi.mocked(enqueueBackgroundJob).mock.calls.length >
+      0;
+    expect(response.status !== refusalStatus || reached).toBe(true);
+  });
 });
 
 // ---------------------------------------------------------------------------
@@ -515,7 +515,7 @@ function qstashSignature({
 function countingProxy(onCall: () => void): unknown {
   const handler: ProxyHandler<() => void> = {
     get: (_target, prop) => {
-      if (prop === "then") return undefined;
+      if (prop === "then") return;
       return new Proxy(() => undefined, handler);
     },
     apply: () => {

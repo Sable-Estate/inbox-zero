@@ -3,7 +3,7 @@ import path from "node:path";
 import ts from "typescript";
 import { describe, expect, it } from "vitest";
 
-const WEB_ROOT = path.resolve(__dirname, "../..");
+const WEB_ROOT = path.resolve(import.meta.dirname, "../..");
 const SAFE_ACTION_MODULE = "@/utils/actions/safe-action";
 const CLIENTS = ["actionClient", "actionClientUser", "adminActionClient"];
 const IGNORED_DIRECTORIES = new Set([
@@ -62,23 +62,22 @@ describe("server actions", () => {
     expect(actions.length).toBeGreaterThan(200);
   });
 
-  it("has no \"use server\" inside a function", () => {
+  it('has no "use server" inside a function', () => {
     expect(findInlineUseServer()).toEqual([]);
   });
 
-  it.each(actions.map((action) => [action.key, action] as const))(
-    "%s is built on a known client or listed",
-    (key, action) => {
-      if (OTHER_EXPORTS[key]) {
-        expect(action.client).toBeNull();
-        return;
-      }
-      expect(action.client, `${key} is not built on a known client`).not.toBe(
-        null,
-      );
-      expect(CLIENTS).toContain(action.client);
-    },
-  );
+  it.each(
+    actions.map((action) => [action.key, action] as const),
+  )("%s is built on a known client or listed", (key, action) => {
+    if (OTHER_EXPORTS[key]) {
+      expect(action.client).toBeNull();
+      return;
+    }
+    expect(action.client, `${key} is not built on a known client`).not.toBe(
+      null,
+    );
+    expect(CLIENTS).toContain(action.client);
+  });
 
   it("lists exactly the actions on adminActionClient", () => {
     const found = actions
