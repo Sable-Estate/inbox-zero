@@ -542,7 +542,16 @@ describe.skipIf(!process.env.RUN_DB_TESTS)("Daily mail check", () => {
     });
     for (let i = 0; i <= total; i++) known.add(`sent-${i}`);
 
-    const result = await run();
+    const longest = watchLongestArray();
+    let result: Awaited<ReturnType<typeof run>>;
+    try {
+      result = await run();
+    } finally {
+      longest.stop();
+    }
+    expect(longest.value()).toBeGreaterThan(0);
+    // The value of LOOKUP_CHUNK as a number: no read holds a longer list.
+    expect(longest.value()).toBeLessThanOrEqual(1000);
 
     expect(result.mailboxes["daily-a"]).toMatchObject({
       sentTwice: 1,
@@ -1154,4 +1163,50 @@ function afterMs(ms: number) {
 function runFor(waitMs: number) {
   const now = new Date();
   return runMailDailyCheck({ now, clock: createRunClock(now), waitMs });
+}
+
+/** The longest array in the arguments of any Prisma read of the run. */
+function watchLongestArray() {
+  let longest = 0;
+  const measure = (value: unknown, depth = 0) => {
+    if (depth > 8 || value === null || typeof value !== "object") return;
+    if (Array.isArray(value)) longest = Math.max(longest, value.length);
+    for (const inner of Object.values(value)) measure(inner, depth + 1);
+  };
+  const spies: { mockRestore: () => void }[] = [];
+  const reads = [
+    "emailAccount",
+    "emailSendOperation",
+    "executedAction",
+    "executedRule",
+    "mailWork",
+    "scheduledAction",
+    "scheduledEmail",
+  ] as const;
+  for (const model of reads) {
+    const delegate = prisma[model] as any;
+    const original = delegate.findMany.bind(delegate);
+    spies.push(
+      vi.spyOn(delegate, "findMany").mockImplementation(((args: unknown) => {
+        measure(args);
+        return original(args);
+      }) as never),
+    );
+  }
+  const raw = prisma.$queryRaw.bind(prisma) as (...args: any[]) => unknown;
+  spies.push(
+    vi.spyOn(prisma as any, "$queryRaw").mockImplementation(((
+      strings: unknown,
+      ...values: unknown[]
+    ) => {
+      measure(values);
+      return raw(strings, ...values);
+    }) as never),
+  );
+  return {
+    value: () => longest,
+    stop: () => {
+      for (const spy of spies) spy.mockRestore();
+    },
+  };
 }
