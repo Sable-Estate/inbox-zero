@@ -222,5 +222,7 @@ async function linkMailbox({
 }
 
 async function cleanup() {
+  // The queue is global, so rows another test left behind would change it.
+  await prisma.imapConnection.deleteMany();
   await prisma.user.deleteMany({ where: { id: USER } });
 }
