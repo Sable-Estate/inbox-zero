@@ -201,6 +201,9 @@ describe.skipIf(!RUN_DB_TESTS)(
         await runEntry(entry, id);
         await runEntry(entry === "cron" ? "callback" : "cron", id);
         expect(sentCount()).toBe(1);
+        // The letter left; the row that could not be written COMPLETED ends
+        // FAILED, and nothing runs it again.
+        await expectStatus(id, "FAILED");
       });
 
       test.each([
@@ -443,7 +446,11 @@ describe.skipIf(!RUN_DB_TESTS)(
       );
     }
 
-    function callCron() {
+    // The cron reads the waiting rows of the whole database, oldest first.
+    // Rows of other tests go first, so it reaches this test's rows and
+    // leaves no one else's.
+    async function callCron() {
+      await removeOtherWaitingRows(prisma, [emailAccountId]);
       return cronGet(
         new NextRequest("http://localhost/api/cron/scheduled-actions", {
           headers: { authorization: `Bearer ${CRON_SECRET}` },
@@ -561,4 +568,17 @@ async function seedAccount(
     },
   });
   return { emailAccountId: emailAccount.id, ruleId: rule.id };
+}
+
+async function removeOtherWaitingRows(
+  prisma: typeof import("@/utils/prisma").default,
+  emailAccountIds: string[],
+) {
+  const others = { emailAccountId: { notIn: emailAccountIds } };
+  await prisma.scheduledAction.deleteMany({
+    where: { ...others, status: "PENDING" },
+  });
+  await prisma.scheduledEmail.deleteMany({
+    where: { ...others, status: { in: ["PENDING", "PROCESSING"] } },
+  });
 }

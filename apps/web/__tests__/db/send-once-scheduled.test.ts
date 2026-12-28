@@ -14,6 +14,7 @@ import {
 import type { PreparedOperation } from "@inboxzero/mail-core/operations";
 import { getMockEmailProvider, getMockMessage } from "@/__tests__/helpers";
 import type { EmailProvider } from "@/utils/email/types";
+import { SafeError } from "@/utils/error";
 import type { FakeMailServer } from "@/utils/imap/fake-mail-server";
 
 // The QStash route guard is the code under test, so the shared pass-through is off.
@@ -368,7 +369,9 @@ describe.skipIf(!RUN_DB_TESTS)(
         const row = await schedule("new message", { status: "FAILED" });
         await expect(
           service.retryScheduledEmail(people.stranger, row.id),
-        ).rejects.toThrow();
+        ).rejects.toThrow(
+          new SafeError("This email cannot be retried safely."),
+        );
         await cron();
         expect(letters()).toBe(0);
         await expectRow(row.id, "FAILED");
@@ -432,10 +435,18 @@ describe.skipIf(!RUN_DB_TESTS)(
             people.strangerUserId,
             row.id,
           ),
-        ).rejects.toThrow();
+        ).rejects.toThrow(
+          new SafeError(
+            "This email has started sending or is no longer scheduled.",
+          ),
+        );
         await expect(
           service.cancelScheduledEmail(people.stranger, row.id),
-        ).rejects.toThrow();
+        ).rejects.toThrow(
+          new SafeError(
+            "This email has started sending or is no longer scheduled.",
+          ),
+        );
         await makeDue(row.id);
         await cron();
         expect(letters()).toBe(1);
@@ -489,9 +500,9 @@ describe.skipIf(!RUN_DB_TESTS)(
       test("scheduling is refused", async () => {
         const input = letterInput("new message");
         input.email.sendFrom = { emailAccountId: people.stranger };
-        await expect(
-          service.scheduleEmail(people.home, input),
-        ).rejects.toThrow();
+        await expect(service.scheduleEmail(people.home, input)).rejects.toThrow(
+          new SafeError("You can only send from your own mailboxes."),
+        );
         await cron();
         expect(letters()).toBe(0);
       });
@@ -965,7 +976,14 @@ describe.skipIf(!RUN_DB_TESTS)(
       });
     }
 
-    function cron() {
+    // The cron reads the waiting rows of the whole database, oldest first.
+    // Rows of other tests go first, so it reaches this test's rows and
+    // leaves no one else's.
+    async function cron() {
+      await removeOtherWaitingRows(prisma, [
+        people.userId,
+        people.strangerUserId,
+      ]);
       return cronRoute.GET(
         new NextRequest("http://localhost/api/cron/scheduled-actions", {
           headers: { authorization: `Bearer ${CRON_SECRET}` },
@@ -1519,4 +1537,17 @@ async function seedMailbox(
     data: { accountId: account.id, email, userId },
   });
   return emailAccount.id;
+}
+
+async function removeOtherWaitingRows(
+  prisma: typeof import("@/utils/prisma").default,
+  userIds: string[],
+) {
+  const others = { emailAccount: { userId: { notIn: userIds } } };
+  await prisma.scheduledAction.deleteMany({
+    where: { ...others, status: "PENDING" },
+  });
+  await prisma.scheduledEmail.deleteMany({
+    where: { ...others, status: { in: ["PENDING", "PROCESSING"] } },
+  });
 }
