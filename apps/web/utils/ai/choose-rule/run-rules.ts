@@ -9,7 +9,11 @@ import {
 } from "@/generated/prisma/enums";
 import type { Prisma, Rule } from "@/generated/prisma/client";
 import type { ActionItem } from "@/utils/ai/types";
-import { findMatchingRules } from "@/utils/ai/choose-rule/match-rules";
+import {
+  AI_LABELS_OFF_REASON,
+  findMatchingRules,
+} from "@/utils/ai/choose-rule/match-rules";
+import { hasVariables } from "@/utils/template";
 import { hasPreviousConversationStatusRule } from "@/utils/ai/choose-rule/conversation-labels";
 import {
   getActionItemsWithAiArgs,
@@ -69,6 +73,13 @@ import {
 } from "@/utils/actions/draft-reply";
 
 const MODULE = "ai/choose-rule";
+
+const INBOX_LEAVING_ACTION_TYPES = new Set<ActionType>([
+  ActionType.ARCHIVE,
+  ActionType.MOVE_FOLDER,
+  ActionType.MARK_SPAM,
+  ActionType.DELETE,
+]);
 
 export type RunRulesResult = {
   rule?: Pick<
@@ -167,7 +178,9 @@ export async function runRules({
 
   let skippedConversationReason: string | undefined;
 
-  if (conversationMatch) {
+  if (conversationMatch && !emailAccount.aiLabelsEnabled) {
+    skippedConversationReason = AI_LABELS_OFF_REASON;
+  } else if (conversationMatch) {
     const { rule, reason } = await determineConversationStatus({
       conversationRules,
       message,
@@ -391,7 +404,10 @@ async function executeMatchedRule(
   skipArchive?: boolean,
   skipDraftReplies?: boolean,
 ) {
-  const rule = withoutOrganizationBlockedActions(matchedRule);
+  const ruleWithoutBlockedActions = withoutOrganizationBlockedActions(matchedRule);
+  const rule = emailAccount.aiLabelsEnabled
+    ? ruleWithoutBlockedActions
+    : withoutAiLabelActions(ruleWithoutBlockedActions);
   const blockedActionTypes = getBlockedLowTrustStaticFromActionTypes(
     rule.from,
     rule.actions.map((action) => action.type),
@@ -428,15 +444,25 @@ async function executeMatchedRule(
   });
 
   const skippedDraftOnlyRule = skipDraftReplies && rule.actions.length === 0;
-  const skippedTeamActions =
-    matchedRule.actions.length > 0 && rule.actions.length === 0;
+    const skippedTeamActions =
+    matchedRule.actions.length > 0 &&
+    ruleWithoutBlockedActions.actions.length === 0;
+  const skippedAiLabelActions =
+    rule.actions.length === 0 &&
+    ruleWithoutBlockedActions.actions.length > 0;
+
   if (
     actionItems.length === 0 &&
-    (blockedActionTypes.length || skippedDraftOnlyRule || skippedTeamActions)
+    (blockedActionTypes.length ||
+      skippedDraftOnlyRule ||
+      skippedTeamActions ||
+      skippedAiLabelActions)
   ) {
     const skipReason = skippedTeamActions
       ? ORGANIZATION_RULE_BLOCKED_ACTION_MESSAGE
-      : skippedDraftOnlyRule
+      : skippedAiLabelActions
+        ? AI_LABELS_OFF_REASON
+        : skippedDraftOnlyRule
         ? "Draft replies were disabled for this bulk run"
         : LOW_TRUST_STATIC_FROM_OUTBOUND_MESSAGE;
     const reasonToUse = reason ? `${reason}. ${skipReason}` : skipReason;
@@ -1054,6 +1080,23 @@ function withoutOrganizationBlockedActions(rule: RuleWithActions) {
     actions: rule.actions.filter(
       (action) => !ORGANIZATION_RULE_BLOCKED_ACTION_TYPES.includes(action.type),
     ),
+  };
+}
+
+// Without AI a label name with a variable can't be filled in. The actions
+// that take mail out of the inbox go too, so mail never leaves without its label.
+function withoutAiLabelActions(rule: RuleWithActions): RuleWithActions {
+  const hadLabel = rule.actions.some(
+    (action) => action.type === ActionType.LABEL,
+  );
+  const actions = rule.actions.filter(
+    (action) => !(action.type === ActionType.LABEL && hasVariables(action.label)),
+  );
+  const hasLabelLeft = actions.some((action) => action.type === ActionType.LABEL);
+  if (!hadLabel || hasLabelLeft) return { ...rule, actions };
+  return {
+    ...rule,
+    actions: actions.filter((action) => !INBOX_LEAVING_ACTION_TYPES.has(action.type)),
   };
 }
 
