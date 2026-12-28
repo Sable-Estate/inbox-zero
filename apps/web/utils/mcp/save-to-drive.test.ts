@@ -378,6 +378,7 @@ describe("saveToDriveForMcp links", () => {
       filename: "report.pdf",
       mimeType: "application/pdf",
       read,
+      cancel: vi.fn().mockResolvedValue(undefined),
     });
     const result = await saveToDriveForMcp({
       userId: "u1",
@@ -393,6 +394,49 @@ describe("saveToDriveForMcp links", () => {
       name: "report.pdf",
       mimeType: "application/pdf",
     });
+  });
+});
+
+describe("closing a link download", () => {
+  beforeEach(() => {
+    prisma.user.findUnique.mockResolvedValue({
+      pdsUserId: "pu1",
+      ravenDriveEnabled: true,
+    } as never);
+  });
+
+  function open() {
+    const cancel = vi.fn().mockResolvedValue(undefined);
+    vi.mocked(openUrlPartSource).mockResolvedValue({
+      size: 10,
+      contentHash: "link-hash",
+      filename: "report.pdf",
+      mimeType: "application/pdf",
+      read: vi.fn().mockResolvedValue(null),
+      cancel,
+    });
+    return cancel;
+  }
+  const call = () =>
+    saveToDriveForMcp({
+      userId: "u1",
+      url: "https://files.example.com/report.pdf",
+      logger,
+      fetchFn: drive().fetchFn,
+    });
+
+  it("closes it when the upload fails, and the same error reaches the caller", async () => {
+    const cancel = open();
+    const err = new Error("upload record lost");
+    vi.mocked(uploadToPds).mockRejectedValue(err);
+    await expect(call()).rejects.toBe(err);
+    expect(cancel).toHaveBeenCalledTimes(1);
+  });
+
+  it("closes it when the upload answers without reading", async () => {
+    const cancel = open();
+    await call();
+    expect(cancel).toHaveBeenCalledTimes(1);
   });
 });
 

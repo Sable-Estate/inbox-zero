@@ -119,8 +119,6 @@ async function clearKeys(input: {
     localMailCategoriesKey(id),
     getDigestSummaryLimitKey(id),
   ];
-  await redis.del(...exactKeys);
-
   const patterns = [
     getReplyKey({ emailAccountId: id, messageId: "*" }),
     beforeLastColon(getSummaryKey({ emailAccountId: id, text: suffix })),
@@ -141,8 +139,34 @@ async function clearKeys(input: {
     `${getFirstEventKey(id, suffix).slice(0, -(suffix.length + 1))}:*`,
   ];
 
-  for (const match of patterns) await deleteMatchingKeys(match);
-  await invalidateAccountValidation({ userId, emailAccountId: id });
+  const steps = [
+    { family: "fixed-keys", run: () => redis.del(...exactKeys) },
+    ...patterns.map((match) => ({
+      family: match.split(":")[0],
+      run: () => deleteMatchingKeys(match),
+    })),
+    {
+      family: "account-validation",
+      run: () => invalidateAccountValidation({ userId, emailAccountId: id }),
+    },
+  ];
+  const results = await Promise.allSettled(steps.map((step) => step.run()));
+  const failures = results.flatMap((result, index) =>
+    result.status === "rejected"
+      ? [{ family: steps[index].family, reason: result.reason }]
+      : [],
+  );
+  if (!failures.length) return;
+
+  const firstReason = failures[0].reason;
+  logger.error("Failed to clear part of the mailbox cache", {
+    emailAccountId: id,
+    errorName:
+      firstReason instanceof Error && firstReason.name
+        ? firstReason.name
+        : "unknown",
+    failedFamilies: [...new Set(failures.map((failure) => failure.family))],
+  });
 }
 
 async function deleteMatchingKeys(match: string) {

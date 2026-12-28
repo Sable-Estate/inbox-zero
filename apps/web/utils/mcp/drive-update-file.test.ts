@@ -10,7 +10,13 @@ import {
 } from "./drive-update-file";
 import { PDS_MAX_FILE_BYTES } from "./pds";
 
+const fetchMock = vi.hoisted(() => vi.fn());
+vi.mock("@/utils/mcp/safe-fetch", () => ({
+  safePublicFetch: (...args: unknown[]) => fetchMock(...args),
+}));
+
 const h = vi.hoisted(() => ({
+  refuse: null as null | string,
   memory: null as unknown,
   editor: true,
   calls: [] as { url: string; body?: Record<string, unknown> }[],
@@ -62,6 +68,8 @@ vi.mock("@/utils/mcp/drive-folders", () => ({
               ? "2026-12-27T09:00:00.000Z"
               : "2026-12-27T10:00:00.000Z",
         });
+      if (h.refuse && url.endsWith(h.refuse))
+        return new Response("no", { status: 403 });
       if (url.endsWith("/v2/file/create")) await h.onCreate?.();
       if (url.endsWith("/v2/file/create"))
         return Response.json({
@@ -86,6 +94,7 @@ describe("updateDriveFileForMcp", () => {
     h.calls = [];
     h.changeAfterUpload = false;
     h.uploaded = false;
+    h.refuse = null;
   });
 
   it("refuses base64 content longer than save_to_drive allows, before decoding", () => {
@@ -224,5 +233,40 @@ describe("updateDriveFileForMcp", () => {
         url: "https://files.example.test/a",
       }),
     ).rejects.toThrow(/exactly one/i);
+  });
+
+  describe("closing a link download", () => {
+    const url = "https://files.example.com/plan.docx";
+    function download() {
+      const cancelled = vi.fn();
+      fetchMock.mockResolvedValue(
+        new Response(
+          new ReadableStream<Uint8Array>({
+            pull(c) {
+              c.enqueue(new Uint8Array(5));
+            },
+            cancel: cancelled,
+          }),
+          { status: 200, headers: { "content-length": "10" } },
+        ),
+      );
+      return cancelled;
+    }
+
+    it("closes it when the drive refuses the create call, and frees the lock", async () => {
+      const cancelled = download();
+      h.refuse = "/v2/file/create";
+      await expect(updateDriveFileForMcp({ ...base, url })).rejects.toThrow();
+      expect(cancelled).toHaveBeenCalled();
+      expect(await getLock(wopiFileRef("drive-1", "f1"))).toBeNull();
+    });
+
+    it("closes it when the drive refuses a part, and frees the lock", async () => {
+      const cancelled = download();
+      h.refuse = "/v2/file/complete";
+      await expect(updateDriveFileForMcp({ ...base, url })).rejects.toThrow();
+      expect(cancelled).toHaveBeenCalled();
+      expect(await getLock(wopiFileRef("drive-1", "f1"))).toBeNull();
+    });
   });
 });

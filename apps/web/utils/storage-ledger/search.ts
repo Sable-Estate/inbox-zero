@@ -9,14 +9,6 @@ import {
   teamSpaceAccessWhere,
 } from "@/utils/storage-ledger/space-access";
 
-export const storageSourceLabels = {
-  raven_drive: "Raven Drive",
-  google: "Google Drive",
-  microsoft: "OneDrive",
-  dropbox: "Dropbox",
-  box: "Box",
-} as const;
-
 export const storageSearchSchema = z.object({
   query: z.string().trim().max(200).optional(),
   type: z
@@ -134,9 +126,7 @@ export function storageFileToSearchFile(row: StorageFile) {
     emailAccountId: row.emailAccountId,
     name: row.name,
     source: row.source,
-    sourceLabel:
-      storageSourceLabels[row.source as keyof typeof storageSourceLabels] ??
-      row.source,
+    sourceLabel: STORAGE_SOURCE_LABELS[row.source] ?? row.source,
     spaceId: row.spaceId,
     spaceName: storageSpaceLabel(row.source, row.spaceId, row.spaceName),
     mimeType: row.mimeType,

@@ -113,6 +113,74 @@ describe("clearMailboxCache", () => {
     });
   });
 
+  it("starts every scan before the first one answers", async () => {
+    let started = 0;
+    const release: (() => void)[] = [];
+    redisMock.scan.mockImplementation(
+      () =>
+        new Promise((resolve) => {
+          started++;
+          release.push(() => resolve(["0", []]));
+        }),
+    );
+    const done = clearMailboxCache({
+      userId: "user-1",
+      emailAccountId: id,
+      email: "removed@example.com",
+    });
+    await vi.waitFor(() => expect(started).toBe(17));
+    for (const r of release) r();
+    await done;
+  });
+
+  it("deletes the other families and the access answer when the message-done scan fails, logging no address", async () => {
+    const errorSpy = vi.spyOn(console, "error").mockImplementation(() => {});
+    const scan = redisMock.scan.getMockImplementation()!;
+    redisMock.scan.mockImplementation(async (cursor, options) => {
+      if (options.match.startsWith("message-done:")) {
+        const error = new Error(
+          'ERR failed, command was: ["scan",0,"match","message-done:removed@example.com:*"]',
+        );
+        error.name = "UpstashError";
+        throw error;
+      }
+      return scan(cursor, options);
+    });
+    await clearMailboxCache({
+      userId: "user-1",
+      emailAccountId: id,
+      email: "removed@example.com",
+    });
+    expect(keys.has("message-moved-in:removed@example.com:message")).toBe(
+      false,
+    );
+    expect(keys.has(`first-event:${id}:event`)).toBe(false);
+    expect(keys.has("message-done:removed@example.com:message")).toBe(true);
+    expect(invalidateAccountValidation).toHaveBeenCalled();
+    expectOneLog(errorSpy, "message-done");
+  });
+
+  it("deletes every scanned family and the access answer when the fixed-key delete fails", async () => {
+    const errorSpy = vi.spyOn(console, "error").mockImplementation(() => {});
+    const del = redisMock.del.getMockImplementation()!;
+    redisMock.del.mockImplementation(async (...deleted: string[]) => {
+      if (deleted.includes(`contact-photos:${id}`))
+        throw new Error(
+          'ERR failed, command was: ["del","contact-photos:mailbox"]',
+        );
+      return del(...deleted);
+    });
+    await clearMailboxCache({
+      userId: "user-1",
+      emailAccountId: id,
+      email: "removed@example.com",
+    });
+    expect(keys.has("message-done:removed@example.com:message")).toBe(false);
+    expect(keys.has(`first-event:${id}:event`)).toBe(false);
+    expect(invalidateAccountValidation).toHaveBeenCalled();
+    expectOneLog(errorSpy, "fixed-keys");
+  });
+
   it("resolves when Redis is down", async () => {
     redisMock.del.mockRejectedValue(new Error("fixture Redis outage"));
     redisMock.scan.mockRejectedValue(new Error("fixture Redis outage"));
@@ -126,6 +194,14 @@ describe("clearMailboxCache", () => {
     ).resolves.toBeUndefined();
   });
 });
+
+function expectOneLog(spy: ReturnType<typeof vi.spyOn>, family: string) {
+  expect(spy).toHaveBeenCalledTimes(1);
+  const logged = spy.mock.calls.flat().join(" ");
+  expect(logged).toContain(family);
+  expect(logged).not.toContain("removed@example.com");
+  expect(logged).not.toContain("command was:");
+}
 
 describe("mailbox key coverage", () => {
   it("registers every Redis file that builds a key with a mailbox id", async () => {

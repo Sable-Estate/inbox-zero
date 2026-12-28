@@ -251,3 +251,149 @@ describe("openUrlPartSource", () => {
     expect(grewByMb).toBeLessThan(40);
   });
 });
+
+/** A body that records whether it was closed. */
+function trackedResponse(
+  init: { status?: number; headers?: Record<string, string> },
+  {
+    failCancel = false,
+    size = 100,
+  }: { failCancel?: boolean; size?: number } = {},
+) {
+  const cancelled = vi.fn();
+  const stream = new ReadableStream<Uint8Array>({
+    pull(controller) {
+      controller.enqueue(new Uint8Array(Math.max(1, size / 4)));
+    },
+    cancel() {
+      cancelled();
+      if (failCancel) throw new Error("cancel failed");
+    },
+  });
+  return {
+    response: new Response(stream, {
+      status: init.status ?? 200,
+      headers: init.headers,
+    }),
+    cancelled,
+  };
+}
+
+describe("closing link downloads", () => {
+  const url = "https://files.example.com/x";
+
+  beforeEach(() => {
+    vi.clearAllMocks();
+    safePublicFetch.mockReset();
+    getDraft.mockResolvedValue({ id: "d1" });
+  });
+
+  it("cancel() closes a half-read download, twice, and survives a failing cancel", async () => {
+    const a = trackedResponse({ headers: { "content-length": "100" } });
+    safePublicFetch.mockResolvedValueOnce(a.response);
+    const source = await openUrlPartSource(url, 1000);
+    await source.read();
+    await source.cancel();
+    await source.cancel();
+    expect(a.cancelled).toHaveBeenCalledTimes(1);
+
+    const b = trackedResponse(
+      { headers: { "content-length": "100" } },
+      { failCancel: true },
+    );
+    safePublicFetch.mockResolvedValueOnce(b.response);
+    const failing = await openUrlPartSource(url, 1000);
+    await expect(failing.cancel()).resolves.toBeUndefined();
+    expect(b.cancelled).toHaveBeenCalled();
+  });
+
+  it("does nothing on cancel after the end", async () => {
+    safePublicFetch.mockResolvedValueOnce(generatedStream(10));
+    const source = await openUrlPartSource(url, 1000);
+    await drain(source);
+    await expect(source.cancel()).resolves.toBeUndefined();
+  });
+
+  const cases: {
+    name: string;
+    make: () => ReturnType<typeof trackedResponse>;
+    error: RegExp;
+  }[] = [
+    {
+      name: "a 404",
+      make: () => trackedResponse({ status: 404 }),
+      error: /could not be downloaded \(404\)/,
+    },
+    {
+      name: "a missing size",
+      make: () => trackedResponse({}),
+      error: /did not declare a file size/,
+    },
+    {
+      name: "a declared size over the limit",
+      make: () => trackedResponse({ headers: { "content-length": "5000" } }),
+      error: /smaller/,
+    },
+    {
+      name: "a redirect without a location",
+      make: () => trackedResponse({ status: 302 }),
+      error: /redirected too many times/,
+    },
+  ];
+
+  for (const c of cases) {
+    it(`closes the body on ${c.name} (opener and attach)`, async () => {
+      const first = c.make();
+      safePublicFetch.mockResolvedValueOnce(first.response);
+      await expect(openUrlPartSource(url, 1000)).rejects.toThrow(c.error);
+      expect(first.cancelled).toHaveBeenCalled();
+
+      const second = c.make();
+      safePublicFetch.mockResolvedValueOnce(second.response);
+      await expect(run({ url })).rejects.toThrow();
+      expect(second.cancelled).toHaveBeenCalled();
+    });
+  }
+
+  it("closes a followed redirect, and too many redirects", async () => {
+    const hop = trackedResponse({
+      status: 302,
+      headers: { location: "https://files.example.com/y" },
+    });
+    safePublicFetch
+      .mockResolvedValueOnce(hop.response)
+      .mockResolvedValueOnce(generatedStream(10));
+    await openUrlPartSource(url, 1000);
+    expect(hop.cancelled).toHaveBeenCalled();
+
+    const hops = Array.from({ length: 10 }, () =>
+      trackedResponse({
+        status: 302,
+        headers: { location: "https://files.example.com/y" },
+      }),
+    );
+    for (const h of hops) safePublicFetch.mockResolvedValueOnce(h.response);
+    await expect(run({ url })).rejects.toThrow(/too many times/);
+    expect(hops.some((h) => h.cancelled.mock.calls.length > 0)).toBe(true);
+    for (const h of hops.filter((x) => x.cancelled.mock.calls.length === 0))
+      expect(h.cancelled).not.toHaveBeenCalled();
+  });
+
+  it("keeps the refusal when the cancel itself fails", async () => {
+    const r = trackedResponse({ status: 404 }, { failCancel: true });
+    safePublicFetch.mockResolvedValueOnce(r.response);
+    await expect(openUrlPartSource(url, 1000)).rejects.toThrow(
+      /could not be downloaded \(404\)/,
+    );
+    expect(r.cancelled).toHaveBeenCalled();
+  });
+
+  it("closes the body when the address is malformed after the reader is taken", async () => {
+    const r = trackedResponse({ headers: { "content-length": "100" } });
+    safePublicFetch.mockResolvedValueOnce(r.response);
+    await expect(
+      openUrlPartSource("https://files.example.com/%E0%A4%A", 1000),
+    ).rejects.toThrow();
+    expect(r.cancelled).toHaveBeenCalled();
+  });
+});

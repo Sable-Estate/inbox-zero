@@ -93,6 +93,7 @@ export async function updateDriveFileForMcp({
   let meta: DriveMeta;
   let source: Awaited<ReturnType<typeof urlSource>>;
   let saved: { name?: string };
+  let closeDownload: (() => Promise<void>) | undefined;
   const renew = setInterval(() => {
     refreshLock(ref, holder, LOCK_SECONDS).catch(() => undefined);
   }, RENEW_EVERY_MS);
@@ -105,9 +106,13 @@ export async function updateDriveFileForMcp({
     );
     if (meta.trashed || meta.type === "folder") throw new Error("Not found.");
 
-    source = contentBase64
-      ? bufferSource(Buffer.from(contentBase64, "base64"))
-      : await urlSource(url!);
+    if (contentBase64) {
+      source = bufferSource(Buffer.from(contentBase64, "base64"));
+    } else {
+      const opened = await urlSource(url!);
+      closeDownload = opened.cancel;
+      source = opened;
+    }
     if (source.size > PDS_MAX_FILE_BYTES)
       throw new Error(
         `Files must be ${PDS_MAX_FILE_BYTES / (1024 * 1024)} MB or smaller.`,
@@ -144,6 +149,7 @@ export async function updateDriveFileForMcp({
     throw error;
   } finally {
     clearInterval(renew);
+    await closeDownload?.();
     await releaseLock(ref, holder).catch(() => undefined);
   }
 
@@ -186,6 +192,7 @@ async function urlSource(url: string) {
   const opened = await openUrlPartSource(url, PDS_MAX_FILE_BYTES);
   return {
     size: opened.size,
+    cancel: opened.cancel,
     chunks: (async function* () {
       for (;;) {
         const chunk = await opened.read();

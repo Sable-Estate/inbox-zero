@@ -248,8 +248,10 @@ export async function saveToDriveForMcp({
   let resolvedSize: number;
   let content: Buffer | Awaited<ReturnType<typeof openUrlPartSource>>;
 
+  let closeDownload: (() => Promise<void>) | undefined;
   if (url) {
     const streamed = await openUrlPartSource(url, PDS_MAX_FILE_BYTES);
+    closeDownload = streamed.cancel;
     content = streamed;
     resolvedName = sourceFileName(streamed, filename);
     resolvedMimeType = sourceMimeType(streamed, mimeType);
@@ -274,16 +276,21 @@ export async function saveToDriveForMcp({
     resolvedSize = source.content.length;
   }
 
-  const file = await uploadToPds({
-    config: driveConfig,
-    name: resolvedName,
-    content,
-    mimeType: resolvedMimeType,
-    parentFileId: folderId,
-    personKey: userId,
-    fetchFn,
-    logger,
-  });
+  let file: Awaited<ReturnType<typeof uploadToPds>>;
+  try {
+    file = await uploadToPds({
+      config: driveConfig,
+      name: resolvedName,
+      content,
+      mimeType: resolvedMimeType,
+      parentFileId: folderId,
+      personKey: userId,
+      fetchFn,
+      logger,
+    });
+  } finally {
+    await closeDownload?.();
+  }
 
   const needsLink = createLink === true;
   // outcome 3: a link failure must not fail the save — the file is already

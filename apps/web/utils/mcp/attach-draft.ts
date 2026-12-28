@@ -115,7 +115,10 @@ function normalizeMimeType(value: string | null | undefined) {
 
 async function readCapped(response: Response, maxBytes: number) {
   const declared = Number(response.headers.get("content-length") ?? "0");
-  if (declared > maxBytes) tooLarge(maxBytes);
+  if (declared > maxBytes) {
+    await cancelBody(response);
+    tooLarge(maxBytes);
+  }
   const body = response.body;
   if (!body) throw new Error("The link returned no content.");
   const chunks: Uint8Array[] = [];
@@ -126,7 +129,7 @@ async function readCapped(response: Response, maxBytes: number) {
     if (done) break;
     total += value.byteLength;
     if (total > maxBytes) {
-      await reader.cancel();
+      await reader.cancel().catch(() => undefined);
       tooLarge(maxBytes);
     }
     chunks.push(value);
@@ -145,13 +148,16 @@ async function downloadFromUrl(
     });
     if (response.status >= 300 && response.status < 400) {
       const location = response.headers.get("location");
+      await cancelBody(response);
       if (!location || hop === MAX_REDIRECTS)
         throw new Error("The link redirected too many times.");
       current = new URL(location, current).toString();
       continue;
     }
-    if (!response.ok)
+    if (!response.ok) {
+      await cancelBody(response);
       throw new Error(`The link could not be downloaded (${response.status}).`);
+    }
     const content = await readCapped(response, maxBytes);
     const fromPath = cleanFilename(
       decodeURIComponent(new URL(current).pathname.split("/").pop() ?? ""),
@@ -188,6 +194,7 @@ export async function openUrlPartSource(
   size: number;
   contentHash: string;
   read(): Promise<Uint8Array | null>;
+  cancel(): Promise<void>;
 }> {
   let current = url;
   for (let hop = 0; hop <= MAX_REDIRECTS; hop++) {
@@ -196,52 +203,85 @@ export async function openUrlPartSource(
     });
     if (response.status >= 300 && response.status < 400) {
       const location = response.headers.get("location");
+      await cancelBody(response);
       if (!location || hop === MAX_REDIRECTS)
         throw new Error("The link redirected too many times.");
       current = new URL(location, current).toString();
       continue;
     }
-    if (!response.ok)
+    if (!response.ok) {
+      await cancelBody(response);
       throw new Error(`The link could not be downloaded (${response.status}).`);
+    }
     const size = Number(response.headers.get("content-length") ?? "");
-    if (!Number.isFinite(size) || size <= 0)
+    if (!Number.isFinite(size) || size <= 0) {
+      await cancelBody(response);
       throw new Error(
         "The link did not declare a file size, so it cannot be saved to Raven Drive.",
       );
-    if (size > maxBytes) tooLarge(maxBytes);
+    }
+    if (size > maxBytes) {
+      await cancelBody(response);
+      tooLarge(maxBytes);
+    }
     const body = response.body;
     if (!body) throw new Error("The link returned no content.");
     const reader = body.getReader();
-    let total = 0;
-    const read = async (): Promise<Uint8Array | null> => {
-      const { done, value } = await reader.read();
-      if (done) return null;
-      total += value.byteLength;
-      if (total > maxBytes) {
-        await reader.cancel();
-        tooLarge(maxBytes);
-      }
-      return value;
+    let open = true;
+    const cancel = async () => {
+      if (!open) return;
+      open = false;
+      await reader.cancel().catch(() => undefined);
     };
-    const fromPath = cleanFilename(
-      decodeURIComponent(new URL(current).pathname.split("/").pop() ?? ""),
-    );
-    return {
-      size,
-      contentHash: createHash("sha256")
-        .update(`${current}\0${size}`)
-        .digest("hex"),
-      read,
-      filename:
-        cleanFilename(
-          filenameFromDisposition(response.headers.get("content-disposition")),
-        ) ||
-        fromPath ||
-        "attachment",
-      mimeType: normalizeMimeType(response.headers.get("content-type")),
-    };
+    try {
+      let total = 0;
+      const read = async (): Promise<Uint8Array | null> => {
+        const { done, value } = await reader.read();
+        if (done) {
+          open = false;
+          return null;
+        }
+        total += value.byteLength;
+        if (total > maxBytes) {
+          await cancel();
+          tooLarge(maxBytes);
+        }
+        return value;
+      };
+      const fromPath = cleanFilename(
+        decodeURIComponent(new URL(current).pathname.split("/").pop() ?? ""),
+      );
+      return {
+        size,
+        contentHash: createHash("sha256")
+          .update(`${current}\0${size}`)
+          .digest("hex"),
+        read,
+        cancel,
+        filename:
+          cleanFilename(
+            filenameFromDisposition(
+              response.headers.get("content-disposition"),
+            ),
+          ) ||
+          fromPath ||
+          "attachment",
+        mimeType: normalizeMimeType(response.headers.get("content-type")),
+      };
+    } catch (error) {
+      await cancel();
+      throw error;
+    }
   }
   throw new Error("The link redirected too many times.");
+}
+
+async function cancelBody(response: Response) {
+  try {
+    await response.body?.cancel().catch(() => undefined);
+  } catch {
+    // a failed cancel must never replace the real result
+  }
 }
 
 export type AttachmentSourceInput = {
