@@ -170,12 +170,17 @@ async function partStopped() {
     `new migrations with CONCURRENTLY: ${concurrent.map((m) => m.name).join(", ")}`,
   );
 
+  const firstExecutedRuleMigration = firstNewMigrationTouching("ExecutedRule");
+  console.log(
+    `first new migration that touches "ExecutedRule": ${firstExecutedRuleMigration}`,
+  );
+
   await refusedCase();
   await cutOffCase(
     {
       label: "normal migration",
       lockTable: "ExecutedRule",
-      expected: "20261225120000_record_executed_rule_origin",
+      expected: firstExecutedRuleMigration,
     },
     "end survivors first",
   );
@@ -183,7 +188,7 @@ async function partStopped() {
     {
       label: "normal migration",
       lockTable: "ExecutedRule",
-      expected: "20261225120000_record_executed_rule_origin",
+      expected: firstExecutedRuleMigration,
     },
     "release lock first",
   );
@@ -1061,17 +1066,15 @@ async function runOldDatabaseTests(label: string) {
 
 // ---------------------------------------------------------------- helpers
 
+function firstNewMigrationTouching(table: string) {
+  const found = newMigrations().find(({ sql }) => sql.includes(`"${table}"`));
+  if (!found) throw new Error(`found no new migration that touches "${table}"`);
+  return found.name;
+}
+
 function concurrentMigrations() {
-  const dir = path.join(webDir, "prisma/migrations");
-  const oldNames = new Set(readdirSync(path.join(oldWeb, "prisma/migrations")));
   const found: { name: string; table: string }[] = [];
-  for (const name of readdirSync(dir).sort()) {
-    if (
-      oldNames.has(name) ||
-      !existsSync(path.join(dir, name, "migration.sql"))
-    )
-      continue;
-    const sql = readFileSync(path.join(dir, name, "migration.sql"), "utf8");
+  for (const { name, sql } of newMigrations()) {
     const match = sql.match(
       /CREATE\s+(?:UNIQUE\s+)?INDEX\s+CONCURRENTLY[^;]*?\sON\s+"([^"]+)"/i,
     );
@@ -1080,6 +1083,22 @@ function concurrentMigrations() {
   if (!found.length)
     throw new Error("found no new migration with CONCURRENTLY");
   return found;
+}
+
+function newMigrations() {
+  const dir = path.join(webDir, "prisma/migrations");
+  const oldNames = new Set(readdirSync(path.join(oldWeb, "prisma/migrations")));
+  return readdirSync(dir)
+    .sort()
+    .filter(
+      (name) =>
+        !oldNames.has(name) &&
+        existsSync(path.join(dir, name, "migration.sql")),
+    )
+    .map((name) => ({
+      name,
+      sql: readFileSync(path.join(dir, name, "migration.sql"), "utf8"),
+    }));
 }
 
 function docSql(name: string) {
