@@ -317,9 +317,13 @@ Restarting the calls: after going back, the old worker makes no regular calls, s
 the platform's own timer is switched on again with only the addresses it called
 before. Back on the new version, remove `REGULAR_CALLS_ENABLED` and the worker
 starts all 24 by itself. The old worker only starts workers for the queues in its
-own list and has no queue for regular calls, so repeating jobs left in Redis by
+own list: its built-in list is in `apps/worker/src/runtime.mjs` (six queues,
+none named `regular-calls`; that version has no `queues.mjs`), or `WORKER_QUEUES`
+if set, which must not name `regular-calls`. So repeating jobs left in Redis by
 the new worker are never read by it; they stay unprocessed and harmless until the
-new worker starts again and replaces them (read in the old code, not run).
+new worker starts again and replaces them. Step 1 of "Way back" already removes
+them, because a worker started with the switch at `false` deletes them (read in
+the old code, not run).
 
 Restoring the snapshot is the last resort: everything written since it was taken
 is lost.
