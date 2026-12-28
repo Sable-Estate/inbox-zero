@@ -258,9 +258,9 @@ function sendForward({
         logger,
         beforeSend,
         onAccepted: (result) =>
-          onAccepted({ messageId: result.messageId ?? "", threadId }),
+          onAccepted({ messageId: result?.messageId ?? "", threadId }),
       });
-      return { messageId: sent.messageId ?? "", threadId };
+      return { messageId: sent?.messageId ?? "", threadId };
     },
   });
 }

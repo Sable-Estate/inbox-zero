@@ -7,10 +7,13 @@ import {
   confirmAssistantSaveMemory,
 } from "@/utils/actions/assistant-chat";
 import {
+  AssistantEmailSendInProgressError,
+  AssistantEmailSendUncertainError,
   confirmAssistantEmailActionForAccount,
   confirmAssistantSaveMemoryForAccount,
 } from "@/utils/actions/assistant-chat-confirmation";
 import { createTestLogger } from "@/__tests__/helpers";
+import { mockEmailSendOperationStore } from "@/__tests__/mocks/email-send-operation-store";
 
 vi.mock("@/utils/prisma");
 vi.mock("@/utils/email/provider");
@@ -18,8 +21,13 @@ vi.mock("@/utils/auth", () => ({
   auth: vi.fn(async () => ({ user: { id: "u1", email: "owner@example.com" } })),
 }));
 
+let sendOperations: ReturnType<typeof mockEmailSendOperationStore>;
+const IN_PROGRESS = new AssistantEmailSendInProgressError().message;
+const UNCERTAIN = new AssistantEmailSendUncertainError().message;
+
 describe("confirmAssistantEmailAction", () => {
   beforeEach(() => {
+    sendOperations = mockEmailSendOperationStore(prisma as never);
     vi.clearAllMocks();
   });
 
@@ -652,14 +660,37 @@ describe("confirmAssistantEmailAction", () => {
       } as any,
     );
 
-    expect(result?.serverError).toBe(
-      "Email action confirmation already in progress",
-    );
+    expect(result?.serverError).toBe(IN_PROGRESS);
     expect(createEmailProvider).not.toHaveBeenCalled();
     expect(prisma.chatMessage.updateMany).not.toHaveBeenCalled();
+    expect(sendOperations.rows).toHaveLength(0);
   });
 
-  it("reclaims stale processing state and sends once", async () => {
+  it("answers uncertain and sends nothing for an old mark without a send record", async () => {
+    (prisma.emailAccount.findUnique as any).mockResolvedValue({
+      email: "owner@example.com",
+      account: { userId: "u1", provider: "google" },
+    });
+    prisma.chatMessage.findFirst.mockResolvedValue({
+      id: "chat-message-1",
+      chatId: "chat-1",
+      updatedAt: new Date("2026-02-23T00:00:00.000Z"),
+      parts: [
+        buildProcessingSendPart({
+          processingAt: "2025-01-01T00:00:00.000Z",
+        }),
+      ],
+    } as any);
+
+    const result = await confirmPendingSendEmail();
+
+    expect(result?.serverError).toBe(UNCERTAIN);
+    expect(createEmailProvider).not.toHaveBeenCalled();
+    expect(prisma.chatMessage.updateMany).not.toHaveBeenCalled();
+    expect(sendOperations.rows).toHaveLength(0);
+  });
+
+  it("takes over an expired record that had not sent and sends once", async () => {
     (prisma.emailAccount.findUnique as any)
       .mockResolvedValueOnce({
         email: "owner@example.com",
@@ -676,10 +707,22 @@ describe("confirmAssistantEmailAction", () => {
       updatedAt: new Date("2026-02-23T00:00:00.000Z"),
       parts: [
         buildProcessingSendPart({
-          processingAt: "2025-01-01T00:00:00.000Z",
+          processingAt: new Date(Date.now() - 60 * 1000).toISOString(),
         }),
       ],
     } as any);
+    const stoppedAt = new Date(Date.now() - 3 * 60 * 1000);
+    sendOperations.rows.push({
+      id: "stopped",
+      createdAt: stoppedAt,
+      updatedAt: stoppedAt,
+      clientMutationId: "assistant:chat-message-1:tool-1",
+      payloadHash: "hash-of-the-stopped-attempt",
+      status: "PROCESSING",
+      processingStartedAt: stoppedAt,
+      result: { stage: "copy" },
+      emailAccountId: "ea_1",
+    });
 
     prisma.chatMessage.updateMany.mockResolvedValue({ count: 1 } as any);
 
@@ -704,6 +747,9 @@ describe("confirmAssistantEmailAction", () => {
     expect(sendEmailWithHtml).toHaveBeenCalledTimes(1);
     expect(prisma.chatMessage.updateMany).toHaveBeenCalledTimes(2);
     expect(result?.data?.confirmationState).toBe("confirmed");
+    expect(sendOperations.rows).toMatchObject([
+      { id: "stopped", status: "SENT", result: { messageId: "msg-1" } },
+    ]);
   });
 
   it("blocks duplicate send when reservation race is lost", async () => {
@@ -736,10 +782,9 @@ describe("confirmAssistantEmailAction", () => {
       } as any,
     );
 
-    expect(result?.serverError).toBe(
-      "Email action confirmation already in progress",
-    );
+    expect(result?.serverError).toBe(IN_PROGRESS);
     expect(createEmailProvider).not.toHaveBeenCalled();
+    expect(sendOperations.rows).toHaveLength(0);
   });
 
   it("falls back to matching assistant message when chat message id is stale", async () => {
@@ -1221,17 +1266,17 @@ describe("confirmAssistantEmailAction", () => {
     expect(prisma.chatMessage.updateMany).not.toHaveBeenCalled();
   });
 
-  it("clears processing state when provider send fails", async () => {
+  it("answers uncertain and keeps the mark when the provider error leaves the outcome unknown", async () => {
     mockPendingSendFailure(new Error("send failed"), "google");
 
     const result = await confirmPendingSendEmail();
 
-    expect(result?.serverError).toBe("Failed to send email");
-    expect(prisma.chatMessage.updateMany).toHaveBeenCalledTimes(2);
-    const revertedParts = (
-      prisma.chatMessage.updateMany.mock.calls[1][0] as any
-    ).data.parts as any[];
-    expect(revertedParts[0].output.confirmationState).toBe("pending");
+    expect(result?.serverError).toBe(UNCERTAIN);
+    expect(prisma.chatMessage.updateMany).toHaveBeenCalledTimes(1);
+    const markedParts = (prisma.chatMessage.updateMany.mock.calls[0][0] as any)
+      .data.parts as any[];
+    expect(markedParts[0].output.confirmationState).toBe("processing");
+    expect(sendOperations.rows).toMatchObject([{ status: "UNCERTAIN" }]);
   });
 
   it("shows a sanitized provider reason when an email send is rejected", async () => {
@@ -1872,6 +1917,7 @@ describe("emails confirmed in the assistant chat get the read status", () => {
   };
 
   beforeEach(() => {
+    sendOperations = mockEmailSendOperationStore(prisma as never);
     vi.clearAllMocks();
     // The mailbox lookups of the confirmation, then the setting of the tracking.
     (prisma.emailAccount.findUnique as any).mockImplementation(

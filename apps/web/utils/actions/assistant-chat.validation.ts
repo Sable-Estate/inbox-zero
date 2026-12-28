@@ -43,6 +43,8 @@ export const pendingSendEmailToolOutputSchema = z.object({
   requiresConfirmation: z.literal(true),
   confirmationState: z.enum(["pending", "processing", "confirmed"]),
   confirmationProcessingAt: z.string().optional(),
+  // The person's edit of the draft, kept beside the mark while it is sent.
+  confirmationProcessingContent: z.string().optional(),
   emailAccountId: z.string().min(1).optional(),
   provider: z.string().optional(),
   pendingAction: z.object({
@@ -65,6 +67,8 @@ export const pendingReplyEmailToolOutputSchema = z.object({
   requiresConfirmation: z.literal(true),
   confirmationState: z.enum(["pending", "processing", "confirmed"]),
   confirmationProcessingAt: z.string().optional(),
+  // The person's edit of the draft, kept beside the mark while it is sent.
+  confirmationProcessingContent: z.string().optional(),
   emailAccountId: z.string().min(1).optional(),
   pendingAction: z.object({
     messageId: z.string().trim().min(1),
@@ -90,6 +94,8 @@ export const pendingForwardEmailToolOutputSchema = z.object({
   requiresConfirmation: z.literal(true),
   confirmationState: z.enum(["pending", "processing", "confirmed"]),
   confirmationProcessingAt: z.string().optional(),
+  // The person's edit of the draft, kept beside the mark while it is sent.
+  confirmationProcessingContent: z.string().optional(),
   emailAccountId: z.string().min(1).optional(),
   pendingAction: z.object({
     messageId: z.string().trim().min(1),
