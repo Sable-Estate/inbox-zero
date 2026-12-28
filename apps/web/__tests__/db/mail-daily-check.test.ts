@@ -200,6 +200,7 @@ describe.skipIf(!process.env.RUN_DB_TESTS)("Daily mail check", () => {
 
   afterEach(() => {
     vi.useRealTimers();
+    vi.mocked(executeDurableEmailSend).mockReset();
   });
 
   it("refuses a request without the secret", async () => {
