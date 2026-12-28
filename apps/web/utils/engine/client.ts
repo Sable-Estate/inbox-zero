@@ -43,6 +43,7 @@ import type {
   AnswerQuestionRequest,
   CreateQuestionRequest,
   CreateQuestionResponse,
+  DeleteQuestionResponse,
   EngineQuestion,
   QuestionScoreResponse,
   SearchQuestionsRequest,
@@ -751,7 +752,7 @@ export function answerQuestion(
 }
 
 export function deleteQuestion(subject: EngineClaimSubject, ref: string) {
-  return call<{ removed: true }>({
+  return call<DeleteQuestionResponse>({
     method: "DELETE",
     path: questionPath(ref),
     subject,

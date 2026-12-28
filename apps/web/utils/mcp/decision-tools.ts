@@ -13,6 +13,7 @@ import type { EngineClaimSubject } from "@/utils/engine/claim";
 import type { EngineQuestion } from "@/utils/engine/question-schemas";
 import {
   DECISIONS_ENOUGH_ANSWERS,
+  QUESTION_APP_LIMIT,
   QUESTION_CURSOR_LIMIT,
   QUESTION_OPTION_LIMIT,
   QUESTION_REASON_LIMIT,
@@ -181,7 +182,7 @@ export async function askQuestionForMcp({
   if (replaces === null) throw noDecision();
   const subject = await subjectOrSettingUp(userId);
   const subjectId = await projectId(userId, args.project);
-  const app = sliceHead(await resolveAppName(clientId), 128);
+  const app = sliceHead(await resolveAppName(clientId), QUESTION_APP_LIMIT);
   const requestId = randomUUID();
   try {
     const response = await retryWrite(() =>

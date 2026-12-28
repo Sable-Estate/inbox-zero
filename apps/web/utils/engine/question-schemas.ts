@@ -6,6 +6,9 @@ export const QUESTION_WORDS_LIMIT = 2000;
 export const QUESTION_REASON_LIMIT = 2000;
 export const QUESTION_TOPIC_LIMIT = 60;
 export const QUESTION_SEARCH_LIMIT = 500;
+export const QUESTION_REQUEST_ID_LIMIT = 256;
+export const QUESTION_SUBJECT_ID_LIMIT = 256;
+export const QUESTION_APP_LIMIT = 128;
 export const QUESTION_CURSOR_LIMIT = 8192;
 export const DECISIONS_ENOUGH_ANSWERS = 10;
 
@@ -83,6 +86,9 @@ export type SearchQuestionsResponse = z.infer<
   typeof searchQuestionsResponseSchema
 >;
 export type QuestionScoreResponse = z.infer<typeof questionScoreResponseSchema>;
+export type DeleteQuestionResponse = z.infer<
+  typeof deleteQuestionResponseSchema
+>;
 
 export type CreateQuestionRequest = {
   request_id: string;
