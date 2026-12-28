@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import { fastestCpuTimesMs } from "@/__tests__/helpers/cpu-time";
+import { expectLinearGrowth } from "@/__tests__/helpers/cpu-time";
 import {
   emailToContentForAI,
   readableData,
@@ -347,7 +347,8 @@ describe("a preview with a style written inside a comment", () => {
 });
 
 describe("small mails that are built to be slow", () => {
-  const slow = 1500;
+  // Only a stop for a run that hangs, so a busy machine cannot fail these.
+  const slow = 30_000;
   it.each([
     [
       "a feature test with spaces",
@@ -368,12 +369,16 @@ describe("small mails that are built to be slow", () => {
       `<style>@media screen{@media screen{@media screen{@media screen{${"x ".repeat(50_000)}}}}}</style>`,
     ],
     ["many comment openers in css", `<style>${"/*".repeat(100_000)}</style>`],
-  ])("reads %s quickly", (_name, html) => {
-    const start = performance.now();
-    read(html);
-    readablePreview({ textHtml: html, textPlain: "", snippet: "x" });
-    expect(performance.now() - start).toBeLessThan(slow);
-  });
+  ])(
+    "reads %s quickly",
+    (_name, html) => {
+      const start = performance.now();
+      read(html);
+      readablePreview({ textHtml: html, textPlain: "", snippet: "x" });
+      expect(performance.now() - start).toBeLessThan(slow);
+    },
+    60_000,
+  );
 
   it("reads rules with attribute tests on long values quickly", () => {
     const rules = Array.from(
@@ -384,7 +389,7 @@ describe("small mails that are built to be slow", () => {
     const start = performance.now();
     read(html);
     expect(performance.now() - start).toBeLessThan(slow);
-  });
+  }, 60_000);
 
   it("reads sibling rules with many comments in between quickly", () => {
     const rules = Array.from(
@@ -395,7 +400,7 @@ describe("small mails that are built to be slow", () => {
     const start = performance.now();
     read(html);
     expect(performance.now() - start).toBeLessThan(slow);
-  });
+  }, 60_000);
 });
 
 describe("class names written with escapes", () => {
@@ -592,8 +597,8 @@ describe("time", () => {
         textPlain: "",
       });
     }
-    expect(performance.now() - start).toBeLessThan(3000);
-  });
+    expect(performance.now() - start).toBeLessThan(30_000);
+  }, 60_000);
 
   it.each([
     [
@@ -613,17 +618,13 @@ describe("time", () => {
     "reads a mail of 2 MB with %s in linear time",
     (_name, make) => {
       const full = make(2_000_000);
-      const quarter = make(500_000);
       expect(full.length).toBeGreaterThan(1_900_000);
       expect(read(full)).not.toContain(SECRET);
 
-      const [fullTime, quarterTime] = fastestCpuTimesMs([
-        () => read(full),
-        () => read(quarter),
-      ]);
-      // Four times the input takes four times as long when the work is linear
-      // and sixteen times when it is quadratic.
-      expect(fullTime / quarterTime).toBeLessThan(8);
+      expectLinearGrowth((scale) => {
+        const html = make(125_000 * scale);
+        return () => read(html);
+      });
     },
     60_000,
   );

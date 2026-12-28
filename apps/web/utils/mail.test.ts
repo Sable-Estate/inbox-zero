@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { fastestCpuTimesMs } from "@/__tests__/helpers/cpu-time";
+import { expectLinearGrowth } from "@/__tests__/helpers/cpu-time";
 import {
   getEmailClient,
   emailToContent,
@@ -450,15 +450,11 @@ describe("stripForwardedContent", () => {
     ["Unicode line separators", "\u2028\u2029"],
   ])("handles a long run of %s without a marker in linear time", (_name, unit) => {
     const text = unit.repeat(100_000);
-    const quarter = unit.repeat(25_000);
     expect(stripForwardedContent(text)).toBe(text);
 
-    const [fullTime, quarterTime] = fastestCpuTimesMs([
-      () => stripForwardedContent(text),
-      () => stripForwardedContent(quarter),
-    ]);
-    // Four times the input takes four times as long when the work is linear
-    // and sixteen times when it is quadratic.
-    expect(fullTime / quarterTime).toBeLessThan(8);
+    expectLinearGrowth((scale) => {
+      const run = unit.repeat(6250 * scale);
+      return () => stripForwardedContent(run);
+    });
   });
 });

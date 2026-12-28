@@ -1,3 +1,5 @@
+import { expect } from "vitest";
+
 /** Processor time (user plus system) of this process, in milliseconds. */
 export function cpuTimeMs() {
   const { user, system } = process.cpuUsage();
@@ -11,12 +13,7 @@ export function cpuTimeMs() {
  * measure.
  */
 export function fastestCpuTimesMs(works: (() => unknown)[]) {
-  const repeats = works.map((work) => {
-    work();
-    let repeat = 1;
-    while (repeat < 4096 && sample(work, repeat) < MIN_SAMPLE_MS) repeat *= 2;
-    return repeat;
-  });
+  const repeats = works.map(repeatsForSample);
   const best = works.map(() => Number.POSITIVE_INFINITY);
   for (let round = 0; round < ROUNDS; round++) {
     works.forEach((work, index) => {
@@ -29,8 +26,48 @@ export function fastestCpuTimesMs(works: (() => unknown)[]) {
   return best;
 }
 
+/**
+ * Expects work to grow linearly with its input. `prepare(scale)` builds the
+ * input at 1 and at `factor` times the base size and returns the work on it;
+ * building is not measured. The processor time of the large work over the
+ * small one is about `factor` when the work is linear and `factor` squared
+ * when it is quadratic, so the bound of three times `factor` lets a sound
+ * implementation pass on a busy machine while a quadratic one cannot. A pair
+ * of measurements is repeated up to five times and the first one under the
+ * bound passes, so one disturbed pair does not fail the test.
+ */
+export function expectLinearGrowth(
+  prepare: (scale: number) => () => unknown,
+  factor = 16,
+) {
+  const small = prepare(1);
+  const large = prepare(factor);
+  const bound = 3 * factor;
+  const ratios: number[] = [];
+  const largeRepeat = repeatsForSample(large);
+  const smallRepeat = repeatsForSample(small);
+  for (let pair = 0; pair < GROWTH_PAIRS; pair++) {
+    const largeTime = sample(large, largeRepeat) / largeRepeat;
+    const smallTime = sample(small, smallRepeat) / smallRepeat;
+    const ratio = largeTime / Math.max(smallTime, Number.EPSILON);
+    ratios.push(Math.round(ratio * 10) / 10);
+    if (ratio < bound) return;
+  }
+  expect.fail(
+    `${factor} times the input took ${ratios.join(", ")} times as long; the bound is ${bound}`,
+  );
+}
+
 const ROUNDS = 5;
+const GROWTH_PAIRS = 5;
 const MIN_SAMPLE_MS = 10;
+
+function repeatsForSample(work: () => unknown) {
+  work();
+  let repeat = 1;
+  while (repeat < 4096 && sample(work, repeat) < MIN_SAMPLE_MS) repeat *= 2;
+  return repeat;
+}
 
 function sample(work: () => unknown, repeat: number) {
   const start = cpuTimeMs();

@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
-import { fastestCpuTimesMs } from "@/__tests__/helpers/cpu-time";
+import { expectLinearGrowth } from "@/__tests__/helpers/cpu-time";
 import {
   getMessagesBatch,
   hasPreviousCommunicationsWithSenderOrDomain,
@@ -405,9 +405,9 @@ describe("parseMessage", () => {
   });
 
   it("scans unterminated style and img tags in linear time", () => {
-    const parse = (count: number) => {
+    const pathological = (count: number) => {
       const pathologicalHtml = `${"<style>".repeat(count)}${"<img src='x' ".repeat(count)}`;
-      return parseMessage({
+      return {
         attachments: [],
         inline: [inlineImage],
         headers: { date: "", subject: "" },
@@ -424,17 +424,16 @@ describe("parseMessage", () => {
             },
           ],
         },
-      } as never);
+      } as never;
     };
 
-    expect(parse(10_000).attachments).toEqual([inlineImage]);
-    const [fullTime, quarterTime] = fastestCpuTimesMs([
-      () => parse(10_000),
-      () => parse(2500),
+    expect(parseMessage(pathological(10_000)).attachments).toEqual([
+      inlineImage,
     ]);
-    // Four times the input takes four times as long when the work is linear
-    // and sixteen times when it is quadratic.
-    expect(fullTime / quarterTime).toBeLessThan(8);
+    expectLinearGrowth((scale) => {
+      const message = pathological(625 * scale);
+      return () => parseMessage(message);
+    });
   });
 });
 

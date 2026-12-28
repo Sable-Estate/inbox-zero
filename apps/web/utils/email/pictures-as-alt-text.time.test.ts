@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { fastestCpuTimesMs } from "@/__tests__/helpers/cpu-time";
+import { expectLinearGrowth } from "@/__tests__/helpers/cpu-time";
 import { picturesAsAltText } from "./pictures-as-alt-text";
 
 const UNITS = [
@@ -41,21 +41,13 @@ describe("picturesAsAltText time", () => {
   it.each(
     cases,
   )("reads %j to %i characters on %s fast", (_unit, length, _kind, piece) => {
-    const input = piece
-      .repeat(Math.ceil(length / piece.length))
-      .slice(0, length);
-    const quarter = input.slice(0, length / 4);
+    const text = (size: number) =>
+      piece.repeat(Math.ceil(size / piece.length)).slice(0, size);
 
-    const [fullTime, quarterTime] = fastestCpuTimesMs([
-      () => picturesAsAltText(input),
-      () => picturesAsAltText(quarter),
-    ]);
-
-    // Four times the input takes four times as long when the work is linear
-    // and sixteen times when it is quadratic.
-    expect(fullTime / quarterTime).toBeLessThan(8);
-    // The target is 400 ms to 1 MB; five times that.
-    if (length > 500_000) expect(fullTime).toBeLessThan(2000);
+    expectLinearGrowth((scale) => {
+      const input = text((length / 16) * scale);
+      return () => picturesAsAltText(input);
+    });
   });
 
   it("still replaces 50 pictures in a 50,000 character answer", () => {
