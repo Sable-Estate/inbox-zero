@@ -300,6 +300,7 @@ export async function sendHtmlEmailWithOpenTracking({
   emailProvider,
   logger,
   beforeSend,
+  onAccepted,
   resolveMessageId,
 }: {
   emailAccountId: string;
@@ -309,6 +310,10 @@ export async function sendHtmlEmailWithOpenTracking({
   logger: Logger;
   /** Runs directly before the provider is asked to send. */
   beforeSend?: () => Promise<void>;
+  /** Runs directly after the provider accepted the email. Its failure is ignored. */
+  onAccepted?: (
+    result: Awaited<ReturnType<EmailProvider["sendEmailWithHtml"]>>,
+  ) => Promise<void>;
   /** Finds the message id when the provider did not give one. Its failure is ignored. */
   resolveMessageId?: (
     result: Awaited<ReturnType<EmailProvider["sendEmailWithHtml"]>>,
@@ -343,6 +348,9 @@ export async function sendHtmlEmailWithOpenTracking({
     throw error;
   }
   const sentAt = new Date();
+  await onAccepted?.(result).catch((error) => {
+    logger.error("Failed to record an accepted send", { error });
+  });
   let messageId = result.messageId;
   if (!messageId && resolveMessageId) {
     messageId =

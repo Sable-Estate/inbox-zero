@@ -22,6 +22,8 @@ export async function sendWithOpenTracking<
   logger,
   send,
   resolveMessageId,
+  beforeSend,
+  onAccepted,
 }: {
   emailAccountId: string;
   threadId?: string | null;
@@ -29,6 +31,13 @@ export async function sendWithOpenTracking<
   send: (finishHtml: FinishOutgoingHtml) => Promise<T>;
   /** Finds the message id when the provider gave none. Its failure is ignored. */
   resolveMessageId?: () => Promise<string | null | undefined>;
+  /**
+   * Runs once, as the last step of finishing the HTML: providers finish it
+   * after their downloads and draft creation, directly before they send.
+   */
+  beforeSend?: () => Promise<void>;
+  /** Runs directly after the provider accepted the email. Its failure is ignored. */
+  onAccepted?: (result: T) => Promise<void>;
 }): Promise<T> {
   const tracked: { token: string | null; html?: string } = { token: null };
   // A provider that asks twice gets the first answer, so only one row exists.
@@ -39,9 +48,10 @@ export async function sendWithOpenTracking<
       threadId,
       html,
       logger,
-    }).then((result) => {
+    }).then(async (result) => {
       tracked.token = result.token;
       tracked.html = result.html;
+      await beforeSend?.();
       return result.html;
     });
     return finished;
@@ -56,6 +66,9 @@ export async function sendWithOpenTracking<
     throw error;
   }
   const sentAt = new Date();
+  await onAccepted?.(result).catch((error) => {
+    logger.error("Failed to record an accepted send", { error });
+  });
   let messageId = result?.messageId;
   if (!messageId && resolveMessageId) {
     messageId = (await resolveMessageId().catch(() => null)) || undefined;

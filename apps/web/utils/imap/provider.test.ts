@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { SafeError } from "@/utils/error";
 import type { EmailProvider } from "@/utils/email/types";
 import {
@@ -350,3 +350,115 @@ describe("EmailProvider coverage", () => {
     expect(failures).toEqual([]);
   });
 });
+
+describe("send order", () => {
+  it("replyToEmail finishes the html before the SMTP send", async () => {
+    const { server: s, provider } = await setup();
+    s.addMessage("INBOX", messageWithAttachment());
+    const [original] = await provider.getInboxMessages(5);
+    if (!original) throw new Error("missing");
+    const order: string[] = [];
+
+    await provider.replyToEmail(original, "Thanks!", {
+      finishHtml: async (html) => {
+        order.push(`finishHtml after ${s.deliveries.length} sends`);
+        return html;
+      },
+    });
+    order.push(`done after ${s.deliveries.length} sends`);
+
+    expect(order).toEqual(["finishHtml after 0 sends", "done after 1 sends"]);
+  });
+
+  it("forwardEmail downloads each attachment, then finishes the html, then sends", async () => {
+    const { server: s, provider } = await setup();
+    s.addMessage("INBOX", messageWithAttachment());
+    const [original] = await provider.getInboxMessages(5);
+    if (!original?.attachments?.length) throw new Error("missing attachment");
+    const order: string[] = [];
+    const download = provider.getAttachment.bind(provider);
+    vi.spyOn(provider, "getAttachment").mockImplementation(async (...args) => {
+      const result = await download(...args);
+      order.push("getAttachment");
+      return result;
+    });
+
+    await provider.forwardEmail(original, {
+      to: "friend@example.com",
+      finishHtml: async (html) => {
+        order.push(`finishHtml after ${s.deliveries.length} sends`);
+        return html;
+      },
+    });
+    order.push(`done after ${s.deliveries.length} sends`);
+
+    expect(order).toEqual([
+      "getAttachment",
+      "finishHtml after 0 sends",
+      "done after 1 sends",
+    ]);
+    expect(s.deliveries[0]?.source.toString("utf8")).toContain("report.txt");
+  });
+
+  it("forwardEmail does not finish the html or send when an attachment download fails", async () => {
+    const { server: s, provider } = await setup();
+    s.addMessage("INBOX", messageWithAttachment());
+    const [original] = await provider.getInboxMessages(5);
+    if (!original?.attachments?.length) throw new Error("missing attachment");
+    vi.spyOn(provider, "getAttachment").mockRejectedValue(
+      new Error("Attachment not found"),
+    );
+    const finish = vi.fn(async (html: string) => html);
+
+    await expect(
+      provider.forwardEmail(original, {
+        to: "friend@example.com",
+        finishHtml: finish,
+      }),
+    ).rejects.toThrow("Attachment not found");
+    expect(finish).not.toHaveBeenCalled();
+    expect(s.deliveries).toHaveLength(0);
+  });
+
+  it("forwardEmail rejects a blank recipient with a SafeError and sends nothing", async () => {
+    const { server: s, provider } = await setup();
+    s.addMessage("INBOX", messageWithAttachment());
+    const [original] = await provider.getInboxMessages(5);
+    if (!original) throw new Error("missing");
+
+    const error = await provider
+      .forwardEmail(original, { to: "  " })
+      .catch((caught) => caught);
+
+    expect(error).toBeInstanceOf(SafeError);
+    expect(error.message).toBe(
+      "Recipient address is required for forwarding email",
+    );
+    expect(s.deliveries).toHaveLength(0);
+  });
+});
+
+function messageWithAttachment() {
+  return [
+    "From: Sender <sender@example.com>",
+    "To: person@example.com",
+    "Subject: Report",
+    "Message-ID: <report@example.com>",
+    "Date: Thu, 15 Jan 2026 10:00:00 +0000",
+    "MIME-Version: 1.0",
+    'Content-Type: multipart/mixed; boundary="BOUND"',
+    "",
+    "--BOUND",
+    "Content-Type: text/plain; charset=UTF-8",
+    "",
+    "See the report",
+    "--BOUND",
+    'Content-Type: text/plain; name="report.txt"',
+    'Content-Disposition: attachment; filename="report.txt"',
+    "Content-Transfer-Encoding: base64",
+    "",
+    Buffer.from("report contents").toString("base64"),
+    "--BOUND--",
+    "",
+  ].join("\r\n");
+}

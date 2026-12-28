@@ -3,6 +3,7 @@ import { afterEach, assert, describe, expect, it, vi } from "vitest";
 import type { OutlookClient } from "@/utils/outlook/client";
 import { createTestLogger, getMockMessage } from "@/__tests__/helpers";
 import type { EmailForAction } from "@/utils/ai/types";
+import { SafeError } from "@/utils/error";
 import {
   draftEmail,
   forwardEmail,
@@ -1398,6 +1399,227 @@ describe("draftEmail", () => {
         bccRecipients: [],
       }),
     );
+  });
+});
+
+describe("send order", () => {
+  it("replyToEmail creates the draft, finishes the html, then patches, attaches and sends", async () => {
+    const order: string[] = [];
+    const client = createMockOutlookClient((path) => {
+      if (path === "/me/messages/message-1/createReply") {
+        return {
+          post: async () => {
+            order.push("createReply");
+            return { id: "draft-1" } as Message;
+          },
+        };
+      }
+      if (path === "/me/messages/draft-1") {
+        return {
+          patch: async () => {
+            order.push("patch");
+            return {};
+          },
+        };
+      }
+      if (path === "/me/messages/draft-1/attachments") {
+        return {
+          post: async () => {
+            order.push("attachment");
+            return {};
+          },
+        };
+      }
+      if (path === "/me/messages/draft-1/send") {
+        return {
+          post: async () => {
+            order.push("send");
+            return {};
+          },
+        };
+      }
+      throw new Error(`Unexpected API path: ${path}`);
+    });
+
+    await replyToEmail(
+      client,
+      getMockMessage({ id: "message-1" }) as unknown as EmailForAction,
+      "Reply content",
+      createTestLogger(),
+      {
+        attachments: [
+          {
+            filename: "notes.txt",
+            content: Buffer.from("notes"),
+            contentType: "text/plain",
+          },
+        ],
+        finishHtml: async (html) => {
+          order.push("finishHtml");
+          return html;
+        },
+      },
+    );
+
+    expect(order).toEqual([
+      "createReply",
+      "finishHtml",
+      "patch",
+      "attachment",
+      "send",
+    ]);
+  });
+
+  it("replyToEmail does not finish the html or send when createReply fails", async () => {
+    const finish = vi.fn(async (html: string) => html);
+    const patch = vi.fn(async () => ({}));
+    const send = vi.fn(async () => ({}));
+    const client = createMockOutlookClient((path) => {
+      if (path === "/me/messages/message-1/createReply") {
+        return {
+          post: async () => {
+            throw Object.assign(new Error("Message not found"), {
+              statusCode: 404,
+            });
+          },
+        };
+      }
+      if (path === "/me/messages/draft-1") return { patch };
+      if (path === "/me/messages/draft-1/send") return { post: send };
+      throw new Error(`Unexpected API path: ${path}`);
+    });
+
+    await expect(
+      replyToEmail(
+        client,
+        getMockMessage({ id: "message-1" }) as unknown as EmailForAction,
+        "Reply content",
+        createTestLogger(),
+        { finishHtml: finish },
+      ),
+    ).rejects.toThrow("Message not found");
+    expect(finish).not.toHaveBeenCalled();
+    expect(patch).not.toHaveBeenCalled();
+    expect(send).not.toHaveBeenCalled();
+  });
+
+  it("forwardEmail reads the original, creates the draft, finishes the html, then patches and sends", async () => {
+    const order: string[] = [];
+    const client = createMockOutlookClient((path) => {
+      if (path === "/me/messages/message-1") {
+        return {
+          get: async () => {
+            order.push("get original");
+            return {
+              id: "message-1",
+              subject: "Original subject",
+              body: { content: "<p>Original body</p>" },
+              from: { emailAddress: { address: "sender@example.com" } },
+            } as Message;
+          },
+        };
+      }
+      if (path === "/me/messages/message-1/createForward") {
+        return {
+          post: async () => {
+            order.push("createForward");
+            return { id: "draft-1" } as Message;
+          },
+        };
+      }
+      if (path === "/me/messages/draft-1") {
+        return {
+          patch: async () => {
+            order.push("patch");
+            return {};
+          },
+        };
+      }
+      if (path === "/me/messages/draft-1/send") {
+        return {
+          post: async () => {
+            order.push("send");
+            return {};
+          },
+        };
+      }
+      throw new Error(`Unexpected API path: ${path}`);
+    });
+
+    await forwardEmail(
+      client,
+      {
+        messageId: "message-1",
+        to: "dana@example.com",
+        finishHtml: async (html) => {
+          order.push("finishHtml");
+          return html;
+        },
+      },
+      createTestLogger(),
+    );
+
+    expect(order).toEqual([
+      "get original",
+      "createForward",
+      "finishHtml",
+      "patch",
+      "send",
+    ]);
+  });
+
+  it("forwardEmail does not finish the html or send when createForward fails", async () => {
+    const finish = vi.fn(async (html: string) => html);
+    const patch = vi.fn(async () => ({}));
+    const send = vi.fn(async () => ({}));
+    const client = createMockOutlookClient((path) => {
+      if (path === "/me/messages/message-1") {
+        return { get: async () => ({ id: "message-1" }) as Message };
+      }
+      if (path === "/me/messages/message-1/createForward") {
+        return {
+          post: async () => {
+            throw Object.assign(new Error("Message not found"), {
+              statusCode: 404,
+            });
+          },
+        };
+      }
+      if (path === "/me/messages/draft-1") return { patch };
+      if (path === "/me/messages/draft-1/send") return { post: send };
+      throw new Error(`Unexpected API path: ${path}`);
+    });
+
+    await expect(
+      forwardEmail(
+        client,
+        { messageId: "message-1", to: "dana@example.com", finishHtml: finish },
+        createTestLogger(),
+      ),
+    ).rejects.toThrow("Message not found");
+    expect(finish).not.toHaveBeenCalled();
+    expect(patch).not.toHaveBeenCalled();
+    expect(send).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ["an empty recipient", "  "],
+    ["a recipient with no parsable address", "not an address"],
+  ])("forwardEmail rejects %s with a SafeError before any request", async (_, to) => {
+    const api = vi.fn();
+    const client = {
+      getClient: vi.fn(() => ({ api })),
+    } as unknown as OutlookClient;
+
+    const error = await forwardEmail(
+      client,
+      { messageId: "message-1", to },
+      createTestLogger(),
+    ).catch((caught) => caught);
+
+    expect(error).toBeInstanceOf(SafeError);
+    expect(error.message).toBe("Recipient address is required");
+    expect(api).not.toHaveBeenCalled();
   });
 });
 

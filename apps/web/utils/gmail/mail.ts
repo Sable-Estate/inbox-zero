@@ -293,9 +293,7 @@ export async function forwardEmail(
   ensureEmailSendingEnabled();
 
   if (!options.to?.trim()) {
-    throw new Error(
-      `Recipient address is required for forwarding email. Received: "${options.to}"`,
-    );
+    throw new SafeError("Recipient address is required for forwarding email");
   }
 
   const attachments = await Promise.all(
