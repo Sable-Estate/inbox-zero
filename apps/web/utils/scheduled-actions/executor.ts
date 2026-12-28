@@ -23,10 +23,9 @@ import {
 import { isSendingActionType } from "@/utils/ai/sending-action";
 import {
   checkAndCompleteExecutedRule,
-  getInactiveRuleReason,
   recordCancelledReason,
-  RULE_DELETED_REASON,
 } from "@/utils/scheduled-actions/rule-run-status";
+import { cancelScheduledActionIfRuleInactive } from "@/utils/scheduled-actions/cancel-inactive-rule-actions";
 import {
   isOrganizationRuleActionTypeAllowed,
   ORGANIZATION_RULE_BLOCKED_ACTION_MESSAGE,
@@ -52,11 +51,12 @@ export async function executeScheduledAction(
   log.info("Executing scheduled action");
 
   try {
-    const cancelReason =
-      (await getBlockedActionReason(scheduledAction)) ??
-      (await getScheduledActionInactiveRuleReason(scheduledAction));
-    if (cancelReason) {
-      await cancelScheduledAction(scheduledAction, cancelReason, log);
+    const blockedReason = await getBlockedActionReason(scheduledAction);
+    if (blockedReason) {
+      await cancelScheduledAction(scheduledAction, blockedReason, log);
+      return { success: true, cancelled: true as const };
+    }
+    if (await cancelIfRuleInactive(scheduledAction, log)) {
       return { success: true, cancelled: true as const };
     }
 
@@ -79,11 +79,9 @@ export async function executeScheduledAction(
       return { success: true, reason: "Email no longer exists" };
     }
 
-    // Reading the email takes a moment; a rule switched off meanwhile still counts.
-    const lateInactiveRuleReason =
-      await getScheduledActionInactiveRuleReason(scheduledAction);
-    if (lateInactiveRuleReason) {
-      await cancelScheduledAction(scheduledAction, lateInactiveRuleReason, log);
+    // Reading the email takes a moment; a rule changed meanwhile still counts.
+    // A change landing after this check and before the send is not caught.
+    if (await cancelIfRuleInactive(scheduledAction, log)) {
       return { success: true, cancelled: true as const };
     }
 
@@ -400,18 +398,13 @@ async function markActionFailed(
   });
 }
 
-async function getScheduledActionInactiveRuleReason({
-  executedRuleId,
-  actionType,
-}: Pick<ScheduledAction, "executedRuleId" | "actionType">) {
-  const executedRule = await prisma.executedRule.findUnique({
-    where: { id: executedRuleId },
-    select: {
-      rule: {
-        select: { enabled: true, actions: { select: { type: true } } },
-      },
-    },
-  });
-  if (!executedRule) return RULE_DELETED_REASON;
-  return getInactiveRuleReason(executedRule.rule, actionType);
+async function cancelIfRuleInactive(
+  scheduledAction: ScheduledAction,
+  log: Logger,
+) {
+  const cancelled = await cancelScheduledActionIfRuleInactive(
+    scheduledAction.id,
+  );
+  if (cancelled) log.info("Cancelled delayed action of an inactive rule");
+  return cancelled;
 }

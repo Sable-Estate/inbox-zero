@@ -1,5 +1,4 @@
 import {
-  type ActionType,
   ExecutedRuleStatus,
   ScheduledActionStatus,
 } from "@/generated/prisma/enums";
@@ -12,6 +11,10 @@ export const RULE_SWITCHED_OFF_REASON =
   "Delayed action cancelled because its rule was switched off";
 export const ACTION_REMOVED_REASON =
   "Delayed action cancelled because the action was removed from its rule";
+export const ACTION_CHANGED_REASON =
+  "Delayed action cancelled because the action was changed";
+export const SCHEDULED_ACTIONS_FAILED_REASON =
+  "One or more scheduled actions failed";
 
 /**
  * Check if all scheduled actions for an ExecutedRule are complete
@@ -44,7 +47,7 @@ export async function checkAndCompleteExecutedRule(
         where: { id: executedRuleId },
         data: {
           status: ExecutedRuleStatus.ERROR,
-          reason: "One or more scheduled actions failed",
+          reason: SCHEDULED_ACTIONS_FAILED_REASON,
         },
       });
 
@@ -72,22 +75,6 @@ export async function checkAndCompleteExecutedRule(
       });
     }
   }
-}
-
-type RuleState = {
-  enabled: boolean;
-  actions: { type: ActionType }[];
-} | null;
-
-export function getInactiveRuleReason(
-  rule: RuleState,
-  actionType: ActionType,
-): string | null {
-  if (!rule) return RULE_DELETED_REASON;
-  if (!rule.enabled) return RULE_SWITCHED_OFF_REASON;
-  if (!rule.actions.some((action) => action.type === actionType))
-    return ACTION_REMOVED_REASON;
-  return null;
 }
 
 export async function recordCancelledReason(

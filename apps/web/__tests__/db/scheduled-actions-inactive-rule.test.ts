@@ -571,6 +571,32 @@ describe.skipIf(!RUN_DB_TESTS)(
       });
     });
 
+    test("a run whose other actions already ran keeps its history and adds the reason", async () => {
+      const { ruleId, scheduledActionId } = await seedWaitingAction(
+        ActionType.REPLY,
+      );
+      const { executedRuleId } = await prisma.scheduledAction.findUniqueOrThrow(
+        {
+          where: { id: scheduledActionId },
+        },
+      );
+      await prisma.executedRule.update({
+        where: { id: executedRuleId },
+        data: {
+          reason: "Made-up match reason",
+          actionItems: { create: { type: ActionType.ARCHIVE } },
+        },
+      });
+
+      await rules.setRuleEnabled({ ruleId, emailAccountId, enabled: false });
+
+      const executedRule = await prisma.executedRule.findUniqueOrThrow({
+        where: { id: executedRuleId },
+      });
+      expect(executedRule.status).toBe(ExecutedRuleStatus.APPLIED);
+      expect(executedRule.reason).toBe(`Made-up match reason\n${SWITCHED_OFF}`);
+    });
+
     describe("writes that stop halfway", () => {
       test("a failing follow-up write leaves no cancelled action without its reason", async () => {
         const { ruleId, scheduledActionId } = await seedWaitingAction(
@@ -814,11 +840,13 @@ describe.skipIf(!RUN_DB_TESTS)(
     async function seedTeamWaitingAction(organizationRuleId: string) {
       const copy = await prisma.rule.findFirstOrThrow({
         where: { organizationRuleId, emailAccountId },
+        include: { actions: true },
       });
       const scheduledActionId = await seedScheduledAction({
         ruleId: copy.id,
         type: ActionType.LABEL,
         fromOrganizationRule: true,
+        fields: withoutType(teamLabelAction(copy)),
       });
       return { ruleId: copy.id, scheduledActionId };
     }
@@ -906,6 +934,21 @@ function actionFor(type: ActionType) {
   }
 }
 
-function withoutType({ type: _type, ...fields }: ReturnType<typeof actionFor>) {
+function withoutType<T extends { type: ActionType }>({
+  type: _type,
+  ...fields
+}: T) {
   return fields as Record<string, string>;
+}
+
+// The stored fields are those of the member's copy, as the run wrote them.
+function teamLabelAction(copy: {
+  actions: { type: ActionType; label: string | null; labelId: string | null }[];
+}) {
+  const action = copy.actions.find((a) => a.type === ActionType.LABEL);
+  return {
+    type: ActionType.LABEL,
+    ...(action?.label != null && { label: action.label }),
+    ...(action?.labelId != null && { labelId: action.labelId }),
+  };
 }

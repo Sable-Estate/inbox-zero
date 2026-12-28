@@ -64,7 +64,10 @@ vi.mock("@/utils/prisma", async (importOriginal) => {
   const wrapped = new Proxy(client, {
     get(target, model) {
       const delegate = Reflect.get(target, model);
-      if (typeof model !== "string" || model.startsWith("$")) return delegate;
+      if (typeof model !== "string" || model.startsWith("$"))
+        return typeof delegate === "function"
+          ? delegate.bind(target)
+          : delegate;
       if (!delegate || typeof delegate !== "object") return delegate;
       return new Proxy(delegate as Record<string, unknown>, {
         get(inner, operation) {
@@ -540,8 +543,22 @@ async function seedAccount(
   const emailAccount = await prisma.emailAccount.create({
     data: { accountId: account.id, email, userId: user.id },
   });
+  // The rule holds the actions the waiting rows were written from, so the
+  // check that a rule still holds its waiting action lets them run.
   const rule = await prisma.rule.create({
-    data: { name: "Made-up rule", emailAccountId: emailAccount.id },
+    data: {
+      name: "Made-up rule",
+      emailAccountId: emailAccount.id,
+      actions: {
+        create: SENDING_TYPES.map((type) => ({
+          type,
+          subject: "Made-up subject",
+          content: "Made-up reply text.",
+          to: type === "REPLY" ? null : "kim@example.com",
+          delayInMinutes: 60,
+        })),
+      },
+    },
   });
   return { emailAccountId: emailAccount.id, ruleId: rule.id };
 }
