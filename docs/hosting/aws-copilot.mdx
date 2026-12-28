@@ -191,7 +191,7 @@ copilot svc status
 
 ### Database Migrations
 
-Database migrations run automatically on container startup via the `docker/scripts/start.sh` script. The script uses `prisma migrate deploy` to apply any pending migrations.
+Database migrations run automatically on container startup via the `docker/scripts/start.sh` script. The script uses `prisma migrate deploy` to apply any pending migrations. If a migration fails, is still open, cannot get its lock, runs past its time limit, or the database cannot be reached, the script stops with the exit code of the migration and does not start the server, so new code never runs on an old schema. The service restarts the container and the migration is tried again. Set `SKIP_DB_MIGRATIONS=true` to start without running migrations.
 
 **Important:** The service manifest includes a `grace_period` of 320 seconds in the healthcheck configuration to ensure the container is not killed before migrations complete. This is especially important for the initial deployment when all migrations need to be applied. If you have a large number of migrations, you may need to increase this value in `copilot/inbox-zero-ecs/manifest.yml`.
 
