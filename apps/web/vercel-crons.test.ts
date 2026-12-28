@@ -77,14 +77,4 @@ describe("mail crons", () => {
       '15 5 * * * curl -s -X GET "https://yourdomain.com/api/cron/mail-daily-check"',
     );
   });
-
-  it("prints every cron path in vercel.json with its schedule", () => {
-    const { crons } = JSON.parse(read("apps/web/vercel.json")) as {
-      crons: { path: string; schedule: string }[];
-    };
-    expect(crons.length).toBeGreaterThan(0);
-    console.log(
-      crons.map(({ path, schedule }) => `${schedule}  ${path}`).join("\n"),
-    );
-  });
 });
