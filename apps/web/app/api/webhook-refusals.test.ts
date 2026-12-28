@@ -1,6 +1,9 @@
 import { createHmac } from "node:crypto";
 import { existsSync } from "node:fs";
+import { EventEmitter } from "node:events";
+import https from "node:https";
 import path from "node:path";
+import { PassThrough } from "node:stream";
 import { exportJWK, generateKeyPair, SignJWT } from "jose";
 import { NextRequest } from "next/server";
 import {
@@ -13,6 +16,8 @@ import {
   vi,
 } from "vitest";
 import { buildSignedAssetProxyUrl } from "@inboxzero/image-proxy/proxy-url";
+import { syncAppleSubscriptionToDb } from "@/ee/billing/apple";
+import { signLocalAppleNotification } from "@/ee/billing/apple/local-testing";
 import {
   methodKey,
   methodsUsing,
@@ -106,6 +111,11 @@ vi.mock("@/ee/billing/apple", async (importOriginal) => {
 const BASE = "http://localhost:3000";
 const MICROSOFT_KEYS_URL =
   "https://login.microsoftonline.com/common/discovery/v2.0/keys";
+/** Where the Teams library's key client fetches the Bot Framework keys. */
+const BOT_FRAMEWORK_KEYS = {
+  hostname: "login.botframework.com",
+  path: "/v1/.well-known/keys",
+};
 
 const TELEGRAM_IDENTITY = {
   getMe: {
@@ -144,12 +154,34 @@ const WORK = [
   work.createSafeImageProxyFetch,
 ];
 
+// A route's first import loads its whole module graph, which on a busy
+// machine takes longer than the default timeout.
+vi.setConfig({ testTimeout: 60_000, hookTimeout: 300_000 });
+
+const signatureMethods = methodsUsing(SIGNATURE_CHECKS);
+const routeModules = new Map<string, Record<string, unknown>>();
+
 let addInKeys: Awaited<ReturnType<typeof generateKeyPair>>;
 let otherKeys: Awaited<ReturnType<typeof generateKeyPair>>;
+let teamsKeys: Awaited<ReturnType<typeof generateKeyPair>>;
+let teamsKeyList: unknown;
 
 beforeAll(async () => {
+  for (const file of new Set(signatureMethods.map((method) => method.file)))
+    routeModules.set(file, await import(path.join(WEB_ROOT, file)));
   addInKeys = await generateKeyPair("RS256");
   otherKeys = await generateKeyPair("RS256");
+  teamsKeys = await generateKeyPair("RS256");
+  teamsKeyList = {
+    keys: [
+      {
+        ...(await exportJWK(teamsKeys.publicKey)),
+        kid: "made-up-teams-key",
+        alg: "RS256",
+        use: "sig",
+      },
+    ],
+  };
   state.keyList = {
     keys: [
       {
@@ -170,6 +202,10 @@ beforeEach(() => {
   state.databaseResults = {};
   state.network = [];
   resetMessagingBot();
+  // Read by the Teams library straight from the process, not from @/env.
+  vi.stubEnv("CLOUD", "");
+  // The Teams library fetches its key list over node's own HTTPS client.
+  vi.spyOn(https, "request").mockImplementation(fakeHttpsRequest);
   vi.stubGlobal("fetch", async (input: RequestInfo | URL) => {
     const url = String(input instanceof Request ? input.url : input);
     // The faked provider key list and the bot library's own identity calls.
@@ -186,6 +222,8 @@ beforeEach(() => {
 
 afterEach(() => {
   vi.unstubAllGlobals();
+  vi.unstubAllEnvs();
+  vi.restoreAllMocks();
   resetMessagingBot();
 });
 
@@ -257,6 +295,12 @@ const TELEGRAM_SETTINGS = {
   TELEGRAM_BOT_SECRET_TOKEN: SECRETS.telegram,
   SLACK_SIGNING_SECRET: undefined,
   TEAMS_BOT_APP_ID: undefined,
+};
+const APPLE_LOCAL_SETTINGS = {
+  NODE_ENV: "test",
+  APPLE_IAP_LOCAL_TESTING: true,
+  APPLE_IAP_BUNDLE_ID: "com.example.madeup",
+  APPLE_IAP_APPLE_ID: 1_234_567_890,
 };
 const ADD_IN_SETTINGS = {
   MICROSOFT_ADDIN_CLIENT_ID: SECRETS.addInClientId,
@@ -354,9 +398,23 @@ const CASES: Record<string, ProviderCases> = {
   },
 
   "POST app/api/apple/webhook/route.ts": {
-    // Apple's root certificates are fixed in the code, so no payload can be
-    // signed here: only refusals are tested.
+    // Apple's root certificates are fixed in the code, so the control signs
+    // with the throwaway local-testing key, which only a non-production
+    // process with APPLE_IAP_LOCAL_TESTING on accepts.
     refusals: [
+      {
+        name: "locally signed payload in production",
+        settings: {
+          ...APPLE_LOCAL_SETTINGS,
+          NODE_ENV: "production",
+        },
+        build: async () =>
+          post(
+            "apple/webhook",
+            JSON.stringify({ signedPayload: await localAppleNotification() }),
+          ),
+        status: 400,
+      },
       {
         name: "signed payload not from Apple",
         settings: {
@@ -384,7 +442,27 @@ const CASES: Record<string, ProviderCases> = {
         status: 400,
       },
     ],
-    controls: [],
+    controls: [
+      {
+        name: "locally signed payload reaches the subscription sync",
+        settings: APPLE_LOCAL_SETTINGS,
+        build: async () =>
+          post(
+            "apple/webhook",
+            JSON.stringify({ signedPayload: await localAppleNotification() }),
+          ),
+        expect: async (response) => {
+          expect(response.status).toBe(200);
+          expect(await response.json()).toEqual({ received: true });
+          expect(vi.mocked(syncAppleSubscriptionToDb)).toHaveBeenCalledWith(
+            expect.objectContaining({
+              originalTransactionId: "made-up-original-transaction",
+              transactionId: "made-up-transaction",
+            }),
+          );
+        },
+      },
+    ],
   },
 
   "POST app/api/google/webhook/route.ts": {
@@ -610,8 +688,6 @@ const CASES: Record<string, ProviderCases> = {
   },
 
   "POST app/api/teams/events/route.ts": {
-    // The library fetches its key list over its own HTTP client, which the
-    // faked network can't serve, so only refusals that need no key are tested.
     refusals: [
       {
         name: "setting unset",
@@ -638,8 +714,39 @@ const CASES: Record<string, ProviderCases> = {
         expect: async (response) =>
           expect(await response.json()).toHaveProperty("error"),
       },
+      {
+        name: "token signed by a key that is not listed",
+        settings: TEAMS_BOT_SETTINGS,
+        build: async () =>
+          post("teams/events", teamsActivity(), {
+            authorization: `Bearer ${await teamsToken({ key: otherKeys.privateKey })}`,
+          }),
+        status: 401,
+      },
+      {
+        name: "token for another bot",
+        settings: TEAMS_BOT_SETTINGS,
+        build: async () =>
+          post("teams/events", teamsActivity(), {
+            authorization: `Bearer ${await teamsToken({ audience: "00000000-0000-4000-8000-0000000000bb" })}`,
+          }),
+        status: 401,
+      },
     ],
-    controls: [],
+    controls: [
+      {
+        name: "token signed by a listed key reaches the bot",
+        settings: TEAMS_BOT_SETTINGS,
+        build: async () =>
+          post("teams/events", teamsActivity(), {
+            authorization: `Bearer ${await teamsToken()}`,
+          }),
+        expect: (response) => {
+          expect(response.status).toBe(200);
+          expect(databasePaths()).toContain("prisma.messagingChannel.findMany");
+        },
+      },
+    ],
   },
 
   "POST app/api/telegram/events/route.ts": {
@@ -804,8 +911,6 @@ const NAMED_TEST_FILES: Record<string, string> = {
 // ---------------------------------------------------------------------------
 // Tests
 // ---------------------------------------------------------------------------
-
-const signatureMethods = methodsUsing(SIGNATURE_CHECKS);
 
 describe("provider-signed methods", () => {
   it.each(
@@ -1229,6 +1334,60 @@ function telegramUpdate() {
   return JSON.stringify({ update_id: 1 });
 }
 
+function localAppleNotification() {
+  return signLocalAppleNotification({
+    notificationType: "DID_RENEW",
+    transaction: {
+      transactionId: "made-up-transaction",
+      originalTransactionId: "made-up-original-transaction",
+    },
+  });
+}
+
+function teamsToken({
+  key = teamsKeys.privateKey,
+  audience = TEAMS_BOT_SETTINGS.TEAMS_BOT_APP_ID,
+}: {
+  key?: CryptoKey;
+  audience?: string;
+} = {}) {
+  return new SignJWT({ serviceurl: "https://smba.example.invalid/" })
+    .setProtectedHeader({ alg: "RS256", kid: "made-up-teams-key" })
+    .setIssuer("https://api.botframework.com")
+    .setAudience(audience)
+    .setIssuedAt()
+    .setExpirationTime("10m")
+    .sign(key);
+}
+
+/** Serves the made-up Bot Framework key list; any other host is blocked. */
+function fakeHttpsRequest(...args: unknown[]) {
+  const options = args[0] as { hostname?: string; path?: string };
+  const onResponse = args.find((arg) => typeof arg === "function") as
+    | ((res: PassThrough) => void)
+    | undefined;
+  const req = Object.assign(new EventEmitter(), {
+    destroy: () => undefined,
+    end: () => {
+      const known =
+        options.hostname === BOT_FRAMEWORK_KEYS.hostname &&
+        options.path === BOT_FRAMEWORK_KEYS.path;
+      if (!known) {
+        state.network.push(`https://${options.hostname}${options.path}`);
+        queueMicrotask(() =>
+          req.emit("error", new Error("network blocked in tests")),
+        );
+        return req;
+      }
+      const res = Object.assign(new PassThrough(), { statusCode: 200 });
+      onResponse?.(res);
+      res.end(JSON.stringify(teamsKeyList));
+      return req;
+    },
+  });
+  return req as unknown as ReturnType<typeof https.request>;
+}
+
 function unsignedJwt(payload: object) {
   const encode = (value: object) =>
     Buffer.from(JSON.stringify(value)).toString("base64url");
@@ -1249,7 +1408,8 @@ function post(
 
 async function call(method: RouteMethod, req: NextRequest) {
   state.request = req;
-  const mod = await import(path.join(WEB_ROOT, method.file));
+  const mod = routeModules.get(method.file);
+  if (!mod) throw new Error(`${method.file} was not loaded`);
   const handler = mod[method.method] as (
     req: NextRequest,
     ctx: { params: Promise<Record<string, string>> },
