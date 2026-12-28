@@ -1,3 +1,5 @@
+import { HTTP_METHODS } from "@/__tests__/route-access-scan";
+
 /**
  * Who may call each route method. Methods behind a signed-in wrapper are found
  * by rule in app/api/route-access.test.ts; everything else is named here.
@@ -105,10 +107,6 @@ export const OTHER_METHODS: Record<string, OtherAccess> = {
     group: "secret",
     check: "isValidInternalApiKey",
   },
-  "POST app/api/ai/digest/queue/route.ts": {
-    group: "queue",
-    check: "withVercelQueueHost",
-  },
   "POST app/api/ai/digest/route.ts": {
     group: "secret",
     check: "withQstashOrInternal",
@@ -137,17 +135,9 @@ export const OTHER_METHODS: Record<string, OtherAccess> = {
     group: "open",
     reason: "sign-in library handlers",
   },
-  "POST app/api/automation-jobs/execute/queue/route.ts": {
-    group: "queue",
-    check: "withVercelQueueHost",
-  },
   "POST app/api/automation-jobs/execute/route.ts": {
     group: "secret",
     check: "withQstashOrInternal",
-  },
-  "POST app/api/bulk-inbox-action/process/queue/route.ts": {
-    group: "queue",
-    check: "withVercelQueueHost",
   },
   "POST app/api/bulk-inbox-action/process/route.ts": {
     group: "secret",
@@ -200,10 +190,6 @@ export const OTHER_METHODS: Record<string, OtherAccess> = {
   "POST app/api/cron/chat-read-teams/route.ts": {
     group: "secret",
     check: "hasPostCronSecret",
-  },
-  "POST app/api/cron/draft-cleanup/account/queue/route.ts": {
-    group: "queue",
-    check: "withVercelQueueHost",
   },
   "POST app/api/cron/draft-cleanup/account/route.ts": {
     group: "secret",
@@ -325,10 +311,6 @@ export const OTHER_METHODS: Record<string, OtherAccess> = {
     group: "open",
     reason: "renders the digest template with sample content",
   },
-  "POST app/api/follow-up-reminders/account/queue/route.ts": {
-    group: "queue",
-    check: "withVercelQueueHost",
-  },
   "POST app/api/follow-up-reminders/account/route.ts": {
     group: "secret",
     check: "hasPostCronSecret",
@@ -410,10 +392,6 @@ export const OTHER_METHODS: Record<string, OtherAccess> = {
     group: "secret",
     check: "hasPostCronSecret",
   },
-  "POST app/api/meeting-recorder/process/queue/route.ts": {
-    group: "queue",
-    check: "withVercelQueueHost",
-  },
   "POST app/api/meeting-recorder/process/route.ts": {
     group: "secret",
     check: "withQstashOrInternal",
@@ -425,10 +403,6 @@ export const OTHER_METHODS: Record<string, OtherAccess> = {
   "POST app/api/meeting-recorder/schedule/route.ts": {
     group: "secret",
     check: "hasPostCronSecret",
-  },
-  "POST app/api/meeting-recorder/transcript/queue/route.ts": {
-    group: "queue",
-    check: "withVercelQueueHost",
   },
   "POST app/api/meeting-recorder/transcript/route.ts": {
     group: "secret",
@@ -534,10 +508,6 @@ export const OTHER_METHODS: Record<string, OtherAccess> = {
     group: "secret",
     check: "hasPostCronSecret",
   },
-  "POST app/api/resend/digest/queue/route.ts": {
-    group: "queue",
-    check: "withVercelQueueHost",
-  },
   "POST app/api/resend/digest/route.ts": {
     group: "secret",
     check: "withQstashOrInternal",
@@ -550,10 +520,6 @@ export const OTHER_METHODS: Record<string, OtherAccess> = {
     group: "secret",
     check: "hasPostCronSecret",
   },
-  "POST app/api/resend/inbox-health/queue/route.ts": {
-    group: "queue",
-    check: "withVercelQueueHost",
-  },
   "POST app/api/resend/inbox-health/route.ts": {
     group: "secret",
     check: "isAuthorizedCronOrInternalRequest",
@@ -565,10 +531,6 @@ export const OTHER_METHODS: Record<string, OtherAccess> = {
   "POST app/api/resend/summary/all/route.ts": {
     group: "secret",
     check: "hasPostCronSecret",
-  },
-  "POST app/api/resend/summary/queue/route.ts": {
-    group: "queue",
-    check: "withVercelQueueHost",
   },
   "POST app/api/resend/summary/route.ts": {
     group: "secret",
@@ -613,10 +575,6 @@ export const OTHER_METHODS: Record<string, OtherAccess> = {
   "GET app/api/storage/dropbox/callback/route.ts": {
     group: "own",
     reason: "signed sign-in state compared with its cookie",
-  },
-  "POST app/api/stripe/invoice-email/queue/route.ts": {
-    group: "queue",
-    check: "withVercelQueueHost",
   },
   "POST app/api/stripe/invoice-email/route.ts": {
     group: "secret",
@@ -880,4 +838,29 @@ export const OTHER_METHODS: Record<string, OtherAccess> = {
     group: "own",
     reason: "signed sent-message open token",
   },
+  ...queueRouteMethods([
+    "app/api/ai/digest/queue/route.ts",
+    "app/api/automation-jobs/execute/queue/route.ts",
+    "app/api/bulk-inbox-action/process/queue/route.ts",
+    "app/api/cron/draft-cleanup/account/queue/route.ts",
+    "app/api/follow-up-reminders/account/queue/route.ts",
+    "app/api/meeting-recorder/process/queue/route.ts",
+    "app/api/meeting-recorder/transcript/queue/route.ts",
+    "app/api/resend/digest/queue/route.ts",
+    "app/api/resend/inbox-health/queue/route.ts",
+    "app/api/resend/summary/queue/route.ts",
+    "app/api/stripe/invoice-email/queue/route.ts",
+  ]),
 };
+
+// Every method of a queue route goes through the queue host helper.
+function queueRouteMethods(files: string[]): Record<string, OtherAccess> {
+  return Object.fromEntries(
+    files.flatMap((file) =>
+      HTTP_METHODS.map((method) => [
+        `${method} ${file}`,
+        { group: "queue", check: "withVercelQueueHost" } as const,
+      ]),
+    ),
+  );
+}

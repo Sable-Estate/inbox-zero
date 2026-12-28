@@ -42,7 +42,12 @@ import {
   type MessagingRouteTargetType,
 } from "@/generated/prisma/enums";
 import { getActionDisplay } from "@/utils/action-display";
-import { confirmAssistantEmailActionForAccount } from "@/utils/actions/assistant-chat-confirmation";
+import {
+  AssistantEmailSendInProgressError,
+  AssistantEmailSendUncertainError,
+  AssistantEmailSentWithOtherTextError,
+  confirmAssistantEmailActionForAccount,
+} from "@/utils/actions/assistant-chat-confirmation";
 import type { AssistantPendingEmailActionType } from "@/utils/actions/assistant-chat.validation";
 import { extractMemories } from "@/utils/ai/assistant/compact";
 import type { EmailAccountWithAI } from "@/utils/llms/types";
@@ -1107,7 +1112,12 @@ async function handlePendingEmailConfirmAction({
     await postPendingEmailActionFeedback({
       event,
       provider,
-      text: "I couldn't send that draft. Please try again.",
+      text:
+        error instanceof AssistantEmailSendInProgressError ||
+        error instanceof AssistantEmailSendUncertainError ||
+        error instanceof AssistantEmailSentWithOtherTextError
+          ? error.message
+          : "I couldn't send that draft. Please try again.",
       logger,
     });
   }
@@ -1313,7 +1323,12 @@ function getPendingEmailToolPart(
   return getPendingEmailToolParts(parts)[0] ?? null;
 }
 
-function getPendingEmailToolParts(parts: unknown[]): PendingEmailToolPart[] {
+// A pressed button also finds a draft that is being or has been sent, so a
+// second press answers with its state instead of asking for a new draft.
+function getPendingEmailToolParts(
+  parts: unknown[],
+  states: readonly string[] = ["pending"],
+): PendingEmailToolPart[] {
   const pendingParts: PendingEmailToolPart[] = [];
 
   for (let index = parts.length - 1; index >= 0; index -= 1) {
@@ -1326,7 +1341,7 @@ function getPendingEmailToolParts(parts: unknown[]): PendingEmailToolPart[] {
     ) {
       continue;
     }
-    if (part.output?.confirmationState !== "pending") continue;
+    if (!states.includes(part.output?.confirmationState ?? "")) continue;
     if (!part.toolCallId) continue;
 
     pendingParts.push(part);
@@ -1760,7 +1775,11 @@ async function resolvePendingEmailActionFromToken({
       ? chatMessage.parts
       : ([] as unknown[]);
 
-    for (const part of getPendingEmailToolParts(parts)) {
+    for (const part of getPendingEmailToolParts(parts, [
+      "pending",
+      "processing",
+      "confirmed",
+    ])) {
       const actionType = pendingActionTypeFromToolPartType(part.type);
       const candidateToken = createPendingEmailActionToken({
         actionType,

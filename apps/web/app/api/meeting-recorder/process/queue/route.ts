@@ -4,7 +4,7 @@ import { meetingRecorderProcessBody } from "../validation";
 
 export const maxDuration = 60;
 
-export const POST = withVercelQueueHost(
+const queueRoute = withVercelQueueHost(
   createForwardingQueueHandler({
     loggerScope: "meeting-recorder/process/queue",
     schema: meetingRecorderProcessBody,
@@ -14,3 +14,5 @@ export const POST = withVercelQueueHost(
     getLoggerContext: (payload) => ({ meetingId: payload.meetingId }),
   }),
 );
+
+export const { GET, HEAD, POST, PUT, PATCH, DELETE, OPTIONS } = queueRoute;

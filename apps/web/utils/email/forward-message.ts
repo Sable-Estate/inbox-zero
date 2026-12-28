@@ -21,6 +21,8 @@ export async function forwardMessage({
   content,
   logger,
   resolveMessageId,
+  beforeSend,
+  onAccepted,
 }: {
   emailProvider: EmailProvider;
   emailAccountId: string;
@@ -31,6 +33,8 @@ export async function forwardMessage({
   content?: string | null;
   logger: Logger;
   resolveMessageId?: () => Promise<string | null | undefined>;
+  beforeSend?: () => Promise<void>;
+  onAccepted?: (result: { messageId?: string | null }) => Promise<void>;
 }) {
   const from = await getFormattedSenderAddress({ emailAccountId });
 
@@ -39,6 +43,8 @@ export async function forwardMessage({
     threadId: message.threadId,
     logger,
     resolveMessageId,
+    beforeSend,
+    onAccepted,
     send: (finishHtml) =>
       emailProvider.forwardEmail(message, {
         to,

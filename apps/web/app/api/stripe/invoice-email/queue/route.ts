@@ -4,7 +4,7 @@ import { withVercelQueueHost } from "@/utils/queue/vercel-queue-route";
 
 export const maxDuration = 60;
 
-export const POST = withVercelQueueHost(
+const queueRoute = withVercelQueueHost(
   createForwardingQueueHandler({
     loggerScope: "stripe/invoice-email/queue",
     schema: stripeInvoiceEmailBody,
@@ -14,3 +14,5 @@ export const POST = withVercelQueueHost(
     getLoggerContext: ({ invoiceId }) => ({ invoiceId }),
   }),
 );
+
+export const { GET, HEAD, POST, PUT, PATCH, DELETE, OPTIONS } = queueRoute;

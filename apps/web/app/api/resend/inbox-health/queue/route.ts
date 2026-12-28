@@ -4,7 +4,7 @@ import { sendInboxHealthEmailBody } from "../validation";
 
 export const maxDuration = 60;
 
-export const POST = withVercelQueueHost(
+const queueRoute = withVercelQueueHost(
   createForwardingQueueHandler({
     loggerScope: "resend/inbox-health/queue",
     schema: sendInboxHealthEmailBody,
@@ -17,3 +17,5 @@ export const POST = withVercelQueueHost(
     }),
   }),
 );
+
+export const { GET, HEAD, POST, PUT, PATCH, DELETE, OPTIONS } = queueRoute;
