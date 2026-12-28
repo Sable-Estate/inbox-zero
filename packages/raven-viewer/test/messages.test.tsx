@@ -8,7 +8,7 @@ import {
 } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { App } from "../src/app";
-import { emptyNav, type Viewer } from "../src/state";
+import { emptyNav, type Nav, type Viewer } from "../src/state";
 import { createUndo } from "../src/undo";
 import { messages } from "../src/views/messages/view";
 import { fakeHost, ok, permissions } from "./fake-host";
@@ -128,7 +128,7 @@ function heldCall() {
 
 function renderMessages(
   host: ReturnType<typeof fakeHost>,
-  overrides: Partial<Viewer> = {},
+  overrides: Omit<Partial<Viewer>, "nav"> & { nav?: Partial<Nav> } = {},
 ) {
   const undo = overrides.undo ?? createUndo(60_000);
   const Wrapper = viewerWithNav(host, "messages", {
