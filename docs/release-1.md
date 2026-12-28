@@ -189,11 +189,11 @@ holds the migration lock (error P1002), start again when it has finished.
    and it skips the tables and columns it does not know (`MailWork`,
    `Chat.teamsThreadId`). The rehearsal does not run the old version's regular
    calls. What the old version does with each once they run again:
-   - `ScheduledEmail` waiting (`PENDING`): `/api/cron/scheduled-actions` sends
-     each one when its `sendAt` has passed. A row left `PROCESSING` longer than
-     the 5-minute lease is sent again, which can send it twice. The old version
-     has no `heldForUndo` column and does not hold a send for undo. (read in the
-     old code, not run)
+   - `ScheduledEmail` waiting (`PENDING`), held for undo or not: the old
+     version knows them (it has the `heldForUndo` column);
+     `/api/cron/scheduled-actions` sends each one when its `sendAt` has passed.
+     A row left `PROCESSING` longer than the 5-minute lease is sent again, which
+     can send it twice. (read in the old code, not run)
    - `ScheduledAction` waiting: run by the same call when due. (read in the old
      code, not run)
    - `SnoozedThread` waiting: brought back by the same call when due. (read in
