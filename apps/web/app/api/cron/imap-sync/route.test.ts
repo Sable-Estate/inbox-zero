@@ -40,13 +40,29 @@ describe("imap sync cron route", () => {
       if (emailAccountId === "b") throw new Error("server down");
       return emailAccountId === "c"
         ? { status: "busy" }
-        : { status: "synced", newMessageIds: [] };
+        : { status: "synced", newMessageIds: [], failedFolders: [] };
     });
     const response = await GET(authorized(), context);
     await expect(response.json()).resolves.toEqual({
       mailboxes: 3,
       synced: 1,
       skipped: 1,
+      failed: 1,
+    });
+  });
+
+  it("counts a mailbox with a folder that could not be read as failed", async () => {
+    listMock.mockResolvedValue(["a", "b"]);
+    runMock.mockImplementation(async ({ emailAccountId }) => ({
+      status: "synced",
+      newMessageIds: [],
+      failedFolders: emailAccountId === "a" ? ["INBOX"] : [],
+    }));
+    const response = await GET(authorized(), context);
+    await expect(response.json()).resolves.toEqual({
+      mailboxes: 2,
+      synced: 1,
+      skipped: 0,
       failed: 1,
     });
   });

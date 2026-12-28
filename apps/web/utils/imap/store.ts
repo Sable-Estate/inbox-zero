@@ -31,6 +31,8 @@ export type FolderSyncState = {
   messages?: number;
   /** UIDs known in the folder at the last run, to see removals. */
   knownUids?: number[];
+  /** Runs in a row that stopped here on a message the server gave no body for. */
+  bodyMissingTries?: number;
 };
 
 export type SyncState = { folders: Record<string, FolderSyncState> };

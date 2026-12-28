@@ -1,8 +1,21 @@
 import type { Logger } from "@/utils/logger";
+import type { ImapFlow } from "imapflow";
 import { encodeMessageId } from "@/utils/imap/ids";
-import type { ImapMailbox } from "@/utils/imap/mailbox";
+import {
+  getLock,
+  type ImapMailbox,
+  type ReadFormat,
+  searchFolder,
+  throwIfConnectionLost,
+} from "@/utils/imap/mailbox";
 import type { ClientSource } from "@/utils/imap/client-source";
-import { ImapConnectionError } from "@/utils/imap/errors";
+import {
+  errorName,
+  ImapBodyMissingError,
+  ImapConnectionError,
+  ImapReadRefusedError,
+  isImapReadRefusal,
+} from "@/utils/imap/errors";
 import type { FolderSyncState, ImapStore, SyncState } from "@/utils/imap/store";
 
 /** One run at a time per mailbox: whoever holds the lease reads, the rest stand back. */
@@ -23,6 +36,8 @@ export type SyncResult =
       changedMessageIds: string[];
       removedMessageIds: string[];
       foldersReset: string[];
+      /** Folders the server refused to read; they stay where they were. */
+      failedFolders: string[];
     }
   | { status: "busy" }
   | { status: "paused" };
@@ -30,6 +45,8 @@ export type SyncResult =
 const NEW_MAIL_FOLDERS = ["inbox", "sent"] as const;
 const BATCH = 50;
 export const MAX_RULE_TRIES = 3;
+/** Runs a folder waits for a body the server keeps leaving out, like a bad message for the rules. */
+const MAX_BODY_TRIES = MAX_RULE_TRIES;
 /** After UIDVALIDITY changes, this many of the newest messages are read again. */
 const REREAD_LIMIT = 200;
 
@@ -71,12 +88,21 @@ export async function syncImapMailbox({
       changedMessageIds: [] as string[],
       removedMessageIds: [] as string[],
       foldersReset: [] as string[],
+      failedFolders: [] as string[],
     };
 
     const keepLease = () => lease.renew();
+    // An error of the rules ends the run whatever it looks like.
+    let rulesError: unknown;
     const afterBatch = async () => {
       await store.setSyncState(state);
-      if (processWaiting) await processWaiting(keepLease);
+      if (!processWaiting) return;
+      try {
+        await processWaiting(keepLease);
+      } catch (error) {
+        rulesError = error;
+        throw error;
+      }
     };
     if (processWaiting) await processWaiting(keepLease);
 
@@ -85,22 +111,37 @@ export async function syncImapMailbox({
       const folder = folders.find((f) => f.role === role)?.path;
       if (!folder) continue;
       if (!(await keepLease())) return { status: "busy" };
-      const next = await syncFolder({
-        source,
-        mailbox,
-        store,
-        folder,
-        previous: previous?.folders[folder],
-        result,
-        // Mail the person sent is read and indexed, but is no new mail.
-        reportNew: role === "inbox",
-        keepLease,
-        saveProgress: async (progress) => {
-          state.folders[folder] = progress;
-          await afterBatch();
-        },
-        logger,
-      });
+      let next: FolderSyncState | null;
+      try {
+        next = await syncFolder({
+          source,
+          mailbox,
+          store,
+          folder,
+          previous: previous?.folders[folder],
+          result,
+          // Mail the person sent is read and indexed, but is no new mail.
+          reportNew: role === "inbox",
+          keepLease,
+          saveProgress: async (progress) => {
+            state.folders[folder] = progress;
+            await afterBatch();
+          },
+          logger,
+        });
+      } catch (error) {
+        if (error === rulesError || !isImapReadRefusal(error)) throw error;
+        // This folder stays at its last saved batch; the next run reads on.
+        logger.warn("The mail server refused to read a folder", {
+          error: errorName(error),
+        });
+        logger.trace("The mail server refused to read a folder", {
+          folder,
+          error,
+        });
+        result.failedFolders.push(folder);
+        continue;
+      }
       if (!next) return { status: "busy" };
       state.folders[folder] = next;
       await store.setSyncState(state);
@@ -152,11 +193,14 @@ async function syncFolder({
       messages: true,
       highestModseq: true,
     });
-    if (!status) throw new Error("The mail server did not report the folder");
+    if (!status) {
+      throwIfConnectionLost(client);
+      throw new ImapReadRefusedError();
+    }
     return {
-      uidValidity: Number(status.uidValidity),
-      uidNext: Number(status.uidNext),
-      messages: Number(status.messages ?? 0),
+      uidValidity: countOf(status.uidValidity),
+      uidNext: countOf(status.uidNext),
+      messages: countOf(status.messages),
       highestModseq: status.highestModseq
         ? String(status.highestModseq)
         : undefined,
@@ -168,13 +212,33 @@ async function syncFolder({
     return current;
   }
 
+  let position: FolderSyncState = previous;
+  const readStrict = async (ids: string[], format: ReadFormat) => {
+    try {
+      return await mailbox.readMessages(ids, format, { strict: true });
+    } catch (error) {
+      if (!(error instanceof ImapBodyMissingError)) throw error;
+      const tries = (position.bodyMissingTries ?? 0) + 1;
+      if (tries < MAX_BODY_TRIES) {
+        // The position stays; the next run asks for the body again.
+        await saveProgress({ ...position, bodyMissingTries: tries });
+        throw error;
+      }
+      logger.warn("Storing messages the server gives no body for", { tries });
+      return mailbox.readMessages(ids, format, {
+        strict: true,
+        acceptHeadersOnly: true,
+      });
+    }
+  };
+
   if (previous.uidValidity !== current.uidValidity) {
     // The old UIDs mean nothing now. Forget what we stored, read the newest
     // messages again, and never match old ids to new messages.
     logger.info("Folder was renumbered by the server; reading it again");
     await store.deleteFolderRows(folder, current.uidValidity);
     const first = Math.max(1, current.uidNext - REREAD_LIMIT);
-    await mailbox.readMessages(
+    await readStrict(
       range(first, current.uidNext).map((uid) =>
         encodeMessageId({ folder, uidValidity: current.uidValidity, uid }),
       ),
@@ -186,12 +250,12 @@ async function syncFolder({
 
   const newCount = Math.max(0, current.uidNext - previous.uidNext);
   if (newCount > 0) {
-    const uids = await newUids(source, folder, previous.uidNext);
+    const uids = await newUids(source, folder, previous.uidNext, current);
     let reached = previous.messages ?? 0;
     for (let at = 0; at < uids.length; at += BATCH) {
       if (!(await keepLease())) return null;
       const batch = uids.slice(at, at + BATCH);
-      const read = await mailbox.readMessages(
+      const read = await readStrict(
         batch.map((uid) =>
           encodeMessageId({ folder, uidValidity: current.uidValidity, uid }),
         ),
@@ -204,11 +268,13 @@ async function syncFolder({
       }
       reached += batch.length;
       const last = batch.at(-1) ?? previous.uidNext;
-      await saveProgress({
+      position = {
         ...previous,
         uidNext: Math.max(previous.uidNext, last + 1),
         messages: reached,
-      });
+        bodyMissingTries: undefined,
+      };
+      await saveProgress(position);
     }
   }
 
@@ -217,7 +283,12 @@ async function syncFolder({
     previous.highestModseq &&
     current.highestModseq !== previous.highestModseq
   ) {
-    const changed = await changedSince(source, folder, previous.highestModseq);
+    const changed = await changedSince(
+      source,
+      folder,
+      current.uidValidity,
+      previous.highestModseq,
+    );
     const known = new Set(result.newMessageIds);
     result.changedMessageIds.push(
       ...changed
@@ -234,55 +305,54 @@ async function syncFolder({
     current.messages < previous.messages + newCount
   ) {
     result.removedMessageIds.push(
-      ...(await dropRemoved({
-        source,
-        store,
-        folder,
-        uidValidity: current.uidValidity,
-      })),
+      ...(await dropRemoved({ source, store, folder, current })),
     );
   }
   return current;
 }
 
-async function newUids(source: ClientSource, folder: string, fromUid: number) {
-  return source
-    .use(async (client) => {
-      const lock = await client.getMailboxLock(folder);
-      try {
-        return (
-          (await client.search(
-            { uid: `${fromUid}:*`, deleted: false },
-            { uid: true },
-          )) || []
-        );
-      } finally {
-        lock.release();
+/** UIDs of new, undeleted mail from `fromUid` on. */
+async function newUids(
+  source: ClientSource,
+  folder: string,
+  fromUid: number,
+  current: { uidValidity: number; messages: number },
+) {
+  const range = `${fromUid}:*`;
+  const uids = await inFolder(source, folder, current, async (client) => {
+    const found = await searchFolder(client, { uid: range, deleted: false });
+    // Servers answer n:* with the highest message even below n, so a folder
+    // with mail never answers it with nothing, unless every message in the
+    // range is marked \Deleted.
+    if (found.length === 0 && current.messages > 0) {
+      const all = await searchFolder(client, { uid: range });
+      const deleted = await searchFolder(client, { uid: range, deleted: true });
+      if (all.length === 0 || deleted.length < all.length) {
+        throw new ImapReadRefusedError();
       }
-    })
-    .then((uids) => uids.filter((uid) => uid >= fromUid));
+    }
+    return found;
+  });
+  return uids.filter((uid) => uid >= fromUid);
 }
 
 async function changedSince(
   source: ClientSource,
   folder: string,
+  uidValidity: number,
   modseq: string,
 ) {
-  return source.use(async (client) => {
-    const lock = await client.getMailboxLock(folder);
-    try {
-      const uids: number[] = [];
-      for await (const message of client.fetch(
-        "1:*",
-        { uid: true, flags: true },
-        { uid: true, changedSince: BigInt(modseq) },
-      )) {
-        uids.push(message.uid);
-      }
-      return uids;
-    } finally {
-      lock.release();
+  return inFolder(source, folder, { uidValidity }, async (client) => {
+    const uids: number[] = [];
+    for await (const message of client.fetch(
+      "1:*",
+      { uid: true, flags: true },
+      { uid: true, changedSince: BigInt(modseq) },
+    )) {
+      uids.push(message.uid);
     }
+    throwIfConnectionLost(client);
+    return uids;
   });
 }
 
@@ -290,29 +360,68 @@ async function dropRemoved({
   source,
   store,
   folder,
-  uidValidity,
+  current,
 }: {
   source: ClientSource;
   store: ImapStore;
   folder: string;
-  uidValidity: number;
+  current: { uidValidity: number; messages: number };
 }) {
   const onServer = new Set(
-    await source.use(async (client) => {
-      const lock = await client.getMailboxLock(folder);
-      try {
-        return (await client.search({ deleted: false }, { uid: true })) || [];
-      } finally {
-        lock.release();
+    await inFolder(source, folder, current, async (client) => {
+      const live = await searchFolder(client, { deleted: false });
+      // STATUS counts messages marked \Deleted too: no live message is right
+      // only when all of them are marked.
+      if (live.length === 0 && current.messages > 0) {
+        const deleted = await searchFolder(client, { deleted: true });
+        if (deleted.length < current.messages) {
+          throw new ImapReadRefusedError();
+        }
       }
+      return live;
     }),
   );
   const rows = await store.searchIndex({ folder, limit: 100_000 });
   const gone = rows
-    .filter((row) => row.uidValidity === uidValidity && !onServer.has(row.uid))
+    .filter(
+      (row) =>
+        row.uidValidity === current.uidValidity && !onServer.has(row.uid),
+    )
     .map((row) => row.messageId);
   if (gone.length > 0) await store.deleteRows(gone);
   return gone;
+}
+
+/** Runs `read` in the folder only when it is open at the UIDVALIDITY STATUS gave. */
+async function inFolder<T>(
+  source: ClientSource,
+  folder: string,
+  expected: { uidValidity: number },
+  read: (client: ImapFlow) => Promise<T>,
+): Promise<T> {
+  return source.use(async (client) => {
+    const lock = await getLock(client, folder);
+    if (!lock) throw new ImapReadRefusedError();
+    try {
+      if (
+        Number(client.mailbox ? client.mailbox.uidValidity : 0) !==
+        expected.uidValidity
+      ) {
+        throw new ImapReadRefusedError();
+      }
+      return await read(client);
+    } finally {
+      lock.release();
+    }
+  });
+}
+
+/** A STATUS number that must be there; anything else is no answer. */
+function countOf(value: unknown) {
+  const count =
+    value === undefined || value === null ? Number.NaN : Number(value);
+  if (!Number.isFinite(count)) throw new ImapReadRefusedError();
+  return count;
 }
 
 function range(from: number, to: number) {
