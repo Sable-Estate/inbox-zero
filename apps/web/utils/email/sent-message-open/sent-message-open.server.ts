@@ -310,7 +310,10 @@ export async function sendHtmlEmailWithOpenTracking({
   logger: Logger;
   /** Runs directly before the provider is asked to send. */
   beforeSend?: () => Promise<void>;
-  /** Runs directly after the provider accepted the email. Its failure is ignored. */
+  /**
+   * Runs once, directly after the provider accepted the email: at the yes for
+   * a provider with steps after it (IMAP files a copy). Its failure is ignored.
+   */
   onAccepted?: (
     result: Awaited<ReturnType<EmailProvider["sendEmailWithHtml"]>>,
   ) => Promise<void>;
@@ -319,6 +322,15 @@ export async function sendHtmlEmailWithOpenTracking({
     result: Awaited<ReturnType<EmailProvider["sendEmailWithHtml"]>>,
   ) => Promise<string | null | undefined>;
 }) {
+  let acceptedRun: Promise<void> | undefined;
+  const accepted = (
+    sent: Awaited<ReturnType<EmailProvider["sendEmailWithHtml"]>>,
+  ) => {
+    acceptedRun ??= (onAccepted?.(sent) ?? Promise.resolve()).catch((error) => {
+      logger.error("Failed to record an accepted send", { error });
+    });
+    return acceptedRun;
+  };
   if (email.sendFrom)
     throw new SafeError(
       "Sending from another mailbox needs a durable send. Nothing was sent.",
@@ -340,7 +352,9 @@ export async function sendHtmlEmailWithOpenTracking({
       });
     } else {
       await beforeSend?.();
-      result = await emailProvider.sendEmailWithHtml(prepared.email);
+      result = await emailProvider.sendEmailWithHtml(prepared.email, {
+        onAccepted: accepted,
+      });
     }
   } catch (error) {
     if (isKnownNotSent(error))
@@ -348,9 +362,7 @@ export async function sendHtmlEmailWithOpenTracking({
     throw error;
   }
   const sentAt = new Date();
-  await onAccepted?.(result).catch((error) => {
-    logger.error("Failed to record an accepted send", { error });
-  });
+  await accepted(result);
   let messageId = result.messageId;
   if (!messageId && resolveMessageId) {
     messageId =

@@ -28,7 +28,14 @@ export async function sendWithOpenTracking<
   emailAccountId: string;
   threadId?: string | null;
   logger: Logger;
-  send: (finishHtml: FinishOutgoingHtml) => Promise<T>;
+  /**
+   * `accepted` is for a provider with steps after the yes (IMAP files a copy):
+   * it runs `onAccepted` at the yes; otherwise it runs once `send` returns.
+   */
+  send: (
+    finishHtml: FinishOutgoingHtml,
+    accepted: (result: T) => Promise<void>,
+  ) => Promise<T>;
   /** Finds the message id when the provider gave none. Its failure is ignored. */
   resolveMessageId?: () => Promise<string | null | undefined>;
   /**
@@ -36,9 +43,16 @@ export async function sendWithOpenTracking<
    * after their downloads and draft creation, directly before they send.
    */
   beforeSend?: () => Promise<void>;
-  /** Runs directly after the provider accepted the email. Its failure is ignored. */
+  /** Runs once, directly after the provider accepted the email. Its failure is ignored. */
   onAccepted?: (result: T) => Promise<void>;
 }): Promise<T> {
+  let acceptedRun: Promise<void> | undefined;
+  const accepted = (sent: T) => {
+    acceptedRun ??= (onAccepted?.(sent) ?? Promise.resolve()).catch((error) => {
+      logger.error("Failed to record an accepted send", { error });
+    });
+    return acceptedRun;
+  };
   const tracked: { token: string | null; html?: string } = { token: null };
   // A provider that asks twice gets the first answer, so only one row exists.
   let finished: Promise<string> | undefined;
@@ -59,16 +73,14 @@ export async function sendWithOpenTracking<
 
   let result: T;
   try {
-    result = await send(finishHtml);
+    result = await send(finishHtml, accepted);
   } catch (error) {
     if (isKnownNotSent(error))
       await discardUnsentMessageOpen({ token: tracked.token, logger });
     throw error;
   }
   const sentAt = new Date();
-  await onAccepted?.(result).catch((error) => {
-    logger.error("Failed to record an accepted send", { error });
-  });
+  await accepted(result);
   let messageId = result?.messageId;
   if (!messageId && resolveMessageId) {
     messageId = (await resolveMessageId().catch(() => null)) || undefined;

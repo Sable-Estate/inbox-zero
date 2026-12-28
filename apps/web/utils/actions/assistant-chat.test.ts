@@ -138,14 +138,17 @@ describe("confirmAssistantEmailAction", () => {
       } as any,
     );
 
-    expect(sendEmailWithHtml).toHaveBeenCalledWith({
-      to: "recipient@example.com",
-      cc: undefined,
-      bcc: undefined,
-      subject: "Hello",
-      messageHtml: "<p>Hi there</p>",
-      from: "Owner <owner@example.com>",
-    });
+    expect(sendEmailWithHtml).toHaveBeenCalledWith(
+      {
+        to: "recipient@example.com",
+        cc: undefined,
+        bcc: undefined,
+        subject: "Hello",
+        messageHtml: "<p>Hi there</p>",
+        from: "Owner <owner@example.com>",
+      },
+      { onAccepted: expect.any(Function) },
+    );
     expect(result?.data?.confirmationState).toBe("confirmed");
     expect(result?.data?.confirmationResult).toMatchObject({
       actionType: "send_email",
@@ -477,7 +480,11 @@ describe("confirmAssistantEmailAction", () => {
     expect(replyToEmail).toHaveBeenCalledWith(
       sourceMessage,
       "Thanks! Reach me at &lt;owner@example.com&gt;",
-      { from: "Owner <owner@example.com>", finishHtml: expect.any(Function) },
+      {
+        from: "Owner <owner@example.com>",
+        finishHtml: expect.any(Function),
+        onAccepted: expect.any(Function),
+      },
     );
     if (provider === "microsoft") {
       expect(result?.data?.confirmationResult?.externalUrl).toBe(
@@ -558,6 +565,7 @@ describe("confirmAssistantEmailAction", () => {
       content: "FYI",
       from: "Owner <owner@example.com>",
       finishHtml: expect.any(Function),
+      onAccepted: expect.any(Function),
     });
     if (provider === "microsoft") {
       expect(result?.data?.confirmationResult?.externalUrl).toBe(

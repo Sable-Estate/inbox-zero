@@ -2,6 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import prisma from "@/utils/__mocks__/prisma";
 import { createTestLogger } from "@/__tests__/helpers";
 import { SafeError } from "@/utils/error";
+import type { SendEmailOptions } from "@/utils/email/types";
 import { sendHtmlEmailWithOpenTracking } from "./sent-message-open.server";
 
 const settings = vi.hoisted(() => ({
@@ -621,11 +622,14 @@ describe("sendHtmlEmailWithOpenTracking", () => {
     });
 
     expect(result).toEqual({ messageId: "msg-1", threadId: "thread-1" });
-    expect(sendEmailWithHtml).toHaveBeenCalledWith({
-      to: "a@example.com",
-      subject: "Hi",
-      messageHtml: expect.stringContaining("https://app.example.com/t/"),
-    });
+    expect(sendEmailWithHtml).toHaveBeenCalledWith(
+      {
+        to: "a@example.com",
+        subject: "Hi",
+        messageHtml: expect.stringContaining("https://app.example.com/t/"),
+      },
+      { onAccepted: expect.any(Function) },
+    );
     expect(prisma.sentMessageOpen.update).toHaveBeenCalledWith({
       where: { token: expect.stringMatching(/^[A-Za-z0-9_-]{32}$/) },
       data: { messageId: "msg-1", threadId: "thread-1" },
@@ -871,6 +875,38 @@ describe("send hooks", () => {
       expect(result).toEqual({ messageId: "msg-found", threadId: "thread-1" });
     });
 
+    it("runs onAccepted once, as soon as the provider says it accepted, before the provider's later steps", async () => {
+      const { sendWithOpenTracking } = await import("./tracked-send.server");
+      prisma.sentMessageOpen.create.mockResolvedValue({
+        id: "open-1",
+      } as Awaited<ReturnType<typeof prisma.sentMessageOpen.create>>);
+      const order: string[] = [];
+      const onAccepted = vi.fn(async () => {
+        order.push("onAccepted");
+      });
+
+      const result = await sendWithOpenTracking({
+        emailAccountId: "account-1",
+        logger: createTestLogger(),
+        onAccepted,
+        send: async (finishHtml, accepted) => {
+          await finishHtml("<p>Hi</p>");
+          order.push("provider accepted");
+          await accepted({ messageId: "<made-up@x>", threadId: "thread-1" });
+          order.push("copy filed");
+          return { messageId: "stored-1" };
+        },
+      });
+
+      expect(order).toEqual(["provider accepted", "onAccepted", "copy filed"]);
+      expect(onAccepted).toHaveBeenCalledTimes(1);
+      expect(onAccepted).toHaveBeenCalledWith({
+        messageId: "<made-up@x>",
+        threadId: "thread-1",
+      });
+      expect(result).toEqual({ messageId: "stored-1" });
+    });
+
     it("still resolves the send when onAccepted rejects", async () => {
       const { sendWithOpenTracking } = await import("./tracked-send.server");
       prisma.sentMessageOpen.create.mockResolvedValue({
@@ -950,6 +986,44 @@ describe("send hooks", () => {
         }),
       ).rejects.toThrow("send record unavailable");
       expect(sendEmailWithHtml).not.toHaveBeenCalled();
+    });
+
+    it("runs onAccepted once, when the provider says it accepted, before the provider's later steps", async () => {
+      prisma.sentMessageOpen.create.mockResolvedValue({
+        id: "open-1",
+      } as Awaited<ReturnType<typeof prisma.sentMessageOpen.create>>);
+      const order: string[] = [];
+      const onAccepted = vi.fn(async () => {
+        order.push("onAccepted");
+      });
+
+      await sendHtmlEmailWithOpenTracking({
+        emailAccountId: "account-1",
+        email: { to: "a@example.com", subject: "Hi", messageHtml: "<p>Hi</p>" },
+        emailProvider: {
+          sendEmailWithHtml: async (
+            _body: unknown,
+            options?: SendEmailOptions,
+          ) => {
+            order.push("provider accepted");
+            await options?.onAccepted?.({
+              messageId: "<made-up@x>",
+              threadId: "thread-1",
+            });
+            order.push("copy filed");
+            return { messageId: "stored-1", threadId: "thread-1" };
+          },
+        } as never,
+        logger: createTestLogger(),
+        onAccepted,
+      });
+
+      expect(order).toEqual(["provider accepted", "onAccepted", "copy filed"]);
+      expect(onAccepted).toHaveBeenCalledTimes(1);
+      expect(onAccepted).toHaveBeenCalledWith({
+        messageId: "<made-up@x>",
+        threadId: "thread-1",
+      });
     });
 
     it("runs onAccepted with the provider result before resolveMessageId, and ignores its failure", async () => {

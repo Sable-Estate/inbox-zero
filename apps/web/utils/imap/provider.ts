@@ -21,6 +21,7 @@ import type {
   EmailSignature,
   EmailThread,
   FinishOutgoingHtml,
+  OnSendAccepted,
   GetThreadOptions,
   MailboxSyncPage,
   MessageIdPage,
@@ -990,7 +991,7 @@ export class ImapProvider implements EmailProvider {
 
   async sendEmailWithHtml(
     body: SendEmailBody,
-    _options?: SendEmailOptions,
+    options?: SendEmailOptions,
   ): Promise<{ messageId: string; threadId: string }> {
     const attachments = body.attachments?.map((a) => ({
       filename: a.filename,
@@ -1007,22 +1008,25 @@ export class ImapProvider implements EmailProvider {
       return sent;
     }
     const replyTo = body.replyToEmail;
-    return this.sendComposed({
-      from: body.from || this.ownerEmail,
-      to: body.to,
-      cc: body.cc,
-      bcc: body.bcc,
-      replyTo: body.replyTo,
-      subject: body.subject,
-      messageHtml: body.messageHtml,
-      attachments,
-      inReplyTo: replyTo?.headerMessageId
-        ? {
-            headerMessageId: replyTo.headerMessageId,
-            references: replyTo.references,
-          }
-        : undefined,
-    });
+    return this.sendComposed(
+      {
+        from: body.from || this.ownerEmail,
+        to: body.to,
+        cc: body.cc,
+        bcc: body.bcc,
+        replyTo: body.replyTo,
+        subject: body.subject,
+        messageHtml: body.messageHtml,
+        attachments,
+        inReplyTo: replyTo?.headerMessageId
+          ? {
+              headerMessageId: replyTo.headerMessageId,
+              references: replyTo.references,
+            }
+          : undefined,
+      },
+      options?.onAccepted,
+    );
   }
 
   async replyToEmail(
@@ -1035,6 +1039,7 @@ export class ImapProvider implements EmailProvider {
       bcc?: string;
       attachments?: MailAttachment[];
       finishHtml?: FinishOutgoingHtml;
+      onAccepted?: OnSendAccepted;
     },
   ): Promise<{ messageId: string }> {
     const { html } = createReplyContent({
@@ -1043,25 +1048,30 @@ export class ImapProvider implements EmailProvider {
       message: email,
       timeZone: this.timeZone,
     });
-    const result = await this.sendComposed({
-      from: options?.from || this.ownerEmail,
-      to: email.headers["reply-to"] || email.headers.from,
-      cc: options?.cc,
-      bcc: options?.bcc,
-      replyTo: options?.replyTo,
-      subject: formatReplySubject(email.headers.subject),
-      messageText: buildReplyMessageText({
-        textContent: content,
-        message: email,
-        timeZone: this.timeZone,
-      }),
-      messageHtml: options?.finishHtml ? await options.finishHtml(html) : html,
-      attachments: options?.attachments,
-      inReplyTo: {
-        headerMessageId: email.headers["message-id"] ?? "",
-        references: email.headers.references,
+    const result = await this.sendComposed(
+      {
+        from: options?.from || this.ownerEmail,
+        to: email.headers["reply-to"] || email.headers.from,
+        cc: options?.cc,
+        bcc: options?.bcc,
+        replyTo: options?.replyTo,
+        subject: formatReplySubject(email.headers.subject),
+        messageText: buildReplyMessageText({
+          textContent: content,
+          message: email,
+          timeZone: this.timeZone,
+        }),
+        messageHtml: options?.finishHtml
+          ? await options.finishHtml(html)
+          : html,
+        attachments: options?.attachments,
+        inReplyTo: {
+          headerMessageId: email.headers["message-id"] ?? "",
+          references: email.headers.references,
+        },
       },
-    });
+      options?.onAccepted,
+    );
     return { messageId: result.messageId };
   }
 
@@ -1074,6 +1084,7 @@ export class ImapProvider implements EmailProvider {
       content?: string;
       from?: string;
       finishHtml?: FinishOutgoingHtml;
+      onAccepted?: OnSendAccepted;
     },
   ): Promise<{ messageId: string }> {
     if (!args.to?.trim())
@@ -1093,28 +1104,35 @@ export class ImapProvider implements EmailProvider {
       message: email,
       timeZone: this.timeZone,
     });
-    const result = await this.sendComposed({
-      from: args.from || this.ownerEmail,
-      to: args.to,
-      cc: args.cc,
-      bcc: args.bcc,
-      subject: forwardEmailSubject(email.headers.subject),
-      messageText: forwardEmailText({
-        content: args.content ?? "",
-        message: email,
-        timeZone: this.timeZone,
-      }),
-      messageHtml: args.finishHtml ? await args.finishHtml(html) : html,
-      attachments,
-    });
+    const result = await this.sendComposed(
+      {
+        from: args.from || this.ownerEmail,
+        to: args.to,
+        cc: args.cc,
+        bcc: args.bcc,
+        subject: forwardEmailSubject(email.headers.subject),
+        messageText: forwardEmailText({
+          content: args.content ?? "",
+          message: email,
+          timeZone: this.timeZone,
+        }),
+        messageHtml: args.finishHtml ? await args.finishHtml(html) : html,
+        attachments,
+      },
+      args.onAccepted,
+    );
     return { messageId: result.messageId };
   }
 
   /**
-   * Sends once, then files a copy in Sent unless the server already did.
-   * Once the SMTP server took the data nothing here runs the send again.
+   * Sends once, runs `onAccepted` as soon as the server took the letter, then
+   * files a copy in Sent unless the server already did. Once the SMTP server
+   * took the data nothing here runs the send again.
    */
-  private async sendComposed(input: Parameters<typeof composeMail>[0]) {
+  private async sendComposed(
+    input: Parameters<typeof composeMail>[0],
+    onAccepted?: OnSendAccepted,
+  ) {
     ensureEmailSendingEnabled();
     const mail = await composeMail(input);
     await submitMail({
@@ -1124,6 +1142,18 @@ export class ImapProvider implements EmailProvider {
       envelope: mail.envelope,
       logger: this.logger,
     });
+    if (onAccepted) {
+      const threadId = await this.threadIdFor(null, mail.messageId, input);
+      await onAccepted({ messageId: mail.messageId, threadId }).catch(
+        (error) => {
+          // The letter is sent; a failed mark must not look like a failed send.
+          this.logger.warn("Could not record the accepted send", {
+            error: errorCode(error),
+          });
+          this.logger.trace("Could not record the accepted send", { error });
+        },
+      );
+    }
     const messageId = await this.fileSentCopy(mail.messageId, mail.forStoring);
     return {
       messageId: messageId ?? mail.messageId,

@@ -1207,11 +1207,11 @@ async function confirmPendingReplyEmailAction({
         threadId: message.threadId,
         sentAfter,
       }),
-    send: (finishHtml) =>
+    send: (finishHtml, accepted) =>
       emailProvider.replyToEmail(
         message,
         escapeHtml(contentOverride || output.pendingAction.content),
-        { ...replyOptions, finishHtml },
+        { ...replyOptions, finishHtml, onAccepted: accepted },
       ),
   });
 

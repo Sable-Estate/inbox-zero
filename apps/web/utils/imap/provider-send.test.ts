@@ -299,6 +299,72 @@ describe("searching", () => {
   });
 });
 
+describe("the accepted mark", () => {
+  it("is written as soon as the server accepted, before the copy is filed, and the letter leaves once", async () => {
+    const { server: s, provider } = await setup();
+    const seen: Array<{
+      deliveries: number;
+      inSent: number;
+      messageId: string;
+    }> = [];
+
+    const result = await provider.sendEmailWithHtml(
+      {
+        to: "ann@example.test",
+        subject: "Made-up subject",
+        messageHtml: "<p>Hello</p>",
+      },
+      {
+        onAccepted: async (sent) => {
+          seen.push({
+            deliveries: s.deliveries.length,
+            inSent: s.folders.get("Sent")?.messages.length ?? 0,
+            messageId: sent.messageId,
+          });
+        },
+      },
+    );
+
+    expect(seen).toEqual([
+      { deliveries: 1, inSent: 0, messageId: expect.stringMatching(/^<.+>$/) },
+    ]);
+    expect(s.deliveries).toHaveLength(1);
+    expect(s.folders.get("Sent")?.messages).toHaveLength(1);
+    expect(result.messageId.startsWith("imap.")).toBe(true);
+  });
+
+  it("whose write fails neither fails nor repeats the send, and the copy is still filed", async () => {
+    const { server: s, provider } = await setup();
+    const [original] = await (async () => {
+      s.addMessage(
+        "INBOX",
+        rawMessage({ subject: "Plan", messageId: "<orig@x>" }),
+      );
+      return provider.getInboxMessages(5);
+    })();
+    if (!original) throw new Error("missing");
+    let marks = 0;
+
+    await provider.replyToEmail(original, "Sounds good", {
+      onAccepted: async () => {
+        marks += 1;
+        throw new Error("Made-up database outage");
+      },
+    });
+    await provider.forwardEmail(original, {
+      to: "bo@example.test",
+      onAccepted: async () => {
+        marks += 1;
+        throw new Error("Made-up database outage");
+      },
+    });
+
+    expect(marks).toBe(2);
+    expect(s.deliveries).toHaveLength(2);
+    expect(s.folders.get("Sent")?.messages).toHaveLength(2);
+  });
+});
+
 describe("warnings while sending", () => {
   it("name the error by its code and the folder by its id, never by its name", async () => {
     const { server: s, provider, logger } = await setup();

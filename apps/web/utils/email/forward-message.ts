@@ -45,7 +45,7 @@ export async function forwardMessage({
     resolveMessageId,
     beforeSend,
     onAccepted,
-    send: (finishHtml) =>
+    send: (finishHtml, accepted) =>
       emailProvider.forwardEmail(message, {
         to,
         cc: cc || undefined,
@@ -53,6 +53,7 @@ export async function forwardMessage({
         content: content || undefined,
         from: from || undefined,
         finishHtml,
+        onAccepted: accepted,
       }),
   });
 }

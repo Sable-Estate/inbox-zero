@@ -58,9 +58,21 @@ export type DraftAttachmentUploadStart =
  */
 export type FinishOutgoingHtml = (html: string) => Promise<string> | string;
 
+/**
+ * Runs as soon as the mail server accepted the letter, before the steps after
+ * it (such as filing a copy in Sent), with the header Message-ID. A provider
+ * without such steps may leave it to the caller. Its failure never fails the
+ * send.
+ */
+export type OnSendAccepted = (sent: {
+  messageId: string;
+  threadId: string;
+}) => Promise<void>;
+
 export type SendEmailOptions = {
   /** Keep the provider's reply subject when changing it would break threading. */
   preserveThreadSubject?: boolean;
+  onAccepted?: OnSendAccepted;
 };
 
 export interface EmailThread {
@@ -301,6 +313,7 @@ export interface EmailProvider {
       content?: string;
       from?: string;
       finishHtml?: FinishOutgoingHtml;
+      onAccepted?: OnSendAccepted;
     },
   ): Promise<{ messageId: string }>;
   getAccessToken(): string;
@@ -512,6 +525,7 @@ export interface EmailProvider {
       bcc?: string;
       attachments?: MailAttachment[];
       finishHtml?: FinishOutgoingHtml;
+      onAccepted?: OnSendAccepted;
     },
   ): Promise<{ messageId: string }>;
   searchContacts(query: string): Promise<EmailContact[]>;
