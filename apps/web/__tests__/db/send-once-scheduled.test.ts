@@ -314,10 +314,19 @@ describe.skipIf(!RUN_DB_TESTS)(
     describe("retry", () => {
       test("a FAILED letter asked twice sends once", async () => {
         const row = await schedule("new message", { status: "FAILED" });
+        const gate = holdPrisma(
+          (name, operation, args) =>
+            name === "scheduledEmail" &&
+            operation === "updateMany" &&
+            dataOf(args).status === "PENDING",
+          2,
+        );
         const asked = await Promise.allSettled([
           service.retryScheduledEmail(people.home, row.id),
           service.retryScheduledEmail(people.home, row.id),
         ]);
+        expect(gate.arrived()).toBe(2);
+        state.prismaHook = null;
         await expect(
           service.retryScheduledEmail(people.home, row.id),
         ).rejects.toThrow();
