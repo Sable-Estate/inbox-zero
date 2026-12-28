@@ -546,9 +546,9 @@ describe("fake database", () => {
 type AnyRequest = any;
 
 function okHandler() {
-  return vi.fn<(req: AnyRequest) => Promise<Response>>(async () =>
+  return vi.fn<(...args: AnyRequest[]) => Promise<Response>>(async () =>
     NextResponse.json({ ok: true }),
-  ) as ReturnType<typeof vi.fn<(req: AnyRequest) => Promise<Response>>> &
+  ) as ReturnType<typeof vi.fn<(...args: AnyRequest[]) => Promise<Response>>> &
     NextHandler<AnyRequest>;
 }
 
@@ -617,6 +617,7 @@ function createEmptyRedis() {
 }
 
 type Row = Record<string, unknown>;
+type Query = { where?: Row; data?: Row; select?: Row; include?: Row };
 type Relation = {
   model: string;
   kind: "one" | "many";
@@ -784,25 +785,25 @@ function fakeModel(model: string) {
     if (!table) throw new Error(`fake prisma: unknown model "${model}"`);
     return table;
   };
-  const find = (args: { where?: Row } = {}) =>
+  const find = (args: Query = {}) =>
     rows().filter((row) => matchesWhere(model, row, args.where ?? {}));
 
   return new Proxy(
     {
-      findFirst: async (args: { where?: Row }) => {
+      findFirst: async (args: Query) => {
         const row = find(args)[0];
         return row ? project(model, row, args) : null;
       },
-      findUnique: async (args: { where?: Row }) => {
+      findUnique: async (args: Query) => {
         const found = find(args);
         if (found.length > 1) {
           throw new Error(`fake prisma: ${model}.findUnique matched many rows`);
         }
         return found[0] ? project(model, found[0], args) : null;
       },
-      findMany: async (args: { where?: Row } = {}) =>
+      findMany: async (args: Query = {}) =>
         find(args).map((row) => project(model, row, args)),
-      update: async (args: { where: Row; data: Row }) => {
+      update: async (args: Query) => {
         const row = find(args)[0];
         if (!row) throw new Error(`fake prisma: ${model}.update found no row`);
         Object.assign(row, args.data);
@@ -914,11 +915,7 @@ function relatedRows(relation: Relation, row: Row) {
   );
 }
 
-function project(
-  model: string,
-  row: Row,
-  args: { select?: Row; include?: Row },
-): Row {
+function project(model: string, row: Row, args: Query): Row {
   const shape = args.select ?? args.include;
   const result: Row = { ...row };
   if (!shape) return result;
