@@ -35,6 +35,7 @@ export const ConditionType = {
   STATIC: "STATIC",
   LEARNED_PATTERN: "LEARNED_PATTERN",
   PRESET: "PRESET",
+  CONVERSATION: "CONVERSATION",
 } as const;
 
 export type ConditionType = (typeof ConditionType)[keyof typeof ConditionType];

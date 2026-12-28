@@ -1,4 +1,5 @@
 import { ZodError } from "zod";
+import { ImapConnectionError } from "@/utils/imap/errors";
 import { type NextRequest, NextResponse, after } from "next/server";
 import { randomUUID } from "node:crypto";
 import * as Sentry from "@sentry/nextjs";
@@ -656,7 +657,11 @@ async function emailProviderMiddleware(
 
     return providerReq;
   } catch (error) {
-    if (isInvalidGrantError(error)) {
+    if (
+      isInvalidGrantError(error) ||
+      (error instanceof ImapConnectionError &&
+        (error.kind === "password_refused" || error.kind === "imap_disabled"))
+    ) {
       throw new SafeError("No refresh token");
     }
 

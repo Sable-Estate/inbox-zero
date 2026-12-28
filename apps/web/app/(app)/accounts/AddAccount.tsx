@@ -10,10 +10,12 @@ import { MutedText } from "@/components/Typography";
 import { getAccountLinkingUrl } from "@/utils/account-linking";
 import { isGoogleProvider } from "@/utils/email/provider-types";
 import { redirectToSafeUrl } from "@/utils/redirect";
+import { ImapLinkDialog } from "@/app/(app)/accounts/ImapLinkDialog";
 
 export function AddAccount({ helperText }: { helperText: ReactNode }) {
   const [isLoadingGoogle, setIsLoadingGoogle] = useState(false);
   const [isLoadingMicrosoft, setIsLoadingMicrosoft] = useState(false);
+  const [imapOpen, setImapOpen] = useState(false);
   const { t } = useLingui();
 
   const handleAddAccount = async (provider: "google" | "microsoft") => {
@@ -80,6 +82,15 @@ export function AddAccount({ helperText }: { helperText: ReactNode }) {
           </span>
         </Button>
       </div>
+      <Button
+        variant="ghost"
+        size="sm"
+        disabled={isLoadingGoogle || isLoadingMicrosoft}
+        onClick={() => setImapOpen(true)}
+      >
+        <Trans>Another email provider</Trans>
+      </Button>
+      <ImapLinkDialog open={imapOpen} onOpenChange={setImapOpen} />
 
       {helperText ? <MutedText>{helperText}</MutedText> : null}
     </div>

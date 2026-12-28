@@ -2167,6 +2167,11 @@ msgstr "Yıllık"
 msgid "Another device"
 msgstr "Başka bir cihaz"
 
+#: app/(app)/accounts/AddAccount.tsx
+#: app/(app)/accounts/ImapLinkDialog.tsx
+msgid "Another email provider"
+msgstr "Başka bir e-posta sağlayıcısı"
+
 #: components/app-navigation.ts
 msgid "Answers from the assistant that you saved"
 msgstr "Kaydettiğin asistan yanıtları"
@@ -3701,6 +3706,10 @@ msgstr "{address} Gönderilenler'i kontrol et"
 msgid "Check Sent in {address} before retrying."
 msgstr "Tekrar denemeden önce {address} Gönderilenler'i kontrol edin."
 
+#: app/(app)/accounts/ImapLinkDialog.tsx
+msgid "Check the address and password."
+msgstr "Adresi ve parolayı kontrol edin."
+
 #: app/(app)/shared/[conversationId]/SharedConversationReader.tsx
 msgid "Checking access…"
 msgstr "Erişim kontrol ediliyor…"
@@ -4150,6 +4159,7 @@ msgstr "Kaydetmeyi onayla"
 #: app/(app)/[emailAccountId]/integrations/SalesforceRow.tsx
 #: app/(app)/[emailAccountId]/settings/McpSection.tsx
 #: app/(app)/[emailAccountId]/setup/SetupContent.tsx
+#: app/(app)/accounts/ImapLinkDialog.tsx
 #: components/assistant-chat/messaging-channel-hint.tsx
 msgid "Connect"
 msgstr "Bağla"
@@ -4418,6 +4428,7 @@ msgid "Contracts go to Transactions by property address.\n"
 msgstr "Sözleşmeler mülk adresine göre İşlemler klasörüne gider.\n"
 "Makbuzlar aya göre Makbuzlar klasörüne gider."
 
+#: app/(app)/[emailAccountId]/assistant/condition-messages.ts
 #: app/(app)/[emailAccountId]/mail/chats/ChatInbox.tsx
 #: app/(app)/[emailAccountId]/mail/ThreadReader.tsx
 msgid "Conversation"
@@ -4569,6 +4580,10 @@ msgstr "Bu e-posta eylemi doğrulanamadı."
 #: app/(app)/[emailAccountId]/compose/useComposeSend.ts
 msgid "Could not confirm this reply was queued. Check the thread delivery status before retrying."
 msgstr "Bu yanıtın sıraya alındığı doğrulanamadı. Yeniden denemeden önce konuşmanın teslimat durumunu kontrol edin."
+
+#: app/(app)/accounts/ImapLinkDialog.tsx
+msgid "Could not connect this mailbox"
+msgstr "Bu posta kutusu bağlanamadı"
 
 #. placeholder {0}: integration.displayName
 #: app/(app)/[emailAccountId]/integrations/IntegrationRow.tsx
@@ -6218,6 +6233,7 @@ msgid "Email Actions"
 msgstr "E-posta eylemleri"
 
 #: app/(app)/[emailAccountId]/stats/EmailAnalytics.tsx
+#: app/(app)/accounts/ImapLinkDialog.tsx
 msgid "Email address"
 msgstr "E-posta adresi"
 
@@ -6488,6 +6504,15 @@ msgstr "E-posta adreslerini virgülle ayırarak girin"
 #: components/InviteMemberModal.tsx
 msgid "Enter email addresses to invite team members."
 msgstr "Ekip üyelerini davet etmek için e-posta adreslerini girin."
+
+#. placeholder {0}: reconnect.email
+#: app/(app)/accounts/ImapLinkDialog.tsx
+msgid "Enter the password for {0} again."
+msgstr "{0} için parolayı yeniden girin."
+
+#: app/(app)/accounts/ImapLinkDialog.tsx
+msgid "Enter your email address and password."
+msgstr "E-posta adresinizi ve parolanızı girin."
 
 #: app/(app)/[emailAccountId]/assistant/settings/PersonalSignatureSetting.tsx
 msgid "Enter your email signature..."
@@ -8577,6 +8602,10 @@ msgstr "Kuruluşunuz kullanıcı iznini kısıtlıyorsa Microsoft 365 yöneticin
 msgid "Image"
 msgstr "Resim"
 
+#: app/(app)/accounts/ImapLinkDialog.tsx
+msgid "IMAP server"
+msgstr "IMAP sunucusu"
+
 #: app/(app)/[emailAccountId]/assistant/settings/RuleImportExportSetting.tsx
 msgid "Import"
 msgstr "İçe aktar"
@@ -10648,7 +10677,7 @@ msgstr "Çöp kutusuna taşınıyor..."
 
 #: app/(app)/[emailAccountId]/storage/raven-drive/RavenDriveScreen.tsx
 msgid "Moving..."
-msgstr ""
+msgstr "Taşınıyor..."
 
 #: app/(app)/[emailAccountId]/mail/LabelPickerDialog.tsx
 msgid "Moving…"
@@ -12163,6 +12192,10 @@ msgstr "Kısmen geri yüklendi. Bazı e-postalar yerine dönmedi."
 msgid "Partly restored. Trying once more."
 msgstr "Kısmen geri yüklendi. Bir kez daha deneniyor."
 
+#: app/(app)/accounts/ImapLinkDialog.tsx
+msgid "Password"
+msgstr "Parola"
+
 #: app/(app)/[emailAccountId]/assistant/TestCustomEmailForm.tsx
 msgid "Paste in email content or write your own. e.g. Receipt from Stripe for $49"
 msgstr "E-posta içeriğini yapıştırın veya kendiniz yazın. Örn. Stripe'tan $49 tutarında makbuz"
@@ -12999,6 +13032,7 @@ msgstr "alıcılar"
 #: app/(app)/[emailAccountId]/integrations/IntegrationRow.tsx
 #: app/(app)/[emailAccountId]/integrations/SalesforceRow.tsx
 #: app/(app)/[emailAccountId]/search/SalesforceSearchGroup.tsx
+#: app/(app)/accounts/ImapLinkDialog.tsx
 #: components/SalesforcePart.tsx
 msgid "Reconnect"
 msgstr "Yeniden bağlan"
@@ -13030,6 +13064,10 @@ msgstr "Takviminizi yeniden bağlayın"
 #: app/(app)/[emailAccountId]/compose/compose-error-messages.ts
 msgid "Reconnect your email account to send this reply."
 msgstr "Bu yanıtı göndermek için e-posta hesabınızı yeniden bağlayın."
+
+#: app/(app)/accounts/ImapLinkDialog.tsx
+msgid "Reconnect your mailbox"
+msgstr "Posta kutunuzu yeniden bağlayın"
 
 #: app/(app)/[emailAccountId]/integrations/IntegrationRow.tsx
 msgid "Reconnecting..."
@@ -14526,6 +14564,10 @@ msgstr "Sunucu eklendi"
 msgid "Server removed"
 msgstr "Sunucu kaldırıldı"
 
+#: app/(app)/accounts/ImapLinkDialog.tsx
+msgid "Server settings"
+msgstr "Sunucu ayarları"
+
 #: app/(app)/[emailAccountId]/integrations/AddCustomMcpServerDialog.tsx
 msgid "Server URL"
 msgstr "Sunucu URL'si"
@@ -15066,6 +15108,10 @@ msgstr "Slack çalışma alanı"
 #: app/(app)/[emailAccountId]/onboarding/StepWho.tsx
 msgid "Small Business Owner"
 msgstr "Küçük işletme sahibi"
+
+#: app/(app)/accounts/ImapLinkDialog.tsx
+msgid "SMTP server"
+msgstr "SMTP sunucusu"
 
 #: components/snippets/SnippetForm.tsx
 msgid "Snippet created"
@@ -15859,6 +15905,10 @@ msgstr "Yerel taslak silinecek. Posta kutusunda bir taslak hâlâ bulunuyor olab
 msgid "The mail is in another mailbox"
 msgstr "E-posta başka bir posta kutusunda"
 
+#: components/PermissionsConsent.tsx
+msgid "The mail server no longer accepts the sign-in for this mailbox."
+msgstr "Posta sunucusu bu posta kutusu için oturum açmayı artık kabul etmiyor."
+
 #: app/(app)/[emailAccountId]/workflows/workflow-words.ts
 msgid "The mailbox isn't linked any more"
 msgstr "Posta kutusu artık bağlı değil"
@@ -16266,6 +16316,10 @@ msgstr "Bu anahtar yalnızca seçili gelen kutusu hesabı için çalışır."
 #: utils/email/sent-file-link/sent-file-link-page.ts
 msgid "This link doesn't work"
 msgstr "Bu bağlantı çalışmıyor"
+
+#: components/PermissionsConsent.tsx
+msgid "This mailbox needs to be reconnected"
+msgstr "Bu posta kutusunun yeniden bağlanması gerekiyor"
 
 #: app/(app)/[emailAccountId]/assistant/settings/FollowUpRemindersSetting.tsx
 msgid "This may take a few minutes depending on how many emails need to be checked."

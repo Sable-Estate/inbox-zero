@@ -59,6 +59,9 @@ export async function createMcpEmailProvider(
       maxBusyWaitMs: options?.maxBusyWaitMs,
     });
   const provider = await createEmailProvider(input);
+  // IMAP has its own limit of connections per mailbox and pause when the
+  // server asks to slow down, see utils/imap/client-source.ts.
+  if (provider.name === "imap") return provider;
   return withMailboxBudget(provider, {
     emailAccountId: input.emailAccountId,
     provider: provider.name,

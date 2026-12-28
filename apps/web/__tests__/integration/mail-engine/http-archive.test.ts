@@ -1,3 +1,4 @@
+import { mailCoreProvider } from "@/utils/mail-api/mail-core-provider";
 import { NextRequest } from "next/server";
 import { describe, expect, it, vi } from "vitest";
 import {
@@ -307,7 +308,7 @@ async function runHttpArchiveSlice(input: {
   const store = await createSqliteMailStore(createNodeSqliteDriver());
   await store.ensureAccount({
     accountId: input.accountId,
-    provider: input.provider.name,
+    provider: mailCoreProvider(input.provider),
     generation: "gen-1",
   });
   const engine = createMailEngine({

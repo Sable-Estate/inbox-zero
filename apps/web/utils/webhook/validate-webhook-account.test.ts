@@ -361,6 +361,83 @@ describe("validateWebhookAccount", () => {
     });
   });
 
+  describe("an IMAP account, which has no tokens", () => {
+    const imapAccount = (disconnectedAt: Date | null = null) => ({
+      provider: "imap",
+      access_token: null,
+      refresh_token: null,
+      expires_at: null,
+      disconnectedAt,
+    });
+
+    beforeEach(() => {
+      vi.mocked(isPremiumRecord).mockReturnValue(true);
+      vi.mocked(hasAiAccess).mockReturnValue(true);
+    });
+
+    it("passes without tokens", async () => {
+      const result = await validateWebhookAccount(
+        createMockEmailAccount({ account: imapAccount() }),
+        logger,
+      );
+      expect(result.success).toBe(true);
+    });
+
+    it("is refused when disconnected", async () => {
+      const result = await validateWebhookAccount(
+        createMockEmailAccount({ account: imapAccount(new Date()) }),
+        logger,
+      );
+      expect(result.success).toBe(false);
+    });
+
+    it("is refused without a paid plan", async () => {
+      vi.mocked(isPremiumRecord).mockReturnValue(false);
+      const result = await validateWebhookAccount(
+        createMockEmailAccount({ account: imapAccount() }),
+        logger,
+      );
+      expect(result.success).toBe(false);
+    });
+
+    it("is refused without AI access", async () => {
+      vi.mocked(hasAiAccess).mockReturnValue(false);
+      const result = await validateWebhookAccount(
+        createMockEmailAccount({ account: imapAccount() }),
+        logger,
+      );
+      expect(result.success).toBe(false);
+    });
+
+    it("is refused with no rules, no filing and no read status", async () => {
+      const result = await validateWebhookAccount(
+        createMockEmailAccount({ account: imapAccount(), rules: [] }),
+        logger,
+      );
+      expect(result.success).toBe(false);
+    });
+  });
+
+  describe("a Microsoft account without tokens", () => {
+    it("is refused", async () => {
+      vi.mocked(isPremiumRecord).mockReturnValue(true);
+      vi.mocked(hasAiAccess).mockReturnValue(true);
+      const result = await validateWebhookAccount(
+        createMockEmailAccount({
+          account: {
+            provider: "microsoft",
+            access_token: null,
+            refresh_token: null,
+            expires_at: new Date(),
+            disconnectedAt: null,
+          },
+        }),
+        logger,
+      );
+      expect(result.success).toBe(false);
+    });
+  });
+
   describe("when account is null", () => {
     it("should return failure with error logged", async () => {
       const emailAccount = {

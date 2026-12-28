@@ -22,6 +22,7 @@ import { isSentMessageOpenTrackingOn } from "@/utils/email/sent-message-open/sen
 import type { Prisma } from "@/generated/prisma/client";
 import {
   isGoogleProvider,
+  isImapProvider,
   isMicrosoftProvider,
 } from "@/utils/email/provider-types";
 
@@ -336,9 +337,11 @@ export function decideWebhookAccount(emailAccount: WebhookDecisionInput):
     return { ok: false, reason: "nothing-on" };
   }
 
+  // An IMAP mailbox signs in with a password, so it has no tokens.
   if (
-    !emailAccount.account?.access_token ||
-    !emailAccount.account?.refresh_token
+    !isImapProvider(emailAccount.account?.provider) &&
+    (!emailAccount.account?.access_token ||
+      !emailAccount.account?.refresh_token)
   ) {
     return { ok: false, reason: "no-tokens" };
   }

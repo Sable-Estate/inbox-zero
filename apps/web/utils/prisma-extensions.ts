@@ -14,6 +14,8 @@ import { decryptToken, encryptToken } from "@/utils/encryption";
  */
 const ENCRYPTED_FIELDS = {
   account: ["access_token", "refresh_token"],
+  // The mailbox password of an IMAP connection; looked up by emailAccountId.
+  imapConnection: ["password"],
   calendarConnection: ["accessToken", "refreshToken"],
   driveConnection: ["accessToken", "refreshToken"],
   messagingChannel: ["accessToken", "refreshToken"],

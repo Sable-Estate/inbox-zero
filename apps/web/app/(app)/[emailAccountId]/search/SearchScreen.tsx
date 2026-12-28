@@ -35,6 +35,7 @@ import type {
 } from "@/utils/search/search-everything";
 import { collapseEmailConversations } from "@/utils/search/search-conversations";
 import { searchItemOpenTarget } from "@/utils/search/search-open";
+import { useRouter } from "next/navigation";
 import { prefixPath } from "@/utils/path";
 import {
   createSearchStreamRunner,
@@ -65,6 +66,7 @@ import { SalesforceSearchGroup } from "@/app/(app)/[emailAccountId]/search/Sales
 import { extractEmailAddress, extractNameFromEmail } from "@/utils/email";
 
 export function SearchScreen({ emailAccountId }: { emailAccountId: string }) {
+  const router = useRouter();
   const { t } = useLingui();
   const [qParam, setQParam] = useQueryState("q");
   const [kindParam, setKindParam] = useQueryState("kind");
@@ -249,6 +251,10 @@ export function SearchScreen({ emailAccountId }: { emailAccountId: string }) {
 
   const reconnect = async (source: SearchSourceStatus) => {
     if (!source.emailAccountId) return;
+    if (source.provider === "imap") {
+      router.push(prefixPath(source.emailAccountId, "/permissions/consent"));
+      return;
+    }
     try {
       const url = await getAccountLinkingUrl(
         source.provider === "microsoft" ? "microsoft" : "google",

@@ -6,6 +6,7 @@ import {
 } from "@/utils/email-account-client";
 import { GmailProvider } from "@/utils/email/google";
 import { OutlookProvider } from "@/utils/email/microsoft";
+import { createImapProvider } from "@/utils/imap/create-provider";
 import type { EmailProvider } from "@/utils/email/types";
 import {
   assertProviderNotRateLimited,
@@ -35,6 +36,9 @@ export async function createEmailProvider({
   gmailClient?: gmail_v1.Gmail;
   rateLimitState?: EmailProviderRateLimitState | null;
 }): Promise<EmailProvider> {
+  if (provider === "imap")
+    return createImapProvider({ emailAccountId, logger });
+
   const rateLimitProvider = toRateLimitProvider(provider);
   if (!rateLimitProvider) throw new Error(`Unsupported provider: ${provider}`);
 

@@ -556,7 +556,8 @@ function formatFixRuleResultContext({
   return `- ${ruleName}: ${reason}\n  Structured match details:\n${structuredDetails.map((detail) => `  - ${detail}`).join("\n")}`;
 }
 
-function formatSerializedMatchMetadata(
+/** @internal Exported for testing */
+export function formatSerializedMatchMetadata(
   matchMetadata?: SerializedMatchReason[],
 ) {
   if (!matchMetadata?.length) return [];
@@ -569,6 +570,8 @@ function formatSerializedMatchMetadata(
         return "Matched by AI instructions.";
       case "PRESET":
         return `Matched preset classification ${matchReason.systemType}.`;
+      case "CONVERSATION":
+        return "Same conversation as before";
       case "LEARNED_PATTERN": {
         const qualifier = matchReason.groupItem.exclude ? "exclude" : "include";
         return `${matchReason.group.name} learned pattern ${qualifier} on ${matchReason.groupItem.type}: ${matchReason.groupItem.value}`;
