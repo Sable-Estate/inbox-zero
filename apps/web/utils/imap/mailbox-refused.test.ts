@@ -216,6 +216,8 @@ describe("searching mail", () => {
       }),
     );
     await provider.getInboxMessages(5);
+    // Another folder is open, so the search has to SELECT the inbox again.
+    await provider.getSentMessages(5);
     s.addFault({ ...fault, folder: "INBOX" });
     await expect(provider.searchMessages({ query: "季度" })).rejects.toThrow();
   });

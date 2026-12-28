@@ -1,6 +1,8 @@
 import type { ParsedMessage } from "@/utils/types";
 import type { ImapMailbox } from "@/utils/imap/mailbox";
 import { toImapSearch } from "@/utils/imap/search";
+import { isImapReadRefusal } from "@/utils/imap/errors";
+import { createScopedLogger } from "@/utils/logger";
 import {
   imapMark,
   imapSentAtMs,
@@ -13,6 +15,7 @@ import {
   type PassTools,
 } from "@/utils/engine/mail/pass-types";
 
+const logger = createScopedLogger("engine/imap-adapter");
 const PAGE = 100;
 const DAY_MS = 24 * 60 * 60 * 1000;
 // Folders whose mail is not kept in the index.
@@ -76,29 +79,42 @@ export function imapAdapter(
       const since = new Date(Number(state.changeCursor) - DAY_MS);
       const startedAt = pass.clock.now().getTime();
       const changeCursor = String(startedAt);
+      let refused = false;
       for (const folder of await keptFolders()) {
         let cursor: string | undefined;
-        do {
-          const page = await mailbox.listFolder(folder, {
-            criteria: toImapSearch({ after: since }),
-            limit: PAGE,
-            cursor,
-            format: "metadata",
-          });
-          if (page.messages.length > 0) {
-            await pass.commit({
-              due: [
-                {
-                  ids: page.messages.map((m) => m.id),
-                  due: DUE.changed,
-                  force: true,
-                },
-              ],
+        try {
+          do {
+            const page = await mailbox.listFolder(folder, {
+              criteria: toImapSearch({ after: since }),
+              limit: PAGE,
+              cursor,
+              format: "metadata",
             });
-          }
-          cursor = page.nextPageToken;
-        } while (cursor);
+            if (page.messages.length > 0) {
+              await pass.commit({
+                due: [
+                  {
+                    ids: page.messages.map((m) => m.id),
+                    due: DUE.changed,
+                    force: true,
+                  },
+                ],
+              });
+            }
+            cursor = page.nextPageToken;
+          } while (cursor);
+        } catch (error) {
+          // One folder the server will not read must not hold up the others.
+          if (!isImapReadRefusal(error)) throw error;
+          refused = true;
+        }
         await pass.keepLease();
+      }
+      if (refused) {
+        logger.warn("The mail server refused to read a folder", {
+          emailAccountId: pass.emailAccountId,
+        });
+        return;
       }
       // The cursor moves only once every page of every folder was handed over.
       await pass.commit({ reader: { changeCursor } });
@@ -116,6 +132,12 @@ export function imapAdapter(
       if (!folder) {
         await finish(changeCursor);
         return;
+      }
+      // Saved first: changes() waits for it, so a page that fails would hold
+      // up the changes of every folder.
+      if (!state.changeCursor) {
+        await pass.commit({ reader: { changeCursor } });
+        state.changeCursor = changeCursor;
       }
       const page = await mailbox.listFolder(folder, {
         criteria: toImapSearch({ after: state.after }),

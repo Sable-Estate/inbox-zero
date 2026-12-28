@@ -112,3 +112,25 @@ export function classifyImapError(
     /TIMEDOUT|TIMEOUT/.test(code) ? "timeout" : undefined,
   );
 }
+
+/**
+ * The server refused a read, or answered it in a way that cannot be right
+ * (a search with no list, a folder count the folder does not match). Fixed
+ * text only, like ImapConnectionError, which it is not: the connection works.
+ */
+export class ImapReadRefusedError extends Error {
+  constructor() {
+    super("The mail server refused to read the folder");
+    this.name = "ImapReadRefusedError";
+  }
+}
+
+/** A read the server turned down: retrying later may work, nothing was read. */
+export function isImapReadRefusal(error: unknown): boolean {
+  if (error instanceof ImapReadRefusedError) return true;
+  const e = (error ?? {}) as { responseStatus?: unknown; code?: unknown };
+  return (
+    (e.responseStatus === "NO" || e.responseStatus === "BAD") &&
+    e.code !== "ETHROTTLE"
+  );
+}
