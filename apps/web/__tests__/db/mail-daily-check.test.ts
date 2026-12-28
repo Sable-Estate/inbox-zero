@@ -105,6 +105,7 @@ type Behaviour = {
   }) => Promise<{ messages: { id: string; threadId: string }[] }>;
   getMessage?: (id: string) => Promise<unknown>;
   getMessagesBatch?: (ids: string[]) => Promise<unknown[]>;
+  createError?: unknown;
 };
 const behaviours = new Map<string, Behaviour>();
 
@@ -151,6 +152,7 @@ describe.skipIf(!process.env.RUN_DB_TESTS)("Daily mail check", () => {
           }
         }
         const own = behaviours.get(emailAccountId) ?? {};
+        if (own.createError) throw own.createError;
         return createMockEmailProvider({
           name: provider,
           getMessageIdsInFolder: vi.fn(async (args) => {
@@ -1205,6 +1207,833 @@ describe.skipIf(!process.env.RUN_DB_TESTS)("Daily mail check", () => {
 
       expect(result.total.notChecked).toBe(1);
       expect(result.mailboxes["daily-a"].notChecked).toBe("FirstError");
+    });
+  });
+
+  describe.each([
+    ["google", "microsoft"],
+    ["microsoft", "google"],
+  ] as const)("sends against %s (the other mailbox is %s)", (home, other) => {
+    const withStatus = (provider: "google" | "microsoft", status: number) =>
+      provider === "google"
+        ? Object.assign(new Error(`Status ${status}`), { status })
+        : Object.assign(new Error(`Status ${status}`), { statusCode: status });
+    const setup = async () => {
+      await seedPerson({ "p-a": home, "p-b": other });
+    };
+
+    it("finds a send in the trash, and one sent from the other mailbox", async () => {
+      await setup();
+      await seedSend("p-a", "in-trash");
+      await seedSend("p-a", "from-other");
+      behaviours.set("p-a", {
+        getMessage: async (id) => {
+          if (id === "in-trash") return getMockParsedMessage({ id });
+          throw withStatus(home, 404);
+        },
+      });
+      behaviours.set("p-b", {
+        getMessage: async (id) => {
+          if (id === "from-other") return getMockParsedMessage({ id });
+          throw withStatus(other, 404);
+        },
+      });
+
+      const result = await run();
+
+      expect(result.mailboxes["p-a"]).toMatchObject({
+        sent: 2,
+        sentNotFound: 0,
+        notChecked: null,
+      });
+    });
+
+    it.each([
+      404, 400,
+    ] as const)("calls an erased send not found when the other provider answers %s", async (status) => {
+      await setup();
+      await seedSend("p-a", "erased");
+      behaviours.set("p-a", {
+        getMessage: async () => {
+          throw withStatus(home, 404);
+        },
+      });
+      behaviours.set("p-b", {
+        getMessage: async () => {
+          throw withStatus(other, status);
+        },
+      });
+
+      const result = await run();
+
+      expect(result.mailboxes["p-a"]).toMatchObject({
+        sentNotFound: 1,
+        notChecked: null,
+      });
+    });
+
+    it.each([
+      ["signs in with 401", 401, "create"],
+      ["signs in with 400", 400, "create"],
+      ["answers 403", 403, "ask"],
+      ["answers 429", 429, "ask"],
+      ["answers 500", 500, "ask"],
+    ] as const)("makes the holder not checked when the other mailbox %s", async (_name, status, where) => {
+      await setup();
+      await seedSend("p-a", "somewhere");
+      behaviours.set("p-a", {
+        getMessage: async () => {
+          throw withStatus(home, 404);
+        },
+      });
+      behaviours.set("p-b", {
+        createError: where === "create" ? withStatus(other, status) : undefined,
+        getMessage: async () => {
+          throw withStatus(other, status);
+        },
+      });
+
+      const result = await run();
+
+      expect(result.mailboxes["p-a"].notChecked).not.toBeNull();
+      expect(result.mailboxes["p-a"].sentNotFound).toBe(0);
+    });
+
+    it.each([
+      403, 429, 500,
+    ] as const)("makes the holder not checked when the home mailbox answers %s", async (status) => {
+      await setup();
+      await seedSend("p-a", "somewhere");
+      behaviours.set("p-a", {
+        getMessage: async () => {
+          throw withStatus(home, status);
+        },
+      });
+
+      const result = await run();
+
+      expect(result.mailboxes["p-a"].notChecked).not.toBeNull();
+      expect(result.mailboxes["p-a"].sentNotFound).toBe(0);
+    });
+
+    describe("copies in the Sent folder", () => {
+      const copy = (id: string, age = 2 * HOUR) =>
+        getMockParsedMessage({
+          id,
+          subject: "Made up subject",
+          textPlain: "Made up text",
+          internalDate: String(Date.now() - age),
+        });
+      const listed = (ids: string[]) =>
+        ({
+          listIds: async ({ folder }: { folder: string }) => ({
+            messages:
+              folder === "sent" ? ids.map((id) => ({ id, threadId: "t" })) : [],
+          }),
+        }) as Behaviour;
+
+      it("counts an unknown copy of a known send once", async () => {
+        await setup();
+        await seedSend("p-a", "known-1");
+        behaviours.set("p-a", {
+          ...listed(["known-1", "copy-1"]),
+          getMessagesBatch: async () => [copy("known-1"), copy("copy-1")],
+        });
+
+        const result = await run();
+
+        expect(result.mailboxes["p-a"].sentTwice).toBe(1);
+      });
+
+      it.each([
+        ["both in the window", 2 * HOUR],
+        ["one just outside it", 24 * HOUR + 50 * MINUTE],
+      ])("counts two known sends of the same text as none (%s)", async (_name, age) => {
+        await setup();
+        await seedSend("p-a", "known-1");
+        await seedSend("p-a", "known-2");
+        behaviours.set("p-a", {
+          ...listed(["known-1", "known-2"]),
+          getMessagesBatch: async () => [copy("known-1"), copy("known-2", age)],
+        });
+
+        const result = await run();
+
+        expect(result.mailboxes["p-a"].sentTwice).toBe(0);
+      });
+    });
+  });
+
+  it("checks the sends of a mailbox without rules, and finds a send without an id", async () => {
+    await prisma.rule.deleteMany({ where: { emailAccountId: "daily-a" } });
+    await seedSend("daily-a", "gone");
+    await prisma.emailSendOperation.create({
+      data: {
+        emailAccountId: "daily-a",
+        clientMutationId: "no-id",
+        payloadHash: "hash",
+        status: EmailSendOperationStatus.SENT,
+        processingStartedAt: new Date(Date.now() - 3 * HOUR),
+        result: {},
+      },
+    });
+
+    const result = await run();
+
+    expect(result.total.leftOut.nothingOn).toBe(1);
+    expect(result.mailboxes["daily-a"]).toMatchObject({
+      sent: 2,
+      sentNotFound: 1,
+      withoutId: 1,
+      notChecked: null,
+    });
+  });
+
+  it("never opens a mailbox of another person, and does not know their ids", async () => {
+    await seedSend("daily-a", "gone");
+    await seedSend("daily-b", "stored-for-two");
+    inbox.length = 0;
+    sent.push({ id: "copy-1", receivedAt: new Date(Date.now() - 2 * HOUR) });
+    const messages = ["stored-for-two", "copy-1"].map((id) =>
+      getMockParsedMessage({
+        id,
+        subject: "Made up subject",
+        textPlain: "Made up text",
+        internalDate: String(Date.now() - 2 * HOUR),
+      }),
+    );
+    behaviours.set("daily-a", { getMessagesBatch: async () => messages });
+
+    const result = await run();
+
+    const opened = vi
+      .mocked(createEmailProvider)
+      .mock.calls.filter(([args]) => args.emailAccountId === "daily-b");
+    // Only its own check opens it; a send of person 1 never does.
+    expect(result.mailboxes["daily-a"].sentNotFound).toBe(1);
+    expect(result.mailboxes["daily-a"].sentTwice).toBe(0);
+    expect(opened.length).toBeLessThanOrEqual(1);
+  });
+
+  describe("days and mailboxes", () => {
+    const ago = (ms: number) => new Date(Date.now() - ms);
+
+    it("does not count mail that arrives between the two listings", async () => {
+      let calls = 0;
+      behaviours.set("daily-a", {
+        listIds: async ({ folder }) => {
+          if (folder === "sent") return { messages: [] };
+          calls++;
+          return {
+            messages:
+              calls === 1
+                ? [{ id: "m-1", threadId: "t" }]
+                : [{ id: "m-new", threadId: "t" }],
+          };
+        },
+      });
+
+      const result = await run();
+
+      expect(result.mailboxes["daily-a"]).toMatchObject({
+        arrived: 1,
+        missed: 1,
+      });
+    });
+
+    it("leaves no mail out between two runs 24:05 hours apart", async () => {
+      inbox.push({ id: "m-early", receivedAt: ago(3 * HOUR) });
+      inbox.push({ id: "m-overlap", receivedAt: ago(35 * MINUTE) });
+      inbox.push({ id: "m-late", receivedAt: ago(20 * MINUTE) });
+      const first = await run();
+      await prisma.executedRule.create({
+        data: {
+          messageId: "m-overlap",
+          threadId: "t",
+          status: ExecutedRuleStatus.APPLIED,
+          automated: true,
+          emailAccountId: "daily-a",
+        },
+      });
+      const later = new Date(Date.now() + DAY + 5 * MINUTE);
+      const second = await runMailDailyCheck({
+        now: later,
+        clock: createRunClock(later),
+      });
+
+      expect(first.mailboxes["daily-a"].arrived).toBe(2);
+      expect(second.mailboxes["daily-a"].arrived).toBe(2);
+      // m-overlap was missed on day 1 and handled since: not missed on day 2.
+      expect(second.mailboxes["daily-a"]).toMatchObject({
+        handled: 1,
+        missed: 1,
+      });
+    });
+
+    it("does not count mail from before the mailbox was added", async () => {
+      await prisma.emailAccount.update({
+        where: { id: "daily-a" },
+        data: { createdAt: ago(2 * HOUR) },
+      });
+      inbox.push({ id: "m-before", receivedAt: ago(3 * HOUR) });
+      inbox.push({ id: "m-after", receivedAt: ago(HOUR) });
+
+      expect((await run()).mailboxes["daily-a"].arrived).toBe(1);
+    });
+
+    it("does not count mail from before the oldest enabled rule when filing is off", async () => {
+      await prisma.rule.updateMany({
+        where: { emailAccountId: "daily-a" },
+        data: { createdAt: ago(2 * HOUR) },
+      });
+      inbox.push({ id: "m-before", receivedAt: ago(3 * HOUR) });
+      inbox.push({ id: "m-after", receivedAt: ago(HOUR) });
+
+      expect((await run()).mailboxes["daily-a"].arrived).toBe(1);
+    });
+
+    it("counts sent mail only in a mailbox that only matches", async () => {
+      await prisma.rule.deleteMany({ where: { emailAccountId: "daily-a" } });
+      await prisma.emailAccount.update({
+        where: { id: "daily-a" },
+        data: { sentMessageOpenTrackingChoice: true },
+      });
+      inbox.push({ id: "m-in", receivedAt: ago(3 * HOUR) });
+      sent.push({ id: "m-out", receivedAt: ago(3 * HOUR) });
+
+      const result = await run();
+
+      expect(result.total.leftOut.nothingOn).toBe(0);
+      expect(result.mailboxes["daily-a"].arrived).toBe(1);
+    });
+  });
+
+  describe("rows of the database", () => {
+    const ago = (ms: number) => new Date(Date.now() - ms);
+    const seedRule = async (messageId: string) =>
+      prisma.executedRule.create({
+        data: {
+          messageId,
+          threadId: "t",
+          status: ExecutedRuleStatus.APPLIED,
+          automated: true,
+          emailAccountId: "daily-a",
+        },
+      });
+
+    it("counts a rule that ran twice, the first time before the window", async () => {
+      const rule = await prisma.rule.findFirstOrThrow({
+        where: { emailAccountId: "daily-a" },
+      });
+      for (const [messageId, at, id] of [
+        ["m-1", ago(30 * HOUR), "first"],
+        ["m-1", ago(3 * HOUR), "second"],
+      ] as const) {
+        const executed = await prisma.executedRule.create({
+          data: {
+            id,
+            messageId,
+            threadId: "t",
+            ruleId: rule.id,
+            status: ExecutedRuleStatus.APPLIED,
+            automated: true,
+            emailAccountId: "daily-a",
+          },
+        });
+        await prisma.executedAction.create({
+          data: {
+            type: ActionType.REPLY,
+            to: "someone@example.invalid",
+            executedRuleId: executed.id,
+            executedAt: at,
+            sentMessageIds: [`sent-${id}`],
+          },
+        });
+        known.add(`sent-${id}`);
+      }
+
+      expect((await run()).mailboxes["daily-a"].sentTwice).toBe(1);
+    });
+
+    it("counts one forward with several ids as none", async () => {
+      const executed = await seedRule("m-1");
+      await prisma.executedAction.create({
+        data: {
+          type: ActionType.FORWARD,
+          to: "someone@example.invalid",
+          executedRuleId: executed.id,
+          executedAt: ago(3 * HOUR),
+          sentMessageIds: ["fwd-1", "fwd-2", "fwd-3"],
+        },
+      });
+      for (const id of ["fwd-1", "fwd-2", "fwd-3"]) known.add(id);
+
+      const result = await run();
+
+      expect(result.mailboxes["daily-a"]).toMatchObject({
+        sentTwice: 0,
+        sentNotFound: 0,
+      });
+    });
+
+    type Counted = { overdue?: number; uncertain?: number; failed?: number };
+    const cases: [string, () => Promise<void>, Counted][] = [
+      [
+        "send operation processing in the window",
+        async () => {
+          await prisma.emailSendOperation.create({
+            data: {
+              emailAccountId: "daily-a",
+              clientMutationId: "op",
+              payloadHash: "h",
+              status: EmailSendOperationStatus.PROCESSING,
+              processingStartedAt: ago(3 * HOUR),
+            },
+          });
+        },
+        { overdue: 1 },
+      ],
+      [
+        "send operation processing since before the window",
+        async () => {
+          await prisma.emailSendOperation.create({
+            data: {
+              emailAccountId: "daily-a",
+              clientMutationId: "op",
+              payloadHash: "h",
+              status: EmailSendOperationStatus.PROCESSING,
+              processingStartedAt: ago(26 * HOUR),
+            },
+          });
+        },
+        {},
+      ],
+      [
+        "scheduled email pending for over 30 minutes, queued 40 minutes ago",
+        () =>
+          scheduledEmail("PENDING", { executionQueuedAt: ago(40 * MINUTE) }),
+        { overdue: 1 },
+      ],
+      [
+        "scheduled email processing, without a queue time, due 40 minutes ago",
+        () => scheduledEmail("PROCESSING", { sendAt: ago(40 * MINUTE) }),
+        { overdue: 1 },
+      ],
+      [
+        "scheduled email queued 10 minutes ago, though due long before",
+        () =>
+          scheduledEmail("PENDING", {
+            sendAt: ago(3 * HOUR),
+            executionQueuedAt: ago(10 * MINUTE),
+          }),
+        {},
+      ],
+      [
+        "scheduled email uncertain in the window",
+        () => scheduledEmail("UNCERTAIN", { sendAt: ago(3 * HOUR) }),
+        { uncertain: 1 },
+      ],
+      [
+        "scheduled email failed in the window",
+        () => scheduledEmail("FAILED", { sendAt: ago(3 * HOUR) }),
+        { failed: 1 },
+      ],
+      [
+        "scheduled email blocked by sign-in in the window",
+        () => scheduledEmail("BLOCKED_AUTH", { sendAt: ago(3 * HOUR) }),
+        { failed: 1 },
+      ],
+      [
+        "scheduled email failed before the window",
+        () => scheduledEmail("FAILED", { sendAt: ago(30 * HOUR) }),
+        {},
+      ],
+      [
+        "sending scheduled action pending for over 30 minutes",
+        () =>
+          scheduledAction("PENDING", "REPLY", {
+            scheduledFor: ago(40 * MINUTE),
+          }),
+        { overdue: 1 },
+      ],
+      [
+        "sending scheduled action executing in the window",
+        () =>
+          scheduledAction("EXECUTING", "REPLY", { updatedAt: ago(3 * HOUR) }),
+        { overdue: 1 },
+      ],
+      [
+        "sending scheduled action failed in the window",
+        () =>
+          scheduledAction("FAILED", "REPLY", { scheduledFor: ago(3 * HOUR) }),
+        { failed: 1 },
+      ],
+      [
+        "late delayed archive",
+        () =>
+          scheduledAction("PENDING", "ARCHIVE", {
+            scheduledFor: ago(40 * MINUTE),
+          }),
+        {},
+      ],
+      [
+        "failed delayed archive",
+        () =>
+          scheduledAction("FAILED", "ARCHIVE", { scheduledFor: ago(3 * HOUR) }),
+        {},
+      ],
+      [
+        "sending scheduled action executing since before the window",
+        () =>
+          scheduledAction("EXECUTING", "REPLY", { updatedAt: ago(26 * HOUR) }),
+        {},
+      ],
+      [
+        "sending action started and never finished",
+        () => executedAction({ executionStartedAt: ago(3 * HOUR) }),
+        { uncertain: 1 },
+      ],
+      [
+        "sending action failed in the window",
+        () =>
+          executedAction({
+            executionStatus: "FAILED",
+            executedAt: ago(3 * HOUR),
+          }),
+        { failed: 1 },
+      ],
+      [
+        "an operation and a scheduled email with one id",
+        async () => {
+          await prisma.emailSendOperation.create({
+            data: {
+              emailAccountId: "daily-a",
+              clientMutationId: "same",
+              payloadHash: "h",
+              status: EmailSendOperationStatus.UNCERTAIN,
+              processingStartedAt: ago(3 * HOUR),
+            },
+          });
+          await scheduledEmail("FAILED", {
+            sendAt: ago(3 * HOUR),
+            clientMutationId: "same",
+          });
+        },
+        { uncertain: 1 },
+      ],
+      [
+        "a scheduled action and its executed action",
+        async () => {
+          const executed = await seedRule("m-shared");
+          await scheduledAction("FAILED", "REPLY", {
+            scheduledFor: ago(3 * HOUR),
+            executed,
+          });
+          await executedAction({
+            executionStatus: "FAILED",
+            executedAt: ago(3 * HOUR),
+            executed,
+          });
+        },
+        { failed: 1 },
+      ],
+    ];
+
+    it.each(cases)("counts %s", async (_name, seed, counted) => {
+      await seed();
+
+      const result = await run();
+
+      expect(result.mailboxes["daily-a"]).toMatchObject({
+        overdue: counted.overdue ?? 0,
+        uncertain: counted.uncertain ?? 0,
+        failed: counted.failed ?? 0,
+        notChecked: null,
+      });
+    });
+
+    async function scheduledEmail(
+      status: string,
+      data: {
+        sendAt?: Date;
+        executionQueuedAt?: Date;
+        clientMutationId?: string;
+      },
+    ) {
+      await prisma.scheduledEmail.create({
+        data: {
+          emailAccountId: "daily-a",
+          clientMutationId: data.clientMutationId ?? `mail-${status}`,
+          payloadHash: "h",
+          payload: {},
+          sendAt: data.sendAt ?? ago(3 * HOUR),
+          executionQueuedAt: data.executionQueuedAt,
+          status: status as never,
+        },
+      });
+    }
+
+    async function scheduledAction(
+      status: string,
+      actionType: string,
+      data: {
+        scheduledFor?: Date;
+        updatedAt?: Date;
+        executed?: { id: string; messageId: string };
+      },
+    ) {
+      const executed = data.executed ?? (await seedRule("m-sa"));
+      await prisma.scheduledAction.create({
+        data: {
+          emailAccountId: "daily-a",
+          executedRuleId: executed.id,
+          actionType: actionType as never,
+          messageId: executed.messageId,
+          threadId: "t",
+          scheduledFor: data.scheduledFor ?? ago(3 * HOUR),
+          updatedAt: data.updatedAt,
+          status: status as never,
+          to: "someone@example.invalid",
+        },
+      });
+    }
+
+    async function executedAction(data: {
+      executionStartedAt?: Date;
+      executionStatus?: string;
+      executedAt?: Date;
+      executed?: { id: string; messageId: string };
+    }) {
+      const executed = data.executed ?? (await seedRule("m-ea"));
+      await prisma.executedAction.create({
+        data: {
+          type: ActionType.REPLY,
+          to: "someone@example.invalid",
+          executedRuleId: executed.id,
+          executionStartedAt: data.executionStartedAt,
+          executionStatus: data.executionStatus as never,
+          executedAt: data.executedAt,
+        },
+      });
+    }
+  });
+
+  it.each([
+    "google",
+    "microsoft",
+  ] as const)("saves missed mail, which the mail work handles (%s)", async (provider) => {
+    await prisma.account.updateMany({
+      where: { userId: "daily-a" },
+      data: { provider },
+    });
+    inbox.push({ id: "m-missed", receivedAt: new Date(Date.now() - 3 * HOUR) });
+    known.add("m-missed");
+
+    const result = await run();
+    expect(result.mailboxes["daily-a"].missed).toBe(1);
+    await requestMailCheck({
+      emailAccountId: "daily-a",
+      from: new Date(Date.now() - 24 * HOUR),
+    });
+    await runMailWork(createRunClock(new Date(), undefined, 200_000));
+
+    expect(runRules).toHaveBeenCalledTimes(1);
+    expect(
+      await prisma.mailWork.count({
+        where: { emailAccountId: "daily-a", messageId: "m-missed" },
+      }),
+    ).toBe(0);
+  });
+
+  it.each([
+    "google",
+    "microsoft",
+  ] as const)("runs no rule on missed mail older than 24 hours (%s)", async (provider) => {
+    await prisma.account.updateMany({
+      where: { userId: "daily-a" },
+      data: { provider },
+    });
+    inbox.push({ id: "m-missed", receivedAt: new Date(Date.now() - 3 * HOUR) });
+    known.add("m-missed");
+    await run();
+
+    const later = new Date(Date.now() + 25 * HOUR);
+    await runMailWork(createRunClock(later, undefined, 200_000));
+
+    expect(runRules).not.toHaveBeenCalled();
+  });
+
+  describe("alarms and the log line", () => {
+    const seeds: [string, () => Promise<void>][] = [
+      [
+        "missed",
+        async () => {
+          inbox.push({
+            id: "m-1",
+            receivedAt: new Date(Date.now() - 3 * HOUR),
+          });
+        },
+      ],
+      [
+        "sentNotFound",
+        async () => {
+          await seedSend("daily-a", "gone");
+        },
+      ],
+      [
+        "overdue",
+        async () => {
+          await prisma.emailSendOperation.create({
+            data: {
+              emailAccountId: "daily-a",
+              clientMutationId: "op",
+              payloadHash: "h",
+              status: EmailSendOperationStatus.PROCESSING,
+              processingStartedAt: new Date(Date.now() - 3 * HOUR),
+            },
+          });
+        },
+      ],
+      [
+        "uncertain",
+        async () => {
+          await prisma.emailSendOperation.create({
+            data: {
+              emailAccountId: "daily-a",
+              clientMutationId: "op",
+              payloadHash: "h",
+              status: EmailSendOperationStatus.UNCERTAIN,
+              processingStartedAt: new Date(Date.now() - 3 * HOUR),
+            },
+          });
+        },
+      ],
+      [
+        "failed",
+        async () => {
+          await prisma.scheduledEmail.create({
+            data: {
+              emailAccountId: "daily-a",
+              clientMutationId: "mail",
+              payloadHash: "h",
+              payload: {},
+              sendAt: new Date(Date.now() - 3 * HOUR),
+              status: "FAILED",
+            },
+          });
+        },
+      ],
+      [
+        "sentTwice",
+        async () => {
+          const rule = await prisma.rule.findFirstOrThrow({
+            where: { emailAccountId: "daily-a" },
+          });
+          for (const id of ["first", "second"]) {
+            const executed = await prisma.executedRule.create({
+              data: {
+                id,
+                messageId: "m-1",
+                threadId: "t",
+                ruleId: rule.id,
+                status: ExecutedRuleStatus.APPLIED,
+                automated: true,
+                emailAccountId: "daily-a",
+              },
+            });
+            await prisma.executedAction.create({
+              data: {
+                type: ActionType.REPLY,
+                to: "someone@example.invalid",
+                executedRuleId: executed.id,
+                executedAt: new Date(Date.now() - 3 * HOUR),
+                sentMessageIds: [`sent-${id}`],
+              },
+            });
+            known.add(`sent-${id}`);
+          }
+        },
+      ],
+      [
+        "notChecked",
+        async () => {
+          await prisma.account.updateMany({
+            where: { userId: "daily-a" },
+            data: { disconnectedAt: new Date(Date.now() - HOUR) },
+          });
+        },
+      ],
+    ];
+
+    it.each(seeds)("raises one alarm for %s alone", async (_name, seed) => {
+      await seed();
+
+      await run();
+
+      expect(captureException).toHaveBeenCalledTimes(1);
+    });
+
+    it.each([
+      [
+        "moved-in mail only",
+        async () => {
+          state.redis.set(
+            "message-moved-in:daily-a@example.invalid:m-moved",
+            "1",
+          );
+          inbox.push({
+            id: "m-moved",
+            receivedAt: new Date(Date.now() - 3 * HOUR),
+          });
+        },
+      ],
+      [
+        "a send without an id only",
+        async () => {
+          await prisma.emailSendOperation.create({
+            data: {
+              emailAccountId: "daily-a",
+              clientMutationId: "no-id",
+              payloadHash: "h",
+              status: EmailSendOperationStatus.SENT,
+              processingStartedAt: new Date(Date.now() - 3 * HOUR),
+              result: {},
+            },
+          });
+        },
+      ],
+      [
+        "a left-out mailbox only",
+        async () => {
+          await prisma.rule.deleteMany({
+            where: { emailAccountId: "daily-a" },
+          });
+        },
+      ],
+      ["zeros", async () => {}],
+    ])("raises no alarm for %s", async (_name, seed) => {
+      await seed();
+
+      await run();
+
+      expect(captureException).not.toHaveBeenCalled();
+    });
+
+    it("logs the daily line exactly once per run", async () => {
+      const lines = vi.spyOn(console, "log");
+      let logged: unknown[][] = [];
+      try {
+        await run();
+        await prisma.rule.deleteMany({ where: { emailAccountId: "daily-a" } });
+        await run();
+      } finally {
+        logged = lines.mock.calls.filter(([line]) =>
+          String(line).includes("Daily mail check"),
+        );
+        lines.mockRestore();
+      }
+
+      expect(logged).toHaveLength(2);
     });
   });
 
