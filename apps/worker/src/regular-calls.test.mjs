@@ -209,45 +209,78 @@ describe("regular calls on a real Redis", { skip }, () => {
 
   test("times missed while the worker was down lead to one call on return", async () => {
     const web = await server(ok);
-    const calls = [call("/api/missed", "*/3 * * * * *")];
+    // Two times a few seconds apart, both missed; the next ones are a minute on.
+    const a = nextSecondIn(2);
+    const b = nextSecondIn(4);
+    const second = (time) => (time.at / 1000) % 60;
+    const calls = [call("/api/missed", `${second(a)},${second(b)} * * * * *`)];
     const first = await start(web.url, calls);
     await first.close();
     open.pop();
-    await sleep(7500);
+    await sleep(b.at + 1000 - Date.now());
     assert.equal(web.hits.length, 0);
     await start(web.url, calls);
-    await sleep(1500);
+    await sleep(2000);
     assert.equal(web.hits.length, 1);
   });
 
   test("web down at the due time and at catch-up: one successful call once it is up", async () => {
-    const probe = await server(ok);
-    const port = probe.port;
-    await closeServer(probe.srv);
-    servers.pop();
+    const options = { retryEveryMs: 200, retryForMs: 20_000 };
+
+    // Due time: web refuses connections when the time comes.
+    const due = nextSecondIn(3);
+    const first = await refusingPort();
     capture();
-    await start(
-      `http://127.0.0.1:${port}`,
-      [call("/api/late", "*/20 * * * * *")],
-      {
-        options: { retryEveryMs: 200, retryForMs: 20_000 },
-      },
-    );
-    // The time is due while web is refusing connections.
-    await waitFor(() => Date.now() % 20_000 < 2000, 25_000);
+    await start(first.url, [call("/api/late", due.pattern)], { options });
+    await sleep(due.at + 1000 - Date.now());
+    const dueHits = await first.listen();
     await sleep(1500);
-    const web = http.createServer((req, res) => {
-      ok(req, res);
-    });
-    const hits = [];
-    web.on("request", (req) => hits.push(req.url));
-    await new Promise((resolve) => web.listen(port, "127.0.0.1", resolve));
-    servers.push(web);
-    await sleep(1500);
-    assert.equal(hits.length, 1);
+    assert.deepEqual(dueHits, ["/api/late"]);
     assert.match(captured.join(""), /\/api\/late status 200/);
     assert.doesNotMatch(captured.join(""), /failed/);
+    await open.pop().close();
+    await redis.flushall();
+
+    // Catch-up: the time passed while the worker was down, and web is still
+    // down when the worker comes back.
+    const missed = nextSecondIn(3);
+    const second = await refusingPort();
+    const calls = [call("/api/caught-up", missed.pattern)];
+    const before = await start(second.url, calls, { options });
+    await before.close();
+    open.pop();
+    await sleep(missed.at + 1000 - Date.now());
+    captured = [];
+    await start(second.url, calls, { options });
+    await sleep(1000);
+    const catchUpHits = await second.listen();
+    await sleep(1500);
+    assert.deepEqual(catchUpHits, ["/api/caught-up"]);
+    assert.match(captured.join(""), /\/api\/caught-up status 200/);
+    assert.doesNotMatch(captured.join(""), /failed/);
   });
+
+  // A free port that refuses connections until listen() opens it.
+  async function refusingPort() {
+    const probe = await server(ok);
+    await closeServer(probe.srv);
+    servers.pop();
+    return {
+      url: probe.url,
+      async listen() {
+        const hits = [];
+        const web = http.createServer((req, res) => {
+          hits.push(req.url);
+          ok(req, res);
+        });
+        await new Promise((resolve) =>
+          web.listen(probe.port, "127.0.0.1", resolve),
+        );
+        servers.push(web);
+        return hits;
+      },
+    };
+  }
 
   test("first start: nothing counts as missed", async () => {
     const web = await server(ok);
@@ -366,6 +399,7 @@ describe("regular calls on a real Redis", { skip }, () => {
     // Nothing else is retried: one try per time.
     assert.equal(web.hits.filter((h) => h.path === "/api/denied").length, 1);
     assert.equal(web.hits.filter((h) => h.path === "/api/broken").length, 1);
+    await open.pop().close();
 
     const dead = await server(ok);
     const port = dead.port;
@@ -429,6 +463,12 @@ describe("regular calls on a real Redis", { skip }, () => {
 
 function sleep(ms) {
   return new Promise((resolve) => setTimeout(resolve, ms));
+}
+
+// A schedule that is due once a minute, at the whole second `seconds` from now.
+function nextSecondIn(seconds) {
+  const at = (Math.floor(Date.now() / 1000) + seconds) * 1000;
+  return { at, pattern: `${(at / 1000) % 60} * * * * *` };
 }
 
 async function waitFor(condition, timeoutMs) {
