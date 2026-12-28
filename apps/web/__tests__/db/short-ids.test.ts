@@ -531,8 +531,9 @@ describe.skipIf(!process.env.RUN_DB_TESTS)("short ids (real database)", () => {
   });
 
   it("full merge: ids move, the dropped copy's id aliases the survivor, takeover when only it had an id, equal ids drop the mover", async () => {
-    await makePerson(USER);
-    await makePerson(TARGET);
+    // The id move is local; the engine is off so the merge's project step
+    // makes no calls (as in the other merge database tests).
+    settings.ENGINE_URL = undefined;
     const sourceMailbox = await makeMailbox(USER);
     await makeMailbox(TARGET);
 
@@ -644,7 +645,7 @@ describe.skipIf(!process.env.RUN_DB_TESTS)("short ids (real database)", () => {
   });
 
   it("partial move: only the moved mailbox's rule ids go; a rule deleted before keeps its id with the old User", async () => {
-    await makePerson(USER);
+    settings.ENGINE_URL = undefined;
     const moved = await makeMailbox(USER);
     const stays = await makeMailbox(USER);
     const movedRule = await makeRule(moved);

@@ -367,12 +367,20 @@ describe("mergeAccount", () => {
   });
 
   describe("short ids move with their things", () => {
+    const sqlOf = (arg: unknown): string => {
+      if (arg && typeof arg === "object") {
+        const o = arg as { raw?: string[]; sql?: string; values?: unknown[] };
+        if (Array.isArray(o.raw)) return o.raw.join("?");
+        if (typeof o.sql === "string") {
+          return `${o.sql} ${(o.values ?? []).map(sqlOf).join(" ")}`;
+        }
+      }
+      return String(arg);
+    };
     const rawSql = () =>
       vi
         .mocked(prisma.$executeRaw)
-        .mock.calls.map((call) =>
-          (call[0] as TemplateStringsArray).raw.join("?"),
-        )
+        .mock.calls.map((call) => call.map(sqlOf).join(" "))
         .join("\n");
 
     const setupPartial = (movedIsPrimary: boolean) => {

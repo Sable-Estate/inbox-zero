@@ -83,9 +83,6 @@ vi.mock("@/utils/mcp/pds-versions", async (importActual) => ({
   restoreFileVersion: vi.fn(async () => ({ restored: true })),
 }));
 vi.mock("@/utils/prisma");
-vi.mock("@/utils/outputs/save-output-from-mcp", () => ({
-  saveOutputFromMcp: vi.fn(),
-}));
 vi.mock("@/utils/refs/store", () => ({
   askRefForThing: vi.fn(),
   getStoredRef: vi.fn(),
@@ -154,7 +151,6 @@ import {
 } from "@/utils/mcp/pds-versions";
 import { isMcpServerEnabledForUser } from "@/utils/mcp/access";
 import { getMailClientResourceUri } from "@/utils/mcp/mail-client-bundle";
-import { saveOutputFromMcp } from "@/utils/outputs/save-output-from-mcp";
 import {
   askRefForThing,
   getStoredRef,
@@ -937,6 +933,7 @@ describe("short ids", () => {
   const REF = "00K7Q2X";
 
   beforeEach(() => {
+    vi.clearAllMocks();
     vi.mocked(isMcpServerEnabledForUser).mockResolvedValue(true);
     vi.mocked(resolveMcpEmailAccount).mockResolvedValue({
       id: "account_1",
@@ -952,10 +949,9 @@ describe("short ids", () => {
     vi.mocked(serializeRule).mockImplementation(
       (rule) => ({ id: rule.id }) as never,
     );
-    vi.mocked(saveOutputFromMcp).mockResolvedValue({
-      outputId: "out_1",
-      href: "http://localhost:3000/account_1/outputs/out_1",
-    });
+    // The real saveOutputFromMcp runs on the mocked prisma.
+    vi.mocked(listMcpEmailAccounts).mockResolvedValue([]);
+    prisma.savedOutput.upsert.mockResolvedValue({ id: "out_1" } as never);
     vi.mocked(askRefForThing).mockResolvedValue(REF);
     vi.mocked(getStoredRef).mockResolvedValue(REF);
     vi.mocked(getStoredRefs).mockResolvedValue(new Map([["rule_1", REF]]));
@@ -990,7 +986,7 @@ describe("short ids", () => {
     const result = (await tool({ title: "T", text: "X", sources: [] })) as {
       structuredContent: Record<string, unknown>;
     };
-    expect(saveOutputFromMcp).toHaveBeenCalledTimes(1);
+    expect(prisma.savedOutput.upsert).toHaveBeenCalledTimes(1);
     expect(result.structuredContent.outputId).toBe("out_1");
     expect(result.structuredContent).not.toHaveProperty("ref");
   });

@@ -13,7 +13,6 @@ vi.mock("@/utils/engine/client", async (importOriginal) => ({
   createRefs: vi.fn(),
 }));
 
-import type { Prisma } from "@/generated/prisma/client";
 import { createRefs, EngineHttpError } from "@/utils/engine/client";
 import { getEngineConfig } from "@/utils/engine/config";
 import prisma from "@/utils/__mocks__/prisma";
@@ -78,11 +77,12 @@ describe("runRefSync", () => {
 
   it("asks for at most REFS_PER_RUN things, only of active people, due tries only", async () => {
     await runRefSync(clock);
-    const query = vi.mocked(prisma.$queryRaw).mock.calls[0][0] as Prisma.Sql;
-    expect(query.values).toContain(REFS_PER_RUN);
-    expect(query.sql).toContain('"retiredAt" IS NULL');
-    expect(query.sql).toContain('"nextTryAt" <=');
-    expect(query.sql).toContain("never_tried DESC");
+    const call = vi.mocked(prisma.$queryRaw).mock.calls[0];
+    const sql = (call[0] as TemplateStringsArray).raw.join("?");
+    expect(call).toContain(REFS_PER_RUN);
+    expect(sql).toContain('"retiredAt" IS NULL');
+    expect(sql).toContain('"nextTryAt" <=');
+    expect(sql).toContain("never_tried DESC");
   });
 
   it("passes REF_WAIT_MS on every call, not the client default", async () => {
