@@ -1,22 +1,22 @@
 import { afterAll, beforeEach, describe, expect, it, vi } from "vitest";
 
-const settings = vi.hoisted(() => ({
-  ENGINE_URL: "http://engine.invalid" as string | undefined,
-  ENGINE_SERVICE_KEY: "made-up-service-key" as string | undefined,
-  ENGINE_CLAIM_KEY: "made-up-claim-key-of-32-characters!!" as
-    | string
-    | undefined,
+const engineState = vi.hoisted(() => ({
+  config: {
+    url: "http://engine.invalid",
+    serviceKey: "made-up-service-key",
+    claimKey: "made-up-claim-key-of-32-characters!!",
+  } as null | { url: string; serviceKey: string; claimKey: string },
 }));
-vi.mock("@/env", async (importOriginal) => {
-  const original = await importOriginal<typeof import("@/env")>();
-  const env = new Proxy(original.env, {
-    get: (target, key) =>
-      key in settings
-        ? settings[key as keyof typeof settings]
-        : Reflect.get(target, key),
-  });
-  return { ...original, env };
-});
+// Mock the config directly (not the env) so the on/off state is reliable even
+// when this file runs alongside the other database files in one worker.
+vi.mock("@/utils/engine/config", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@/utils/engine/config")>()),
+  getEngineConfig: () => engineState.config,
+  requireEngineConfig: () => {
+    if (!engineState.config) throw new Error("engine off");
+    return engineState.config;
+  },
+}));
 vi.mock("@/utils/engine/client", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@/utils/engine/client")>()),
   createRefs: vi.fn(),
@@ -212,9 +212,11 @@ describe.skipIf(!process.env.RUN_DB_TESTS)("short ids (real database)", () => {
     issued.clear();
     refCounter = 0;
     vi.clearAllMocks();
-    settings.ENGINE_URL = "http://engine.invalid";
-    settings.ENGINE_SERVICE_KEY = "made-up-service-key";
-    settings.ENGINE_CLAIM_KEY = "made-up-claim-key-of-32-characters!!";
+    engineState.config = {
+      url: "http://engine.invalid",
+      serviceKey: "made-up-service-key",
+      claimKey: "made-up-claim-key-of-32-characters!!",
+    };
     stubEngine();
     for (const id of USERS) {
       await prisma.user.create({
@@ -533,7 +535,7 @@ describe.skipIf(!process.env.RUN_DB_TESTS)("short ids (real database)", () => {
   it("full merge: ids move, the dropped copy's id aliases the survivor, takeover when only it had an id, equal ids drop the mover", async () => {
     // The id move is local; the engine is off so the merge's project step
     // makes no calls (as in the other merge database tests).
-    settings.ENGINE_URL = undefined;
+    engineState.config = null;
     const sourceMailbox = await makeMailbox(USER);
     await makeMailbox(TARGET);
 
@@ -645,7 +647,7 @@ describe.skipIf(!process.env.RUN_DB_TESTS)("short ids (real database)", () => {
   });
 
   it("partial move: only the moved mailbox's rule ids go; a rule deleted before keeps its id with the old User", async () => {
-    settings.ENGINE_URL = undefined;
+    engineState.config = null;
     const moved = await makeMailbox(USER);
     const stays = await makeMailbox(USER);
     const movedRule = await makeRule(moved);
