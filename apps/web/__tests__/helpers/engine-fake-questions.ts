@@ -332,7 +332,7 @@ export class FakeQuestions {
     if (input.subject_id && !this.member(input.subject_id, claim))
       return fail(404, "not_found");
     const words = input.text ? foldWords(input.text) : [];
-    let found = [...this.questions.values()].filter((question) => {
+    const found = [...this.questions.values()].filter((question) => {
       if (!this.canRead(question, claim)) return false;
       if (input.state && question.state !== input.state) return false;
       if (input.topic && fold(question.topic ?? "") !== fold(input.topic))
@@ -358,15 +358,10 @@ export class FakeQuestions {
       return fail(400, "invalid_cursor");
     const limit = input.limit ?? 50;
     const page = found.slice(offset, offset + limit);
-    found = [];
     return ok({
       questions: page.map((q) => this.view(q, claim.sub)),
       next_cursor:
-        offset + limit <
-        [...this.questions.values()].filter((q) => this.canRead(q, claim))
-          .length
-          ? String(offset + limit)
-          : null,
+        offset + limit < found.length ? String(offset + limit) : null,
     });
   }
 
