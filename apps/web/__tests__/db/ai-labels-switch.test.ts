@@ -100,6 +100,19 @@ vi.mock("@/utils/auth", () => ({
   auth: async () => state.session,
 }));
 vi.mock("@/utils/email/provider", () => ({ createEmailProvider: vi.fn() }));
+// Pushes and filing reach outside services, so they are only counted.
+vi.mock("@/utils/otp-push", () => ({ sendOtpPushNotification: vi.fn() }));
+vi.mock("@/utils/to-reply-push", () => ({
+  sendToReplyPushNotification: vi.fn(),
+}));
+vi.mock("@/utils/drive/process-filing-attachments", () => ({
+  processAttachmentsForFiling: vi.fn(),
+}));
+vi.mock("@/utils/ai/choose-rule/run-rules", async (importOriginal) => {
+  const original =
+    await importOriginal<typeof import("@/utils/ai/choose-rule/run-rules")>();
+  return { ...original, runRules: vi.fn(original.runRules) };
+});
 
 const TO_REPLY = "label-to-reply";
 const AWAITING = "label-awaiting";
@@ -271,7 +284,10 @@ describe.skipIf(!RUN_DB_TESTS)(
 
     // Through the real webhook loader and checks, as a Gmail or Outlook
     // notification reaches it.
-    async function deliver(message: ParsedMessage) {
+    async function deliver(
+      message: ParsedMessage,
+      { isNewMessage }: { isNewMessage?: boolean } = {},
+    ) {
       const loaded = await getWebhookEmailAccount({ id: accountA }, logger);
       const validated = await validateWebhookAccount(loaded, logger);
       if (!validated.success) throw new Error("account did not validate");
@@ -281,6 +297,7 @@ describe.skipIf(!RUN_DB_TESTS)(
         { messageId: message.id, threadId: message.threadId, message },
         {
           provider: mailbox.provider,
+          isNewMessage,
           rules: emailAccount.rules,
           emailAccount,
           hasAutomationRules,
@@ -598,6 +615,134 @@ describe.skipIf(!RUN_DB_TESTS)(
         vi.mocked(mailbox.provider.removeThreadLabels).mockClear();
         await deliver(answer);
         expect(mailbox.provider.removeThreadLabels).not.toHaveBeenCalled();
+      });
+
+      const failures = {
+        "the label helper reports failed": (box: typeof mailbox) => {
+          box.failRemoval = true;
+        },
+        "the provider throws while the labels are listed": (
+          box: typeof mailbox,
+        ) => {
+          vi.mocked(box.provider.getLabels).mockRejectedValueOnce(
+            new Error("made-up rate limit"),
+          );
+        },
+        "the provider throws while the label is read": (
+          box: typeof mailbox,
+        ) => {
+          // A hidden label is missing from the list, so it is read by id.
+          vi.mocked(box.provider.getLabels).mockResolvedValueOnce([]);
+          vi.mocked(box.provider.getLabelById).mockRejectedValueOnce(
+            new Error("made-up rate limit"),
+          );
+        },
+      };
+      const directions = {
+        incoming: {
+          trackerType: "AWAITING",
+          statusLabel: AWAITING,
+          outbound: false,
+          sideEffectRuns: 1,
+        },
+        sent: {
+          trackerType: "NEEDS_REPLY",
+          statusLabel: TO_REPLY,
+          outbound: true,
+          sideEffectRuns: 0,
+        },
+      } as const;
+      const cases = Object.entries(directions).flatMap(([direction, d]) =>
+        [false, true].flatMap((reminded) =>
+          Object.entries(failures).map(
+            ([failure, fail]) =>
+              [direction, reminded, failure, d, fail] as const,
+          ),
+        ),
+      );
+
+      test.each(
+        cases,
+      )("%s mail, reminded %s, %s: nothing changes, and the retry clears the label once with nothing run twice", async (_direction, reminded, _failure, d, fail) => {
+        await prisma.emailAccount.update({
+          where: { id: accountA },
+          data: { filingEnabled: true, filingPrompt: "File the invoices" },
+        });
+        await tracker(accountA, "open", {
+          type: d.trackerType,
+          sentAt: minutesAgo(60),
+          ...(reminded && { followUpAppliedAt: minutesAgo(30) }),
+        });
+        const startLabels = reminded
+          ? [d.statusLabel, FOLLOW_UP]
+          : [d.statusLabel];
+        mailbox.put("t1", startLabels);
+        const answer = mail("the-answer", {
+          outbound: d.outbound,
+          attachments: [
+            {
+              filename: "invoice.pdf",
+              mimeType: "application/pdf",
+              size: 10,
+              attachmentId: "a1",
+              headers: { "content-disposition": "attachment" } as never,
+            },
+          ],
+        });
+        const before = await prisma.threadTracker.findFirstOrThrow({
+          where: { emailAccountId: accountA, messageId: "open" },
+          select: { resolved: true, updatedAt: true },
+        });
+
+        fail(mailbox);
+        await expect(deliver(answer, { isNewMessage: true })).rejects.toThrow();
+
+        expect(mailbox.labels("t1")).toEqual(startLabels);
+        expect(
+          await prisma.threadTracker.findFirstOrThrow({
+            where: { emailAccountId: accountA, messageId: "open" },
+            select: { resolved: true, updatedAt: true },
+          }),
+        ).toEqual(before);
+
+        mailbox.failRemoval = false;
+        await deliver(answer, { isNewMessage: true });
+
+        expect(mailbox.labels("t1")).toEqual([]);
+        expect(await trackerState("open")).toBe(true);
+        expect(
+          mailbox.removed.filter((id) => id === d.statusLabel),
+        ).toHaveLength(1);
+
+        const { sendOtpPushNotification } = await import("@/utils/otp-push");
+        const { sendToReplyPushNotification } = await import(
+          "@/utils/to-reply-push"
+        );
+        const { processAttachmentsForFiling } = await import(
+          "@/utils/drive/process-filing-attachments"
+        );
+        const { runRules } = await import("@/utils/ai/choose-rule/run-rules");
+        expect({
+          otpPush: vi.mocked(sendOtpPushNotification).mock.calls.length,
+          filing: vi.mocked(processAttachmentsForFiling).mock.calls.length,
+          rules: vi.mocked(runRules).mock.calls.length,
+          replyPush: vi.mocked(sendToReplyPushNotification).mock.calls.length,
+        }).toEqual({
+          otpPush: d.sideEffectRuns,
+          filing: d.sideEffectRuns,
+          rules: d.sideEffectRuns,
+          replyPush: d.sideEffectRuns,
+        });
+
+        // Delivered once more, the mail finds nothing left to clear.
+        vi.mocked(mailbox.provider.removeThreadLabels).mockClear();
+        state.redis.clear();
+        await deliver(answer);
+        expect(
+          vi
+            .mocked(mailbox.provider.removeThreadLabels)
+            .mock.calls.filter(([, ids]) => ids.includes(d.statusLabel)),
+        ).toEqual([]);
       });
     });
 
@@ -924,6 +1069,8 @@ function createMailbox() {
   const threads = new Map<string, Set<string>>();
   const mailbox = {
     failRemoval: false,
+    // Every label a call took off, so a second removal shows.
+    removed: [] as string[],
     put(threadId: string, labelIds: string[]) {
       threads.set(threadId, new Set(labelIds));
     },
@@ -948,7 +1095,9 @@ function createMailbox() {
       ),
       removeThreadLabels: vi.fn(async (threadId: string, ids: string[]) => {
         if (mailbox.failRemoval) throw new Error("made-up provider outage");
-        for (const id of ids) threads.get(threadId)?.delete(id);
+        for (const id of ids) {
+          if (threads.get(threadId)?.delete(id)) mailbox.removed.push(id);
+        }
       }),
       removeThreadLabel: vi.fn(async (threadId: string, id: string) => {
         threads.get(threadId)?.delete(id);
