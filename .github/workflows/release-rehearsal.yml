@@ -81,3 +81,6 @@ jobs:
       - name: Every cron address is on the release page
         run: |
           node -e 'const t=require("fs").readFileSync("docs/release-1.md","utf8");for(const c of require("./apps/web/vercel.json").crons)if(!t.includes(c.path)){console.log("missing",c.path);process.exitCode=1}'
+
+      - name: Switches, Way back and PostgreSQL 16 line on the release page
+        run: node scripts/check-release-page.mjs
