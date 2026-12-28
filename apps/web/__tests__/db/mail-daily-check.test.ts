@@ -13,19 +13,21 @@ import {
 const state = vi.hoisted(() => ({
   redis: new Map<string, unknown>(),
   redisDown: false,
+  bypassPremium: true,
 }));
 
 vi.mock("@/env", async (importOriginal) => {
   const original = await importOriginal<typeof import("@/env")>();
   const settings: Record<string, unknown> = {
-    NEXT_PUBLIC_BYPASS_PREMIUM_CHECKS: true,
     CRON_SECRET: "made-up-secret",
   };
   const env = new Proxy(original.env, {
     get: (target, key) =>
-      String(key) in settings
-        ? settings[String(key)]
-        : Reflect.get(target, key),
+      String(key) === "NEXT_PUBLIC_BYPASS_PREMIUM_CHECKS"
+        ? state.bypassPremium
+        : String(key) in settings
+          ? settings[String(key)]
+          : Reflect.get(target, key),
   });
   return { ...original, env };
 });
@@ -58,10 +60,6 @@ vi.mock("@/utils/ai/choose-rule/run-rules", () => ({
 }));
 vi.mock("@/utils/mailbox-push", () => ({ notifyMailboxChanged: vi.fn() }));
 vi.mock("@/utils/posthog", () => ({ trackError: vi.fn() }));
-vi.mock("@/utils/email/rate-limit", async (importOriginal) => ({
-  ...(await importOriginal<typeof import("@/utils/email/rate-limit")>()),
-  getEmailProviderRateLimitState: vi.fn().mockResolvedValue(null),
-}));
 
 import {
   createMockEmailProvider,
@@ -77,6 +75,8 @@ import {
   ScheduledEmailStatus,
 } from "@/generated/prisma/enums";
 import { createEmailProvider } from "@/utils/email/provider";
+import { ProviderRateLimitModeError } from "@/utils/email/rate-limit-mode-error";
+import { redis } from "@/utils/redis";
 import { createRunClock } from "@/utils/engine/run-clock";
 import { captureException } from "@/utils/error";
 import { runRules } from "@/utils/ai/choose-rule/run-rules";
@@ -95,6 +95,16 @@ let inbox: { id: string; receivedAt: Date }[];
 let sent: { id: string; receivedAt: Date }[];
 let known: Set<string>;
 let savedFinishedAt: Date | null = null;
+
+type Behaviour = {
+  listIds?: (args: {
+    folder: string;
+    maxResults?: number;
+  }) => Promise<{ messages: { id: string; threadId: string }[] }>;
+  getMessage?: (id: string) => Promise<unknown>;
+  getMessagesBatch?: (ids: string[]) => Promise<unknown[]>;
+};
+const behaviours = new Map<string, Behaviour>();
 
 vi.setConfig({ testTimeout: 60_000 });
 
@@ -121,25 +131,49 @@ describe.skipIf(!process.env.RUN_DB_TESTS)("Daily mail check", () => {
     known = new Set();
     await cleanup();
     for (const id of boxes) await seedMailbox(id);
-    vi.mocked(createEmailProvider).mockImplementation(async () =>
-      createMockEmailProvider({
-        getMessageIdsInFolder: vi.fn(async ({ folder, after }) => ({
-          messages: (folder === "inbox" ? inbox : sent)
-            .filter((message) => message.receivedAt >= after)
-            .map(({ id }) => ({ id, threadId: `thread-${id}` })),
-        })),
-        getMessage: vi.fn(async (id: string) => {
-          if (known.has(id)) {
-            return getMockParsedMessage({
-              id,
-              threadId: `thread-${id}`,
-              internalDate: String(Date.now() - 2 * HOUR),
+    state.bypassPremium = true;
+    behaviours.clear();
+    vi.mocked(createEmailProvider).mockImplementation(
+      async ({ emailAccountId, provider }) => {
+        const stored = state.redis.get(
+          `email-provider-rate-limit:${emailAccountId}`,
+        );
+        if (typeof stored === "string") {
+          const limit = JSON.parse(stored);
+          if (new Date(limit.retryAt) > new Date()) {
+            throw new ProviderRateLimitModeError({
+              provider: limit.provider,
+              retryAt: new Date(limit.retryAt),
             });
           }
-          throw new Error("Requested entity was not found.");
-        }),
-        getMessagesBatch: vi.fn(async () => []),
-      }),
+        }
+        const own = behaviours.get(emailAccountId) ?? {};
+        return createMockEmailProvider({
+          name: provider,
+          getMessageIdsInFolder: vi.fn(async (args) => {
+            if (own.listIds) return own.listIds(args);
+            return {
+              messages: (args.folder === "inbox" ? inbox : sent)
+                .filter((message) => message.receivedAt >= args.after)
+                .map(({ id }) => ({ id, threadId: `thread-${id}` })),
+            };
+          }),
+          getMessage: vi.fn(async (id: string) => {
+            if (own.getMessage) return own.getMessage(id);
+            if (known.has(id)) {
+              return getMockParsedMessage({
+                id,
+                threadId: `thread-${id}`,
+                internalDate: String(Date.now() - 2 * HOUR),
+              });
+            }
+            throw new Error("Requested entity was not found.");
+          }),
+          getMessagesBatch: vi.fn(async (ids: string[]) =>
+            own.getMessagesBatch ? own.getMessagesBatch(ids) : [],
+          ),
+        });
+      },
     );
   });
 
@@ -616,6 +650,314 @@ describe.skipIf(!process.env.RUN_DB_TESTS)("Daily mail check", () => {
     });
   });
 
+  describe("rate limits and unfinished counts", () => {
+    it.each([
+      ["google", "google"],
+      ["microsoft", "google"],
+      ["google", "microsoft"],
+    ] as const)("limits only the mailbox that answered 429 (home %s, other %s)", async (homeProvider, otherProvider) => {
+      await seedPerson({
+        "p-a": homeProvider,
+        "p-b": otherProvider,
+        "p-c": "google",
+      });
+      await seedSend("p-a", "sa-1");
+      await seedSend("p-a", "sa-2");
+      const batchOfC = vi.fn(async () => []);
+      behaviours.set("p-b", {
+        getMessage: async (id) => {
+          if (id === "sa-1") return getMockParsedMessage({ id });
+          throw notFound();
+        },
+        listIds: async ({ folder }) => ({
+          messages: folder === "sent" ? [{ id: "sa-1", threadId: "t" }] : [],
+        }),
+        getMessagesBatch: async () => {
+          throw tooManyRequests(otherProvider);
+        },
+      });
+      behaviours.set("p-c", {
+        getMessage: async (id) => {
+          if (id === "sa-2") return getMockParsedMessage({ id });
+          throw notFound();
+        },
+        listIds: async ({ folder }) => ({
+          messages: folder === "sent" ? [{ id: "sa-2", threadId: "t" }] : [],
+        }),
+        getMessagesBatch: batchOfC,
+      });
+
+      const result = await run();
+
+      expect(limitKeys()).toEqual(["p-b"]);
+      expect(result.mailboxes["p-b"].notChecked).not.toBeNull();
+      expect(result.mailboxes["p-a"].notChecked).toBeNull();
+      expect(result.mailboxes["p-c"].notChecked).toBeNull();
+      expect(batchOfC).toHaveBeenCalled();
+    });
+
+    it("asks no more lookups of a home mailbox that answered 429", async () => {
+      await seedPerson({ "p-a": "google" });
+      const ids = Array.from({ length: 12 }, (_, i) => `sa-${i}`);
+      for (const id of ids) await seedSend("p-a", id);
+      const asked = vi.fn();
+      let first = true;
+      behaviours.set("p-a", {
+        getMessage: async (id) => {
+          asked(id);
+          if (first) {
+            first = false;
+            throw tooManyRequests("google");
+          }
+          throw notFound();
+        },
+      });
+
+      const result = await run();
+
+      expect(asked.mock.calls.length).toBeLessThanOrEqual(5);
+      expect(result.mailboxes["p-a"].notChecked).not.toBeNull();
+      expect(result.mailboxes["p-a"].sentNotFound).toBe(0);
+    });
+
+    it("asks a limited other mailbox no more, and the home mailbox for all", async () => {
+      await seedPerson({ "p-a": "google", "p-b": "google" });
+      const ids = Array.from({ length: 12 }, (_, i) => `sa-${i}`);
+      for (const id of ids) await seedSend("p-a", id);
+      const askedHome = vi.fn();
+      const askedOther = vi.fn();
+      let first = true;
+      behaviours.set("p-a", {
+        getMessage: async (id) => {
+          askedHome(id);
+          throw notFound();
+        },
+      });
+      behaviours.set("p-b", {
+        getMessage: async (id) => {
+          askedOther(id);
+          if (first) {
+            first = false;
+            throw tooManyRequests("google");
+          }
+          throw notFound();
+        },
+      });
+
+      const result = await run();
+
+      expect(askedHome).toHaveBeenCalledTimes(12);
+      expect(askedOther.mock.calls.length).toBeLessThanOrEqual(5);
+      expect(result.mailboxes["p-a"].notChecked).not.toBeNull();
+      expect(result.mailboxes["p-a"].sentNotFound).toBe(0);
+    });
+
+    it("keeps a mailbox's limit for every job of the run", async () => {
+      await seedPerson({ "p-a": "google", "p-b": "google", "p-d": "google" });
+      await seedSend("p-a", "sa-1");
+      await seedSend("p-d", "sd-1");
+      let callsToB = 0;
+      let release: () => void = () => {};
+      const held = new Promise<void>((resolve) => {
+        release = resolve;
+      });
+      behaviours.set("p-b", {
+        getMessage: async () => {
+          callsToB++;
+          throw tooManyRequests("google");
+        },
+        listIds: async () => {
+          callsToB++;
+          return { messages: [] };
+        },
+      });
+      behaviours.set("p-d", {
+        listIds: async ({ folder, maxResults }) => {
+          if (folder === "sent" && maxResults !== 1) await held;
+          return { messages: [] };
+        },
+      });
+
+      const running = run();
+      let callsAtRelease = -1;
+      try {
+        await vi.waitFor(() => expect(limitKeys()).toContain("p-b"), {
+          timeout: 3000,
+        });
+        state.redis.delete("email-provider-rate-limit:p-b");
+        callsAtRelease = callsToB;
+      } finally {
+        release();
+      }
+      await running;
+
+      expect(callsToB).toBe(callsAtRelease);
+    });
+
+    it("makes only the sender whose copies could not be read not checked", async () => {
+      await seedPerson({ "p-a": "google", "p-b": "google" });
+      await seedSend("p-a", "s1");
+      await seedSend("p-a", "s2");
+      const batchOfB = vi.fn(async () => []);
+      behaviours.set("p-a", {
+        listIds: async ({ folder }) => ({
+          messages: folder === "sent" ? [{ id: "s1", threadId: "t" }] : [],
+        }),
+        getMessagesBatch: async () => {
+          throw tooManyRequests("google");
+        },
+      });
+      behaviours.set("p-b", {
+        getMessage: async (id) => {
+          if (id === "s2") return getMockParsedMessage({ id });
+          throw notFound();
+        },
+        listIds: async ({ folder }) => ({
+          messages: folder === "sent" ? [{ id: "s2", threadId: "t" }] : [],
+        }),
+        getMessagesBatch: batchOfB,
+      });
+
+      const result = await run();
+
+      expect(result.mailboxes["p-a"].notChecked).not.toBeNull();
+      expect(result.mailboxes["p-b"].notChecked).toBeNull();
+      expect(batchOfB).toHaveBeenCalled();
+    });
+
+    it("makes a sender found but not read not checked when time runs out in a later lookup", async () => {
+      await seedPerson({ "p-a": "google", "p-b": "google" });
+      for (let i = 0; i < 6; i++) await seedSend("p-a", `s${i}`);
+      behaviours.set("p-a", {
+        getMessage: async (id) => {
+          if (id === "s5") return new Promise(() => {});
+          throw notFound();
+        },
+      });
+      behaviours.set("p-b", {
+        getMessage: async (id) => {
+          if (id !== "s5") return getMockParsedMessage({ id });
+          throw notFound();
+        },
+      });
+
+      const result = await Promise.race([runFor(1500), afterMs(10_000)]);
+
+      expect(result.mailboxes["p-b"].notChecked).toBe("OutOfTime");
+    });
+
+    it("makes a sender whose copy read hangs not checked", async () => {
+      await seedPerson({ "p-a": "google", "p-b": "google" });
+      await seedSend("p-a", "s1");
+      behaviours.set("p-b", {
+        getMessage: async (id) => getMockParsedMessage({ id }),
+        listIds: async ({ folder }) => ({
+          messages: folder === "sent" ? [{ id: "s1", threadId: "t" }] : [],
+        }),
+        getMessagesBatch: () => new Promise(() => {}),
+      });
+
+      const result = await Promise.race([runFor(1500), afterMs(10_000)]);
+
+      expect(result.mailboxes["p-b"].notChecked).toBe("OutOfTime");
+    });
+
+    it("reports a left-out mailbox whose database count hangs", async () => {
+      await prisma.rule.deleteMany({ where: { emailAccountId: "daily-a" } });
+      const original = prisma.emailSendOperation.findMany.bind(
+        prisma.emailSendOperation,
+      ) as (args: any) => unknown;
+      const spy = vi
+        .spyOn(prisma.emailSendOperation as any, "findMany")
+        .mockImplementation(((args: any) =>
+          args?.where?.emailAccountId === "daily-a" &&
+          args.where.status === EmailSendOperationStatus.SENT
+            ? new Promise(() => {})
+            : original(args)) as never);
+      let result: Awaited<ReturnType<typeof run>>;
+      try {
+        result = await Promise.race([runFor(1500), afterMs(10_000)]);
+      } finally {
+        spy.mockRestore();
+      }
+
+      expect(result.total.leftOut.nothingOn).toBe(1);
+      expect(result.mailboxes["daily-a"].notChecked).toBe("OutOfTime");
+      expect(captureException).toHaveBeenCalledTimes(1);
+    });
+
+    it("reports a left-out mailbox whose send check hangs", async () => {
+      await prisma.rule.deleteMany({ where: { emailAccountId: "daily-a" } });
+      await seedSend("daily-a", "sa-1");
+      behaviours.set("daily-a", {
+        listIds: async ({ folder }) =>
+          folder === "sent" ? new Promise(() => {}) : { messages: [] },
+      });
+
+      const result = await Promise.race([runFor(1500), afterMs(10_000)]);
+
+      expect(result.total.leftOut.nothingOn).toBe(1);
+      expect(result.mailboxes["daily-a"].notChecked).toBe("OutOfTime");
+      expect(captureException).toHaveBeenCalledTimes(1);
+    });
+
+    it("ends on time when the mailbox list never answers, and a late answer does nothing", async () => {
+      inbox.push({ id: "m-1", receivedAt: new Date(Date.now() - 3 * HOUR) });
+      const original = prisma.emailAccount.findMany.bind(
+        prisma.emailAccount,
+      ) as (args: any) => Promise<unknown>;
+      let answer: (value: unknown) => void = () => {};
+      const spy = vi
+        .spyOn(prisma.emailAccount as any, "findMany")
+        .mockImplementation(((args: any) =>
+          args?.select?.rules
+            ? new Promise((resolve) => {
+                answer = resolve;
+              })
+            : original(args)) as never);
+      try {
+        await expect(
+          Promise.race([runFor(1000), afterMs(8000)]),
+        ).rejects.toMatchObject({ name: "OutOfTime" });
+        answer(await original({ select: { id: true } }));
+        await new Promise((resolve) => setTimeout(resolve, 300));
+      } finally {
+        spy.mockRestore();
+      }
+
+      expect(await prisma.mailWork.count()).toBe(0);
+    });
+
+    it("makes every mailbox not checked when the migration read never answers", async () => {
+      inbox.push({ id: "m-1", receivedAt: new Date(Date.now() - 3 * HOUR) });
+      const original = prisma.$queryRaw.bind(prisma) as (...args: any[]) => any;
+      let answer: (value: unknown) => void = () => {};
+      const spy = vi.spyOn(prisma as any, "$queryRaw").mockImplementation(((
+        strings: any,
+        ...values: unknown[]
+      ) =>
+        values.includes(MIGRATION_NAME)
+          ? new Promise((resolve) => {
+              answer = resolve;
+            })
+          : original(strings, ...values)) as never);
+      let result: Awaited<ReturnType<typeof run>>;
+      try {
+        result = await Promise.race([runFor(1000), afterMs(8000)]);
+        answer([{ finished_at: new Date(Date.now() - 10 * DAY) }]);
+        await new Promise((resolve) => setTimeout(resolve, 300));
+      } finally {
+        spy.mockRestore();
+      }
+
+      for (const id of boxes) {
+        expect(result.mailboxes[id].notChecked).toBe("OutOfTime");
+      }
+      expect(await prisma.mailWork.count()).toBe(0);
+      expect(captureException).toHaveBeenCalledTimes(1);
+    });
+  });
+
   it("logs a clean day without raising anything", async () => {
     await run();
     expect(captureException).not.toHaveBeenCalled();
@@ -743,5 +1085,83 @@ async function seedMailbox(id: string) {
 }
 
 async function cleanup() {
-  await prisma.user.deleteMany({ where: { id: { in: boxes } } });
+  await prisma.user.deleteMany({
+    where: { id: { in: [...boxes, "daily-p"] } },
+  });
+}
+
+/** Mailboxes of one person, each with its own provider. */
+async function seedPerson(mailboxes: Record<string, "google" | "microsoft">) {
+  await prisma.user.create({
+    data: { id: "daily-p", email: "owner-daily-p@example.invalid" },
+  });
+  for (const [id, provider] of Object.entries(mailboxes)) {
+    const account = await prisma.account.create({
+      data: {
+        userId: "daily-p",
+        provider,
+        providerAccountId: id,
+        access_token: "made-up",
+        refresh_token: "made-up",
+        expires_at: new Date(Date.now() + DAY),
+      },
+    });
+    await prisma.emailAccount.create({
+      data: {
+        id,
+        email: `${id}@example.invalid`,
+        userId: "daily-p",
+        accountId: account.id,
+        createdAt: new Date(Date.now() - 30 * DAY),
+      },
+    });
+    await prisma.rule.create({
+      data: {
+        name: "Made up",
+        instructions: "Made up",
+        emailAccountId: id,
+        createdAt: new Date(Date.now() - 20 * DAY),
+      },
+    });
+  }
+}
+
+async function seedSend(emailAccountId: string, messageId: string) {
+  await prisma.emailSendOperation.create({
+    data: {
+      emailAccountId,
+      clientMutationId: messageId,
+      payloadHash: "hash",
+      status: EmailSendOperationStatus.SENT,
+      processingStartedAt: new Date(Date.now() - 3 * HOUR),
+      result: { messageId, threadId: "t" },
+    },
+  });
+}
+
+const notFound = () => new Error("Requested entity was not found.");
+
+function tooManyRequests(provider: "google" | "microsoft") {
+  return provider === "google"
+    ? Object.assign(new Error("Too many requests"), { status: 429 })
+    : Object.assign(new Error("Too many requests"), { statusCode: 429 });
+}
+
+function limitKeys() {
+  return vi
+    .mocked(redis.set)
+    .mock.calls.map(([key]) => String(key))
+    .filter((key) => key.startsWith("email-provider-rate-limit:"))
+    .map((key) => key.split(":")[1]);
+}
+
+function afterMs(ms: number) {
+  return new Promise<never>((_, reject) =>
+    setTimeout(() => reject(new Error("The test waited too long")), ms),
+  );
+}
+
+function runFor(waitMs: number) {
+  const now = new Date();
+  return runMailDailyCheck({ now, clock: createRunClock(now), waitMs });
 }
