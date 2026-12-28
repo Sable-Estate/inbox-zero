@@ -55,18 +55,13 @@ export async function executeScheduledAction(
   log.info("Executing scheduled action");
 
   try {
-    const blockedReason = await getBlockedActionReason(scheduledAction);
-    if (blockedReason)
-      return await cancelScheduledAction(scheduledAction, blockedReason, log);
-
-    const inactiveRuleReason =
-      await getScheduledActionInactiveRuleReason(scheduledAction);
-    if (inactiveRuleReason)
-      return await cancelScheduledAction(
-        scheduledAction,
-        inactiveRuleReason,
-        log,
-      );
+    const cancelReason =
+      (await getBlockedActionReason(scheduledAction)) ??
+      (await getScheduledActionInactiveRuleReason(scheduledAction));
+    if (cancelReason) {
+      await cancelScheduledAction(scheduledAction, cancelReason, log);
+      return { success: true, cancelled: true as const };
+    }
 
     const emailAccount = await getEmailAccountWithAiAndTokens({
       emailAccountId: scheduledAction.emailAccountId,
@@ -90,12 +85,10 @@ export async function executeScheduledAction(
     // Reading the email takes a moment; a rule switched off meanwhile still counts.
     const lateInactiveRuleReason =
       await getScheduledActionInactiveRuleReason(scheduledAction);
-    if (lateInactiveRuleReason)
-      return await cancelScheduledAction(
-        scheduledAction,
-        lateInactiveRuleReason,
-        log,
-      );
+    if (lateInactiveRuleReason) {
+      await cancelScheduledAction(scheduledAction, lateInactiveRuleReason, log);
+      return { success: true, cancelled: true as const };
+    }
 
     const actionItem: ActionItem = {
       id: scheduledAction.id, // Use scheduled action ID temporarily
@@ -164,7 +157,6 @@ async function cancelScheduledAction(
     reason,
   );
   log.info("Cancelled delayed action", { reason });
-  return { success: true, cancelled: true as const };
 }
 
 async function getBlockedActionReason(scheduledAction: ScheduledAction) {
