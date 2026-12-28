@@ -60,6 +60,7 @@ import { validateGmailLabelName } from "@/utils/gmail/label-validation";
 import { isGoogleProvider } from "@/utils/email/provider-types";
 import { bulkProcessInboxEmails } from "@/utils/ai/choose-rule/bulk-process-emails";
 import { getEmailAccountForRuleExecution } from "@/utils/user/get";
+import { validateUserAndAiAccess } from "@/utils/user/validate";
 import type { AttachmentSourceInput } from "@/utils/attachments/source-schema";
 import { assertCanUseDigestsIfNeeded } from "@/utils/premium/server";
 import { toCreateOrUpdateRuleCondition } from "@/utils/rule/create-rule-condition";
@@ -267,6 +268,8 @@ export const enableAiLabelsAction = actionClient
   .metadata({ name: "enableAiLabels" })
   .inputSchema(enableAiLabelsBody)
   .action(async ({ ctx: { emailAccountId }, parsedInput: { enable } }) => {
+    await validateUserAndAiAccess({ emailAccountId });
+
     await prisma.emailAccount.update({
       where: { id: emailAccountId },
       data: { aiLabelsEnabled: enable },
