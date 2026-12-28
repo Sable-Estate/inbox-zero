@@ -62,6 +62,15 @@ vi.mock("@/utils/ai/choose-rule/run-rules", () => ({
 }));
 vi.mock("@/utils/mailbox-push", () => ({ notifyMailboxChanged: vi.fn() }));
 vi.mock("@/utils/posthog", () => ({ trackError: vi.fn() }));
+// Forced failures only: every other test sends through the real code.
+vi.mock("@/utils/email/durable-email-send", async (importOriginal) => {
+  const original =
+    await importOriginal<typeof import("@/utils/email/durable-email-send")>();
+  return {
+    ...original,
+    executeDurableEmailSend: vi.fn(original.executeDurableEmailSend),
+  };
+});
 
 import {
   createMockEmailProvider,
@@ -83,6 +92,8 @@ import { createRunClock } from "@/utils/engine/run-clock";
 import { captureException } from "@/utils/error";
 import { runRules } from "@/utils/ai/choose-rule/run-rules";
 import { runMailDailyCheck } from "@/utils/mail-daily-check/run";
+import { executeDurableEmailSend } from "@/utils/email/durable-email-send";
+import { processDueScheduledEmails } from "@/utils/scheduled-email/service";
 import { createTestLogger } from "@/__tests__/helpers";
 import { processHistoryItem as processGmailHistoryItem } from "@/utils/webhook/google/process-history-item";
 import { HistoryEventType } from "@/utils/webhook/google/types";
@@ -96,6 +107,7 @@ const MINUTE = 60 * 1000;
 const HOUR = 60 * MINUTE;
 const DAY = 24 * HOUR;
 const boxes = ["daily-a", "daily-b", "daily-c"];
+const SCHEDULED_ID = "0b6f4c1e-2d3a-4f5b-8c7d-9e0f1a2b3c4d";
 
 let inbox: { id: string; receivedAt: Date }[];
 let sent: { id: string; receivedAt: Date }[];
@@ -1879,6 +1891,45 @@ describe.skipIf(!process.env.RUN_DB_TESTS)("Daily mail check", () => {
         uncertain: counted.uncertain ?? 0,
         failed: counted.failed ?? 0,
         notChecked: null,
+      });
+    });
+
+    it.each([
+      ["always throws", () => Promise.reject(new Error("Send failed"))],
+      ["answers retry", () => Promise.resolve({ status: "retry" })],
+    ] as const)("counts a scheduled email whose sending %s for over 30 minutes as overdue once", async (_, send) => {
+      vi.mocked(executeDurableEmailSend).mockImplementation(send as never);
+      const start = ago(45 * MINUTE);
+      await prisma.scheduledEmail.create({
+        data: {
+          emailAccountId: "daily-a",
+          clientMutationId: SCHEDULED_ID,
+          payloadHash: "h",
+          payload: {
+            clientMutationId: SCHEDULED_ID,
+            threadId: "t",
+            sendAt: start.toISOString(),
+            remindAt: null,
+            messageIds: ["m-1"],
+            email: {
+              to: "someone@example.invalid",
+              subject: "Made up",
+              messageHtml: "<p>Made up</p>",
+            },
+          },
+          sendAt: start,
+        },
+      });
+      const logger = createTestLogger();
+      for (let at = start.getTime(); at <= Date.now(); at += 6 * MINUTE) {
+        await processDueScheduledEmails(logger, new Date(at));
+      }
+
+      expect(executeDurableEmailSend).toHaveBeenCalled();
+      expect((await run()).mailboxes["daily-a"]).toMatchObject({
+        overdue: 1,
+        uncertain: 0,
+        failed: 0,
       });
     });
 
