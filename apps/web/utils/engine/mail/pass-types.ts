@@ -2,7 +2,7 @@ import type { Prisma } from "@/generated/prisma/client";
 import type { EngineMailItem } from "@/generated/prisma/client";
 import { LocalMailSyncPausedError } from "@/utils/email/local-mail-sync-budget";
 import type { RunClock } from "@/utils/engine/run-clock";
-import type { EngineItem } from "@/utils/engine/types";
+import type { EngineItem, MailEngineSource } from "@/utils/engine/types";
 
 export const DUE = { none: 0, again: 1, catchup: 2, changed: 3 } as const;
 
@@ -94,7 +94,7 @@ export type MailRead<M> =
 // What a source of mail adds to the shared pass: how its lists go, how a
 // message is read alone and what it means.
 export type MailAdapter<M> = {
-  source: "gmail" | "microsoft_mail";
+  source: MailEngineSource;
   // No list is asked while 20 batches wait to be sent.
   waitsForOutbox?: boolean;
   read(rows: EngineMailItem[], priority: Priority): Promise<MailRead<M>[]>;

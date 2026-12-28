@@ -1,3 +1,4 @@
+import { mailCoreProvider } from "@/utils/mail-api/mail-core-provider";
 import { createHash } from "node:crypto";
 import chunk from "lodash/chunk";
 import type {
@@ -174,7 +175,11 @@ async function executeMetadataPerTarget(
       );
       try {
         const message = await provider.getMessage(target.messageId);
-        const patch = parsedMessagePatch(accountId, provider.name, message);
+        const patch = parsedMessagePatch(
+          accountId,
+          mailCoreProvider(provider),
+          message,
+        );
         if (patch) observations.push(patch);
         if (
           !metadataChangeSatisfied(
@@ -295,7 +300,7 @@ async function observeMessageAfterDiscard(
   try {
     const message = await provider.getMessage(target.messageId);
     return (
-      parsedMessagePatch(accountId, provider.name, message) ??
+      parsedMessagePatch(accountId, mailCoreProvider(provider), message) ??
       discardedDraftObservation(target)
     );
   } catch {
@@ -330,7 +335,11 @@ async function observeAppliedMetadata(
     for (const target of batch) {
       const message = messagesById.get(target.messageId);
       if (message) {
-        const patch = parsedMessagePatch(accountId, provider.name, message);
+        const patch = parsedMessagePatch(
+          accountId,
+          mailCoreProvider(provider),
+          message,
+        );
         if (patch) observations.push(patch);
         if (
           !metadataChangeSatisfied(
@@ -385,7 +394,11 @@ async function inspectMetadataOperation(
   for (const target of operation.intent.targets) {
     try {
       const message = await provider.getMessage(target.messageId);
-      const patch = parsedMessagePatch(accountId, provider.name, message);
+      const patch = parsedMessagePatch(
+        accountId,
+        mailCoreProvider(provider),
+        message,
+      );
       if (patch) observations.push(patch);
       const satisfied = metadataChangeSatisfied(
         message,
@@ -838,7 +851,7 @@ async function executeSnoozeWithLease(
       if (archivedMessage) {
         const patch = parsedMessagePatch(
           accountId,
-          provider.name,
+          mailCoreProvider(provider),
           archivedMessage,
         );
         if (patch) observations.push(patch);
@@ -1462,7 +1475,7 @@ async function reconcileSnooze(
           observations: archivedMessages.flatMap((message) => {
             const patch = parsedMessagePatch(
               emailAccountId,
-              provider.name,
+              mailCoreProvider(provider),
               message,
             );
             return patch ? [patch] : [];
@@ -2051,7 +2064,11 @@ async function observeSentMessage(
   if (!messageId) return { observations: [], bodies: [] };
   try {
     const message = await provider.getMessage(messageId);
-    const patch = parsedMessagePatch(accountId, provider.name, message);
+    const patch = parsedMessagePatch(
+      accountId,
+      mailCoreProvider(provider),
+      message,
+    );
     if (!patch) return { observations: [], bodies: [] };
     const body = parsedMessageBodyObservation(accountId, message);
     return { observations: [patch], bodies: body ? [body] : [] };

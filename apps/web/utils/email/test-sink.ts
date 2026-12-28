@@ -24,12 +24,15 @@ export function redirectToEmailTestSink<T extends Recipients>(message: T): T {
   };
 }
 
-export function redirectRawMessageToEmailTestSink(raw: string): string {
+export function redirectRawMessageToEmailTestSink(message: string): string {
   const sink = process.env.EMAIL_TEST_SINK?.trim();
-  if (!sink) return raw;
+  if (!sink) return message;
+  const raw = /\r?\n\r?\n/.test(message)
+    ? message
+    : `${message.replace(/\r?\n$/, "")}\r\n\r\n`;
 
   const match = /^([\s\S]*?)\r?\n\r?\n/.exec(raw);
-  if (!match) return raw;
+  if (!match) return message;
   const headers = match[1].split(/\r?\n/).reduce<string[]>((unfolded, line) => {
     if (/^\s/.test(line) && unfolded.length) {
       unfolded[unfolded.length - 1] += ` ${line.trim()}`;

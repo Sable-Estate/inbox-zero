@@ -22,11 +22,16 @@ export type PresetMatch = {
   systemType: SystemType;
 };
 
+export type ConversationMatch = {
+  type: Extract<ConditionType, "CONVERSATION">;
+};
+
 export type MatchReason =
   | StaticMatch
   | LearnedPatternMatch
   | AiMatch
-  | PresetMatch;
+  | PresetMatch
+  | ConversationMatch;
 
 export type MatchingRuleResult = {
   matches: {
@@ -72,7 +77,8 @@ export type SerializedMatchReason =
       };
     }
   | { type: "AI" }
-  | { type: "PRESET"; systemType: SystemType };
+  | { type: "PRESET"; systemType: SystemType }
+  | { type: "CONVERSATION" };
 
 /**
  * Serializes match reasons to a JSON-safe format for database storage
@@ -104,6 +110,8 @@ export function serializeMatchReasons(
         return { type: "AI" };
       case "PRESET":
         return { type: "PRESET", systemType: reason.systemType };
+      case "CONVERSATION":
+        return { type: "CONVERSATION" };
     }
   });
 }
