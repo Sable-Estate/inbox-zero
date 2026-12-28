@@ -26,6 +26,7 @@ function toRow(row: DbRow): IndexRow {
     toText: row.toText,
     internalDate: row.internalDate,
     hasAttachment: row.hasAttachment,
+    bodyMissing: row.bodyMissing,
   };
 }
 

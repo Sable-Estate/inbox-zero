@@ -153,7 +153,9 @@ export class ImapMailbox {
    * both throw, so a caller that moves on after the read knows it was done.
    * A strict read also throws ImapBodyMissingError for a message the server
    * answers without its body while it is still there, unless
-   * `acceptHeadersOnly`: then such a message is read from its headers alone.
+   * `acceptHeadersOnly`: then such a message is read from its headers alone
+   * and stored as incomplete; one the server gives no headers for either is
+   * left out.
    */
   async readMessages(
     ids: string[],
@@ -206,7 +208,8 @@ export class ImapMailbox {
         if (strict && wanted.length !== refs.length) {
           throw new ImapReadRefusedError();
         }
-        if (wanted.length === 0) return { validity, messages: [] };
+        if (wanted.length === 0)
+          return { validity, messages: [], headersOnly: new Set<number>() };
         const messages: FetchMessageObject[] = [];
         for (let i = 0; i < wanted.length; i += FETCH_BATCH) {
           const batch = wanted
@@ -231,22 +234,29 @@ export class ImapMailbox {
           // A FETCH that lost its folder with the connection can end quietly.
           throwIfConnectionLost(client);
         }
-        if (strict) {
-          await completeBodies(client, messages, options.acceptHeadersOnly);
-        }
-        return { validity, messages };
+        const headersOnly = strict
+          ? await completeBodies(client, messages, options.acceptHeadersOnly)
+          : new Set<number>();
+        return { validity, messages, headersOnly };
       } finally {
         lock.release();
       }
     });
     if (!fetched) return [];
-    return this.mapMessages(folder, fetched.validity, fetched.messages);
+    return this.mapMessages(
+      folder,
+      fetched.validity,
+      fetched.messages,
+      fetched.headersOnly,
+    );
   }
 
+  /** `headersOnly`: UIDs whose source is their headers alone. */
   async mapMessages(
     folder: string,
     uidValidity: number,
     messages: FetchMessageObject[],
+    headersOnly: ReadonlySet<number> = new Set(),
   ): Promise<ParsedMessage[]> {
     const roles = await this.currentRoles();
     const role = roleOfFolder(roles, folder);
@@ -316,6 +326,7 @@ export class ImapMailbox {
         toText: headers.to,
         internalDate: new Date(Number(base.internalDate)),
         hasAttachment: listAttachmentLeaves(message.bodyStructure).length > 0,
+        bodyMissing: headersOnly.has(message.uid),
       };
       newRows.push(row);
       keysByMessage.set(id, labelKey(row));
@@ -801,17 +812,20 @@ export async function searchFolder(
 /**
  * A message FETCH gave without its body would be skipped, and the sync would
  * move past it for good. Looks again: one removed meanwhile is gone; one still
- * there is a refused read, or is read from its headers when accepted.
+ * there is a refused read, or is read from its headers when accepted. Returns
+ * the UIDs read from their headers; one without headers either stays without
+ * a source, so it is neither stored nor handed on.
  */
 async function completeBodies(
   client: ImapFlow,
   messages: FetchMessageObject[],
   acceptHeadersOnly = false,
-) {
+): Promise<Set<number>> {
+  const filled = new Set<number>();
   const missing = messages.filter((m) => !m.source).map((m) => m.uid);
-  if (missing.length === 0) return;
+  if (missing.length === 0) return filled;
   const present = await searchFolder(client, { uid: missing.join(",") });
-  if (present.length === 0) return;
+  if (present.length === 0) return filled;
   if (!acceptHeadersOnly) throw new ImapBodyMissingError();
   const headers = new Map<number, Buffer>();
   for await (const message of client.fetch(
@@ -823,10 +837,12 @@ async function completeBodies(
   }
   throwIfConnectionLost(client);
   for (const message of messages) {
-    if (message.source || !present.includes(message.uid)) continue;
-    // A blank header block still stores the message, as one with no headers.
-    message.source = headers.get(message.uid) ?? Buffer.from("\r\n\r\n");
+    const found = headers.get(message.uid);
+    if (message.source || !found?.length) continue;
+    message.source = found;
+    filled.add(message.uid);
   }
+  return filled;
 }
 
 export function throwIfConnectionLost(client: ImapFlow) {

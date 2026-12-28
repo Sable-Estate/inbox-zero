@@ -35,7 +35,8 @@ export type FakeReadCommand = "SEARCH" | "STATUS" | "FETCH" | "SELECT" | "LIST";
  * A read the server answers differently: refused with NO, the connection
  * dropped part way, an empty SEARCH, a STATUS without UIDNEXT or UNSEEN, a LIST
  * without folders, or a FETCH that leaves out the message body (and, with
- * "noBodyThenGone", expunges those messages right after). `folder` limits it to one folder (all when left out);
+ * "noBodyThenGone", expunges those messages right after; with "noContent",
+ * leaves out every part, headers too). `folder` limits it to one folder (all when left out);
  * `when` is "once" (the default), "always" or the nth matching command.
  */
 export type FakeFault = {
@@ -48,7 +49,8 @@ export type FakeFault = {
     | "noUnseen"
     | "noFolders"
     | "noBody"
-    | "noBodyThenGone";
+    | "noBodyThenGone"
+    | "noContent";
   folder?: string;
   when?: "once" | "always" | { nth: number };
 };
@@ -978,6 +980,7 @@ class ImapSession {
         else if (item.startsWith("BODY[") || item.startsWith("BODY.PEEK[")) {
           const section = item.slice(item.indexOf("[") + 1, item.indexOf("]"));
           if (noBody && section === "") continue;
+          if (this.fault === "noContent") continue;
           const partial = /<(\d+)\.(\d+)>$/.exec(item);
           let data = sectionData(message.source, section);
           if (partial) {

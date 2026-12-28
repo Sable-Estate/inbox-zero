@@ -114,6 +114,40 @@ describe.skipIf(!process.env.RUN_DB_TESTS)("IMAP sync", () => {
     expect(runRules).toHaveBeenCalledTimes(1);
   });
 
+  it("stores a message the server keeps giving without a body from its headers, marked incomplete", async () => {
+    const box = await linkMailbox({ withRule: true });
+    await run(box);
+    box.server.addMessage("INBOX", message("No body"), { date: new Date() });
+    box.server.addFault({
+      command: "FETCH",
+      action: "noBody",
+      folder: "INBOX",
+      when: "always",
+    });
+    const rows = () =>
+      prisma.imapMessageIndex.findMany({
+        // The rule moves each message on, so every folder counts.
+        where: { emailAccountId: box.id },
+        select: { subject: true, bodyMissing: true },
+        orderBy: { subject: "asc" },
+      });
+
+    await run(box);
+    await run(box);
+    expect(await rows()).toEqual([]);
+
+    await run(box);
+    expect(await rows()).toEqual([{ subject: "No body", bodyMissing: true }]);
+
+    box.server.faults.length = 0;
+    box.server.addMessage("INBOX", message("Whole"), { date: new Date() });
+    await run(box);
+    expect(await rows()).toContainEqual({
+      subject: "Whole",
+      bodyMissing: false,
+    });
+  });
+
   it("keeps Sent as it was when Sent refuses the search, and still acts on new mail in the inbox", async () => {
     const box = await linkMailbox({ withRule: true });
     await run(box);

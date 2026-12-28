@@ -15,6 +15,8 @@ export type IndexRow = {
   toText: string;
   internalDate: Date;
   hasAttachment: boolean;
+  /** Stored from its headers alone: the server kept leaving out the body. */
+  bodyMissing?: boolean;
 };
 
 export type StoredLabel = {

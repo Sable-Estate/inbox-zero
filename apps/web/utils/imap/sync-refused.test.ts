@@ -333,8 +333,8 @@ describe("a FETCH answer without the message body", () => {
     expect((await folderState("INBOX"))?.bodyMissingTries).toBeUndefined();
   });
 
-  it("always is given up after the tries a bad message gets, and stored from its headers", async () => {
-    const { server: s, run, add, subjects, folderState } = await setup();
+  it("always is given up after the tries a bad message gets, and stored from its headers as incomplete", async () => {
+    const { server: s, run, add, subjects, folderState, store } = await setup();
     await run();
     add("INBOX");
     const before = await folderState("INBOX");
@@ -358,6 +358,7 @@ describe("a FETCH answer without the message body", () => {
     expect(third.failedFolders).toEqual([]);
     expect(third.newMessageIds).toHaveLength(1);
     expect(subjects()).toEqual(["M1"]);
+    expect([...store.rows.values()].map((r) => r.bodyMissing)).toEqual([true]);
     const after = await folderState("INBOX");
     expect(after?.uidNext).toBe(s.folders.get("INBOX")?.uidNext);
     expect(after?.bodyMissingTries).toBeUndefined();
@@ -367,6 +368,33 @@ describe("a FETCH answer without the message body", () => {
     const fourth = synced(await run());
     expect(fourth.newMessageIds).toHaveLength(1);
     expect(subjects()).toEqual(["M1", "M2"]);
+  });
+
+  it("without headers either stores nothing and hands nothing to the rules", async () => {
+    const { server: s, run, add, folderState, store } = await setup();
+    await run();
+    add("INBOX");
+    s.addFault({
+      command: "FETCH",
+      action: "noContent",
+      folder: "INBOX",
+      when: "always",
+    });
+
+    for (const tries of [1, 2]) {
+      const result = synced(await run());
+      expect(result.failedFolders).toEqual(["INBOX"]);
+      expect((await folderState("INBOX"))?.bodyMissingTries).toBe(tries);
+    }
+
+    const third = synced(await run());
+    expect(third.failedFolders).toEqual([]);
+    expect(third.newMessageIds).toEqual([]);
+    expect(store.rows.size).toBe(0);
+    expect(await store.listRulesPending(10)).toEqual([]);
+    expect((await folderState("INBOX"))?.uidNext).toBe(
+      s.folders.get("INBOX")?.uidNext,
+    );
   });
 
   it("for a message removed in between moves on without it", async () => {

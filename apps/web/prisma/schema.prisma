@@ -3939,6 +3939,7 @@ model ImapMessageIndex {
   toText          String
   internalDate    DateTime
   hasAttachment   Boolean      @default(false)
+  bodyMissing     Boolean      @default(false) // stored from its headers: the server kept leaving out the body
   rulesPending    Boolean      @default(false) // new mail waits for the rules until this is cleared
   rulesTries      Int          @default(0)
 
