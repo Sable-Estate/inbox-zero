@@ -960,7 +960,11 @@ describe.skipIf(!RUN_DB_TESTS)(
         expect(otherAction.labelId).toBe("label-other-mailbox");
       });
 
-      test.each([
+      test.each<{
+        name: string;
+        before: Record<string, string>;
+        after: Record<string, string>;
+      }>([
         {
           name: "with names",
           before: { label: "Label A", labelId: "label-a" },
@@ -1177,7 +1181,7 @@ describe.skipIf(!RUN_DB_TESTS)(
     });
 
     async function seedRuleWithAction(
-      action: { type: ActionType } & Record<string, string>,
+      action: { type: ActionType } & Record<string, string | undefined>,
       accountId = emailAccountId,
     ) {
       const rule = await prisma.rule.create({
