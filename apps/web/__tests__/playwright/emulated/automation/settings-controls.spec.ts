@@ -224,11 +224,15 @@ test("shows AI labels off and disabled without AI access", async ({
   ).toBeVisible();
   await expect(aiLabelsItem.getByText(/Goes on|keep working/)).toHaveCount(0);
   await aiLabelsItem.scrollIntoViewIfNeeded();
-  await page.screenshot({ path: testInfo.outputPath("ai-labels-no-access-desktop.png") });
+  await page.screenshot({
+    path: testInfo.outputPath("ai-labels-no-access-desktop.png"),
+  });
 
   await page.setViewportSize({ width: 390, height: 844 });
   await aiLabelsItem.scrollIntoViewIfNeeded();
-  await page.screenshot({ path: testInfo.outputPath("ai-labels-no-access-phone.png") });
+  await page.screenshot({
+    path: testInfo.outputPath("ai-labels-no-access-phone.png"),
+  });
 
   // The stored value stays on.
   await expect
