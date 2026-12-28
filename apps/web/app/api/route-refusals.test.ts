@@ -2,7 +2,15 @@ import { createHash, createHmac } from "node:crypto";
 import { existsSync } from "node:fs";
 import path from "node:path";
 import { NextRequest } from "next/server";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import {
+  afterEach,
+  beforeAll,
+  beforeEach,
+  describe,
+  expect,
+  it,
+  vi,
+} from "vitest";
 import { enqueueBackgroundJob } from "@/utils/queue/dispatch";
 import {
   methodKey,
@@ -18,21 +26,60 @@ const state = vi.hoisted(() => ({
   request: null as Request | null,
   databaseCalls: 0,
   providerCalls: 0,
+  /** Set once the method's access check lets the call through. */
+  checkPassed: false,
+  /** What the method did after its check passed. */
+  afterCheck: [] as string[],
 }));
 
 // Settings: the real values, with the secrets under test replaced per case.
 vi.mock("@/env", async (importOriginal) => {
   const real = await importOriginal<typeof import("@/env")>();
   const env = new Proxy(real.env, {
-    get: (target, key) =>
-      typeof key === "string" && key in state.settings
+    get: (target, key) => {
+      if (state.checkPassed && typeof key === "string")
+        state.afterCheck.push(`setting ${key}`);
+      return typeof key === "string" && key in state.settings
         ? state.settings[key]
-        : Reflect.get(target, key),
+        : Reflect.get(target, key);
+    },
     has: (target, key) =>
       (typeof key === "string" && key in state.settings) ||
       Reflect.has(target, key),
   });
   return { ...real, env };
+});
+// The real checks, recording when one lets the call through.
+vi.mock("@/utils/cron", async (importOriginal) => {
+  const real = await importOriginal<typeof import("@/utils/cron")>();
+  return {
+    ...real,
+    hasCronSecret: recordPass(real.hasCronSecret),
+    hasPostCronSecret: recordPass(real.hasPostCronSecret),
+    isAuthorizedCronOrInternalRequest: recordPass(
+      real.isAuthorizedCronOrInternalRequest,
+    ),
+  };
+});
+vi.mock("@/utils/internal-api", async (importOriginal) => {
+  const real = await importOriginal<typeof import("@/utils/internal-api")>();
+  return {
+    ...real,
+    isValidInternalApiKey: recordPass(real.isValidInternalApiKey),
+  };
+});
+vi.mock("@/utils/qstash", async (importOriginal) => {
+  const real = await importOriginal<typeof import("@/utils/qstash")>();
+  return {
+    ...real,
+    withQstashOrInternal: (
+      handler: Parameters<typeof real.withQstashOrInternal>[0],
+    ) =>
+      real.withQstashOrInternal((request, context) => {
+        state.checkPassed = true;
+        return handler(request, context);
+      }),
+  };
 });
 // The real QStash check, not the stand-in from __tests__/setup.ts.
 vi.mock("@upstash/qstash/nextjs", async () =>
@@ -104,6 +151,18 @@ const CONTROL_SETTINGS: Record<string, Record<string, string | undefined>> = {
   },
 };
 
+// A route's first import loads its whole module graph, which on a busy
+// machine takes longer than the default timeout.
+vi.setConfig({ testTimeout: 60_000, hookTimeout: 300_000 });
+
+const secretMethods = methodsUsing(SECRET_CHECKS);
+const routeModules = new Map<string, Record<string, unknown>>();
+
+beforeAll(async () => {
+  for (const file of new Set(secretMethods.map((method) => method.file)))
+    routeModules.set(file, await import(path.join(WEB_ROOT, file)));
+});
+
 let networkCalls: string[] = [];
 const savedEnv: Record<string, string | undefined> = {};
 
@@ -117,7 +176,11 @@ beforeEach(() => {
   state.request = null;
   state.databaseCalls = 0;
   state.providerCalls = 0;
+  state.checkPassed = false;
+  state.afterCheck = [];
   networkCalls = [];
+  // Read by provider libraries straight from the process, not from @/env.
+  vi.stubEnv("CLOUD", "");
   for (const key of ["QSTASH_CURRENT_SIGNING_KEY", "QSTASH_NEXT_SIGNING_KEY"])
     savedEnv[key] = process.env[key];
   delete process.env.QSTASH_CURRENT_SIGNING_KEY;
@@ -134,6 +197,7 @@ afterEach(() => {
     else process.env[key] = value;
   }
   vi.unstubAllGlobals();
+  vi.unstubAllEnvs();
 });
 
 // ---------------------------------------------------------------------------
@@ -346,8 +410,6 @@ const CASES: Partial<
   withQstashOrInternal: qstashCases(),
 };
 
-const secretMethods = methodsUsing(SECRET_CHECKS);
-
 describe("shared-secret methods", () => {
   it("finds them through the scanner", () => {
     expect(secretMethods.length).toBeGreaterThan(40);
@@ -397,13 +459,18 @@ describe.each(
 
     const response = await call(method, build(method));
 
-    const reached =
-      state.databaseCalls +
-        state.providerCalls +
-        networkCalls.length +
-        vi.mocked(enqueueBackgroundJob).mock.calls.length >
-      0;
-    expect(response.status !== refusalStatus || reached).toBe(true);
+    const work = [
+      ...state.afterCheck,
+      ...(state.databaseCalls > 0 ? ["database"] : []),
+      ...(state.providerCalls > 0 ? ["mail provider"] : []),
+      ...networkCalls,
+      ...(vi.mocked(enqueueBackgroundJob).mock.calls.length > 0
+        ? ["queue"]
+        : []),
+    ];
+    expect(state.checkPassed).toBe(true);
+    expect(work.length).toBeGreaterThan(0);
+    expect([401, 403]).not.toContain(response.status);
   });
 });
 
@@ -438,7 +505,17 @@ function request(
 
 async function call(method: RouteMethod, req: NextRequest) {
   state.request = req;
-  const mod = await import(path.join(WEB_ROOT, method.file));
+  for (const reader of ["json", "text", "formData", "arrayBuffer"] as const) {
+    const read = req[reader].bind(req) as () => Promise<unknown>;
+    Object.defineProperty(req, reader, {
+      value: () => {
+        if (state.checkPassed) state.afterCheck.push(`body ${reader}`);
+        return read();
+      },
+    });
+  }
+  const mod = routeModules.get(method.file);
+  if (!mod) throw new Error(`${method.file} was not loaded`);
   const handler = mod[method.method] as (
     req: NextRequest,
     ctx: { params: Promise<Record<string, string>> },
@@ -447,6 +524,7 @@ async function call(method: RouteMethod, req: NextRequest) {
 }
 
 function expectNoWork() {
+  expect(state.checkPassed).toBe(false);
   expect(state.databaseCalls).toBe(0);
   expect(state.providerCalls).toBe(0);
   expect(networkCalls).toEqual([]);
@@ -510,6 +588,20 @@ function qstashSignature({
     .update(`${header}.${payload}`)
     .digest("base64url");
   return `${header}.${payload}.${signature}`;
+}
+
+function recordPass<Args extends unknown[], Result>(
+  check: (...args: Args) => Result,
+) {
+  return (...args: Args): Result => {
+    const result = check(...args);
+    const record = (passed: unknown) => {
+      if (passed === true) state.checkPassed = true;
+    };
+    if (result instanceof Promise) result.then(record, () => undefined);
+    else record(result);
+    return result;
+  };
 }
 
 function countingProxy(onCall: () => void): unknown {

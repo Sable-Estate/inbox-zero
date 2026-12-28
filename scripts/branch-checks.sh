@@ -173,6 +173,7 @@ if selected tests || selected package-tests; then
       app/api/route-access.test.ts
       app/api/route-refusals.test.ts
       app/api/webhook-refusals.test.ts
+      app/api/queue-refusals.test.ts
       utils/actions/server-action-access.test.ts
       utils/route-wrappers.test.ts
       utils/actions/safe-action.test.ts

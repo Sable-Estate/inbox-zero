@@ -1,5 +1,13 @@
 import path from "node:path";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import {
+  afterEach,
+  beforeAll,
+  beforeEach,
+  describe,
+  expect,
+  it,
+  vi,
+} from "vitest";
 import { forwardQueueMessageToInternalApi } from "@/utils/queue/forward-to-internal-api";
 import { executeAutomationJobRun } from "@/utils/automation-jobs/execute";
 import { processFollowUpRemindersForEmailAccountId } from "@/utils/follow-up/process";
@@ -72,14 +80,42 @@ let databaseCalls = 0;
 let serviceCalls: ServiceCall[] = [];
 let otherNetworkCalls: string[] = [];
 const savedEnv: Record<string, string | undefined> = {};
+/** Read by the queue library straight from the process; fixed per case. */
+const UNSET_PROCESS_SETTINGS = [
+  "CLOUD",
+  "VERCEL_CLI_VERSION",
+  "VERCEL_DEPLOYMENT_ID",
+  "VERCEL_QUEUE_BASE_URL",
+  "VERCEL_QUEUE_DEBUG",
+  "VERCEL_QUEUE_TOKEN",
+  "VERCEL_QUEUE_TRACE_PROPAGATION",
+  "VERCEL_REGION",
+];
+
+// A route's first import loads its whole module graph, which on a busy
+// machine takes longer than the default timeout.
+vi.setConfig({ testTimeout: 60_000, hookTimeout: 300_000 });
+
+const routeModules = new Map<string, Record<string, unknown>>();
+
+beforeAll(async () => {
+  for (const file of new Set(methodsUsing(QUEUE_CHECKS).map((m) => m.file)))
+    routeModules.set(file, await import(path.join(WEB_ROOT, file)));
+});
 
 beforeEach(() => {
   vi.clearAllMocks();
   databaseCalls = 0;
   serviceCalls = [];
   otherNetworkCalls = [];
-  for (const key of ["NODE_ENV", "VERCEL", "VERCEL_OIDC_TOKEN"])
+  for (const key of [
+    "NODE_ENV",
+    "VERCEL",
+    "VERCEL_OIDC_TOKEN",
+    ...UNSET_PROCESS_SETTINGS,
+  ])
     savedEnv[key] = process.env[key];
+  for (const key of UNSET_PROCESS_SETTINGS) setEnv(key, undefined);
   setEnv("NODE_ENV", "production");
   setEnv("VERCEL", undefined);
   // The library's own identity: a made-up, unsigned token that has not expired.
@@ -273,7 +309,8 @@ describe("queue deliveries", () => {
 // ---------------------------------------------------------------------------
 
 async function callRoute(method: RouteMethod, request: Request) {
-  const mod = await import(path.join(WEB_ROOT, method.file));
+  const mod = routeModules.get(method.file);
+  if (!mod) throw new Error(`${method.file} was not loaded`);
   const handler = mod[method.method] as (req: Request) => Promise<Response>;
   const response = await handler(request);
   await response.text();
