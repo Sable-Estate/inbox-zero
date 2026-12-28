@@ -67,5 +67,9 @@ export const scanFollowUpRemindersAction = actionClient
 
     if (!emailAccount) throw new SafeError("Email account not found");
 
-    await processAccountFollowUps({ emailAccount, logger });
+    await processAccountFollowUps({
+      emailAccount,
+      logger,
+      whenRunning: "throw",
+    });
   });
