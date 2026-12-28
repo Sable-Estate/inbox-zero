@@ -3983,6 +3983,10 @@ msgstr "Mailinstelling sluiten"
 msgid "Close sender profile"
 msgstr "Afzenderprofiel sluiten"
 
+#: app/(app)/[emailAccountId]/storage/RavenDriveUploadPanel.tsx
+msgid "Close upload"
+msgstr "Upload sluiten"
+
 #: app/(app)/[emailAccountId]/mail/ThreadRow.tsx
 msgid "Code copied"
 msgstr "Code gekopieerd"
@@ -7565,6 +7569,7 @@ msgid "Folder created!"
 msgstr "Map aangemaakt!"
 
 #: app/(app)/[emailAccountId]/drive/AllowedFolders.tsx
+#: app/(app)/[emailAccountId]/storage/raven-drive/RavenDriveScreen.tsx
 #: app/(app)/organization/[organizationId]/rules/OrgActionSteps.tsx
 #: utils/action-item.ts
 msgid "Folder name"
@@ -10613,6 +10618,10 @@ msgstr "{0} omhoog verplaatsen"
 msgid "Move conversations"
 msgstr "Gesprekken verplaatsen"
 
+#: app/(app)/[emailAccountId]/storage/raven-drive/RavenDriveScreen.tsx
+msgid "Move here"
+msgstr "Hierheen verplaatsen"
+
 #. placeholder {0}: index + 1
 #: app/(app)/[emailAccountId]/workflows/WorkflowEditor.tsx
 msgid "Move step {0} down"
@@ -10643,11 +10652,6 @@ msgstr "Verplaatsen naar inbox"
 #: app/(app)/[emailAccountId]/bulk-unsubscribe/common.tsx
 msgid "Move to review"
 msgstr "Verplaatsen naar beoordeling"
-
-#. placeholder {0}: current.name
-#: app/(app)/[emailAccountId]/storage/raven-drive/RavenDriveScreen.tsx
-msgid "Move to the top of {0}, or enter a folder ID."
-msgstr "Verplaats naar de bovenste map van {0} of voer een map-ID in."
 
 #: components/assistant-chat/tools.tsx
 msgid "Move to trash"

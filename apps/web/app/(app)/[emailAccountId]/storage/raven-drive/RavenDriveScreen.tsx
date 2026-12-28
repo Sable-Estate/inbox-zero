@@ -149,7 +149,7 @@ function RavenDriveInner() {
   );
   const openItem = listedOpenItem ?? metadata?.item ?? null;
   const [selected, setSelected] = useState<Set<string>>(new Set());
-  const [focused, setFocused] = useState(0);
+  const [focused, setFocused] = useState<string | null>(null);
   const [dialog, setDialog] = useState<
     "new" | "rename" | "move" | "share" | null
   >(null);
@@ -157,7 +157,10 @@ function RavenDriveInner() {
   const [text, setText] = useState("");
   const fileInput = useRef<HTMLInputElement>(null);
   const folderInput = useRef<HTMLInputElement>(null);
-  const rowRefs = useRef<(HTMLButtonElement | null)[]>([]);
+  const rowRefs = useRef<Record<string, HTMLButtonElement | null>>({});
+  const listRef = useRef<HTMLDivElement>(null);
+  const backRef = useRef<HTMLButtonElement>(null);
+  const phoneReturn = useRef<string | null>(null);
 
   const nextMarker =
     listKey in markers
@@ -261,8 +264,16 @@ function RavenDriveInner() {
     }
   }, [spaceData, spaces.length, mutateSpaces]);
   useEffect(() => {
-    rowRefs.current[focused]?.focus();
+    if (focused) rowRefs.current[focused]?.focus();
   }, [focused]);
+  useEffect(() => {
+    if (!isPhone) return;
+    if (openItem) backRef.current?.focus();
+    else if (phoneReturn.current) {
+      (rowRefs.current[phoneReturn.current] ?? listRef.current)?.focus();
+      phoneReturn.current = null;
+    }
+  }, [isPhone, openItem]);
 
   const run = async (
     action:
@@ -270,80 +281,88 @@ function RavenDriveInner() {
       | ((taskIds?: Record<string, string>) => Promise<DriveActionResult>),
     undo?: () => Promise<void>,
     onFailure?: (failures: DriveResult[]) => void,
+    itemIds: string[] = [],
   ) => {
+    if (itemIds.length > 0)
+      setMoving((current) => ({
+        ...current,
+        ...Object.fromEntries(itemIds.map((id) => [id, true])),
+      }));
+    const clearMoving = () =>
+      setMoving((current) => {
+        const next = { ...current };
+        for (const id of itemIds) delete next[id];
+        return next;
+      });
     let taskIds: Record<string, string> | undefined;
     const failures: DriveResult[] = [];
-    for (;;) {
-      const result = await (typeof action === "function"
-        ? action(taskIds)
-        : action);
-      if (result.serverError || result.validationErrors) {
-        setMoving({});
-        toastError({ description: getActionErrorMessage(result) });
-        onFailure?.([]);
-        refresh();
-        return null;
-      }
-      const entries = driveResults(result.data);
-      failures.push(
-        ...entries.filter(
-          (entry) => entry.completed === false && !entry.item?.taskId,
-        ),
-      );
-      const pending = entries.filter(
-        (entry) => entry.completed === false && entry.item?.taskId,
-      );
-      if (pending.length > 0) {
-        taskIds = Object.fromEntries(
-          pending.map((entry) => [entry.item!.id, entry.item!.taskId!]),
+    try {
+      for (;;) {
+        const result = await (typeof action === "function"
+          ? action(taskIds)
+          : action);
+        if (result.serverError || result.validationErrors) {
+          clearMoving();
+          toastError({ description: getActionErrorMessage(result) });
+          onFailure?.([]);
+          refresh();
+          return null;
+        }
+        const entries = driveResults(result.data);
+        failures.push(
+          ...entries.filter(
+            (entry) => entry.completed === false && !entry.item?.taskId,
+          ),
         );
-        setMoving(
-          Object.fromEntries(Object.keys(taskIds).map((id) => [id, true])),
+        const pending = entries.filter(
+          (entry) => entry.completed === false && entry.item?.taskId,
         );
-        await new Promise((resolve) => setTimeout(resolve, 1000));
-        continue;
-      }
-      setMoving({});
-      const failed =
-        entries.find((entry) => entry.completed === false) ?? failures[0];
-      if (failed) {
-        toastError({
-          description: failed.note ?? t`Raven Drive could not finish this.`,
-        });
-        onFailure?.(failures);
+        if (pending.length > 0) {
+          taskIds = Object.fromEntries(
+            pending.map((entry) => [entry.item!.id, entry.item!.taskId!]),
+          );
+          setMoving((current) => ({
+            ...current,
+            ...Object.fromEntries(
+              Object.keys(taskIds!).map((id) => [id, true]),
+            ),
+          }));
+          await new Promise((resolve) => setTimeout(resolve, 1000));
+          continue;
+        }
+        clearMoving();
+        const failed =
+          entries.find((entry) => entry.completed === false) ?? failures[0];
+        if (failed) {
+          toastError({
+            description: failed.note ?? t`Raven Drive could not finish this.`,
+          });
+          onFailure?.(failures);
+          refresh();
+          return null;
+        }
+        resetLoadedPages();
+        if (undo)
+          toastSuccess({
+            description: t`Done`,
+            action: { label: t`Undo`, onClick: () => undo() },
+          });
         refresh();
         return result.data;
       }
-      resetLoadedPages();
-      if (undo)
-        toastSuccess({
-          description: t`Done`,
-          action: { label: t`Undo`, onClick: () => undo() },
-        });
+    } catch {
+      toastError({ description: t`Raven Drive could not finish this.` });
+      onFailure?.([]);
       refresh();
-      return result.data;
+      return null;
+    } finally {
+      clearMoving();
     }
   };
   const remove = async (ids: string[]) => {
     if (!space) return;
     const previous = items.filter((item) => ids.includes(item.id));
-    setMoreItems((current) => ({
-      ...current,
-      [listKey]: (current[listKey] ?? []).filter(
-        (item) => !ids.includes(item.id),
-      ),
-    }));
-    await mutate(
-      (current) =>
-        current
-          ? {
-              ...current,
-              items: current.items.filter((item) => !ids.includes(item.id)),
-            }
-          : current,
-      false,
-    );
-    await run(
+    const result = await run(
       (taskIds) =>
         deleteRavenDriveItemsAction.bind(
           null,
@@ -367,23 +386,31 @@ function RavenDriveInner() {
           );
         refresh();
       },
-      (failures) =>
-        setMoreItems((current) => {
-          const failedIds = new Set(
-            failures.map((failure) => failure.item?.id).filter(Boolean),
-          );
-          return {
-            ...current,
-            [listKey]: [
-              ...(current[listKey] ?? []),
-              ...previous.filter(
-                (item) => failures.length === 0 || failedIds.has(item.id),
-              ),
-            ],
-          };
-        }),
+      undefined,
+      ids,
     );
+    if (result !== null) {
+      setMoreItems((current) => ({
+        ...current,
+        [listKey]: (current[listKey] ?? []).filter(
+          (item) => !ids.includes(item.id),
+        ),
+      }));
+      await mutate(
+        (current) =>
+          current
+            ? {
+                ...current,
+                items: current.items.filter((item) => !ids.includes(item.id)),
+              }
+            : current,
+        false,
+      );
+    }
     setSelected(new Set());
+    setFocused((current) =>
+      current && ids.includes(current) ? null : current,
+    );
   };
   const move = async (ids: string[], toFolderId: string) => {
     if (!space) return;
@@ -545,7 +572,7 @@ function RavenDriveInner() {
       />
       <div className="flex min-h-0 flex-1">
         {showList && (
-          <div className="flex min-h-0 w-full flex-col border-border md:w-[clamp(320px,45vw,640px)] md:shrink-0 md:border-r">
+          <div className="flex min-h-0 w-full flex-col border-border min-[821px]:w-[clamp(320px,45vw,640px)] min-[821px]:shrink-0 min-[821px]:border-r">
             <div className="flex items-center gap-2 px-3 py-2">
               <DropdownMenu>
                 <DropdownMenuTrigger asChild>
@@ -675,30 +702,40 @@ function RavenDriveInner() {
               )}
             </nav>
             <div
+              ref={listRef}
               data-testid="raven-drive-list"
               tabIndex={-1}
               onKeyDown={(event) => {
                 const target = event.target;
                 if (
-                  target instanceof HTMLInputElement ||
-                  target instanceof HTMLTextAreaElement ||
-                  (target instanceof HTMLElement && target.isContentEditable)
+                  target !== event.currentTarget &&
+                  target !== rowRefs.current[focused ?? ""]
                 )
                   return;
+                const focusedIndex = shownItems.findIndex(
+                  (item) => item.id === focused,
+                );
+                const focusedItem = shownItems[focusedIndex];
                 if (event.key === "ArrowDown") {
                   event.preventDefault();
-                  setFocused(Math.min(focused + 1, shownItems.length - 1));
+                  const nextIndex =
+                    focusedIndex < 0
+                      ? 0
+                      : Math.min(focusedIndex + 1, shownItems.length - 1);
+                  setFocused(shownItems[nextIndex]?.id ?? null);
                 } else if (event.key === "ArrowUp") {
                   event.preventDefault();
-                  setFocused(Math.max(focused - 1, 0));
-                } else if (event.key === "Enter" && shownItems[focused])
-                  open(shownItems[focused]);
+                  const nextIndex =
+                    focusedIndex < 0 ? 0 : Math.max(focusedIndex - 1, 0);
+                  setFocused(shownItems[nextIndex]?.id ?? null);
+                } else if (event.key === "Enter" && focusedItem)
+                  open(focusedItem);
                 else if (event.key === "Escape") setParams({ file: null });
-                else if (event.key === "Delete" && shownItems[focused])
-                  remove([shownItems[focused].id]);
-                else if (event.key === "F2" && shownItems[focused]) {
-                  setParams({ file: shownItems[focused].id });
-                  setText(shownItems[focused].name);
+                else if (event.key === "Delete" && focusedItem)
+                  remove([focusedItem.id]);
+                else if (event.key === "F2" && focusedItem) {
+                  setParams({ file: focusedItem.id });
+                  setText(focusedItem.name);
                   setDialog("rename");
                 }
               }}
@@ -718,7 +755,7 @@ function RavenDriveInner() {
               className="min-h-0 flex-1 overflow-y-auto"
             >
               <LoadingContent loading={isLoading && !shownBin} error={error}>
-                {shownItems.map((item, index) => (
+                {shownItems.map((item) => (
                   <div
                     key={item.id}
                     className="group relative flex items-center"
@@ -767,11 +804,11 @@ function RavenDriveInner() {
                       <FileRow
                         file={toStorageFile(item)}
                         selected={openItem?.id === item.id}
-                        focused={focused === index}
+                        focused={focused === item.id}
                         onOpen={() => open(item)}
-                        onFocus={() => setFocused(index)}
+                        onFocus={() => setFocused(item.id)}
                         rowRef={(element) => {
-                          rowRefs.current[index] = element;
+                          rowRefs.current[item.id] = element;
                         }}
                       />
                       {moving[item.id] && (
@@ -851,11 +888,15 @@ function RavenDriveInner() {
                 <div className="flex items-center gap-2 border-b px-4 py-3">
                   {isPhone && (
                     <Button
+                      ref={backRef}
                       variant="ghost"
                       size="icon"
                       aria-label={t`Back`}
                       className="min-h-[44px] min-w-[44px]"
-                      onClick={() => setParams({ file: null })}
+                      onClick={() => {
+                        phoneReturn.current = openItem.id;
+                        setParams({ file: null });
+                      }}
                     >
                       <ChevronLeftIcon />
                     </Button>
@@ -1034,7 +1075,22 @@ function RavenDriveInner() {
           {dialog === "move" && space && (
             <MoveDialog
               current={space}
+              initialFolder={params.folder || "root"}
+              selected={selected}
               onMove={(folder) => move([...selected], folder)}
+              onCreate={async (name, parentFolderId) => {
+                const result = await createRavenDriveFolderAction.bind(
+                  null,
+                  space.emailAccountId,
+                )({
+                  name,
+                  parentFolderId,
+                  spaceId: space.kind === "team" ? space.id : undefined,
+                });
+                if (!result.data?.folder.id)
+                  throw new Error(getActionErrorMessage(result));
+                return result.data.folder.id;
+              }}
             />
           )}
           {dialog === "share" && openItem && space && (
@@ -1053,23 +1109,167 @@ function RavenDriveInner() {
 
 function MoveDialog({
   current,
+  initialFolder,
+  selected,
   onMove,
+  onCreate,
 }: {
   current: Space;
+  initialFolder: string;
+  selected: Set<string>;
   onMove: (folder: string) => void;
+  onCreate: (name: string, parentFolderId: string) => Promise<string>;
 }) {
-  const [folder, setFolder] = useState("root");
+  const { t } = useLingui();
+  const [folder, setFolder] = useState(initialFolder);
+  const [listing, setListing] = useState<GetRavenDriveFilesResponse>();
+  const [creating, setCreating] = useState(false);
+  const [name, setName] = useState("");
+  const [createError, setCreateError] = useState("");
+  const [loadingMore, setLoadingMore] = useState(false);
+  const requestSequence = useRef(0);
+  const paging = useRef<string | null>(null);
+  const load = useCallback(
+    async (marker?: string) => {
+      if (marker && paging.current === folder) return;
+      const requestId = ++requestSequence.current;
+      if (marker) {
+        paging.current = folder;
+        setLoadingMore(true);
+      }
+      try {
+        const page = (await driveFetcher([
+          `/api/user/raven-drive/files?${new URLSearchParams({ folderId: folder, ...(current.kind === "team" ? { spaceId: current.id } : {}), ...(marker ? { marker } : {}) })}`,
+          current.emailAccountId,
+        ])) as GetRavenDriveFilesResponse;
+        if (requestId !== requestSequence.current) return;
+        setListing((previous) =>
+          marker && previous
+            ? {
+                ...page,
+                items: [
+                  ...new Map(
+                    [...previous.items, ...page.items].map((item) => [
+                      item.id,
+                      item,
+                    ]),
+                  ).values(),
+                ],
+              }
+            : page,
+        );
+      } finally {
+        if (marker && paging.current === folder) paging.current = null;
+        if (requestId === requestSequence.current) setLoadingMore(false);
+      }
+    },
+    [current, folder],
+  );
+  useEffect(() => {
+    setListing(undefined);
+    load().catch(() => undefined);
+  }, [load]);
+  const blocked = (path: { id: string }[]) =>
+    path.some((part) => selected.has(part.id));
   return (
-    <div className="space-y-3">
-      <p className="text-sm text-muted-foreground">
-        <Trans>Move to the top of {current.name}, or enter a folder ID.</Trans>
-      </p>
-      <Input
-        value={folder}
-        onChange={(event) => setFolder(event.target.value)}
-      />
-      <Button className="min-h-[44px]" onClick={() => onMove(folder)}>
-        <Trans>Move</Trans>
+    <div className="w-full max-w-full space-y-3">
+      <nav
+        aria-label={t`Folder path`}
+        className="flex items-center gap-1 overflow-x-auto text-sm"
+      >
+        <button
+          type="button"
+          className="min-h-[44px] shrink-0"
+          onClick={() => setFolder("root")}
+        >
+          {current.name}
+        </button>
+        {listing?.path?.map((part) => (
+          <span key={part.id} className="flex shrink-0 items-center gap-1">
+            /
+            <button
+              type="button"
+              className="min-h-[44px]"
+              onClick={() => setFolder(part.id)}
+            >
+              {part.name}
+            </button>
+          </span>
+        ))}
+      </nav>
+      <div className="max-h-64 overflow-y-auto">
+        {listing?.items
+          .filter((item) => item.kind === "folder")
+          .map((item) => (
+            <button
+              type="button"
+              key={item.id}
+              disabled={
+                selected.has(item.id) ||
+                blocked([...(listing.path ?? []), item])
+              }
+              className="block min-h-[44px] w-full rounded px-2 text-left hover:bg-muted disabled:opacity-50"
+              onClick={() => setFolder(item.id)}
+            >
+              {item.name}
+            </button>
+          ))}
+        {listing?.nextMarker && (
+          <Button
+            variant="ghost"
+            disabled={loadingMore}
+            onClick={() => load(listing.nextMarker!)}
+          >
+            <Trans>Show more</Trans>
+          </Button>
+        )}
+      </div>
+      {creating ? (
+        <form
+          className="flex gap-2"
+          onSubmit={async (event) => {
+            event.preventDefault();
+            setCreateError("");
+            try {
+              await onCreate(name, folder);
+              setName("");
+              setCreating(false);
+              await load();
+            } catch (error) {
+              setCreateError(
+                error instanceof Error
+                  ? error.message
+                  : t`Raven Drive could not finish this.`,
+              );
+            }
+          }}
+        >
+          <Input
+            autoFocus
+            aria-label={t`Folder name`}
+            value={name}
+            onChange={(event) => setName(event.target.value)}
+          />
+          <Button type="submit" disabled={!name.trim()}>
+            <Trans>Save</Trans>
+          </Button>
+          {createError && (
+            <p role="alert" className="text-sm text-destructive">
+              {createError}
+            </p>
+          )}
+        </form>
+      ) : (
+        <Button variant="outline" onClick={() => setCreating(true)}>
+          <Trans>New folder</Trans>
+        </Button>
+      )}
+      <Button
+        className="min-h-[44px] w-full"
+        disabled={selected.has(folder) || blocked(listing?.path ?? [])}
+        onClick={() => onMove(folder)}
+      >
+        <Trans>Move here</Trans>
       </Button>
     </div>
   );
@@ -1150,11 +1350,21 @@ function ShareDialog({
             size="sm"
             className="min-h-[44px]"
             onClick={async () => {
-              await stopRavenDriveShareAction.bind(
-                null,
-                space.emailAccountId,
-              )({ shareId: link.shareId });
-              mutate();
+              try {
+                const result = await stopRavenDriveShareAction.bind(
+                  null,
+                  space.emailAccountId,
+                )({ shareId: link.shareId });
+                if (!result.data) {
+                  toastError({ description: getActionErrorMessage(result) });
+                  return;
+                }
+                mutate();
+              } catch {
+                toastError({
+                  description: t`Raven Drive could not finish this.`,
+                });
+              }
             }}
           >
             <Trans>Stop sharing</Trans>
