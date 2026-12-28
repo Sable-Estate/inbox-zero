@@ -279,6 +279,8 @@ export async function uploadToPds({
 
   const driveId = await resolvePdsDriveId(config, fetchFn);
   const folderId = parentFileId || config.parentFileId;
+  // Link saves join only on final address and size: a changing address creates
+  // two files, while changed bytes of the same size can still mix, as before.
   const contentHash = Buffer.isBuffer(content)
     ? contentHashOf(content)
     : content.contentHash;
@@ -1095,8 +1097,7 @@ async function uploadRemainingParts({
       const current = await getUploadLedgerEntry(key).catch(() => undefined);
       if (current && recordIsForeign(current, entry, token, staleUploadId))
         throw new UploadRecordLost(current);
-      // An empty key is not lost: the own upload may be saved again. A link
-      // save joins only on its existing final-address-and-size hash.
+      // An empty key is not lost: the own upload may be saved again.
       const saved = await saveUploadLedgerEntry(
         key,
         entry,
