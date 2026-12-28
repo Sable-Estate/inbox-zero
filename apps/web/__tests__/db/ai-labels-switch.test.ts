@@ -158,8 +158,10 @@ describe.skipIf(!RUN_DB_TESTS)(
         sentAt: t0,
       });
 
-      const answer = getMockMessage({ id: "answer", threadId: "t1" });
-      answer.internalDate = String(t1.getTime());
+      const answer = {
+        ...getMockMessage({ id: "answer", threadId: "t1" }),
+        internalDate: String(t1.getTime()),
+      };
 
       const cleared = await clearAnsweredState({
         emailAccountId: accountA,

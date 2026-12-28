@@ -97,7 +97,7 @@ describe("analyze sender pattern route", () => {
     isValidInternalApiKeyMock.mockReturnValue(false);
     const errorSpy = vi.spyOn(console, "error").mockImplementation(() => {});
 
-    const response = await POST(createRequest() as never);
+    const response = await POST(createRequest() as never, {} as never);
 
     expect(response.status).toBe(401);
     await expect(response.json()).resolves.toEqual({
@@ -117,7 +117,7 @@ describe("analyze sender pattern route", () => {
       patternAnalyzed: true,
     } as any);
 
-    const response = await POST(createRequest() as never);
+    const response = await POST(createRequest() as never, {} as never);
 
     expect(response.status).toBe(200);
     const processInBackground = afterMock.mock.calls[0]?.[0];
@@ -143,7 +143,7 @@ describe("analyze sender pattern route", () => {
       user: { aiProvider: null, aiModel: null },
     } as any);
 
-    const response = await POST(createRequest() as never);
+    const response = await POST(createRequest() as never, {} as never);
 
     expect(response.status).toBe(200);
     const processInBackground = afterMock.mock.calls[0]?.[0];
@@ -161,7 +161,7 @@ describe("analyze sender pattern route", () => {
       user: { aiProvider: null, aiModel: null },
     } as any);
 
-    const response = await POST(createRequest() as never);
+    const response = await POST(createRequest() as never, {} as never);
 
     expect(response.status).toBe(200);
     const processInBackground = afterMock.mock.calls[0]?.[0];

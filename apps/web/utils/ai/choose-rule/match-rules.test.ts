@@ -3157,7 +3157,13 @@ describe("findMatchingRules - AI labels off", () => {
   });
 
   it("still matches a rule by its fixed condition", async () => {
-    const fixedRule = getStaticRule({ from: "news@example.com" });
+    const fixedRule = getRule({
+      id: "fixed-rule",
+      from: "news@example.com",
+      to: null,
+      subject: null,
+      body: null,
+    });
 
     const result = await findMatchingRules({
       rules: [fixedRule, aiRule],

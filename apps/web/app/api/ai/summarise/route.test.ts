@@ -335,6 +335,7 @@ function createEmailAccount(
     name: null,
     about: null,
     multiRuleSelectionEnabled: false,
+    aiLabelsEnabled: true,
     sensitiveDataPolicy: "ALLOW",
     timezone: null,
     calendarBookingLink: null,

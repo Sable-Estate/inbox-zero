@@ -518,7 +518,10 @@ describe("runRules conversation trackers", () => {
 });
 
 describe("runRules with AI labels off", () => {
-  const aiOff = getEmailAccount({ aiLabelsEnabled: false });
+  const aiOff = {
+    ...getEmailAccount({ aiLabelsEnabled: false }),
+    draftReplyConfidence: "STANDARD" as const,
+  };
 
   beforeEach(() => {
     vi.clearAllMocks();
