@@ -48,6 +48,22 @@ vi.mock("@/utils/redis/account-validation", () => ({
   invalidateAccountValidation: vi.fn(),
 }));
 
+// Refuses a second holder, like Redis SET NX.
+const heldLocks = vi.hoisted(() => new Map<string, string>());
+vi.mock("@/utils/redis/owned-lock", () => ({
+  acquireOwnedLock: vi.fn(async ({ key }: { key: string }) => {
+    if (heldLocks.has(key)) return null;
+    const token = `token-${key}`;
+    heldLocks.set(key, token);
+    return token;
+  }),
+  clearOwnedLock: vi.fn(
+    async ({ key, lockToken }: { key: string; lockToken: string }) => {
+      if (heldLocks.get(key) === lockToken) heldLocks.delete(key);
+    },
+  ),
+}));
+
 vi.mock("@/utils/log-error-with-dedupe", () => ({
   logErrorWithDedupe: vi.fn(),
 }));
@@ -75,6 +91,7 @@ describe("ensureEmailAccountsWatched", () => {
   beforeEach(() => {
     vi.clearAllMocks();
     vi.useRealTimers();
+    heldLocks.clear();
     vi.mocked(cleanupInvalidTokens).mockResolvedValue(undefined);
     vi.mocked(fetchGoogleOpenIdProfile).mockResolvedValue({
       email: "account@example.com",
@@ -400,6 +417,34 @@ describe("ensureEmailAccountsWatched", () => {
     await ensureEmailAccountsWatched({ userIds: null, logger });
 
     expect(clearWatchErrorsIfResolved).not.toHaveBeenCalled();
+  });
+
+  it("two runs at once renew each mailbox's watch once", async () => {
+    vi.mocked(prisma.emailAccount.findMany).mockResolvedValue([
+      getWatchedEmailAccount({
+        watchEmailsExpirationDate: new Date(Date.now() + 3_600_000),
+      }),
+    ] as any);
+    const watchEmails = vi.fn(async () => {
+      await new Promise((resolve) => setTimeout(resolve, 50));
+      return { expirationDate: new Date(Date.now() + 3_600_000) };
+    });
+    vi.mocked(createEmailProvider).mockResolvedValue({
+      name: "google",
+      getAccessToken: () => "access-token",
+      watchEmails,
+    } as any);
+
+    await Promise.all([
+      ensureEmailAccountsWatched({ userIds: null, logger }),
+      ensureEmailAccountsWatched({ userIds: null, logger }),
+    ]);
+
+    expect(watchEmails).toHaveBeenCalledTimes(1);
+    expect(heldLocks.size).toBe(0);
+
+    await ensureEmailAccountsWatched({ userIds: null, logger });
+    expect(watchEmails).toHaveBeenCalledTimes(2);
   });
 
   it("clears the mailbox full banner after a healthy watch renewal", async () => {

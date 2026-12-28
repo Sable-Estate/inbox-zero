@@ -54,6 +54,7 @@ import {
   getOpenInMailboxLabel,
 } from "@/utils/url";
 import { env } from "@/env";
+import { acquireOwnedLock, clearOwnedLock } from "@/utils/redis/owned-lock";
 import { emailAccountWithAiSelect } from "@/utils/llms/types";
 
 const FOLLOW_UP_ELIGIBILITY_WINDOW_MINUTES = 15;
@@ -175,7 +176,40 @@ export async function processFollowUpRemindersForEmailAccountId({
   });
 }
 
+const FOLLOW_UP_LOCK_SECONDS = 1800;
+// A run starts no new thread after this, so it ends before its lock does.
+const FOLLOW_UP_STOP_STARTING_AFTER_MS = 800_000;
+
 export async function processAccountFollowUps({
+  emailAccount,
+  logger,
+  whenRunning = "skip",
+}: {
+  emailAccount: FollowUpReminderAccount;
+  logger: Logger;
+  whenRunning?: "skip" | "throw";
+}) {
+  const key = `follow-up-reminders:running:${emailAccount.id}`;
+  const lockToken = await acquireOwnedLock({
+    key,
+    processingTtlSeconds: FOLLOW_UP_LOCK_SECONDS,
+  });
+
+  if (!lockToken) {
+    if (whenRunning === "throw")
+      throw new SafeError("A scan is already running");
+    logger.info("Skipping follow-ups, another run is already working");
+    return;
+  }
+
+  try {
+    await runAccountFollowUps({ emailAccount, logger });
+  } finally {
+    await clearOwnedLock({ key, lockToken });
+  }
+}
+
+async function runAccountFollowUps({
   emailAccount,
   logger,
 }: {
@@ -183,6 +217,7 @@ export async function processAccountFollowUps({
   logger: Logger;
 }) {
   const now = new Date();
+  const stopStartingAt = Date.now() + FOLLOW_UP_STOP_STARTING_AFTER_MS;
   const emailAccountId = emailAccount.id;
 
   logger.info("Processing follow-ups for account");
@@ -228,6 +263,7 @@ export async function processAccountFollowUps({
     providerLabels,
     notificationChannels,
     now,
+    stopStartingAt,
     logger,
   });
 
@@ -243,6 +279,7 @@ export async function processAccountFollowUps({
     providerLabels,
     notificationChannels,
     now,
+    stopStartingAt,
     logger,
   });
 
@@ -295,6 +332,7 @@ async function processFollowUpsForType({
   providerLabels,
   notificationChannels,
   now,
+  stopStartingAt,
   logger,
 }: {
   systemType: SystemType;
@@ -308,6 +346,7 @@ async function processFollowUpsForType({
   providerLabels: EmailLabel[];
   notificationChannels: FollowUpNotificationChannel[];
   now: Date;
+  stopStartingAt: number;
   logger: Logger;
 }) {
   if (thresholdDays === null) return;
@@ -427,6 +466,12 @@ async function processFollowUpsForType({
     });
 
     for (const thread of threads) {
+      if (Date.now() >= stopStartingAt) {
+        logger.warn(
+          "Stopping before the lock runs out, the rest follows at the next call",
+        );
+        return;
+      }
       const threadLogger = logger.with({ threadId: thread.id });
 
       try {

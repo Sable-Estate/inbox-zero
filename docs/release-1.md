@@ -51,6 +51,7 @@ Names only; the values are set by whoever deploys. Source: `apps/web/env.ts` and
 | `MCP_PUBLIC_ADDRESSES` | unset | Extra public addresses the MCP server answers on, besides `NEXT_PUBLIC_BASE_URL`. |
 | `PDS_TEAM_QUOTA_GB` | 50 | The size limit in GB sent for every new team space in Raven Drive. |
 | `WORKER_QUEUES` | the built-in list | Comma-separated `name:concurrency` of the worker's queues. With BullMQ, sending to a queue not in the list fails. |
+| `REGULAR_CALLS_ENABLED` | on (unset or empty) | `false` in any capitals: the worker makes no regular calls and removes its repeating jobs from Redis. Read from the worker's own environment. Set it to `false` where another timer makes the calls. |
 
 New or stricter in `env.ts` compared with the live version (the closing checks at
 the end of the file are the same: `TELEGRAM_BOT_SECRET_TOKEN` with
@@ -70,8 +71,21 @@ and the key of the `DEFAULT_DECISION_MODEL` provider):
 
 ## Regular calls
 
-Every address of `crons` in `apps/web/vercel.json`. Whoever runs the platform must
-call each of them with the internal key as the platform does today.
+Every address of `crons` in `apps/web/vercel.json`. The worker service makes all 24
+calls by itself at these times (`apps/worker/src/regular-calls.mjs`, kept equal to
+`vercel.json` by `apps/web/vercel-crons.test.ts`): a GET with
+`Authorization: Bearer <CRON_SECRET>`, ended at the route's `maxDuration`. Nobody
+sets up a timer. The old timer may keep calling its addresses at the same moment;
+a second run beside an unfinished one is harmless for every address (list in the
+pull request), and the worker holds one call per address at a time across all
+workers.
+
+How it behaves: a time that comes while the same address is still running is
+skipped (one log line). Times missed while the worker was down lead to one call on
+return; on the very first start nothing counts as missed. A refused or unresolved
+connection, 502 or 503 is retried every 30 seconds for up to 10 minutes, then
+logged as failed; any other answer is not retried. One log line per call:
+address, status or error name, seconds.
 
 | Address | How often |
 |---|---|
@@ -100,10 +114,38 @@ call each of them with the internal key as the platform does today.
 | `/api/cron/storage-sync` | every 15 minutes |
 | `/api/cron/chat-read-teams` | every 5 minutes |
 
-The times are UTC. Whoever adds a cron address later adds it here too.
+The times are UTC. Whoever adds a cron address later adds it here too, and in
+`regular-calls.mjs`.
+
+What the first run does and how far it looks back, per address:
+
+- `imap-sync`, `engine-sync`, `engine-mail`, `engine-calendar`, `mail-work`,
+  `workflows`, `scheduled-actions`, `automation-jobs`,
+  `bulk-inbox-action-recovery`, `meeting-briefs`, `meeting-recorder/schedule`,
+  `storage-sync`, `chat-read-teams`: pick up whatever is waiting now, from each
+  one's own stored position or due time; nothing is replayed beyond that.
+- `watch/all`: renews watches that are due; lapsed watches get their one notice.
+- `resend/digest/all`: sends the digests that are pending.
+- `resend/inbox-health/all` (08:00) and `resend/summary/all` (Mondays 09:00): both
+  are on by default (`WEEKLY`) and the default is not changed. At the first 08:00
+  each eligible mailbox may get one health mail (at most one per 30 days); on the
+  first Monday each gets one summary of the last 7 days. A failed send is tried
+  again and two runs at once send once.
+- `follow-up-reminders`: looks at labelled threads that are past their waiting
+  days and have no reminder yet; one run per mailbox at a time.
+- Clean-up runs, which delete or redact older data on their first run:
+  `reasoning-retention` redacts reasoning and draft text older than the
+  configured days (only if `REASONING_RETENTION_DAYS` or
+  `DRAFT_SENT_TEXT_RETENTION_DAYS` is set) and purges saved outputs deleted more
+  than an hour ago; `mobile-push-retention` deletes push claims older than 24
+  hours; `email-send-operation-retention` deletes expired send records and
+  held-for-undo rows; `draft-cleanup` deletes unused AI drafts older than the
+  user's setting, only for users who switched it on.
+- `mail-daily-check`: the day from 24 hours 45 minutes to 30 minutes ago.
+- `indexnow`: submits recently changed public pages.
 
 **The daily mail check** (`/api/cron/mail-daily-check`, #117) has no switch and
-no setting of its own: it runs as soon as the platform calls it with the
+no setting of its own: it runs as soon as it is called (by the worker) with the
 internal key (`CRON_SECRET`, GET or POST) and needs Redis. It looks at the day
 from 24 hours 45 minutes ago to 30 minutes ago, and runs at most 300 seconds.
 
@@ -139,6 +181,7 @@ The AI labels setting (#124) adds no regular call.
    answered healthy.
 3. The harm-check and the check of the screens without the engine are done.
 4. The line `Restarting the calls` under "Way back" below is filled.
+   The worker has the same `CRON_SECRET` as web (and `REDIS_URL` and `INTERNAL_API_URL`).
 5. Live runs PostgreSQL 16, or the rehearsal was repeated on live's version.
    The 16 comes from `server_version 16.16`, seen by hand on 2026-12-28 in the
    green rehearsal on a test machine (PostgreSQL 16 on loopback, database
@@ -163,7 +206,9 @@ HAVING count(*) > 1;
 
 Sign in, read mail, send a mail, make one scheduled send, open the viewer in
 Claude and in ChatGPT. Then watch for three days: 0 missed, 0 sent twice and
-0 overdue.
+0 overdue. The worker's start line names 24 addresses
+(`[regular-calls] making 24 regular calls`), and its log shows the six
+every-minute addresses each minute.
 
 ## Stop and go back at once if
 
@@ -228,7 +273,8 @@ holds the migration lock (error P1002), start again when it has finished.
 
 ## Way back
 
-1. Stop the regular calls above, `/api/cron/mail-daily-check` included.
+1. Stop the regular calls above, `/api/cron/mail-daily-check` included: set
+   `REGULAR_CALLS_ENABLED=false` on the worker and pause the platform's own timer.
 2. Start the old version (the commit of `LIVE_SHA`) on the same database and
    check `/api/health`, sign-in and reading mail. The rehearsal proves the old
    version's migrate, reads and writes work on the upgraded database.
@@ -267,7 +313,17 @@ holds the migration lock (error P1002), start again when it has finished.
      draft tracking and `/api/cron/draft-cleanup` treat the draft as its own
      and may delete it when it is old. (read in the old code, not run)
 
-Restarting the calls: OPEN, harm-check fills this
+Restarting the calls: after going back, the old worker makes no regular calls, so
+the platform's own timer is switched on again with only the addresses it called
+before. Back on the new version, remove `REGULAR_CALLS_ENABLED` and the worker
+starts all 24 by itself. The old worker only starts workers for the queues in its
+own list: its built-in list is in `apps/worker/src/runtime.mjs` (six queues,
+none named `regular-calls`; that version has no `queues.mjs`), or `WORKER_QUEUES`
+if set, which must not name `regular-calls`. So repeating jobs left in Redis by
+the new worker are never read by it; they stay unprocessed and harmless until the
+new worker starts again and replaces them. Step 1 of "Way back" already removes
+them, because a worker started with the switch at `false` deletes them (read in
+the old code, not run).
 
 Restoring the snapshot is the last resort: everything written since it was taken
 is lost.

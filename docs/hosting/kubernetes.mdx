@@ -157,5 +157,6 @@ kubectl logs job/test-watch-renewal -n inbox-zero
 - With bundled Postgres, the web container runs migrations during startup.
 - Bundled Postgres, Redis, and Redis HTTP require explicit secret values. Generate them before installing, for example with `openssl rand -hex 32`.
 - CronJobs call the internal Service, not the public Ingress.
+- With `cron.enabled: true` the chart's CronJobs make the calls and the worker has `REGULAR_CALLS_ENABLED=false`; with cron off the worker makes all of them itself (it needs `CRON_SECRET`). Whoever keeps an own timer sets the switch to `false`.
 - Cron schedules are configured under `cron.jobs`. The defaults follow the Docker self-hosting setup, so some schedules differ from hosted deployment schedules.
 - The `/api/health` endpoint supports lightweight Kubernetes probes without an API key.

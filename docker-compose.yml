@@ -102,6 +102,8 @@ services:
       - inbox-zero-network
     environment:
       INTERNAL_API_URL: ${INTERNAL_API_URL:-http://web:3000}
+      # The cron service below keeps its own timers.
+      REGULAR_CALLS_ENABLED: "false"
     restart: always
     profiles:
       - queue-worker
