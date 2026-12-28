@@ -8,8 +8,11 @@ import {
 } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { App } from "../src/app";
+import { emptyNav, type Viewer } from "../src/state";
+import { createUndo } from "../src/undo";
 import { messages } from "../src/views/messages/view";
 import { fakeHost, ok, permissions } from "./fake-host";
+import { viewerWithNav } from "./viewer-context";
 
 const row = (id: string, over: Record<string, unknown> = {}) => ({
   id,
@@ -93,6 +96,60 @@ const readCalls = (host: ReturnType<typeof fakeHost>) =>
     (call) =>
       call.name === "viewer_conversation_action" && call.args.action === "read",
   );
+
+type ChatServer = { unread: boolean; isDone: boolean };
+
+/** A fake server that keeps the read and done state and answers with the contract types. */
+const chatAction = (server: ChatServer) => (args: Record<string, unknown>) => {
+  const action = args.action as string;
+  if (action === "read") server.unread = false;
+  if (action === "unread") server.unread = true;
+  if (action === "done") server.isDone = true;
+  if (action === "restore") server.isDone = false;
+  return ok(state({ unread: server.unread, isDone: server.isDone }));
+};
+
+const chatPage = (server: ChatServer, over: Record<string, unknown> = {}) =>
+  ok(
+    listPage(
+      server.isDone ? [] : [row("conv-1", { unread: server.unread })],
+      over,
+    ),
+  );
+
+/** A call the test holds back: the handler returns promise; release lets it answer. */
+function heldCall() {
+  let release: () => void = () => undefined;
+  const promise = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  return { promise, release };
+}
+
+function renderMessages(
+  host: ReturnType<typeof fakeHost>,
+  overrides: Partial<Viewer> = {},
+) {
+  const undo = overrides.undo ?? createUndo(60_000);
+  const Wrapper = viewerWithNav(host, "messages", {
+    ...overrides,
+    undo,
+    nav: { ...emptyNav("messages"), ...overrides.nav },
+  });
+  const Full = messages.Full;
+  render(
+    <Wrapper>
+      <Full />
+    </Wrapper>,
+  );
+  return undo;
+}
+
+const unreadDot = (title: string) =>
+  screen
+    .getByText(title)
+    .closest("button")
+    ?.querySelector(".dot[role='img']") ?? null;
 
 describe("Messages inline card", () => {
   afterEach(() => {
@@ -474,6 +531,400 @@ describe("a chat hit in the search over everything", () => {
     expect(
       host.calls.find((call) => call.name === "viewer_conversation")?.args,
     ).toMatchObject({ conversationId: "conv-1", emailAccountId: "acct-1" });
+  });
+});
+
+describe("Messages read state follows the server's answers", () => {
+  afterEach(cleanup);
+
+  it("Undo of Done puts the row back without the unread dot", async () => {
+    const server = { unread: true, isDone: false };
+    const host = fakeHost({
+      viewer_messages: () => chatPage(server),
+      viewer_conversation: () => ok(convPage()),
+      viewer_conversation_action: chatAction(server),
+    });
+    const undo = renderMessages(host, {
+      nav: { itemId: "conv-1", accountId: "acct-1" },
+    });
+    await screen.findByText("Harbor team");
+    fireEvent.click(screen.getByRole("button", { name: "Done" }));
+    await waitFor(() => expect(screen.queryByText("Harbor team")).toBeNull());
+    expect(await undo.undo()).toBe(true);
+    await screen.findByText("Harbor team");
+    expect(unreadDot("Harbor team")).toBeNull();
+  });
+
+  it("Back after opening shows the row without the dot", async () => {
+    const server = { unread: true, isDone: false };
+    const host = fakeHost({
+      viewer_messages: () => chatPage(server),
+      viewer_conversation: () => ok(convPage()),
+      viewer_conversation_action: chatAction(server),
+    });
+    renderMessages(host, { nav: { itemId: "conv-1", accountId: "acct-1" } });
+    await screen.findByText("Harbor team");
+    await waitFor(() => expect(readCalls(host)).toHaveLength(1));
+    fireEvent.click(screen.getByRole("button", { name: "Back" }));
+    await screen.findByText("Chat conv-1");
+    await waitFor(() => expect(unreadDot("Chat conv-1")).toBeNull());
+  });
+
+  it("a mark-read that answers after Back still takes the dot away", async () => {
+    const server = { unread: true, isDone: false };
+    const read = heldCall();
+    const host = fakeHost({
+      viewer_messages: () => chatPage(server),
+      viewer_conversation: () => ok(convPage()),
+      viewer_conversation_action: (args) =>
+        args.action === "read"
+          ? read.promise.then(() => chatAction(server)(args))
+          : chatAction(server)(args),
+    });
+    renderMessages(host, { nav: { itemId: "conv-1", accountId: "acct-1" } });
+    await screen.findByText("Harbor team");
+    await waitFor(() => expect(readCalls(host)).toHaveLength(1));
+    fireEvent.click(screen.getByRole("button", { name: "Back" }));
+    await screen.findByText("Chat conv-1");
+    expect(unreadDot("Chat conv-1")).toBeTruthy();
+    await act(async () => {
+      read.release();
+    });
+    await waitFor(() => expect(unreadDot("Chat conv-1")).toBeNull());
+  });
+
+  it("an answer before the list loaded reloads it, so the held list cannot bring the dot back", async () => {
+    const server = { unread: true, isDone: false };
+    const list = heldCall();
+    let calls = 0;
+    const host = fakeHost({
+      viewer_messages: () => {
+        calls += 1;
+        if (calls === 1)
+          return list.promise.then(() =>
+            ok(listPage([row("conv-1", { unread: true })])),
+          );
+        return chatPage(server);
+      },
+      viewer_conversation: () => ok(convPage()),
+      viewer_conversation_action: chatAction(server),
+    });
+    renderMessages(host, { nav: { itemId: "conv-1", accountId: "acct-1" } });
+    await screen.findByText("Harbor team");
+    await waitFor(() => expect(readCalls(host)).toHaveLength(1));
+    await waitFor(() => expect(calls).toBeGreaterThanOrEqual(2));
+    await act(async () => {
+      list.release();
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Back" }));
+    await screen.findByText("Chat conv-1");
+    expect(unreadDot("Chat conv-1")).toBeNull();
+  });
+
+  it("Retry held while mark-read answers: the held list cannot bring the dot back", async () => {
+    const server = { unread: true, isDone: false };
+    const retry = heldCall();
+    let calls = 0;
+    const failed = { failedAccounts: ["two@example.test"] };
+    const host = fakeHost({
+      viewer_messages: () => {
+        calls += 1;
+        if (calls === 2)
+          return retry.promise.then(() =>
+            ok(listPage([row("conv-1", { unread: true })], failed)),
+          );
+        return chatPage(server, failed);
+      },
+      viewer_conversation: () => ok(convPage()),
+      viewer_conversation_action: chatAction(server),
+    });
+    renderMessages(host);
+    await screen.findByText("Chat conv-1");
+    fireEvent.click(screen.getByRole("button", { name: "Try again" }));
+    await waitFor(() => expect(calls).toBe(2));
+    fireEvent.click(screen.getByText("Chat conv-1"));
+    await screen.findByText("Harbor team");
+    await waitFor(() => expect(readCalls(host)).toHaveLength(1));
+    await waitFor(() => expect(calls).toBeGreaterThanOrEqual(3));
+    fireEvent.click(screen.getByRole("button", { name: "Back" }));
+    await screen.findByText("Chat conv-1");
+    await act(async () => {
+      retry.release();
+    });
+    expect(unreadDot("Chat conv-1")).toBeNull();
+  });
+
+  it("a mark-read that answers after Back and into a held Retry still updates the row", async () => {
+    const server = { unread: true, isDone: false };
+    const read = heldCall();
+    const retry = heldCall();
+    let calls = 0;
+    const failed = { failedAccounts: ["two@example.test"] };
+    const host = fakeHost({
+      viewer_messages: () => {
+        calls += 1;
+        if (calls === 2)
+          return retry.promise.then(() =>
+            ok(listPage([row("conv-1", { unread: true })], failed)),
+          );
+        return chatPage(server, failed);
+      },
+      viewer_conversation: () => ok(convPage()),
+      viewer_conversation_action: (args) =>
+        args.action === "read"
+          ? read.promise.then(() => chatAction(server)(args))
+          : chatAction(server)(args),
+    });
+    renderMessages(host);
+    await screen.findByText("Chat conv-1");
+    fireEvent.click(screen.getByText("Chat conv-1"));
+    await screen.findByText("Harbor team");
+    await waitFor(() => expect(readCalls(host)).toHaveLength(1));
+    fireEvent.click(screen.getByRole("button", { name: "Back" }));
+    await screen.findByText("Chat conv-1");
+    fireEvent.click(screen.getByRole("button", { name: "Try again" }));
+    await waitFor(() => expect(calls).toBe(2));
+    await act(async () => {
+      read.release();
+    });
+    await waitFor(() => expect(calls).toBeGreaterThanOrEqual(3));
+    await act(async () => {
+      retry.release();
+    });
+    expect(unreadDot("Chat conv-1")).toBeNull();
+  });
+
+  it("Undo of Done into a held Retry puts the row back without the dot", async () => {
+    const server = { unread: true, isDone: false };
+    const retry = heldCall();
+    let calls = 0;
+    const failed = { failedAccounts: ["two@example.test"] };
+    const host = fakeHost({
+      viewer_messages: () => {
+        calls += 1;
+        if (calls === 2)
+          return retry.promise.then(() => ok(listPage([], failed)));
+        return chatPage(server, failed);
+      },
+      viewer_conversation: () => ok(convPage()),
+      viewer_conversation_action: chatAction(server),
+    });
+    const undo = renderMessages(host);
+    await screen.findByText("Chat conv-1");
+    fireEvent.click(screen.getByText("Chat conv-1"));
+    await screen.findByText("Harbor team");
+    fireEvent.click(screen.getByRole("button", { name: "Done" }));
+    await waitFor(() => expect(screen.queryByText("Chat conv-1")).toBeNull());
+    fireEvent.click(screen.getByRole("button", { name: "Try again" }));
+    await waitFor(() => expect(calls).toBe(2));
+    expect(await undo.undo()).toBe(true);
+    await waitFor(() => expect(calls).toBeGreaterThanOrEqual(3));
+    await screen.findByText("Harbor team");
+    await act(async () => {
+      retry.release();
+    });
+    expect(screen.getByText("Harbor team")).toBeTruthy();
+    expect(unreadDot("Harbor team")).toBeNull();
+  });
+
+  it("Done while the list is held reloads it, so the held list cannot bring the done row back", async () => {
+    const server = { unread: true, isDone: false };
+    const list = heldCall();
+    let calls = 0;
+    const host = fakeHost({
+      viewer_messages: () => {
+        calls += 1;
+        if (calls === 1)
+          return list.promise.then(() =>
+            ok(listPage([row("conv-1", { unread: true })])),
+          );
+        return chatPage(server);
+      },
+      viewer_conversation: () => ok(convPage()),
+      viewer_conversation_action: (args) =>
+        args.action === "read" ? new Error("boom") : chatAction(server)(args),
+    });
+    renderMessages(host, { nav: { itemId: "conv-1", accountId: "acct-1" } });
+    await screen.findByText("Harbor team");
+    await waitFor(() => expect(readCalls(host)).toHaveLength(1));
+    fireEvent.click(screen.getByRole("button", { name: "Done" }));
+    await waitFor(() => expect(calls).toBeGreaterThanOrEqual(2));
+    await act(async () => {
+      list.release();
+    });
+    expect(screen.queryByText("Chat conv-1")).toBeNull();
+  });
+
+  it("Mark unread that stays read takes the dot away after Back", async () => {
+    const server = { unread: true, isDone: false };
+    const host = fakeHost({
+      viewer_messages: () => chatPage(server),
+      viewer_conversation: () => ok(convPage()),
+      viewer_conversation_action: (args) => {
+        if (args.action === "read") return new Error("boom");
+        if (args.action === "unread") return ok(state({ unread: false }));
+        return chatAction(server)(args);
+      },
+    });
+    renderMessages(host, { nav: { itemId: "conv-1", accountId: "acct-1" } });
+    await screen.findByText("Harbor team");
+    fireEvent.click(screen.getByRole("button", { name: "Mark unread" }));
+    await screen.findByText(
+      "This conversation stayed read: every message is yours.",
+    );
+    fireEvent.click(screen.getByRole("button", { name: "Back" }));
+    await screen.findByText("Chat conv-1");
+    expect(unreadDot("Chat conv-1")).toBeNull();
+  });
+
+  it("an Undo the server refuses adds no row and keeps the offer as failed", async () => {
+    const server = { unread: true, isDone: false };
+    const host = fakeHost({
+      viewer_messages: () => chatPage(server),
+      viewer_conversation: () => ok(convPage()),
+      viewer_conversation_action: (args) => {
+        if (args.action === "restore")
+          return ok(
+            state({ status: "notAvailable", unread: true, isDone: false }),
+          );
+        return chatAction(server)(args);
+      },
+    });
+    const undo = renderMessages(host, {
+      nav: { itemId: "conv-1", accountId: "acct-1" },
+    });
+    await screen.findByText("Harbor team");
+    fireEvent.click(screen.getByRole("button", { name: "Done" }));
+    await waitFor(() => expect(screen.queryByText("Harbor team")).toBeNull());
+    expect(await undo.undo()).toBe(false);
+    expect(undo.state()?.failed).toBe(true);
+    expect(screen.queryByText("Harbor team")).toBeNull();
+    expect(screen.queryByText("Chat conv-1")).toBeNull();
+  });
+
+  it("without write permission opening sends nothing and the dot stays", async () => {
+    const server = { unread: true, isDone: false };
+    const host = fakeHost({
+      viewer_messages: () => chatPage(server),
+      viewer_conversation: () => ok(convPage()),
+      viewer_conversation_action: chatAction(server),
+    });
+    renderMessages(host, {
+      nav: { itemId: "conv-1", accountId: "acct-1" },
+      permissions: { ...permissions, write: false },
+    });
+    await screen.findByText("Harbor team");
+    expect(readCalls(host)).toHaveLength(0);
+    fireEvent.click(screen.getByRole("button", { name: "Back" }));
+    await screen.findByText("Chat conv-1");
+    expect(unreadDot("Chat conv-1")).toBeTruthy();
+  });
+
+  it("a failed mark-read leaves the dot after Back", async () => {
+    const server = { unread: true, isDone: false };
+    const host = fakeHost({
+      viewer_messages: () => chatPage(server),
+      viewer_conversation: () => ok(convPage()),
+      viewer_conversation_action: (args) =>
+        args.action === "read" ? new Error("boom") : chatAction(server)(args),
+    });
+    renderMessages(host, { nav: { itemId: "conv-1", accountId: "acct-1" } });
+    await screen.findByText("Harbor team");
+    await waitFor(() => expect(readCalls(host)).toHaveLength(1));
+    fireEvent.click(screen.getByRole("button", { name: "Back" }));
+    await screen.findByText("Chat conv-1");
+    expect(unreadDot("Chat conv-1")).toBeTruthy();
+  });
+
+  it("a mark-read answered with a status other than ok leaves the dot after Back", async () => {
+    const server = { unread: true, isDone: false };
+    const host = fakeHost({
+      viewer_messages: () => chatPage(server),
+      viewer_conversation: () => ok(convPage()),
+      viewer_conversation_action: (args) =>
+        args.action === "read"
+          ? ok(state({ status: "notAvailable", unread: true }))
+          : chatAction(server)(args),
+    });
+    renderMessages(host, { nav: { itemId: "conv-1", accountId: "acct-1" } });
+    await screen.findByText("Harbor team");
+    await waitFor(() => expect(readCalls(host)).toHaveLength(1));
+    fireEvent.click(screen.getByRole("button", { name: "Back" }));
+    await screen.findByText("Chat conv-1");
+    expect(unreadDot("Chat conv-1")).toBeTruthy();
+  });
+
+  it("mark-read failed, then Done and Undo with unread true from the server keeps the dot", async () => {
+    const server = { unread: true, isDone: false };
+    const host = fakeHost({
+      viewer_messages: () => chatPage(server),
+      viewer_conversation: () => ok(convPage()),
+      viewer_conversation_action: (args) =>
+        args.action === "read" ? new Error("boom") : chatAction(server)(args),
+    });
+    const undo = renderMessages(host, {
+      nav: { itemId: "conv-1", accountId: "acct-1" },
+    });
+    await screen.findByText("Harbor team");
+    fireEvent.click(screen.getByRole("button", { name: "Done" }));
+    await waitFor(() => expect(screen.queryByText("Harbor team")).toBeNull());
+    expect(await undo.undo()).toBe(true);
+    await screen.findByText("Harbor team");
+    expect(unreadDot("Harbor team")).toBeTruthy();
+  });
+
+  it("in a search, a done conversation keeps its row after opening and after a Mark unread that stays read", async () => {
+    const server = { unread: false, isDone: true };
+    const host = fakeHost({
+      viewer_messages: () =>
+        ok(listPage([row("conv-1", { unread: server.unread })])),
+      viewer_conversation: () => ok(convPage({ isDone: true, unread: false })),
+      viewer_conversation_action: (args) => {
+        if (args.action === "unread")
+          return ok(state({ unread: false, isDone: true }));
+        return chatAction(server)(args);
+      },
+    });
+    renderMessages(host, { nav: { query: "harbor" } });
+    await screen.findByText("Chat conv-1");
+    fireEvent.click(screen.getByText("Chat conv-1"));
+    await screen.findByText("Harbor team");
+    await waitFor(() => expect(readCalls(host)).toHaveLength(1));
+    fireEvent.click(screen.getByRole("button", { name: "Back" }));
+    await screen.findByText("Chat conv-1");
+    fireEvent.click(screen.getByText("Chat conv-1"));
+    await screen.findByText("Harbor team");
+    fireEvent.click(screen.getByRole("button", { name: "Mark unread" }));
+    await screen.findByText(
+      "This conversation stayed read: every message is yours.",
+    );
+    fireEvent.click(screen.getByRole("button", { name: "Back" }));
+    await screen.findByText("Chat conv-1");
+  });
+
+  it("Mark unread during a mark-read ends with the dot, and its Undo takes it away", async () => {
+    const server = { unread: true, isDone: false };
+    const read = heldCall();
+    const host = fakeHost({
+      viewer_messages: () => chatPage(server),
+      viewer_conversation: () => ok(convPage()),
+      viewer_conversation_action: (args) =>
+        args.action === "read"
+          ? read.promise.then(() => chatAction(server)(args))
+          : chatAction(server)(args),
+    });
+    const undo = renderMessages(host, {
+      nav: { itemId: "conv-1", accountId: "acct-1" },
+    });
+    await screen.findByText("Harbor team");
+    fireEvent.click(screen.getByRole("button", { name: "Mark unread" }));
+    await act(async () => {
+      read.release();
+    });
+    await screen.findByText("Chat conv-1");
+    expect(unreadDot("Chat conv-1")).toBeTruthy();
+    expect(await undo.undo()).toBe(true);
+    await waitFor(() => expect(unreadDot("Chat conv-1")).toBeNull());
   });
 });
 

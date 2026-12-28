@@ -47,7 +47,7 @@ export function viewerWithNav(
   overrides: Partial<Viewer> = {},
 ) {
   return function Wrapper({ children }: { children: ReactNode }) {
-    const [nav, setNav] = useState(emptyNav(place));
+    const [nav, setNav] = useState(overrides.nav ?? emptyNav(place));
     const viewer = buildViewer(host, {
       ...overrides,
       nav,
