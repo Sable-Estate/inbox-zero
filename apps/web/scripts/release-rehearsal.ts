@@ -717,7 +717,18 @@ async function insertRows(
   const joins: string[] = [];
   const values = new Map<string, string>();
   keys.forEach((key, n) => {
-    if (key.columns.some((c) => used.has(c) || overrides[c])) return;
+    if (key.columns.some((c) => used.has(c) || overrides[c])) {
+      // A composite key sharing a column with another key: leave its own
+      // nullable columns empty so the pair cannot point at a missing parent.
+      for (const c of key.columns) {
+        const own = columns.find((column) => column.name === c);
+        if (own && !own.notNull && !used.has(c) && !overrides[c]) {
+          used.add(c);
+          values.set(c, "NULL");
+        }
+      }
+      return;
+    }
     const alias = `p${n}`;
     const parentCols = key.parentColumns.map((c) => `"${c}"`).join(", ");
     joins.push(
