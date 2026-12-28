@@ -77,6 +77,12 @@ vi.mock("@/env", () => ({
   env: envMock,
 }));
 
+// The one-run-per-mailbox lock has its own tests on a real database.
+vi.mock("@/utils/redis/owned-lock", () => ({
+  acquireOwnedLock: vi.fn().mockResolvedValue("lock-token"),
+  clearOwnedLock: vi.fn().mockResolvedValue(undefined),
+}));
+
 vi.mock("@/utils/email/rate-limit-mode-error", () => ({
   isProviderRateLimitModeError: vi.fn().mockReturnValue(false),
   toRateLimitProvider: vi.fn((provider: string | null | undefined) => {
