@@ -124,7 +124,7 @@ describe("regular calls on a real Redis", { skip }, () => {
     });
     capture();
     await start(web.url, [call("/api/slow")]);
-    await sleep(4200);
+    await sleep(3000);
     assert.equal(web.maxInFlight, 1);
     assert.equal(web.hits.length, 1);
     assert.match(captured.join(""), /skipped \/api\/slow/);
