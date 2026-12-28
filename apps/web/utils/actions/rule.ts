@@ -13,6 +13,7 @@ import {
   createRuleBody,
   updateRuleBody,
   enableDraftRepliesBody,
+  enableAiLabelsBody,
   enableMultiRuleSelectionBody,
   updateDraftReplyConfidenceBody,
   deleteRuleBody,
@@ -259,6 +260,16 @@ export const enableMultiRuleSelectionAction = actionClient
     await prisma.emailAccount.update({
       where: { id: emailAccountId },
       data: { multiRuleSelectionEnabled: enable },
+    });
+  });
+
+export const enableAiLabelsAction = actionClient
+  .metadata({ name: "enableAiLabels" })
+  .inputSchema(enableAiLabelsBody)
+  .action(async ({ ctx: { emailAccountId }, parsedInput: { enable } }) => {
+    await prisma.emailAccount.update({
+      where: { id: emailAccountId },
+      data: { aiLabelsEnabled: enable },
     });
   });
 
