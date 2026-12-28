@@ -47,7 +47,11 @@ import {
 import { extractEmailAddress, splitRecipientList } from "@/utils/email";
 import { composeMail, withoutBccHeader } from "@/utils/imap/compose";
 import type { ImapAccountSettings } from "@/utils/imap/connection";
-import { errorName, ImapReadRefusedError } from "@/utils/imap/errors";
+import {
+  errorCode,
+  folderLogId,
+  ImapReadRefusedError,
+} from "@/utils/imap/errors";
 import { decodeMessageId, ImapMessageNotFoundError } from "@/utils/imap/ids";
 import {
   type FolderEntry,
@@ -881,7 +885,7 @@ export class ImapProvider implements EmailProvider {
         result.succeededThreadIds.push(thread.threadId);
       } catch (error) {
         this.logger.warn("Archiving a thread failed", {
-          error: errorName(error),
+          error: errorCode(error),
         });
         this.logger.trace("Archiving a thread failed", { error });
         result.failedThreadIds.push(thread.threadId);
@@ -1131,15 +1135,18 @@ export class ImapProvider implements EmailProvider {
     headerMessageId: string,
     raw: Buffer,
   ): Promise<string | null> {
+    let sent: string | null = null;
     try {
-      const sent = await this.mailbox.maybeRoleFolder("sent");
+      sent = await this.mailbox.maybeRoleFolder("sent");
       if (!sent) return null;
+      const folder = sent;
       // A second copy in Sent is better than none, so a failed lookup files one.
       const existing = await this.mailbox
         .findByHeaderMessageId(sent, headerMessageId)
         .catch((error) => {
           this.logger.warn("Could not look for the sent copy", {
-            error: errorName(error),
+            error: errorCode(error),
+            folder: folderLogId(folder),
           });
           this.logger.trace("Could not look for the sent copy", { error });
           return null;
@@ -1156,7 +1163,8 @@ export class ImapProvider implements EmailProvider {
     } catch (error) {
       // The message is sent; failing to file the copy must not look like a failed send.
       this.logger.warn("Could not file a copy of the sent message", {
-        error: errorName(error),
+        error: errorCode(error),
+        ...(sent ? { folder: folderLogId(sent) } : {}),
       });
       this.logger.trace("Could not file a copy of the sent message", { error });
       return null;
@@ -1357,8 +1365,10 @@ export class ImapProvider implements EmailProvider {
     const headerMessageId = parsed.headers["message-id"] ?? "";
     const sentId = await this.fileSentCopy(headerMessageId, stored);
     await this.mailbox.deleteForever([id]).catch((error) => {
+      const draftFolder = decodeMessageId(id)?.folder;
       this.logger.warn("Could not remove the sent draft", {
-        error: errorName(error),
+        error: errorCode(error),
+        ...(draftFolder ? { folder: folderLogId(draftFolder) } : {}),
       });
       this.logger.trace("Could not remove the sent draft", { error });
     });
@@ -1424,8 +1434,10 @@ export class ImapProvider implements EmailProvider {
   // failed change, which a retry would make twice.
   private readBackAttachments(draftId: string) {
     return this.getDraftAttachments(draftId).catch((error) => {
+      const draftFolder = decodeMessageId(draftId)?.folder;
       this.logger.warn("Could not read the draft back", {
-        error: errorName(error),
+        error: errorCode(error),
+        ...(draftFolder ? { folder: folderLogId(draftFolder) } : {}),
       });
       this.logger.trace("Could not read the draft back", { error });
       return null;

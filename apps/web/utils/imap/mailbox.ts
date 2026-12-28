@@ -10,7 +10,7 @@ import type { ParsedMessage } from "@/utils/types";
 import { GmailLabel } from "@/utils/gmail/label";
 import type { ClientSource } from "@/utils/imap/client-source";
 import {
-  errorName,
+  errorCode,
   folderLogId,
   ImapBodyMissingError,
   ImapConnectionError,
@@ -502,7 +502,8 @@ export class ImapMailbox {
             headerId,
           ).catch((error) => {
             this.logger.warn("Could not find a moved message", {
-              error: errorName(error),
+              error: errorCode(error),
+              folder: folderLogId(target),
             });
             this.logger.trace("Could not find a moved message", { error });
             return null;
@@ -574,7 +575,8 @@ export class ImapMailbox {
     return this.findByHeaderMessageId(folder, headerMessageId).catch(
       (error) => {
         this.logger.warn("Could not find a stored message", {
-          error: errorName(error),
+          error: errorCode(error),
+          folder: folderLogId(folder),
         });
         this.logger.trace("Could not find a stored message", { error });
         return null;
@@ -696,7 +698,10 @@ export class ImapMailbox {
     signal?.addEventListener("abort", () => node.destroy());
     node.on("close", () => release?.());
     node.on("error", (error) => {
-      logger.warn("Attachment stream failed", { error: errorName(error) });
+      logger.warn("Attachment stream failed", {
+        error: errorCode(error),
+        folder: folderLogId(ref.folder),
+      });
       logger.trace("Attachment stream failed", { error });
     });
     return Readable.toWeb(node) as ReadableStream<Uint8Array>;

@@ -157,10 +157,6 @@ export function errorCode(error: unknown): string {
   return "unknown";
 }
 
-export function errorName(error: unknown): string {
-  return error instanceof Error ? error.name : typeof error;
-}
-
 const SHORT_CODE = /^[A-Za-z][A-Za-z0-9_-]{0,31}$/;
 
 /**

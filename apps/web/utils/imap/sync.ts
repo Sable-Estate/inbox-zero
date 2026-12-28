@@ -10,7 +10,8 @@ import {
 } from "@/utils/imap/mailbox";
 import type { ClientSource } from "@/utils/imap/client-source";
 import {
-  errorName,
+  errorCode,
+  folderLogId,
   ImapBodyMissingError,
   ImapConnectionError,
   ImapReadRefusedError,
@@ -133,7 +134,8 @@ export async function syncImapMailbox({
         if (error === rulesError || !isImapReadRefusal(error)) throw error;
         // This folder stays at its last saved batch; the next run reads on.
         logger.warn("The mail server refused to read a folder", {
-          error: errorName(error),
+          error: errorCode(error),
+          folder: folderLogId(folder),
         });
         logger.trace("The mail server refused to read a folder", {
           folder,
@@ -224,7 +226,10 @@ async function syncFolder({
         await saveProgress({ ...position, bodyMissingTries: tries });
         throw error;
       }
-      logger.warn("Storing messages the server gives no body for", { tries });
+      logger.warn("Storing messages the server gives no body for", {
+        tries,
+        folder: folderLogId(folder),
+      });
       return mailbox.readMessages(ids, format, {
         strict: true,
         acceptHeadersOnly: true,

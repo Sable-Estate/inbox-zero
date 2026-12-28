@@ -1,5 +1,9 @@
-import { afterEach, describe, expect, it } from "vitest";
-import { ImapConnectionError, ImapReadRefusedError } from "@/utils/imap/errors";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import {
+  folderLogId,
+  ImapConnectionError,
+  ImapReadRefusedError,
+} from "@/utils/imap/errors";
 import {
   type FakeMailServer,
   startFakeMailServer,
@@ -416,5 +420,41 @@ describe("without UIDPLUS", () => {
     await provider.archiveMessage(message.id);
     expect(s.folders.get("Archive")?.messages).toHaveLength(1);
     expect(s.folders.get("INBOX")?.messages).toHaveLength(0);
+  });
+});
+
+describe("warnings of the mailbox", () => {
+  it("name the error by its code and the folder by its id, never by its name", async () => {
+    const {
+      server: s,
+      mailbox,
+      logger,
+    } = await setup({
+      switches: { noUidPlus: true },
+    });
+    s.addFault({ command: "SEARCH", action: "refuse", folder: "INBOX" });
+    s.addFault({ command: "STATUS", action: "refuse", folder: "Sent" });
+    const warn = vi.spyOn(logger, "warn");
+
+    await expect(
+      mailbox.append(
+        "INBOX",
+        Buffer.from(rawMessage({ subject: "A", messageId: "<a@x>" })),
+        [],
+        "<a@x>",
+      ),
+    ).resolves.toBeNull();
+    await mailbox.folderCounts("Sent");
+
+    expect(warn.mock.calls).toEqual([
+      [
+        "Could not find a stored message",
+        { error: "read_refused", folder: folderLogId("INBOX") },
+      ],
+      [
+        "The mail server refused a folder's counts",
+        { error: "read_refused", folder: folderLogId("Sent") },
+      ],
+    ]);
   });
 });

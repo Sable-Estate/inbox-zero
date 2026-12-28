@@ -1,4 +1,5 @@
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { folderLogId } from "@/utils/imap/errors";
 import {
   type FakeFault,
   type FakeMailServer,
@@ -491,5 +492,48 @@ describe("a folder renumbered between STATUS and the new-mail search", () => {
     expect((await folderState("INBOX"))?.uidValidity).toBe(
       s.folders.get("INBOX")?.uidValidity,
     );
+  });
+});
+
+describe("warnings of a sync", () => {
+  it("name the error by its code and the folder by its id, never by its name", async () => {
+    const { server: s, run, add, logger } = await setup();
+    await run();
+    add("INBOX");
+    s.addFault({ command: "SEARCH", action: "refuse", folder: "INBOX" });
+    const warn = vi.spyOn(logger, "warn");
+
+    synced(await run());
+
+    expect(warn.mock.calls).toEqual([
+      [
+        "The mail server refused to read a folder",
+        { error: "read_refused", folder: folderLogId("INBOX") },
+      ],
+    ]);
+  });
+
+  it("for a message stored from its headers name the folder by its id", async () => {
+    const { server: s, run, add, logger } = await setup();
+    await run();
+    add("INBOX");
+    s.addFault({
+      command: "FETCH",
+      action: "noBody",
+      folder: "INBOX",
+      when: "always",
+    });
+    await run();
+    await run();
+    const warn = vi.spyOn(logger, "warn");
+
+    synced(await run());
+
+    expect(warn.mock.calls).toEqual([
+      [
+        "Storing messages the server gives no body for",
+        { tries: 3, folder: folderLogId("INBOX") },
+      ],
+    ]);
   });
 });

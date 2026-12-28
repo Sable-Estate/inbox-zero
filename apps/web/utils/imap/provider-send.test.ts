@@ -1,4 +1,5 @@
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { folderLogId } from "@/utils/imap/errors";
 import { SafeError } from "@/utils/error";
 import { createScopedLogger } from "@/utils/logger";
 import {
@@ -295,5 +296,28 @@ describe("searching", () => {
     const result = await provider.searchMessages({ query: "季度" });
     expect(result.notice).toBeUndefined();
     expect(result.messages).toHaveLength(1);
+  });
+});
+
+describe("warnings while sending", () => {
+  it("name the error by its code and the folder by its id, never by its name", async () => {
+    const { server: s, provider, logger } = await setup();
+    s.addFault({ command: "SEARCH", action: "refuse", folder: "Sent" });
+    s.addFault({ command: "SEARCH", action: "refuse", folder: "Sent" });
+    const warn = vi.spyOn(logger, "warn");
+
+    await provider.sendEmail({
+      to: "ann@example.test",
+      subject: "Made-up subject",
+      messageText: "Hello",
+    });
+
+    expect(s.deliveries).toHaveLength(1);
+    expect(warn.mock.calls).toEqual([
+      [
+        "Could not look for the sent copy",
+        { error: "read_refused", folder: folderLogId("Sent") },
+      ],
+    ]);
   });
 });
