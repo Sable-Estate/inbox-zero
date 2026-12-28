@@ -365,4 +365,118 @@ describe("mergeAccount", () => {
       ).resolves.toBeNull();
     });
   });
+
+  describe("short ids move with their things", () => {
+    const rawSql = () =>
+      vi
+        .mocked(prisma.$executeRaw)
+        .mock.calls.map((call) =>
+          (call[0] as TemplateStringsArray).raw.join("?"),
+        )
+        .join("\n");
+
+    const setupPartial = (movedIsPrimary: boolean) => {
+      const accountId = "account-id";
+      const moved = {
+        id: "moved",
+        email: "moved@test.com",
+        accountId,
+      };
+      const other = {
+        id: "other",
+        email: "other@test.com",
+        accountId: "other-account",
+      };
+      prisma.emailAccount.findMany.mockResolvedValue(
+        (movedIsPrimary ? [moved, other] : [other, moved]) as any,
+      );
+      prisma.user.findUnique.mockResolvedValue(
+        getMockUserSelect({
+          email: movedIsPrimary ? "moved@test.com" : "other@test.com",
+        }) as any,
+      );
+      prisma.account.update.mockResolvedValue({} as any);
+      prisma.emailAccount.update.mockResolvedValue({} as any);
+      prisma.user.update.mockResolvedValue({} as any);
+      prisma.$transaction.mockImplementation((ops) => Promise.resolve(ops));
+      return { accountId, movedEmailAccountId: moved.id };
+    };
+
+    it("a partial move of a non-primary mailbox moves that mailbox's rule ids", async () => {
+      const { accountId, movedEmailAccountId } = setupPartial(false);
+      const result = await mergeAccount({
+        sourceAccountId: accountId,
+        sourceUserId: "source",
+        targetUserId: "target",
+        email: "moved@test.com",
+        name: null,
+        logger,
+      });
+      expect(result).toBe("partial_reassign");
+      const sql = rawSql();
+      expect(sql).toContain('UPDATE "Ref"');
+      expect(sql).toContain("kind = 'rule'");
+      // Scoped to the moved mailbox's rules, not every rule of the source.
+      expect(sql).toContain('"emailAccountId"');
+      expect(
+        vi
+          .mocked(prisma.$executeRaw)
+          .mock.calls.some((call) => call.includes(movedEmailAccountId)),
+      ).toBe(true);
+    });
+
+    it("a partial move of the primary mailbox also moves the rule ids", async () => {
+      const { accountId } = setupPartial(true);
+      const result = await mergeAccount({
+        sourceAccountId: accountId,
+        sourceUserId: "source",
+        targetUserId: "target",
+        email: "moved@test.com",
+        name: null,
+        logger,
+      });
+      expect(result).toBe("partial_reassign");
+      expect(prisma.user.update).toHaveBeenCalled();
+      const sql = rawSql();
+      expect(sql).toContain('UPDATE "Ref"');
+      expect(sql).toContain("kind = 'rule'");
+    });
+
+    it("a full merge moves every id, aliases the dropped copy and takes over its id", async () => {
+      const accountId = "account-id";
+      prisma.emailAccount.findMany.mockResolvedValue([
+        { id: "email-1", email: "only@test.com", accountId },
+      ] as any);
+      prisma.user.findUnique.mockResolvedValue(
+        getMockUserSelect({ email: "only@test.com" }) as any,
+      );
+      prisma.account.update.mockResolvedValue({} as any);
+      prisma.emailAccount.update.mockResolvedValue({} as any);
+      prisma.savedOutput.updateMany.mockResolvedValue({ count: 0 } as any);
+      prisma.user.delete.mockResolvedValue({} as any);
+      prisma.$transaction.mockImplementation((ops) => Promise.resolve(ops));
+      vi.mocked(getPremiumTransferOperations).mockResolvedValue([]);
+
+      const result = await mergeAccount({
+        sourceAccountId: accountId,
+        sourceUserId: "source",
+        targetUserId: "target",
+        email: "only@test.com",
+        name: null,
+        logger,
+      });
+      expect(result).toBe("full_merge");
+      const sql = rawSql();
+      // Id-less rows of both duplicate copies go first.
+      expect(sql).toContain('"shortId" IS NULL');
+      // The dropped copy's ids become aliases of the survivor, or are taken over.
+      expect(sql).toContain("survivor_id");
+      expect(sql).toContain("dropped_id");
+      expect(sql).toContain('"alias" = true');
+      // A moved row whose id the target already holds is dropped.
+      expect(sql).toContain('DELETE FROM "Ref"');
+      // All remaining rows move to the surviving user.
+      expect(sql).toContain('UPDATE "Ref" SET "userId"');
+    });
+  });
 });

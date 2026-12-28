@@ -6,11 +6,13 @@ const {
   runStoreFeedsMock,
   sendDueTagChangesMock,
   runAddressBooksMock,
+  runRefSyncMock,
 } = vi.hoisted(() => ({
   runEngineSyncMock: vi.fn(),
   runStoreFeedsMock: vi.fn(),
   sendDueTagChangesMock: vi.fn(),
   runAddressBooksMock: vi.fn(),
+  runRefSyncMock: vi.fn(),
 }));
 
 vi.mock("@/env", () => ({ env: { CRON_SECRET: "cron-secret" } }));
@@ -29,6 +31,9 @@ vi.mock("@/utils/engine/tags/changes", () => ({
 }));
 vi.mock("@/utils/engine/store-feeds/run", () => ({
   runStoreFeeds: (...args: unknown[]) => runStoreFeedsMock(...args),
+}));
+vi.mock("@/utils/refs/sync", () => ({
+  runRefSync: (...args: unknown[]) => runRefSyncMock(...args),
 }));
 vi.mock("@/utils/middleware", async () => {
   const { createWithErrorTestMiddleware } = await vi.importActual<
@@ -49,6 +54,7 @@ describe("engine sync cron route", () => {
     runEngineSyncMock.mockResolvedValue({ engine: "off" });
     runStoreFeedsMock.mockResolvedValue({ engine: "off" });
     sendDueTagChangesMock.mockResolvedValue({ people: 0 });
+    runRefSyncMock.mockResolvedValue({ asked: 0, stored: 0, failed: 0 });
   });
 
   it("rejects requests without the cron secret", async () => {
@@ -135,5 +141,45 @@ describe("engine sync cron route", () => {
     expect(runEngineSyncMock.mock.calls.at(-1)?.[1]).toBe(
       runAddressBooksMock.mock.calls.at(-1)?.[0],
     );
+  });
+
+  it("asks for short ids after the present steps, on the same clock", async () => {
+    runEngineSyncMock.mockResolvedValue({ engine: "on" });
+    const response = await GET(
+      new NextRequest(URL, {
+        headers: { authorization: "Bearer cron-secret" },
+      }),
+      {} as never,
+    );
+    expect(response.status).toBe(200);
+    expect(runRefSyncMock).toHaveBeenCalledTimes(1);
+    expect(runAddressBooksMock.mock.invocationCallOrder[0]).toBeLessThan(
+      runRefSyncMock.mock.invocationCallOrder[0],
+    );
+    expect(runRefSyncMock.mock.calls.at(-1)?.[0]).toBe(
+      runEngineSyncMock.mock.calls.at(-1)?.[1],
+    );
+  });
+
+  it("does not ask for short ids when the engine is off", async () => {
+    await GET(
+      new NextRequest(URL, {
+        headers: { authorization: "Bearer cron-secret" },
+      }),
+      {} as never,
+    );
+    expect(runRefSyncMock).not.toHaveBeenCalled();
+  });
+
+  it("a crash while asking for short ids does not fail the run", async () => {
+    runEngineSyncMock.mockResolvedValue({ engine: "on" });
+    runRefSyncMock.mockRejectedValue(new Error("made-up crash"));
+    const response = await GET(
+      new NextRequest(URL, {
+        headers: { authorization: "Bearer cron-secret" },
+      }),
+      {} as never,
+    );
+    expect(response.status).toBe(200);
   });
 });

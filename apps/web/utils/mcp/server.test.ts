@@ -83,6 +83,17 @@ vi.mock("@/utils/mcp/pds-versions", async (importActual) => ({
   restoreFileVersion: vi.fn(async () => ({ restored: true })),
 }));
 vi.mock("@/utils/prisma");
+vi.mock("@/utils/outputs/save-output-from-mcp", () => ({
+  saveOutputFromMcp: vi.fn(),
+}));
+vi.mock("@/utils/refs/store", () => ({
+  askRefForThing: vi.fn(),
+  getStoredRef: vi.fn(),
+  getStoredRefs: vi.fn(),
+}));
+vi.mock("@/utils/refs/open", () => ({
+  openByRef: vi.fn(),
+}));
 vi.mock("@/utils/redis", async () => {
   const { createMemoryRedis } = await import("@/utils/__mocks__/memory-redis");
   return { redis: createMemoryRedis() };
@@ -124,6 +135,7 @@ import { searchEverythingForMcp } from "@/utils/mcp/search-everything-tool";
 import { findInSalesforceForMcp } from "@/utils/mcp/salesforce-tool";
 import { assertCanUseDigestsIfNeeded } from "@/utils/premium/server";
 import { toRuleWriteInput } from "@/app/api/v1/rules/request";
+import { serializeRule } from "@/app/api/v1/rules/serializers";
 import { createRule, updateRule, deleteRule } from "@/utils/rule/rule";
 import { createEmailProvider } from "@/utils/email/provider";
 import { ProviderRateLimitModeError } from "@/utils/email/rate-limit-mode-error";
@@ -142,6 +154,13 @@ import {
 } from "@/utils/mcp/pds-versions";
 import { isMcpServerEnabledForUser } from "@/utils/mcp/access";
 import { getMailClientResourceUri } from "@/utils/mcp/mail-client-bundle";
+import { saveOutputFromMcp } from "@/utils/outputs/save-output-from-mcp";
+import {
+  askRefForThing,
+  getStoredRef,
+  getStoredRefs,
+} from "@/utils/refs/store";
+import { openByRef } from "@/utils/refs/open";
 import { env } from "@/env";
 
 const testEnv = env as {
@@ -906,6 +925,242 @@ describe("workflow tools", () => {
         "Missing required permission: mcp:read",
       );
     }
+  });
+});
+
+describe("short ids", () => {
+  const engineOn = () => {
+    testEnv.ENGINE_URL = "http://engine.invalid";
+    testEnv.ENGINE_SERVICE_KEY = "made-up-service-key";
+    testEnv.ENGINE_CLAIM_KEY = "made-up-claim-key-of-32-characters!!";
+  };
+  const REF = "00K7Q2X";
+
+  beforeEach(() => {
+    vi.mocked(isMcpServerEnabledForUser).mockResolvedValue(true);
+    vi.mocked(resolveMcpEmailAccount).mockResolvedValue({
+      id: "account_1",
+      email: "owner@example.com",
+      provider: "google",
+    } as never);
+    vi.mocked(toRuleWriteInput).mockReturnValue({
+      name: "Label receipts",
+      condition: {},
+      actions: [{ type: "LABEL", fields: { label: "Receipts" } }],
+      runOnThreads: false,
+    } as never);
+    vi.mocked(serializeRule).mockImplementation(
+      (rule) => ({ id: rule.id }) as never,
+    );
+    vi.mocked(saveOutputFromMcp).mockResolvedValue({
+      outputId: "out_1",
+      href: "http://localhost:3000/account_1/outputs/out_1",
+    });
+    vi.mocked(askRefForThing).mockResolvedValue(REF);
+    vi.mocked(getStoredRef).mockResolvedValue(REF);
+    vi.mocked(getStoredRefs).mockResolvedValue(new Map([["rule_1", REF]]));
+    vi.mocked(openByRef).mockResolvedValue({ status: "unknown" });
+    vi.mocked(createRule).mockResolvedValue({ id: "rule_new" } as never);
+    vi.mocked(prisma.rule.findUnique).mockResolvedValue({
+      id: "rule_new",
+    } as never);
+  });
+
+  it("save_output answers the ref beside the saved output", async () => {
+    engineOn();
+    const tool = await getTool("save_output", ["mcp:write"]);
+    const result = (await tool({ title: "T", text: "X", sources: [] })) as {
+      structuredContent: Record<string, unknown>;
+    };
+    expect(result.structuredContent).toMatchObject({
+      outputId: "out_1",
+      ref: REF,
+    });
+    expect(askRefForThing).toHaveBeenCalledWith({
+      userId: "user_1",
+      kind: "output",
+      targetId: "out_1",
+    });
+  });
+
+  it("a slow or failing engine still saves the output, without a ref", async () => {
+    engineOn();
+    vi.mocked(askRefForThing).mockResolvedValue(null);
+    const tool = await getTool("save_output", ["mcp:write"]);
+    const result = (await tool({ title: "T", text: "X", sources: [] })) as {
+      structuredContent: Record<string, unknown>;
+    };
+    expect(saveOutputFromMcp).toHaveBeenCalledTimes(1);
+    expect(result.structuredContent.outputId).toBe("out_1");
+    expect(result.structuredContent).not.toHaveProperty("ref");
+  });
+
+  it("with the engine off a repeated save_output answers no ref, even with an id stored", async () => {
+    const tool = await getTool("save_output", ["mcp:write"]);
+    const result = (await tool({ title: "T", text: "X", sources: [] })) as {
+      structuredContent: Record<string, unknown>;
+    };
+    expect(result.structuredContent.outputId).toBe("out_1");
+    expect(result.structuredContent).not.toHaveProperty("ref");
+    expect(askRefForThing).not.toHaveBeenCalled();
+  });
+
+  it("create_rule answers the ref after the save", async () => {
+    engineOn();
+    const tool = await getTool("create_rule", ["mcp:write"]);
+    const result = (await tool({ rule: labelRuleBody })) as {
+      structuredContent: Record<string, unknown>;
+    };
+    expect(result.structuredContent.ref).toBe(REF);
+    expect(askRefForThing).toHaveBeenCalledWith({
+      userId: "user_1",
+      kind: "rule",
+      targetId: "rule_new",
+    });
+  });
+
+  it("with the engine off create_rule makes no engine call and answers no ref", async () => {
+    const tool = await getTool("create_rule", ["mcp:write"]);
+    const result = (await tool({ rule: labelRuleBody })) as {
+      structuredContent: Record<string, unknown>;
+    };
+    expect(createRule).toHaveBeenCalledTimes(1);
+    expect(result.structuredContent).not.toHaveProperty("ref");
+    expect(askRefForThing).not.toHaveBeenCalled();
+  });
+
+  it("a rule preview has no ref and asks nothing", async () => {
+    engineOn();
+    const tool = await getTool("create_rule", ["mcp:write", "mcp:send"]);
+    const result = (await tool({ rule: forwardRuleBody })) as {
+      structuredContent: Record<string, unknown>;
+    };
+    expect(result.structuredContent.confirmationId).toBeTruthy();
+    expect(result.structuredContent).not.toHaveProperty("ref");
+    expect(askRefForThing).not.toHaveBeenCalled();
+  });
+
+  it("list_rules answers stored refs with one query and no engine call", async () => {
+    engineOn();
+    vi.mocked(prisma.rule.findMany).mockResolvedValue([
+      { id: "rule_1" },
+      { id: "rule_2" },
+    ] as never);
+    const tool = await getTool("list_rules", ["mcp:read"]);
+    const result = (await tool({})) as {
+      structuredContent: { rules: Array<Record<string, unknown>> };
+    };
+    expect(result.structuredContent.rules[0].ref).toBe(REF);
+    expect(result.structuredContent.rules[1]).not.toHaveProperty("ref");
+    expect(getStoredRefs).toHaveBeenCalledTimes(1);
+    expect(getStoredRefs).toHaveBeenCalledWith({
+      userId: "user_1",
+      kind: "rule",
+      targetIds: ["rule_1", "rule_2"],
+    });
+    expect(askRefForThing).not.toHaveBeenCalled();
+  });
+
+  it("get_rule and update_rule answer the stored ref without an engine call", async () => {
+    engineOn();
+    vi.mocked(prisma.rule.findFirst).mockResolvedValue({
+      id: "rule_1",
+      organizationRuleId: null,
+      actions: [],
+    } as never);
+    const get = await getTool("get_rule", ["mcp:read"]);
+    const got = (await get({ id: "rule_1" })) as {
+      structuredContent: Record<string, unknown>;
+    };
+    expect(got.structuredContent.ref).toBe(REF);
+
+    const update = await getTool("update_rule", ["mcp:write"]);
+    const updated = (await update({ id: "rule_1", rule: labelRuleBody })) as {
+      structuredContent: Record<string, unknown>;
+    };
+    expect(updated.structuredContent.ref).toBe(REF);
+    expect(askRefForThing).not.toHaveBeenCalled();
+  });
+
+  it("with the engine off and ids stored, no rule tool answers a ref", async () => {
+    vi.mocked(prisma.rule.findMany).mockResolvedValue([
+      { id: "rule_1" },
+    ] as never);
+    vi.mocked(prisma.rule.findFirst).mockResolvedValue({
+      id: "rule_1",
+      organizationRuleId: null,
+      actions: [],
+    } as never);
+    const list = await getTool("list_rules", ["mcp:read"]);
+    const listed = (await list({})) as {
+      structuredContent: { rules: Array<Record<string, unknown>> };
+    };
+    expect(listed.structuredContent.rules[0]).not.toHaveProperty("ref");
+    const get = await getTool("get_rule", ["mcp:read"]);
+    const got = (await get({ id: "rule_1" })) as {
+      structuredContent: Record<string, unknown>;
+    };
+    expect(got.structuredContent).not.toHaveProperty("ref");
+    const update = await getTool("update_rule", ["mcp:write"]);
+    const updated = (await update({ id: "rule_1", rule: labelRuleBody })) as {
+      structuredContent: Record<string, unknown>;
+    };
+    expect(updated.structuredContent).not.toHaveProperty("ref");
+    expect(getStoredRef).not.toHaveBeenCalled();
+    expect(getStoredRefs).not.toHaveBeenCalled();
+    expect(askRefForThing).not.toHaveBeenCalled();
+  });
+
+  it("with mailbox tools off, open_by_id is absent and rule tools answer no ref", async () => {
+    engineOn();
+    testEnv.MCP_MAILBOX_TOOLS_ENABLED = false;
+    vi.mocked(prisma.rule.findMany).mockResolvedValue([
+      { id: "rule_1" },
+    ] as never);
+    await expect(getTool("open_by_id", ["mcp:read"])).rejects.toThrow(
+      "Tool not registered",
+    );
+    const list = await getTool("list_rules", ["mcp:read"]);
+    const listed = (await list({})) as {
+      structuredContent: { rules: Array<Record<string, unknown>> };
+    };
+    expect(listed.structuredContent.rules[0]).not.toHaveProperty("ref");
+    const create = await getTool("create_rule", ["mcp:write"]);
+    const created = (await create({ rule: labelRuleBody })) as {
+      structuredContent: Record<string, unknown>;
+    };
+    expect(created.structuredContent).not.toHaveProperty("ref");
+    expect(askRefForThing).not.toHaveBeenCalled();
+  });
+
+  it("open_by_id is registered only with mailbox tools and the engine on, and needs mcp:read", async () => {
+    await expect(getTool("open_by_id", ["mcp:read"])).rejects.toThrow(
+      "Tool not registered",
+    );
+    engineOn();
+    const tool = await getTool("open_by_id", ["mcp:read"]);
+    vi.mocked(openByRef).mockResolvedValue({
+      status: "ok",
+      kind: "rule",
+      ref: REF,
+      title: "Label receipts",
+      link: "http://localhost:3000/account_1/assistant/rule/rule_1",
+      date: "2026-12-28T00:00:00.000Z",
+      id: "rule_1",
+      emailAccountId: "account_1",
+    });
+    const result = (await tool({ ref: "00k7q2x" })) as {
+      structuredContent: Record<string, unknown>;
+    };
+    expect(openByRef).toHaveBeenCalledWith({
+      userId: "user_1",
+      ref: "00k7q2x",
+    });
+    expect(result.structuredContent.status).toBe("ok");
+    const denied = await getTool("open_by_id", ["mcp:write"]);
+    await expect(denied({ ref: REF })).rejects.toThrow(
+      "Missing required permission: mcp:read",
+    );
   });
 });
 
