@@ -10,6 +10,7 @@ export const UPDATED_KNOWLEDGE_TITLE = "Playwright customer context";
 
 type AutomationAccountSettings = {
   about: string | null;
+  aiLabelsEnabled: boolean;
   allowHiddenAiDraftLinks: boolean;
   draftReplyConfidence: string;
   followUpAutoDraftEnabled: boolean;
@@ -192,6 +193,7 @@ export async function seedAutomationSettings(emailAccountId: string) {
   return withClient(async (client) => {
     const accountResult = await client.query<AutomationAccountSettings>(
       `SELECT about,
+              "aiLabelsEnabled",
               "allowHiddenAiDraftLinks",
               "draftReplyConfidence"::text,
               "followUpAutoDraftEnabled",
@@ -263,6 +265,7 @@ export async function seedAutomationSettings(emailAccountId: string) {
       // empty, so seed one to keep that background write out of the test.
       `UPDATE "EmailAccount"
        SET about = NULL,
+           "aiLabelsEnabled" = true,
            "writingStyle" = 'Seeded writing style',
            signature = NULL,
            "includeReferralSignature" = false,
@@ -335,6 +338,7 @@ export async function cleanupAutomationSettings({
            "draftReplyConfidence" = $8::"DraftReplyConfidence",
            "allowHiddenAiDraftLinks" = $9,
            "followUpAutoDraftEnabled" = $10,
+           "aiLabelsEnabled" = $11,
            "updatedAt" = CURRENT_TIMESTAMP
        WHERE id = $1`,
       [
@@ -348,6 +352,7 @@ export async function cleanupAutomationSettings({
         previousAccountSettings.draftReplyConfidence,
         previousAccountSettings.allowHiddenAiDraftLinks,
         previousAccountSettings.followUpAutoDraftEnabled,
+        previousAccountSettings.aiLabelsEnabled,
       ],
     );
   });
@@ -357,6 +362,7 @@ export async function getAutomationSettingsState(emailAccountId: string) {
   return withClient(async (client) => {
     const accountResult = await client.query<{
       about: string | null;
+      aiLabelsEnabled: boolean;
       allowHiddenAiDraftLinks: boolean;
       draftReplyConfidence: string;
       includeReferralSignature: boolean;
@@ -365,6 +371,7 @@ export async function getAutomationSettingsState(emailAccountId: string) {
       writingStyle: string | null;
     }>(
       `SELECT about,
+              "aiLabelsEnabled",
               "allowHiddenAiDraftLinks",
               "draftReplyConfidence"::text,
               "includeReferralSignature",

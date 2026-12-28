@@ -53,6 +53,33 @@ describe("handleOutboundReply", () => {
     vi.mocked(clearOutboundThreadStatusLock).mockResolvedValue(true);
   });
 
+  it("with AI labels off, asks no model and clears the answered To Reply", async () => {
+    const message = getMockMessage({ id: "sent-msg-1", threadId: "thread1" });
+    prisma.rule.findMany.mockResolvedValue([
+      { systemType: SystemType.TO_REPLY },
+    ] as any);
+    prisma.threadTracker.findMany.mockResolvedValue([{ id: "tracker-1" }] as any);
+    vi.mocked(removeConflictingThreadStatusLabels).mockResolvedValue(true);
+
+    await handleOutboundReply({
+      emailAccount: getEmailAccount({ aiLabelsEnabled: false }),
+      message,
+      provider: provider as any,
+      logger,
+    });
+
+    expect(aiDetermineThreadStatus).not.toHaveBeenCalled();
+    expect(applyThreadStatusLabel).not.toHaveBeenCalled();
+    expect(updateThreadTrackers).not.toHaveBeenCalled();
+    expect(removeConflictingThreadStatusLabels).toHaveBeenCalledWith(
+      expect.objectContaining({ only: "TO_REPLY" }),
+    );
+    expect(prisma.threadTracker.updateMany).toHaveBeenCalledWith(
+      expect.objectContaining({ data: { resolved: true } }),
+    );
+    expect(markOutboundThreadStatusProcessed).toHaveBeenCalled();
+  });
+
   it("should proceed with processing even if the message is not the latest in the thread", async () => {
     const message = getMockMessage({ id: "sent-msg-1", threadId: "thread1" });
     const latestMessage = getMockMessage({
