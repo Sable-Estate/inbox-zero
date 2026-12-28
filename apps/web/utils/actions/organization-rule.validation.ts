@@ -4,22 +4,15 @@ import { attachmentSourceInputSchema } from "@/utils/attachments/source-schema";
 import { delayInMinutesSchema } from "@/utils/actions/rule.validation";
 import { validateLabelNameBasic } from "@/utils/gmail/label-validation";
 import {
+  isOrganizationRuleActionTypeAllowed,
   isOrganizationRuleActionTypeAvailable,
   ORGANIZATION_RULE_ACTION_DISABLED_MESSAGE,
-  ORGANIZATION_RULE_ACTION_TYPES,
   ORGANIZATION_RULE_BLOCKED_ACTION_MESSAGE,
-  ORGANIZATION_RULE_BLOCKED_ACTION_TYPES,
 } from "@/utils/organizations/rule-action-types";
 import { addDisabledRuleActionIssue } from "@/utils/rule-action-feature-gates";
 
-// The refused types stay in the enum so the refusal carries a plain message.
-const organizationRuleActionType = z.enum([
-  ...ORGANIZATION_RULE_ACTION_TYPES,
-  ActionType.REPLY,
-  ActionType.FORWARD,
-  ActionType.SEND_EMAIL,
-  ActionType.CALL_WEBHOOK,
-]);
+// Every type parses so a refusal carries the plain team-rule message.
+const organizationRuleActionType = z.enum(ActionType);
 
 export const organizationRuleActionSchema = z
   .object({
@@ -37,7 +30,7 @@ export const organizationRuleActionSchema = z
     staticAttachments: z.array(attachmentSourceInputSchema).nullish(),
   })
   .superRefine((data, ctx) => {
-    if (ORGANIZATION_RULE_BLOCKED_ACTION_TYPES.includes(data.type)) {
+    if (!isOrganizationRuleActionTypeAllowed(data.type)) {
       ctx.addIssue({
         code: z.ZodIssueCode.custom,
         message: ORGANIZATION_RULE_BLOCKED_ACTION_MESSAGE,

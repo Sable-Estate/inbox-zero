@@ -144,7 +144,7 @@ export const saveToDriveInputShape = {
     .boolean()
     .optional()
     .describe(
-      "Also create a share link. Defaults to false, except a file too large to attach to an email, which gets one.",
+      "Also create an expiring share link. Defaults to false at any size; pass true when a file too large to attach will be sent in an email.",
     ),
   expiresInDays: z
     .number()
@@ -285,8 +285,7 @@ export async function saveToDriveForMcp({
     logger,
   });
 
-  const needsLink =
-    !!createLink || resolvedSize > EMAIL_ATTACHMENT_LIMITS.maxFileBytes;
+  const needsLink = createLink === true;
   // outcome 3: a link failure must not fail the save — the file is already
   // there. A repeat call only reattempts the link, since outcome 2's dedup
   // returns the same file instead of uploading it again.
@@ -337,9 +336,14 @@ export async function saveToDriveForMcp({
     }
   }
 
+  const note =
+    !needsLink && resolvedSize > EMAIL_ATTACHMENT_LIMITS.maxFileBytes
+      ? "The file was saved, but it is too large to attach to an email. Call save_to_drive again with the same details and createLink true to get a share link."
+      : undefined;
+
   logger.info("Saved file to drive", { size: file.size, linked: !!link });
 
-  return { emailAccount, file, link, linkError };
+  return { emailAccount, file, link, linkError, note };
 }
 
 async function resolveReadyDriveConfig({

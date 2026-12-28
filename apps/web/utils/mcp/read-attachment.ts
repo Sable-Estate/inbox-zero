@@ -172,7 +172,7 @@ async function readContentAsFound({
     if (!kind || depth >= 2)
       return {
         readable: false,
-        note: "This file type (for example an old .xls/.doc/.ppt, 7z, rar, bz2 or a design file) cannot be opened here. Use save_to_drive to keep it and share its link.",
+        note: "This file type (for example an old .xls/.doc/.ppt, 7z, rar, bz2 or a design file) cannot be opened here. Use save_to_drive to keep it, with createLink true if the person wants a link.",
       };
     let entries: ReturnType<typeof listArchive>;
     try {
@@ -260,7 +260,7 @@ async function readContentAsFound({
     if (content.length > MAX_IMAGE_BYTES)
       return {
         readable: false,
-        note: "This image is over 4 MB, too large for an AI reply to carry. Use save_to_drive to keep it and share its link.",
+        note: "This image is over 4 MB, too large for an AI reply to carry. Use save_to_drive to keep it, with createLink true if the person wants a link.",
       };
     return {
       readable: true,
@@ -293,7 +293,7 @@ async function readContentAsFound({
   if (!extracted?.text.trim())
     return {
       readable: false,
-      note: "No text could be read from this file (it may be a scan, protected or damaged). Use save_to_drive to keep it and share its link.",
+      note: "No text could be read from this file (it may be a scan, protected or damaged). Use save_to_drive to keep it, with createLink true if the person wants a link.",
     };
   return {
     readable: true,

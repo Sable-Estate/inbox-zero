@@ -9,13 +9,6 @@ export const ORGANIZATION_RULE_BLOCKED_ACTION_MESSAGE =
 
 // Team rules sort and draft; they never send, forward or call a web address.
 // Keep zod-free because client components import these lists.
-export const ORGANIZATION_RULE_BLOCKED_ACTION_TYPES: readonly ActionType[] = [
-  ActionType.REPLY,
-  ActionType.FORWARD,
-  ActionType.SEND_EMAIL,
-  ActionType.CALL_WEBHOOK,
-];
-
 export const ORGANIZATION_RULE_ACTION_TYPES = [
   ActionType.LABEL,
   ActionType.ARCHIVE,
@@ -28,6 +21,11 @@ export const ORGANIZATION_RULE_ACTION_TYPES = [
   ActionType.DELETE,
 ] as const;
 
+export function isOrganizationRuleActionTypeAllowed(type: ActionType) {
+  const allowedTypes: readonly ActionType[] = ORGANIZATION_RULE_ACTION_TYPES;
+  return allowedTypes.includes(type);
+}
+
 export function getAvailableOrganizationRuleActionTypes(
   persistedActionType?: ActionType,
 ) {
@@ -39,7 +37,7 @@ export function getAvailableOrganizationRuleActionTypes(
 }
 
 export function isOrganizationRuleActionTypeAvailable(type: ActionType) {
-  if (ORGANIZATION_RULE_BLOCKED_ACTION_TYPES.includes(type)) return false;
+  if (!isOrganizationRuleActionTypeAllowed(type)) return false;
 
   if (type === ActionType.DRAFT_EMAIL) {
     return !env.NEXT_PUBLIC_AUTO_DRAFT_DISABLED;
