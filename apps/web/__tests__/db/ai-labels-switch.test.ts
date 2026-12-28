@@ -576,6 +576,28 @@ describe.skipIf(!RUN_DB_TESTS)(
         await deliver(answer);
         expect(mailbox.provider.removeThreadLabels).not.toHaveBeenCalled();
       });
+      test("a failed label removal on their answer leaves Awaiting Reply open, and the retry clears it once", async () => {
+        await tracker(accountA, "asked", {
+          type: "AWAITING",
+          sentAt: minutesAgo(60),
+          followUpAppliedAt: minutesAgo(30),
+        });
+        mailbox.put("t1", [AWAITING]);
+        const answer = mail("their-answer");
+
+        mailbox.failRemoval = true;
+        await expect(deliver(answer)).rejects.toThrow();
+        expect(mailbox.labels("t1")).toEqual([AWAITING]);
+
+        mailbox.failRemoval = false;
+        await deliver(answer);
+        expect(mailbox.labels("t1")).toEqual([]);
+        expect(await trackerState("asked")).toBe(true);
+
+        vi.mocked(mailbox.provider.removeThreadLabels).mockClear();
+        await deliver(answer);
+        expect(mailbox.provider.removeThreadLabels).not.toHaveBeenCalled();
+      });
     });
 
     describe("no model with AI labels off, through processHistoryItem", () => {

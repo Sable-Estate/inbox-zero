@@ -30,7 +30,10 @@ import {
   SafeError,
 } from "@/utils/error";
 import { logErrorWithDedupe } from "@/utils/log-error-with-dedupe";
-import { clearAnsweredState } from "@/utils/reply-tracker/clear-answered-state";
+import {
+  AnsweredStateNotClearedError,
+  clearAnsweredState,
+} from "@/utils/reply-tracker/clear-answered-state";
 import { sendToReplyPushNotification } from "@/utils/to-reply-push";
 import { sendOtpPushNotification } from "@/utils/otp-push";
 import { internalDateToDate } from "@/utils/date";
@@ -328,8 +331,9 @@ export async function processHistoryItem(
     }
 
     if (emailAccount.aiLabelsEnabled === false) {
+      let cleared: Awaited<ReturnType<typeof clearAnsweredState>> | undefined;
       try {
-        await clearAnsweredState({
+        cleared = await clearAnsweredState({
           emailAccountId,
           message: parsedMessage,
           trackerType: "AWAITING",
@@ -340,6 +344,11 @@ export async function processHistoryItem(
         logger.error("Error clearing Awaiting Reply on inbound", { error });
         captureException(error, { emailAccountId });
       }
+      // The label is still on and the tracker open, so the whole message is
+      // tried again: its rules are already recorded and do not run twice, and
+      // the follow-up clear below waits for the retry so that it does not
+      // resolve the tracker this clear still needs.
+      if (cleared === "failed") throw new AnsweredStateNotClearedError();
     }
 
     // Remove follow-up label if present (they replied, so follow-up no longer needed)
