@@ -11,7 +11,15 @@ import {
 import { useState } from "react";
 import { toast } from "sonner";
 import { SWRConfig } from "swr";
-import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import {
+  afterAll,
+  afterEach,
+  beforeEach,
+  describe,
+  expect,
+  it,
+  vi,
+} from "vitest";
 
 const server = vi.hoisted(() => ({
   deleteOutput: vi.fn(),
@@ -95,17 +103,7 @@ afterEach(() => {
   vi.clearAllMocks();
 });
 
-afterAll(async () => {
-  try {
-    // Longer than the notice's 200 ms unmount delay in sonner.
-    await timers.settle(500);
-    const left = timers.stacks();
-    expect(timers.lateCalls, left).toBe(0);
-    timers.clearAll();
-  } finally {
-    timers.stop();
-  }
-});
+afterAll(() => timers.checkAfterLastTest());
 
 describe("OutputDetail", () => {
   it("renders the title, text and sources, with an unavailable one marked", async () => {

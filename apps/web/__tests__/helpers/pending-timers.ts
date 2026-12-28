@@ -38,7 +38,9 @@ export function createPendingTimers() {
         pending.set(id, stack);
         return id as unknown as ReturnType<typeof setTimeout>;
       }) as typeof setTimeout),
-      vi.spyOn(globalThis, "clearTimeout").mockImplementation(((id?: number) => {
+      vi.spyOn(globalThis, "clearTimeout").mockImplementation(((
+        id?: number,
+      ) => {
         if (id !== undefined) pending.delete(id);
         realClear(id);
       }) as typeof clearTimeout),
@@ -71,6 +73,20 @@ export function createPendingTimers() {
     return new Promise<void>((resolve) => realSet(resolve, ms));
   }
 
+  /** After the last test of a file: no timer of any test may run late. */
+  async function checkAfterLastTest() {
+    try {
+      // Longer than the notice's 200 ms unmount delay in sonner.
+      await settle(500);
+      if (late.length > 0) {
+        throw new Error(`Timers ran after their test ended:\n\n${stacks()}`);
+      }
+      clearAll();
+    } finally {
+      stop();
+    }
+  }
+
   return {
     startTest,
     endTest,
@@ -78,6 +94,7 @@ export function createPendingTimers() {
     stop,
     stacks,
     settle,
+    checkAfterLastTest,
     get size() {
       return pending.size;
     },
