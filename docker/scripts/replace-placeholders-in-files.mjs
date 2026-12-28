@@ -90,6 +90,8 @@ function lowerCaseAddressReplacements() {
   console.log(`Replacing the lower-case address placeholder with ${address.origin}.`);
   return [
     { placeholder: `http://${LOWER_CASE_ADDRESS}`, value: address.origin },
+    // The bare placeholder stands for a host name, so it carries no port: a
+    // build-time `.host` read from it loses the port of NEXT_PUBLIC_BASE_URL.
     { placeholder: LOWER_CASE_ADDRESS, value: address.hostname },
   ];
 }
