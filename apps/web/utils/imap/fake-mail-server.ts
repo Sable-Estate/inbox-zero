@@ -29,6 +29,29 @@ export type FakeMailSwitches = {
   copyToSent: boolean;
 };
 
+export type FakeReadCommand = "SEARCH" | "STATUS" | "FETCH" | "SELECT" | "LIST";
+
+/**
+ * A read the server answers differently: refused with NO, the connection
+ * dropped part way, an empty SEARCH, a STATUS without UIDNEXT, a LIST
+ * without folders, or a FETCH that leaves out the message body (and, with
+ * "noBodyThenGone", expunges those messages right after). `folder` limits it to one folder (all when left out);
+ * `when` is "once" (the default), "always" or the nth matching command.
+ */
+export type FakeFault = {
+  command: FakeReadCommand;
+  action:
+    | "refuse"
+    | "drop"
+    | "empty"
+    | "noUidNext"
+    | "noFolders"
+    | "noBody"
+    | "noBodyThenGone";
+  folder?: string;
+  when?: "once" | "always" | { nth: number };
+};
+
 export type FakeMessage = {
   uid: number;
   flags: Set<string>;
@@ -63,6 +86,10 @@ export type FakeMailServer = {
   wire: string[];
   imapConnections: { open: number; max: number; total: number };
   commands: string[];
+  /** Every command that names or runs in a folder, with that folder. */
+  folderCommands: Array<{ command: string; folder: string }>;
+  faults: FakeFault[];
+  addFault(fault: FakeFault): void;
   addMessage(
     folder: string,
     source: string | Buffer,
@@ -140,6 +167,7 @@ export async function startFakeMailServer(
   const cert = getTestCertificate();
   const imapSecurity = options.imapSecurity ?? "tls";
   const smtpSecurity = options.smtpSecurity ?? "tls";
+  const faultCounts = new Map<FakeFault, number>();
   const server: FakeMailServer = {
     host: "127.0.0.1",
     imapPort: 0,
@@ -153,6 +181,12 @@ export async function startFakeMailServer(
     wire: [],
     imapConnections: { open: 0, max: 0, total: 0 },
     commands: [],
+    folderCommands: [],
+    faults: [],
+    addFault(fault) {
+      server.faults.push(fault);
+      faultCounts.set(fault, 0);
+    },
     addMessage(folderName, source, opts = {}) {
       const folder = requireFolder(server, folderName);
       return appendMessage(folder, toBuffer(source), opts.flags, opts.date);
@@ -166,6 +200,7 @@ export async function startFakeMailServer(
     close: async () => {},
   };
 
+  faultsSeen.set(server, faultCounts);
   for (const folder of options.folders ?? [
     { name: "INBOX" },
     { name: "Sent", attributes: ["\\Sent"] },
@@ -273,6 +308,32 @@ export async function startFakeMailServer(
     await new Promise<void>((resolve) => smtp.close(() => resolve()));
   };
   return server;
+}
+
+const faultsSeen = new WeakMap<FakeMailServer, Map<FakeFault, number>>();
+
+/** The fault that applies to this command now, counting it as seen. */
+function takeFault(
+  server: FakeMailServer,
+  command: FakeReadCommand,
+  folder: string | null,
+): FakeFault | null {
+  const counts = faultsSeen.get(server);
+  if (!counts) return null;
+  for (const fault of [...server.faults]) {
+    if (fault.command !== command) continue;
+    if (fault.folder !== undefined && fault.folder !== folder) continue;
+    const seen = (counts.get(fault) ?? 0) + 1;
+    counts.set(fault, seen);
+    const when = fault.when ?? "once";
+    if (when === "always") return fault;
+    if (when === "once") {
+      server.faults.splice(server.faults.indexOf(fault), 1);
+      return fault;
+    }
+    if (seen === when.nth) return fault;
+  }
+  return null;
 }
 
 function requireFolder(server: FakeMailServer, name: string) {
@@ -440,6 +501,38 @@ class ImapSession {
   }
 
   private authContinuation: string | null = null;
+  /** A changed answer for the command being handled now. */
+  private fault: FakeFault["action"] | null = null;
+
+  /** Writes the start of the answer, then cuts the connection. */
+  private dropDuring(
+    read: FakeReadCommand,
+    tag: string,
+    args: Token[],
+    byUid: boolean,
+  ) {
+    const socket = this.socket;
+    const written: Buffer[] = [];
+    this.socket = {
+      destroyed: false,
+      write: (data: string | Buffer) => {
+        written.push(
+          Buffer.isBuffer(data) ? data : Buffer.from(data, "binary"),
+        );
+        return true;
+      },
+    } as unknown as net.Socket;
+    try {
+      if (read === "FETCH") this.fetch(tag, args, byUid);
+      else if (read === "SEARCH") this.search(tag, args, byUid);
+    } finally {
+      this.socket = socket;
+    }
+    const answer = Buffer.concat(written);
+    if (answer.length > 0 && !socket.destroyed)
+      socket.write(answer.subarray(0, Math.floor(answer.length / 2)));
+    socket.destroy();
+  }
 
   private handle(line: string, literals: Buffer[]) {
     if (this.authContinuation !== null) {
@@ -485,6 +578,8 @@ class ImapSession {
       this.dispatch(tag, command, args, byUid);
     } catch (error) {
       this.write(`${tag} BAD ${(error as Error).message}\r\n`);
+    } finally {
+      this.fault = null;
     }
   }
 
@@ -503,6 +598,34 @@ class ImapSession {
     byUid: boolean,
   ) {
     const s = this.server.switches;
+    const read = readCommandOf(command);
+    if (read) {
+      const folder =
+        read === "STATUS" || read === "SELECT"
+          ? (this.findFolder(tokenValue(args[0]))?.name ??
+            decodeUtf7(tokenValue(args[0])))
+          : read === "LIST"
+            ? null
+            : (this.selected?.name ?? null);
+      if (folder !== null)
+        this.server.folderCommands.push({ command: read, folder });
+      // The root LIST only asks for the separator.
+      const rootList = read === "LIST" && tokenValue(args[1]) === "";
+      const fault =
+        this.authenticated && !rootList
+          ? takeFault(this.server, read, folder)
+          : null;
+      if (fault?.action === "refuse") {
+        if (read === "SELECT") this.selected = null;
+        this.write(`${tag} NO Made-up refusal\r\n`);
+        return;
+      }
+      if (fault?.action === "drop") {
+        this.dropDuring(read, tag, args, byUid);
+        return;
+      }
+      if (fault) this.fault = fault.action;
+    }
     switch (command) {
       case "CAPABILITY":
         this.write(`* CAPABILITY ${this.capability()}\r\n${tag} OK done\r\n`);
@@ -601,6 +724,7 @@ class ImapSession {
         );
         let out = "";
         for (const folder of this.server.folders.values()) {
+          if (this.fault === "noFolders") break;
           if (!regex.test(folder.name)) continue;
           const attributes = [...(s.noSpecialUse ? [] : folder.attributes)];
           out += `* ${command} (${attributes.join(" ")}) "/" ${quote(encodeUtf7(folder.name))}\r\n`;
@@ -622,7 +746,8 @@ class ImapSession {
         for (const item of items) {
           if (item === "MESSAGES")
             parts.push(`MESSAGES ${folder.messages.length}`);
-          if (item === "UIDNEXT") parts.push(`UIDNEXT ${folder.uidNext}`);
+          if (item === "UIDNEXT" && this.fault !== "noUidNext")
+            parts.push(`UIDNEXT ${folder.uidNext}`);
           if (item === "UIDVALIDITY")
             parts.push(`UIDVALIDITY ${folder.uidValidity}`);
           if (item === "UNSEEN")
@@ -817,6 +942,7 @@ class ImapSession {
       if (!items.includes("MODSEQ")) items.push("MODSEQ");
     }
     if (byUid && !items.includes("UID")) items = ["UID", ...items];
+    const noBody = this.fault === "noBody" || this.fault === "noBodyThenGone";
     for (const message of messages) {
       const seq = folder.messages.indexOf(message) + 1;
       const parts: Buffer[] = [];
@@ -850,6 +976,7 @@ class ImapSession {
           );
         else if (item.startsWith("BODY[") || item.startsWith("BODY.PEEK[")) {
           const section = item.slice(item.indexOf("[") + 1, item.indexOf("]"));
+          if (noBody && section === "") continue;
           const partial = /<(\d+)\.(\d+)>$/.exec(item);
           let data = sectionData(message.source, section);
           if (partial) {
@@ -891,6 +1018,9 @@ class ImapSession {
           Buffer.from(")\r\n"),
         ]),
       );
+    }
+    if (this.fault === "noBodyThenGone") {
+      folder.messages = folder.messages.filter((m) => !messages.includes(m));
     }
     this.write(`${tag} OK done\r\n`);
   }
@@ -1027,13 +1157,24 @@ class ImapSession {
       this.write(`${tag} NO [BADCHARSET (US-ASCII)] Unsupported charset\r\n`);
       return;
     }
-    const matches = folder.messages.filter((message, index) =>
-      matchesSearch(message, index + 1, list, folder),
-    );
+    const matches =
+      this.fault === "empty"
+        ? []
+        : folder.messages.filter((message, index) =>
+            matchesSearch(message, index + 1, list, folder),
+          );
     this.write(
       `* SEARCH${matches.map((m) => ` ${byUid ? m.uid : folder.messages.indexOf(m) + 1}`).join("")}\r\n${tag} OK done\r\n`,
     );
   }
+}
+
+function readCommandOf(command: string): FakeReadCommand | null {
+  if (command === "SEARCH" || command === "STATUS" || command === "FETCH")
+    return command;
+  if (command === "SELECT" || command === "EXAMINE") return "SELECT";
+  if (command === "LIST" || command === "LSUB") return "LIST";
+  return null;
 }
 
 function itemKey(token: Token): string {
@@ -1260,13 +1401,18 @@ function matchesSearch(
         if (!(message.source.length < Number(arg()))) return false;
         break;
       case "UID": {
+        // "*" is the highest UID in the folder, so "n:*" names that message
+        // even when it is below n (RFC 3501 6.4.8).
         const ranges = parseSet(arg());
+        const highest = Math.max(0, ...folder.messages.map((m) => m.uid));
         if (
-          !ranges.some(
-            ([from, to]) =>
-              message.uid >= from &&
-              message.uid <= (to === -1 ? Number.MAX_SAFE_INTEGER : to),
-          )
+          !ranges.some(([from, to]) => {
+            const lo = from === -1 ? highest : from;
+            const hi = to === -1 ? highest : to;
+            return (
+              message.uid >= Math.min(lo, hi) && message.uid <= Math.max(lo, hi)
+            );
+          })
         )
           return false;
         break;

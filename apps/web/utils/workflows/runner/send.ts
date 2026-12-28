@@ -6,6 +6,7 @@ import {
 } from "@/utils/engine/client";
 import { buildDraftReplyBody } from "@/utils/email/reply-body";
 import { draftAttachmentKeys } from "@/utils/email/compose-draft";
+import { isImapReadRefusal } from "@/utils/imap/errors";
 import { describeHeldSend, holdAiSend } from "@/utils/mcp/send-confirmation";
 import {
   cancelHeldEmail,
@@ -232,8 +233,14 @@ export async function prepareLetter({
       forwardedMessageId: target.id,
     });
     forwardDraftId = draft.id;
+    // A server that refuses to read the new draft back still made it.
     const attachments =
-      (await provider.getDraftAttachments(draft.id))?.attachments ?? [];
+      (
+        await provider.getDraftAttachments(draft.id).catch((error) => {
+          if (isImapReadRefusal(error)) return null;
+          throw error;
+        })
+      )?.attachments ?? [];
     email.providerDraftId = draft.id;
     email.confirmedAttachments = draftAttachmentKeys(attachments);
   }

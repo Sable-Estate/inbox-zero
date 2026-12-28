@@ -671,7 +671,16 @@ function EmailActionResult({
   );
   const confirmationResult =
     confirmationResultOverride || parsedConfirmationResult;
-  const isProcessing = confirmationState === "processing";
+  const processingAt =
+    confirmationState === "processing"
+      ? getOutputField<string>(output, "confirmationProcessingAt")
+      : undefined;
+  useRerenderWhenLeaseEnds(processingAt);
+  // Send is offered again once an unfinished confirmation's mark has run out;
+  // the server's send record decides whether anything is sent.
+  const isProcessing =
+    confirmationState === "processing" &&
+    !isProcessingLeaseExpired(processingAt);
   const isChatBusy = disableConfirm;
   const isPersistedMessage = persistedMessageIds.has(chatMessageId);
   const isConfirmed =
@@ -2867,4 +2876,18 @@ export function PendingDeleteSplitCard({
       )}
     </Card>
   );
+}
+
+function useRerenderWhenLeaseEnds(processingAt?: string) {
+  const [, setLeaseCheck] = useState(0);
+  useEffect(() => {
+    if (!processingAt) return;
+    const remaining =
+      Date.parse(processingAt) +
+      ASSISTANT_CONFIRMATION_PROCESSING_LEASE_MS -
+      Date.now();
+    if (!(remaining > 0)) return;
+    const timer = setTimeout(() => setLeaseCheck((n) => n + 1), remaining);
+    return () => clearTimeout(timer);
+  }, [processingAt]);
 }

@@ -47,7 +47,12 @@ import {
 import { extractEmailAddress, splitRecipientList } from "@/utils/email";
 import { composeMail, withoutBccHeader } from "@/utils/imap/compose";
 import type { ImapAccountSettings } from "@/utils/imap/connection";
-import { decodeMessageId } from "@/utils/imap/ids";
+import {
+  errorName,
+  ImapReadRefusedError,
+  isImapReadRefusal,
+} from "@/utils/imap/errors";
+import { decodeMessageId, ImapMessageNotFoundError } from "@/utils/imap/ids";
 import {
   type FolderEntry,
   type ImapMailbox,
@@ -639,8 +644,16 @@ export class ImapProvider implements EmailProvider {
       }
       return page;
     } catch (error) {
-      if (!isSearchRefusal(error)) throw error;
-      return this.searchStoredText(criteria, options.maxResults ?? 50);
+      // Only the server's search itself may fall back: the stored text has
+      // no filters such as unread, so any other failure is an error.
+      if (
+        error instanceof ImapReadRefusedError &&
+        hasNonAscii(criteria) &&
+        !options.pageToken
+      ) {
+        return this.searchStoredText(criteria, options.maxResults ?? 50);
+      }
+      throw error;
     }
   }
 
@@ -693,13 +706,14 @@ export class ImapProvider implements EmailProvider {
 
   async getFolderCounts(): Promise<EmailFolderCount[]> {
     const folders = await this.mailbox.listFolders();
-    return Promise.all(
-      folders.map(async (folder) => ({
-        id: folder.path,
-        name: folder.name,
-        ...(await this.mailbox.folderCounts(folder.path)),
-      })),
+    const counted = await Promise.all(
+      folders.map(async (folder) => {
+        const counts = await this.countsOrNone(folder.path);
+        return counts && { id: folder.path, name: folder.name, ...counts };
+      }),
     );
+    // A count is a number here, so a folder that gave none is left out.
+    return counted.filter((c): c is EmailFolderCount => Boolean(c));
   }
 
   async getOrCreateFolderIdByName(folderName: string): Promise<string> {
@@ -868,7 +882,10 @@ export class ImapProvider implements EmailProvider {
         await this.archiveMessages(thread.messageIds);
         result.succeededThreadIds.push(thread.threadId);
       } catch (error) {
-        this.logger.warn("Archiving a thread failed", { error });
+        this.logger.warn("Archiving a thread failed", {
+          error: errorName(error),
+        });
+        this.logger.trace("Archiving a thread failed", { error });
         result.failedThreadIds.push(thread.threadId);
       }
     }
@@ -1058,7 +1075,7 @@ export class ImapProvider implements EmailProvider {
     },
   ): Promise<{ messageId: string }> {
     if (!args.to?.trim())
-      throw new Error("Recipient address is required for forwarding email");
+      throw new SafeError("Recipient address is required for forwarding email");
     const files = [...(email.attachments ?? []), ...(email.inline ?? [])];
     const attachments: MailAttachment[] = [];
     for (const file of files) {
@@ -1119,10 +1136,16 @@ export class ImapProvider implements EmailProvider {
     try {
       const sent = await this.mailbox.maybeRoleFolder("sent");
       if (!sent) return null;
-      const existing = await this.mailbox.findByHeaderMessageId(
-        sent,
-        headerMessageId,
-      );
+      // A second copy in Sent is better than none, so a failed lookup files one.
+      const existing = await this.mailbox
+        .findByHeaderMessageId(sent, headerMessageId)
+        .catch((error) => {
+          this.logger.warn("Could not look for the sent copy", {
+            error: errorName(error),
+          });
+          this.logger.trace("Could not look for the sent copy", { error });
+          return null;
+        });
       if (existing) return existing;
       const stored = await this.mailbox.append(
         sent,
@@ -1134,7 +1157,10 @@ export class ImapProvider implements EmailProvider {
       return stored;
     } catch (error) {
       // The message is sent; failing to file the copy must not look like a failed send.
-      this.logger.warn("Could not file a copy of the sent message", { error });
+      this.logger.warn("Could not file a copy of the sent message", {
+        error: errorName(error),
+      });
+      this.logger.trace("Could not file a copy of the sent message", { error });
       return null;
     }
   }
@@ -1257,7 +1283,10 @@ export class ImapProvider implements EmailProvider {
   ): Promise<(ParsedMessage & { draftVersion?: string }) | null> {
     const id = await this.resolveDraft(draftId);
     if (!id) return null;
-    return this.mailbox.readMessage(id).catch(() => null);
+    return this.mailbox.readMessage(id).catch((error) => {
+      if (error instanceof ImapMessageNotFoundError) return null;
+      throw error;
+    });
   }
 
   async getDraftReferenceForMessage(messageId: string) {
@@ -1329,11 +1358,12 @@ export class ImapProvider implements EmailProvider {
     });
     const headerMessageId = parsed.headers["message-id"] ?? "";
     const sentId = await this.fileSentCopy(headerMessageId, stored);
-    await this.mailbox
-      .deleteForever([id])
-      .catch((error) =>
-        this.logger.warn("Could not remove the sent draft", { error }),
-      );
+    await this.mailbox.deleteForever([id]).catch((error) => {
+      this.logger.warn("Could not remove the sent draft", {
+        error: errorName(error),
+      });
+      this.logger.trace("Could not remove the sent draft", { error });
+    });
     const row = sentId ? await this.store.getRow(sentId) : null;
     return {
       messageId: sentId ?? headerMessageId,
@@ -1371,7 +1401,7 @@ export class ImapProvider implements EmailProvider {
         contentType: attachment.mimeType,
       },
     });
-    const attachments = (await this.getDraftAttachments(draftId)) ?? {
+    const attachments = (await this.readBackAttachments(draftId)) ?? {
       messageId: "",
       attachments: [],
     };
@@ -1385,11 +1415,23 @@ export class ImapProvider implements EmailProvider {
   ): Promise<DraftAttachmentsResult> {
     await this.rewriteDraft(draftId, { removeAttachmentId: attachmentId });
     return (
-      (await this.getDraftAttachments(draftId)) ?? {
+      (await this.readBackAttachments(draftId)) ?? {
         messageId: "",
         attachments: [],
       }
     );
+  }
+
+  // The change is stored: a failed read afterwards must not look like a
+  // failed change, which a retry would make twice.
+  private readBackAttachments(draftId: string) {
+    return this.getDraftAttachments(draftId).catch((error) => {
+      this.logger.warn("Could not read the draft back", {
+        error: errorName(error),
+      });
+      this.logger.trace("Could not read the draft back", { error });
+      return null;
+    });
   }
 
   startDraftAttachmentUpload(): never {
@@ -1495,14 +1537,28 @@ export class ImapProvider implements EmailProvider {
   }
 
   private async toOutlookFolder(folder: FolderEntry): Promise<OutlookFolder> {
-    const counts = await this.mailbox.folderCounts(folder.path);
+    const counts = await this.countsOrNone(folder.path);
     return {
       id: folder.path,
       displayName: folder.name,
       childFolders: [],
-      totalItemCount: counts.total,
-      unreadItemCount: counts.unread,
+      totalItemCount: counts?.total,
+      unreadItemCount: counts?.unread,
     };
+  }
+
+  /** One folder that refuses its counts must not take the others away. */
+  private async countsOrNone(path: string) {
+    try {
+      return await this.mailbox.folderCounts(path);
+    } catch (error) {
+      if (!isImapReadRefusal(error)) throw error;
+      this.logger.warn("The mail server refused a folder's counts", {
+        error: errorName(error),
+      });
+      this.logger.trace("Refused folder counts", { folder: path, error });
+      return null;
+    }
   }
 
   private async threadMessages(
@@ -1710,18 +1766,6 @@ function groupIntoThreads(messages: ParsedMessage[]): EmailThread[] {
       id,
       list.sort((a, b) => Number(a.internalDate) - Number(b.internalDate)),
     ),
-  );
-}
-
-function isSearchRefusal(error: unknown) {
-  const info = error as {
-    serverResponseCode?: string;
-    responseStatus?: string;
-  };
-  return (
-    info.serverResponseCode === "BADCHARSET" ||
-    info.responseStatus === "NO" ||
-    info.responseStatus === "BAD"
   );
 }
 
