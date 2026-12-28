@@ -10,6 +10,7 @@ import {
   vi,
 } from "vitest";
 import { SystemType } from "@/generated/prisma/enums";
+import { getRuleLabel } from "@/utils/rule/consts";
 
 vi.mock("server-only", () => ({}));
 
@@ -22,6 +23,8 @@ const control = vi.hoisted(() => ({
   threads: [] as { id: string; messageId: string }[],
   afterFirstThread: null as null | (() => void),
   latestCalls: 0,
+  labeled: [] as string[],
+  labelsFail: false,
   store: new Map<string, string>(),
 }));
 
@@ -97,7 +100,16 @@ vi.mock("@/utils/unsubscribe", () => ({
 }));
 vi.mock("@/utils/email/provider", () => ({
   createEmailProvider: async () => ({
-    getLabels: async () => [],
+    // Only the awaiting-reply label, so each thread is read once per run.
+    getLabels: async () => {
+      if (control.labelsFail) throw new Error("mailbox failed");
+      return [
+        {
+          id: "awaiting-label",
+          name: getRuleLabel(SystemType.AWAITING_REPLY),
+        },
+      ];
+    },
     getThreadsWithQuery: async () => ({
       threads: control.threads.map((thread) => ({
         id: thread.id,
@@ -123,8 +135,9 @@ vi.mock("@/utils/email/provider", () => ({
 }));
 vi.mock("@/utils/follow-up/labels", () => ({
   getOrCreateFollowUpLabel: async () => ({ id: "follow-up-label" }),
-  applyFollowUpLabel: async () => {
+  applyFollowUpLabel: async ({ messageId }: { messageId: string }) => {
     if (control.applyLabelFails) throw new Error("label failed");
+    control.labeled.push(messageId);
   },
 }));
 vi.mock("@/utils/follow-up/send-follow-up-notification", () => ({
@@ -170,6 +183,8 @@ describe.skipIf(!RUN_DB_TESTS)(
       control.threads = [];
       control.afterFirstThread = null;
       control.latestCalls = 0;
+      control.labeled = [];
+      control.labelsFail = false;
       control.store.clear();
 
       await prisma.user.deleteMany({ where: { email } });
@@ -271,7 +286,7 @@ describe.skipIf(!RUN_DB_TESTS)(
     describe("inbox health", () => {
       beforeEach(async () => {
         await prisma.account.updateMany({
-          where: { emailAccounts: { some: { id: emailAccountId } } },
+          where: { emailAccount: { id: emailAccountId } },
           data: { refresh_token: "made-up" },
         });
       });
@@ -325,7 +340,36 @@ describe.skipIf(!RUN_DB_TESTS)(
           },
         });
 
-      test("the user's scan beside a running run gets the already-running error", async () => {
+      test("two runs at once send one reminder", async () => {
+        const account = await load();
+        control.threads = [{ id: "t1", messageId: "m1" }];
+        await Promise.all([
+          processAccountFollowUps({ emailAccount: account, logger }),
+          processAccountFollowUps({ emailAccount: account, logger }),
+        ]);
+        expect(control.labeled).toEqual(["m1"]);
+        expect(
+          await prisma.threadTracker.count({ where: { emailAccountId } }),
+        ).toBe(1);
+      });
+
+      test("the user's scan beside the hourly run gets the already-running error", async () => {
+        const account = await load();
+        control.threads = [{ id: "t1", messageId: "m1" }];
+        let userScan: Promise<unknown> | undefined;
+        control.afterFirstThread = () => {
+          userScan = processAccountFollowUps({
+            emailAccount: account,
+            logger,
+            whenRunning: "throw",
+          }).catch((error: Error) => error);
+        };
+        await processAccountFollowUps({ emailAccount: account, logger });
+        expect(String(await userScan)).toContain("A scan is already running");
+        expect(control.labeled).toEqual(["m1"]);
+      });
+
+      test("a held lock: the user's scan gets the already-running error", async () => {
         const account = await load();
         control.threads = [{ id: "t1", messageId: "m1" }];
         control.store.set(`follow-up-reminders:running:${emailAccountId}`, "x");
@@ -356,6 +400,12 @@ describe.skipIf(!RUN_DB_TESTS)(
         const account = await load();
         await processAccountFollowUps({ emailAccount: account, logger });
         expect(control.store.size).toBe(0);
+
+        control.labelsFail = true;
+        await expect(
+          processAccountFollowUps({ emailAccount: account, logger }),
+        ).rejects.toThrow("mailbox failed");
+        expect(control.store.size).toBe(0);
       });
 
       test("a failed label is tried again at the next run", async () => {
@@ -367,18 +417,21 @@ describe.skipIf(!RUN_DB_TESTS)(
         control.applyLabelFails = false;
         await processAccountFollowUps({ emailAccount: account, logger });
         expect(control.latestCalls).toBeGreaterThan(callsAfterFirst);
+        expect(control.labeled).toEqual(["m1"]);
       });
 
-      test("a newer message in the thread gets its own tracker", async () => {
+      test("a newer message in the thread gets its own reminder", async () => {
         const account = await load();
         control.threads = [{ id: "t1", messageId: "m1" }];
         await processAccountFollowUps({ emailAccount: account, logger });
         control.threads = [{ id: "t1", messageId: "m2" }];
         await processAccountFollowUps({ emailAccount: account, logger });
+        expect(control.labeled).toEqual(["m1", "m2"]);
         const trackers = await prisma.threadTracker.findMany({
           where: { emailAccountId, threadId: "t1" },
         });
-        expect(trackers.map((t) => t.messageId).sort()).toEqual(["m1", "m2"]);
+        // The open tracker moves on to the newer message.
+        expect(trackers.map((t) => t.messageId)).toEqual(["m2"]);
       });
 
       test("starts no new thread after 800 seconds", async () => {
