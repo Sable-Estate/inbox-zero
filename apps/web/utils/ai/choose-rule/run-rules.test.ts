@@ -4,6 +4,7 @@ import {
   ensureConversationRuleContinuity,
   ensureConversationRuleForAiCalendarMatch,
   limitDraftEmailActions,
+  AI_LABEL_ACTIONS_SKIPPED_REASON,
   runRules,
   shouldAnalyzeSenderPattern,
 } from "./run-rules";
@@ -29,7 +30,10 @@ import {
   getEmailAccount,
   createTestLogger,
 } from "@/__tests__/helpers";
-import { findMatchingRules } from "@/utils/ai/choose-rule/match-rules";
+import {
+  AI_LABELS_OFF_REASON,
+  findMatchingRules,
+} from "@/utils/ai/choose-rule/match-rules";
 import { getActionItemsWithAiArgs } from "@/utils/ai/choose-rule/choose-args";
 import { executeAct } from "@/utils/ai/choose-rule/execute";
 import {
@@ -42,6 +46,7 @@ const logger = createTestLogger();
 
 vi.mock("@/utils/prisma");
 vi.mock("@/utils/ai/choose-rule/match-rules", () => ({
+  AI_LABELS_OFF_REASON: "AI labels are off",
   findMatchingRules: vi.fn(),
 }));
 vi.mock("@/utils/reply-tracker/handle-conversation-status", () => ({
@@ -510,6 +515,124 @@ describe("runRules conversation trackers", () => {
     expect(updateThreadTrackers).toHaveBeenCalledWith(
       expect.objectContaining({ keepAwaiting: true }),
     );
+  });
+});
+
+describe("runRules with AI labels off", () => {
+  const aiOff = {
+    ...getEmailAccount({ aiLabelsEnabled: false }),
+    draftReplyConfidence: "STANDARD" as const,
+  };
+
+  beforeEach(() => {
+    vi.clearAllMocks();
+    prisma.executedRule.findFirst.mockResolvedValue(null);
+    vi.mocked(getActionItemsWithAiArgs).mockImplementation(
+      async ({ selectedRule }) => selectedRule.actions as any,
+    );
+  });
+
+  function runFor(rule: RuleWithActions) {
+    mockMatchingRules([
+      { rule, matchReasons: [{ type: ConditionType.STATIC }] },
+    ]);
+    const createSpy = mockExecutedRuleCreate({ rule });
+    return runRulesWithDefaults({ rules: [rule], emailAccount: aiOff }).then(
+      (results) => ({ results, createSpy }),
+    );
+  }
+
+  const variableLabel = getAction({
+    id: "variable-label",
+    type: ActionType.LABEL,
+    label: "Team {{name}}",
+  });
+  const fixedLabel = getAction({
+    id: "fixed-label",
+    type: ActionType.LABEL,
+    label: "Receipts",
+  });
+  const archive = getAction({ id: "archive", type: ActionType.ARCHIVE });
+
+  it("skips the run when a variable label was the only label and ARCHIVE goes with it", async () => {
+    const rule = createRule("variable-rule", null, [variableLabel, archive]);
+    const { results, createSpy } = await runFor(rule);
+
+    expect(getActionItemsWithAiArgs).not.toHaveBeenCalled();
+    expect(results[0].status).toBe(ExecutedRuleStatus.SKIPPED);
+    expect(results[0].reason).toContain(AI_LABELS_OFF_REASON);
+    expect(createSpy).toHaveBeenCalledWith(
+      expect.objectContaining({
+        data: expect.objectContaining({ status: ExecutedRuleStatus.SKIPPED }),
+      }),
+    );
+  });
+
+  it("records why ARCHIVE was dropped when another action still runs", async () => {
+    const forward = getAction({
+      id: "forward",
+      type: ActionType.FORWARD,
+      to: "forward@example.com",
+    });
+    const rule = createRule("variable-forward", null, [
+      variableLabel,
+      archive,
+      forward,
+    ]);
+    const { results, createSpy } = await runFor(rule);
+
+    expect(results[0].status).not.toBe(ExecutedRuleStatus.SKIPPED);
+    expect(results[0].reason).toContain(AI_LABEL_ACTIONS_SKIPPED_REASON);
+    expect(createSpy).toHaveBeenCalledWith(
+      expect.objectContaining({
+        data: expect.objectContaining({
+          reason: expect.stringContaining(AI_LABEL_ACTIONS_SKIPPED_REASON),
+        }),
+      }),
+    );
+  });
+
+  it("keeps a second fixed label and ARCHIVE", async () => {
+    const rule = createRule("two-labels", null, [
+      variableLabel,
+      fixedLabel,
+      archive,
+    ]);
+    await runFor(rule);
+
+    const [{ selectedRule }] = vi.mocked(getActionItemsWithAiArgs).mock
+      .calls[0];
+    expect(selectedRule.actions.map((action) => action.id)).toEqual([
+      "fixed-label",
+      "archive",
+    ]);
+  });
+
+  it("still archives with a fixed rule that never had a label", async () => {
+    const rule = createRule("archive-only", null, [archive]);
+    await runFor(rule);
+
+    const [{ selectedRule }] = vi.mocked(getActionItemsWithAiArgs).mock
+      .calls[0];
+    expect(selectedRule.actions.map((action) => action.id)).toEqual([
+      "archive",
+    ]);
+  });
+
+  it("does not ask for a conversation state", async () => {
+    mockMatchingRules([
+      {
+        rule: conversationMetaRule,
+        matchReasons: [{ type: ConditionType.AI }],
+      },
+    ]);
+    const results = await runRulesWithDefaults({
+      rules: [conversationMetaRule, toReplyRule],
+      emailAccount: aiOff,
+    });
+
+    expect(determineConversationStatus).not.toHaveBeenCalled();
+    expect(results[0].status).toBe(ExecutedRuleStatus.SKIPPED);
   });
 });
 

@@ -74,10 +74,18 @@ vi.mock("@/utils/email/provider", () => ({
   createEmailProvider: vi.fn(),
 }));
 
+vi.mock("@/utils/senders/record", () => ({
+  upsertSenderRecord: vi.fn(),
+}));
+
 import { POST } from "./route";
 import prisma from "@/utils/prisma";
 import { aiDetectRecurringPattern } from "@/utils/ai/choose-rule/ai-detect-recurring-pattern";
 import { shouldLearnAiSenderPatterns } from "@/utils/rule/ai-sender-pattern-learning";
+import { createEmailProvider } from "@/utils/email/provider";
+import { saveLearnedPattern } from "@/utils/rule/learned-patterns";
+import { checkSenderRuleHistory } from "@/utils/rule/check-sender-rule-history";
+import { upsertSenderRecord } from "@/utils/senders/record";
 
 describe("analyze sender pattern route", () => {
   beforeEach(() => {
@@ -95,7 +103,7 @@ describe("analyze sender pattern route", () => {
     isValidInternalApiKeyMock.mockReturnValue(false);
     const errorSpy = vi.spyOn(console, "error").mockImplementation(() => {});
 
-    const response = await POST(createRequest() as never);
+    const response = await POST(createRequest() as never, {} as never);
 
     expect(response.status).toBe(401);
     await expect(response.json()).resolves.toEqual({
@@ -108,13 +116,14 @@ describe("analyze sender pattern route", () => {
   it("skips analysis when any sender casing variant was already analyzed", async () => {
     vi.mocked(prisma.emailAccount.findUnique).mockResolvedValue({
       id: "email-account-1",
+      aiLabelsEnabled: true,
     } as any);
     vi.mocked(prisma.newsletter.findFirst).mockResolvedValue({
       id: "newsletter-1",
       patternAnalyzed: true,
     } as any);
 
-    const response = await POST(createRequest() as never);
+    const response = await POST(createRequest() as never, {} as never);
 
     expect(response.status).toBe(200);
     const processInBackground = afterMock.mock.calls[0]?.[0];
@@ -140,7 +149,7 @@ describe("analyze sender pattern route", () => {
       user: { aiProvider: null, aiModel: null },
     } as any);
 
-    const response = await POST(createRequest() as never);
+    const response = await POST(createRequest() as never, {} as never);
 
     expect(response.status).toBe(200);
     const processInBackground = afterMock.mock.calls[0]?.[0];
@@ -149,6 +158,93 @@ describe("analyze sender pattern route", () => {
     expect(shouldLearnAiSenderPatterns).toHaveBeenCalled();
     expect(prisma.newsletter.findFirst).not.toHaveBeenCalled();
     expect(aiDetectRecurringPattern).not.toHaveBeenCalled();
+  });
+
+  it("with AI labels off saves no pattern and does not mark the sender", async () => {
+    vi.mocked(prisma.emailAccount.findUnique).mockResolvedValue({
+      id: "email-account-1",
+      aiLabelsEnabled: false,
+      user: { aiProvider: null, aiModel: null },
+    } as any);
+
+    const response = await POST(createRequest() as never, {} as never);
+
+    expect(response.status).toBe(200);
+    const processInBackground = afterMock.mock.calls[0]?.[0];
+    if (!processInBackground) throw new Error("Background process not queued");
+    await processInBackground();
+    expect(createEmailProvider).not.toHaveBeenCalled();
+    expect(aiDetectRecurringPattern).not.toHaveBeenCalled();
+    expect(saveLearnedPattern).not.toHaveBeenCalled();
+    expect(prisma.newsletter.upsert).not.toHaveBeenCalled();
+  });
+
+  describe.each([3, 5])("a one-way sender with %i mails", (mailCount) => {
+    function setUp(aiLabelsEnabled: boolean) {
+      vi.mocked(prisma.emailAccount.findUnique).mockResolvedValue({
+        id: "email-account-1",
+        aiLabelsEnabled,
+        user: { aiProvider: null, aiModel: null },
+        account: { provider: "google" },
+        rules: [{ id: "rule-news", name: "News", instructions: "Newsletters" }],
+      } as any);
+      vi.mocked(prisma.newsletter.findFirst).mockResolvedValue(null);
+      const threads = Array.from({ length: mailCount }, (_, index) => ({
+        id: `thread-${index}`,
+      }));
+      vi.mocked(createEmailProvider).mockResolvedValue({
+        getThreadsWithQuery: vi.fn().mockResolvedValue({ threads }),
+        getThreadMessages: vi.fn(async (threadId: string) => [
+          { id: `${threadId}-m`, headers: { from: "sender@example.com" } },
+        ]),
+      } as any);
+      vi.mocked(checkSenderRuleHistory).mockResolvedValue({
+        hasConsistentRule: true,
+        consistentRuleName: "News",
+        totalEmails: mailCount,
+        ruleMatches: new Map([["News", mailCount]]),
+      } as any);
+      vi.mocked(aiDetectRecurringPattern).mockResolvedValue({
+        matchedRule: "News",
+        explanation: "made up",
+      } as any);
+    }
+
+    async function runInBackground() {
+      const response = await POST(createRequest() as never, {} as never);
+      expect(response.status).toBe(200);
+      const processInBackground = afterMock.mock.calls[0]?.[0];
+      if (!processInBackground)
+        throw new Error("Background process not queued");
+      await processInBackground();
+    }
+
+    it("with AI labels off saves no pattern and does not mark the sender", async () => {
+      setUp(false);
+
+      await runInBackground();
+
+      expect(createEmailProvider).not.toHaveBeenCalled();
+      expect(aiDetectRecurringPattern).not.toHaveBeenCalled();
+      expect(saveLearnedPattern).not.toHaveBeenCalled();
+      expect(upsertSenderRecord).not.toHaveBeenCalled();
+    });
+
+    it("with AI labels on saves the pattern and marks the sender", async () => {
+      setUp(true);
+
+      await runInBackground();
+
+      expect(aiDetectRecurringPattern).toHaveBeenCalled();
+      expect(saveLearnedPattern).toHaveBeenCalledWith(
+        expect.objectContaining({ ruleId: "rule-news" }),
+      );
+      expect(upsertSenderRecord).toHaveBeenCalledWith(
+        expect.objectContaining({
+          changes: expect.objectContaining({ patternAnalyzed: true }),
+        }),
+      );
+    });
   });
 });
 

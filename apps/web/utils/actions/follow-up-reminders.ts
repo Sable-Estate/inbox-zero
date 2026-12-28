@@ -11,6 +11,7 @@ import prisma from "@/utils/prisma";
 import { processAccountFollowUps } from "@/utils/follow-up/process";
 import { SafeError } from "@/utils/error";
 import { env } from "@/env";
+import { emailAccountWithAiSelect } from "@/utils/llms/types";
 
 export const toggleFollowUpRemindersAction = actionClient
   .metadata({ name: "toggleFollowUpReminders" })
@@ -57,25 +58,10 @@ export const scanFollowUpRemindersAction = actionClient
     const emailAccount = await prisma.emailAccount.findUnique({
       where: { id: emailAccountId },
       select: {
-        id: true,
-        userId: true,
-        email: true,
-        about: true,
-        multiRuleSelectionEnabled: true,
-        sensitiveDataPolicy: true,
-        timezone: true,
-        calendarBookingLink: true,
+        ...emailAccountWithAiSelect,
         followUpAwaitingReplyDays: true,
         followUpNeedsReplyDays: true,
         followUpAutoDraftEnabled: true,
-        user: {
-          select: {
-            aiProvider: true,
-            aiModel: true,
-            aiApiKey: true,
-          },
-        },
-        account: { select: { provider: true } },
       },
     });
 

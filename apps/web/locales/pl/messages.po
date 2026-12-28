@@ -1858,9 +1858,21 @@ msgstr "AI decyduje na podstawie e-maila"
 msgid "AI files into these folders and can create subfolders inside them. When none fits, it can create a new folder at the drive root."
 msgstr "AI sortuje do tych folderów i może tworzyć w nich podfoldery. Gdy żaden nie pasuje, może utworzyć nowy folder w katalogu głównym dysku."
 
+#: app/(app)/[emailAccountId]/assistant/settings/AiLabelsSetting.tsx
+msgid "AI labels"
+msgstr "Etykiety AI"
+
+#: app/(app)/[emailAccountId]/cold-email-blocker/TestRules.tsx
+msgid "AI labels are off, so no AI checked whether this is a cold email."
+msgstr "Etykiety AI są wyłączone, więc żadna AI nie sprawdziła, czy to zimny e-mail."
+
 #: app/(app)/[emailAccountId]/onboarding/StepIntent.tsx
 msgid "AI labels emails and drafts replies. Keep using Gmail or Outlook."
 msgstr "AI etykietuje e-maile i przygotowuje wersje robocze odpowiedzi. Korzystaj dalej z Gmail lub Outlook."
+
+#: app/(app)/[emailAccountId]/assistant/settings/AiLabelsSetting.tsx
+msgid "AI labels need AI access on your plan."
+msgstr "Etykiety AI wymagają dostępu do AI w Twoim planie."
 
 #: app/(app)/config/page.tsx
 msgid "AI Model Settings"
@@ -16049,6 +16061,7 @@ msgstr "Jest już na to szkic"
 msgid "There is no AI access"
 msgstr "Brak dostępu do AI"
 
+#: app/(app)/[emailAccountId]/assistant/settings/AiLabelsSetting.tsx
 #: app/(app)/[emailAccountId]/assistant/settings/MultiRuleSetting.tsx
 msgid "There was an error"
 msgstr "Wystąpił błąd"
@@ -17904,6 +17917,10 @@ msgstr "Po włączeniu ten wzorzec nigdy nie będzie dopasowywany."
 #: app/(app)/organization/[organizationId]/rules/OrgRuleDialog.tsx
 msgid "When I get an email"
 msgstr "Gdy dostanę e-mail"
+
+#: app/(app)/[emailAccountId]/assistant/settings/AiLabelsSetting.tsx
+msgid "When off, these keep working: rules with fixed conditions, learned patterns, labels carried along a conversation, and workflows. These stop: matching by a rule's written instructions, finding new cold senders, sender categories, and label names with a variable. To Reply and the other states are no longer set, nor the automatic drafts that hang on them."
+msgstr "Po wyłączeniu nadal działają: reguły ze stałymi warunkami, wyuczone wzorce, etykiety przenoszone w obrębie rozmowy oraz przepływy pracy. Przestają działać: dopasowywanie według zapisanych instrukcji reguły, wykrywanie nowych zimnych nadawców, kategorie nadawców i nazwy etykiet ze zmienną. To Reply i inne stany nie są już ustawiane, podobnie jak zależne od nich automatyczne wersje robocze."
 
 #: components/CommandK.tsx
 msgid "When should it return? Try Friday at 3pm"

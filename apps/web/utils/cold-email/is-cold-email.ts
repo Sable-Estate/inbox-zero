@@ -26,6 +26,7 @@ type ColdEmailBlockerReason =
   | "applicationSender"
   | "ai"
   | "ai-already-labeled"
+  | "ai-labels-off"
   | "excluded";
 
 export type ColdEmailPatternMatch = {
@@ -186,6 +187,10 @@ export async function isColdEmail({
   });
 
   if (guardResult) return guardResult;
+
+  if (emailAccount.aiLabelsEnabled === false) {
+    return { isColdEmail: false, reason: "ai-labels-off" };
+  }
 
   // Off by default: a false "cold" archives a real email, and in evals the
   // decision model could not separate personalized pitches from legitimate outreach.

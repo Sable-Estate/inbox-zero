@@ -9,7 +9,11 @@ import {
 } from "@/generated/prisma/enums";
 import type { Prisma, Rule } from "@/generated/prisma/client";
 import type { ActionItem } from "@/utils/ai/types";
-import { findMatchingRules } from "@/utils/ai/choose-rule/match-rules";
+import {
+  AI_LABELS_OFF_REASON,
+  findMatchingRules,
+} from "@/utils/ai/choose-rule/match-rules";
+import { hasVariables } from "@/utils/template";
 import { hasPreviousConversationStatusRule } from "@/utils/ai/choose-rule/conversation-labels";
 import {
   getActionItemsWithAiArgs,
@@ -69,6 +73,16 @@ import {
 } from "@/utils/actions/draft-reply";
 
 const MODULE = "ai/choose-rule";
+
+export const AI_LABEL_ACTIONS_SKIPPED_REASON =
+  "AI labels are off, so actions that need an AI-filled label were skipped";
+
+const INBOX_LEAVING_ACTION_TYPES = new Set<ActionType>([
+  ActionType.ARCHIVE,
+  ActionType.MOVE_FOLDER,
+  ActionType.MARK_SPAM,
+  ActionType.DELETE,
+]);
 
 export type RunRulesResult = {
   rule?: Pick<
@@ -167,7 +181,9 @@ export async function runRules({
 
   let skippedConversationReason: string | undefined;
 
-  if (conversationMatch) {
+  if (conversationMatch && emailAccount.aiLabelsEnabled === false) {
+    skippedConversationReason = AI_LABELS_OFF_REASON;
+  } else if (conversationMatch) {
     const { rule, reason } = await determineConversationStatus({
       conversationRules,
       message,
@@ -391,7 +407,12 @@ async function executeMatchedRule(
   skipArchive?: boolean,
   skipDraftReplies?: boolean,
 ) {
-  const rule = withoutOrganizationBlockedActions(matchedRule);
+  const ruleWithoutBlockedActions =
+    withoutOrganizationBlockedActions(matchedRule);
+  const rule =
+    emailAccount.aiLabelsEnabled === false
+      ? withoutAiLabelActions(ruleWithoutBlockedActions)
+      : ruleWithoutBlockedActions;
   const blockedActionTypes = getBlockedLowTrustStaticFromActionTypes(
     rule.from,
     rule.actions.map((action) => action.type),
@@ -429,16 +450,25 @@ async function executeMatchedRule(
 
   const skippedDraftOnlyRule = skipDraftReplies && rule.actions.length === 0;
   const skippedTeamActions =
-    matchedRule.actions.length > 0 && rule.actions.length === 0;
+    matchedRule.actions.length > 0 &&
+    ruleWithoutBlockedActions.actions.length === 0;
+  const skippedAiLabelActions =
+    rule.actions.length === 0 && ruleWithoutBlockedActions.actions.length > 0;
+
   if (
     actionItems.length === 0 &&
-    (blockedActionTypes.length || skippedDraftOnlyRule || skippedTeamActions)
+    (blockedActionTypes.length ||
+      skippedDraftOnlyRule ||
+      skippedTeamActions ||
+      skippedAiLabelActions)
   ) {
     const skipReason = skippedTeamActions
       ? ORGANIZATION_RULE_BLOCKED_ACTION_MESSAGE
-      : skippedDraftOnlyRule
-        ? "Draft replies were disabled for this bulk run"
-        : LOW_TRUST_STATIC_FROM_OUTBOUND_MESSAGE;
+      : skippedAiLabelActions
+        ? AI_LABELS_OFF_REASON
+        : skippedDraftOnlyRule
+          ? "Draft replies were disabled for this bulk run"
+          : LOW_TRUST_STATIC_FROM_OUTBOUND_MESSAGE;
     const reasonToUse = reason ? `${reason}. ${skipReason}` : skipReason;
     let executedRule = null;
 
@@ -470,6 +500,11 @@ async function executeMatchedRule(
     };
   }
 
+  const executionReason =
+    rule.actions.length < ruleWithoutBlockedActions.actions.length
+      ? [reason, AI_LABEL_ACTIONS_SKIPPED_REASON].filter(Boolean).join(". ")
+      : reason;
+
   // The scheduler skips non-delayable types, so a delay stored on one (e.g.
   // from older rule data) would silently drop the action. Run it now instead.
   const { immediateActions, delayedActions } = groupBy(actionItems, (item) =>
@@ -485,7 +520,7 @@ async function executeMatchedRule(
       rule,
       actionItems,
       executedRule: null,
-      reason,
+      reason: executionReason,
       matchReasons,
       createdAt: batchTimestamp,
     };
@@ -538,7 +573,7 @@ async function executeMatchedRule(
           threadId: message.threadId,
           automated: true,
           status: ExecutedRuleStatus.APPLYING, // Changed from PENDING - rules are now always automated
-          reason,
+          reason: executionReason,
           matchMetadata: serializeMatchReasons(matchReasons),
           rule: rule?.id ? { connect: { id: rule.id } } : undefined,
           fromOrganizationRule: Boolean(rule?.organizationRuleId),
@@ -680,7 +715,7 @@ async function executeMatchedRule(
     rule,
     actionItems,
     executedRule,
-    reason,
+    reason: executionReason,
     matchReasons,
     status: finalStatus,
     createdAt: batchTimestamp,
@@ -778,6 +813,8 @@ export function shouldAnalyzeSenderPattern({
   modelType: ModelType;
 }) {
   if (isTest) return false;
+  // The analysis asks a model; a preset match such as a calendar invite needs none.
+  if (emailAccount.aiLabelsEnabled === false) return false;
   if (
     !shouldLearnAiSenderPatterns({
       user: emailAccount.user,
@@ -1053,6 +1090,32 @@ function withoutOrganizationBlockedActions(rule: RuleWithActions) {
     ...rule,
     actions: rule.actions.filter(
       (action) => !ORGANIZATION_RULE_BLOCKED_ACTION_TYPES.includes(action.type),
+    ),
+  };
+}
+
+// Without AI a label name with a variable can't be filled in, so those LABEL
+// actions are dropped. The rule for the others: ARCHIVE, MOVE_FOLDER, MARK_SPAM
+// and DELETE are dropped only when the rule had a LABEL and dropping left it
+// with none, so mail never leaves the inbox without the label the rule meant to
+// give it. A rule that never had a LABEL (only ARCHIVE, say) needs no AI and
+// keeps all its actions; so does a rule that still has a fixed LABEL.
+function withoutAiLabelActions(rule: RuleWithActions): RuleWithActions {
+  const hadLabel = rule.actions.some(
+    (action) => action.type === ActionType.LABEL,
+  );
+  const actions = rule.actions.filter(
+    (action) =>
+      !(action.type === ActionType.LABEL && hasVariables(action.label)),
+  );
+  const hasLabelLeft = actions.some(
+    (action) => action.type === ActionType.LABEL,
+  );
+  if (!hadLabel || hasLabelLeft) return { ...rule, actions };
+  return {
+    ...rule,
+    actions: actions.filter(
+      (action) => !INBOX_LEAVING_ACTION_TYPES.has(action.type),
     ),
   };
 }

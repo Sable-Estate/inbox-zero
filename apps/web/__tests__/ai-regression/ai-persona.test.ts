@@ -28,6 +28,7 @@ describe.runIf(isAiTest)(
         timezone: null,
         calendarBookingLink: null,
         multiRuleSelectionEnabled: false,
+        aiLabelsEnabled: true,
         sensitiveDataPolicy: "ALLOW",
         user: {
           aiModel: null,
