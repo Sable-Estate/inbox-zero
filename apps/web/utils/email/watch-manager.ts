@@ -13,6 +13,7 @@ import { cleanupInvalidTokens } from "@/utils/auth/cleanup-invalid-tokens";
 import type { EmailProvider } from "@/utils/email/types";
 import { requestMailCheckAfterWatchEnded } from "@/utils/mail-work/request";
 import { createManagedOutlookSubscription } from "@/utils/outlook/subscription-manager";
+import { acquireOwnedLock, clearOwnedLock } from "@/utils/redis/owned-lock";
 import {
   isGoogleProvider,
   isMicrosoftProvider,
@@ -287,6 +288,8 @@ async function getEmailAccountsToWatch(userIds: string[] | null) {
   });
 }
 
+const WATCH_LOCK_SECONDS = 300;
+
 async function watchEmailAccounts(
   emailAccounts: Awaited<ReturnType<typeof getEmailAccountsToWatch>>,
   logger: Logger,
@@ -304,8 +307,22 @@ async function watchEmailAccounts(
         email: emailAccount.email,
         provider: emailAccount.account.provider,
       });
-      const result = await watchEmailAccount(emailAccount, log);
-      if (result) results.push(result);
+      // Two runs at once would cancel and create the Outlook subscription twice.
+      const key = `watch-emails:running:${emailAccount.id}`;
+      const lockToken = await acquireOwnedLock({
+        key,
+        processingTtlSeconds: WATCH_LOCK_SECONDS,
+      });
+      if (!lockToken) {
+        log.info("Skipping mailbox, another run is watching it");
+        continue;
+      }
+      try {
+        const result = await watchEmailAccount(emailAccount, log);
+        if (result) results.push(result);
+      } finally {
+        await clearOwnedLock({ key, lockToken });
+      }
     } catch (error) {
       if (error instanceof Error) {
         const warn = [
