@@ -67,6 +67,7 @@ call each of them with the internal key as the platform does today.
 
 | Address | How often |
 |---|---|
+| `/api/cron/imap-sync` | every 3 minutes |
 | `/api/cron/scheduled-actions` | every minute |
 | `/api/cron/engine-sync` | every minute |
 | `/api/cron/engine-mail` | every minute |
