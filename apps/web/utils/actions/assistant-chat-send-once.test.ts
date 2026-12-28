@@ -296,6 +296,54 @@ describe.each(
     expect(sends()).toBe(0);
   });
 
+  it("clears a mark whose write was stored but answered with an error, releases the record, and the next confirmation sends once", async () => {
+    let once = true;
+    chat.failAfterWrites((parts) => {
+      if (!(once && parts[0].output.confirmationState === "processing"))
+        return false;
+      once = false;
+      return true;
+    });
+
+    await expect(confirm()).rejects.toThrow(IN_PROGRESS);
+    expect(output().confirmationState).toBe("pending");
+    expect(output().confirmationProcessingAt).toBeUndefined();
+    expect(sendOperations.rows).toHaveLength(0);
+    expect(sends()).toBe(0);
+
+    const result = await confirm();
+    expect(result.confirmationState).toBe("confirmed");
+    expect(sends()).toBe(1);
+  });
+
+  it("keeps the record in stage copy when a mark whose write failed cannot be cleared either, and a confirmation after the lease sends once", async () => {
+    let once = true;
+    chat.failAfterWrites((parts) => {
+      if (!(once && parts[0].output.confirmationState === "processing"))
+        return false;
+      once = false;
+      return true;
+    });
+    chat.failWrites((parts) => parts[0].output.confirmationState === "pending");
+
+    await expect(confirm()).rejects.toThrow(IN_PROGRESS);
+    expect(output().confirmationState).toBe("processing");
+    expect(sendOperations.rows).toMatchObject([
+      { status: "PROCESSING", result: { stage: "copy" } },
+    ]);
+    expect(sends()).toBe(0);
+
+    chat.failWrites(() => false);
+    vi.setSystemTime(minutes(3));
+    const result = await confirm();
+    expect(result.confirmationState).toBe("confirmed");
+    expect(sends()).toBe(1);
+    await expect(confirm()).resolves.toMatchObject({
+      confirmationState: "confirmed",
+    });
+    expect(sends()).toBe(1);
+  });
+
   it("answers confirmed when the mark cannot be written because another confirmation finished", async () => {
     chat.failWrites((parts) => {
       if (parts[0].output.confirmationState !== "processing") return false;
@@ -462,6 +510,9 @@ function mockChatMessage(part: ReturnType<typeof buildPart>) {
     parts: [part] as any[],
   };
   let failWrite: (parts: any[]) => boolean = () => false;
+  // A write that is stored but answers with an error, as when the connection
+  // drops after the database committed it.
+  let failAfterWrite: (parts: any[]) => boolean = () => false;
   prisma.chatMessage.findFirst.mockImplementation((async ({ where }: any) =>
     where.id === message.id ? structuredClone(message) : null) as never);
   prisma.chatMessage.findMany.mockImplementation((async () => [
@@ -479,12 +530,16 @@ function mockChatMessage(part: ReturnType<typeof buildPart>) {
       return { count: 0 };
     message.parts = data.parts;
     message.updatedAt = new Date(message.updatedAt.getTime() + 1);
+    if (failAfterWrite(data.parts)) throw new Error("connection lost");
     return { count: 1 };
   }) as never);
   return {
     message,
     failWrites: (fn: (parts: any[]) => boolean) => {
       failWrite = fn;
+    },
+    failAfterWrites: (fn: (parts: any[]) => boolean) => {
+      failAfterWrite = fn;
     },
     setOutput: (patch: Record<string, unknown>) => {
       message.parts = [

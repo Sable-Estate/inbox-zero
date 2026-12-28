@@ -298,20 +298,35 @@ export async function confirmAssistantEmailActionForAccount({
       },
     })
     .then(
-      ({ count }) => count === 1,
+      ({ count }) => (count === 1 ? "marked" : "not_marked"),
       (error) => {
         logger.warn("Failed to mark the assistant email as processing", {
           error,
         });
-        return false;
+        return "write_failed" as const;
       },
     );
-  if (!marked) {
+  if (marked !== "marked") {
+    // A write that answered with an error may have been stored all the same:
+    // such a mark is cleared. One that stays keeps the record in stage
+    // "copy", so a later confirmation takes it over.
+    const markStays =
+      marked === "write_failed" &&
+      !(await clearFailedMark({
+        chatMessageId: chatMessage.id,
+        processingAt,
+        emailAccountId,
+        findMessage,
+        findPart,
+        logger,
+      }));
     // A taken-over row stays in stage "copy" for a later confirmation.
-    if (claim.created)
-      await attempt.release().catch((error) => {
-        logger.error("Failed to release the email send record", { error });
-      });
+    if (claim.created || markStays)
+      await (markStays ? attempt.resetToCopy() : attempt.release()).catch(
+        (error) => {
+          logger.error("Failed to release the email send record", { error });
+        },
+      );
     const latest = await findMessage();
     const latestLookup = latest ? findPart(latest.parts) : null;
     const latestConfirmed = latestLookup
@@ -1689,6 +1704,45 @@ async function reservePendingAssistantPart<
  * Returns a failed confirmation to pending, unless another request has since
  * taken over its lease. Says whether it changed the message.
  */
+/**
+ * Clears a processing mark whose write answered with an error. True when no
+ * mark of this attempt is left: it was cleared, or the write was not stored.
+ */
+async function clearFailedMark({
+  chatMessageId,
+  processingAt,
+  emailAccountId,
+  findMessage,
+  findPart,
+  logger,
+}: Parameters<typeof clearPendingPartProcessing>[0] & {
+  findMessage: () => Promise<{ parts: unknown } | null>;
+  logger: Logger;
+}) {
+  try {
+    if (
+      await clearPendingPartProcessing({
+        chatMessageId,
+        processingAt,
+        emailAccountId,
+        findPart,
+      })
+    )
+      return true;
+    const latest = await findMessage();
+    const lookup = latest ? findPart(latest.parts) : null;
+    return !(
+      lookup?.output.confirmationState === "processing" &&
+      lookup.output.confirmationProcessingAt === processingAt
+    );
+  } catch (error) {
+    logger.error("Failed to clear processing state for email action", {
+      error,
+    });
+    return false;
+  }
+}
+
 async function clearPendingPartProcessing({
   chatMessageId,
   processingAt,
