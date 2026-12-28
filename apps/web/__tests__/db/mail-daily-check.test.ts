@@ -359,7 +359,7 @@ describe.skipIf(!process.env.RUN_DB_TESTS)("Daily mail check", () => {
 
     // `sent` counts the sends with an id; `withoutId` those without.
     expect(result.mailboxes["daily-a"]).toMatchObject({
-      sent: 1,
+      sent: 2,
       sentNotFound: 1,
       withoutId: 1,
       notChecked: null,
@@ -1383,7 +1383,7 @@ describe.skipIf(!process.env.RUN_DB_TESTS)("Daily mail check", () => {
 
     expect(result.total.leftOut.nothingOn).toBe(1);
     expect(result.mailboxes["daily-a"]).toMatchObject({
-      sent: 2,
+      sent: 1,
       sentNotFound: 1,
       withoutId: 1,
       notChecked: null,
