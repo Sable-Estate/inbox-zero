@@ -35,6 +35,7 @@ vi.mock("@/utils/actions/workflows", () => ({
 vi.mock("@/utils/actions/email-account-cookie", () => ({}));
 
 import { toastUndo, Toaster, undoLatestToast } from "@/components/Toast";
+import { createPendingTimers } from "@/__tests__/helpers/pending-timers";
 import type { WorkflowView } from "@/utils/workflows/view";
 import {
   readNow,
@@ -90,32 +91,10 @@ function mountWith(workflow = view()) {
 
 const ok = { data: { ok: true, value: { version: 4 } } };
 
-const pendingTimers = new Set<number>();
+const timers = createPendingTimers();
 
 beforeEach(() => {
-  pendingTimers.clear();
-  const realSet = globalThis.setTimeout;
-  const realClear = globalThis.clearTimeout;
-  vi.spyOn(globalThis, "setTimeout").mockImplementation(((
-    callback: (...callbackArgs: unknown[]) => void,
-    ms?: number,
-    ...args: unknown[]
-  ) => {
-    const id: number = realSet(
-      () => {
-        pendingTimers.delete(id);
-        callback(...args);
-      },
-      ms,
-      ...args,
-    ) as unknown as number;
-    pendingTimers.add(id);
-    return id as unknown as ReturnType<typeof setTimeout>;
-  }) as typeof setTimeout);
-  vi.spyOn(globalThis, "clearTimeout").mockImplementation(((id?: number) => {
-    if (id !== undefined) pendingTimers.delete(id);
-    realClear(id);
-  }) as typeof clearTimeout);
+  timers.startTest();
   server.hide.mockResolvedValue(ok);
   server.remove.mockResolvedValue({ data: { ok: true, value: true } });
   server.sw.mockResolvedValue(ok);
@@ -133,10 +112,11 @@ afterEach(async () => {
   // The message box takes a moment to let go of a closed notice; nothing of it
   // is left to fire into a later test.
   try {
-    await vi.waitFor(() => expect(pendingTimers.size).toBe(0), {
+    await vi.waitFor(() => expect(timers.size).toBe(0), {
       timeout: 2000,
     });
   } finally {
+    timers.stop();
     vi.restoreAllMocks();
     vi.clearAllMocks();
     vi.useRealTimers();

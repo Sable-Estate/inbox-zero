@@ -11,7 +11,7 @@ import {
 import { useState } from "react";
 import { toast } from "sonner";
 import { SWRConfig } from "swr";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 const server = vi.hoisted(() => ({
   deleteOutput: vi.fn(),
@@ -36,6 +36,7 @@ vi.mock("@/components/outputs/saved-output-text", () => ({
 }));
 vi.mock("@/utils/actions/email-account-cookie", () => ({}));
 
+import { createPendingTimers } from "@/__tests__/helpers/pending-timers";
 import { Toaster } from "@/components/Toast";
 import { OutputsList } from "../OutputsList";
 import { OutputDetail } from "./OutputDetail";
@@ -67,7 +68,10 @@ let output = baseOutput;
 let isDeleted = false;
 let listSourceCount = 2;
 
+const timers = createPendingTimers();
+
 beforeEach(() => {
+  timers.startTest();
   output = baseOutput;
   isDeleted = false;
   listSourceCount = 2;
@@ -84,7 +88,23 @@ beforeEach(() => {
 afterEach(() => {
   toast.dismiss();
   cleanup();
+  // The notice's own timer would fire after the window is gone. SWR sets timers
+  // of its own, so clear them instead of waiting for none.
+  timers.clearAll();
+  timers.endTest();
   vi.clearAllMocks();
+});
+
+afterAll(async () => {
+  try {
+    // Longer than the notice's 200 ms unmount delay in sonner.
+    await timers.settle(500);
+    const left = timers.stacks();
+    expect(timers.lateCalls, left).toBe(0);
+    timers.clearAll();
+  } finally {
+    timers.stop();
+  }
 });
 
 describe("OutputDetail", () => {
