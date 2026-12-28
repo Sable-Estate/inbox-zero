@@ -102,9 +102,11 @@ The times are UTC. Whoever adds a cron address later adds it here too.
    answered healthy.
 3. The harm-check and the check of the screens without the engine are done.
 4. The line `Restarting the calls` under "Way back" below is filled.
-5. Live runs PostgreSQL 16, the major version the green rehearsal on the server
-   printed (`server_version 16.16`), or the rehearsal was repeated on live's
-   version. The workflow `release-rehearsal.yml` rehearses on PostgreSQL 15.
+5. Live runs PostgreSQL 16, or the rehearsal was repeated on live's version.
+   The 16 comes from `server_version 16.16`, seen by hand on 2026-12-28 in the
+   green rehearsal on a test machine (PostgreSQL 16 on loopback, database
+   `release1_test`), not in a workflow: `release-rehearsal.yml` rehearses on
+   PostgreSQL 15.
 6. A fresh snapshot of the live database exists.
 7. This read-only SELECT returns nothing on live:
 
