@@ -4,6 +4,7 @@ import { z } from "zod";
 import type Stripe from "stripe";
 import { deleteUser } from "@/utils/user/delete";
 import prisma from "@/utils/prisma";
+import { writeAndCancelInactiveRuleActions } from "@/utils/scheduled-actions/cancel-inactive-rule-actions";
 import { adminActionClient } from "@/utils/actions/safe-action";
 import { SafeError } from "@/utils/error";
 import {
@@ -654,19 +655,23 @@ export const adminDisableAllRulesAction = adminActionClient
 
     const emailAccountIds = emailAccounts.map((ea) => ea.id);
 
-    await prisma.$transaction([
-      prisma.rule.updateMany({
-        where: { emailAccountId: { in: emailAccountIds } },
-        data: { enabled: false },
-      }),
-      prisma.emailAccount.updateMany({
-        where: { id: { in: emailAccountIds } },
-        data: {
-          followUpAwaitingReplyDays: null,
-          followUpNeedsReplyDays: null,
-        },
-      }),
-    ]);
+    await writeAndCancelInactiveRuleActions({
+      rules: { emailAccountId: { in: emailAccountIds } },
+      logger,
+      write: [
+        prisma.rule.updateMany({
+          where: { emailAccountId: { in: emailAccountIds } },
+          data: { enabled: false },
+        }),
+        prisma.emailAccount.updateMany({
+          where: { id: { in: emailAccountIds } },
+          data: {
+            followUpAwaitingReplyDays: null,
+            followUpNeedsReplyDays: null,
+          },
+        }),
+      ],
+    });
 
     logger.info("Disabled all rules and follow-up for email accounts", {
       emailAccountCount: emailAccounts.length,

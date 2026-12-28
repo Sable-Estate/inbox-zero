@@ -9,6 +9,7 @@ import prisma from "@/utils/prisma";
 import { SafeError } from "@/utils/error";
 import { isDuplicateError, isNotFoundError } from "@/utils/prisma-helpers";
 import type { Logger } from "@/utils/logger";
+import { writeAndCancelInactiveRuleActions } from "@/utils/scheduled-actions/cancel-inactive-rule-actions";
 import type { RuleActionCreateData } from "@/utils/rule/rule";
 import {
   isOrganizationRuleActionTypeAllowed,
@@ -223,8 +224,14 @@ export async function deleteOrganizationRuleAndMemberCopies({
   organizationRuleId: string;
   organizationId: string;
 }) {
-  await prisma.organizationRule.deleteMany({
-    where: { id: organizationRuleId, organizationId },
+  // Deleting the team rule deletes every member's copy.
+  await writeAndCancelInactiveRuleActions({
+    rules: { organizationRuleId, organizationRule: { organizationId } },
+    write: [
+      prisma.organizationRule.deleteMany({
+        where: { id: organizationRuleId, organizationId },
+      }),
+    ],
   });
 }
 
@@ -237,8 +244,10 @@ export async function deleteMemberOrganizationRuleCopies({
   emailAccountId: string;
   organizationId: string;
 }) {
-  await prisma.rule.deleteMany({
-    where: { emailAccountId, organizationRule: { organizationId } },
+  const rules = { emailAccountId, organizationRule: { organizationId } };
+  await writeAndCancelInactiveRuleActions({
+    rules,
+    write: [prisma.rule.deleteMany({ where: rules })],
   });
 }
 
@@ -266,14 +275,24 @@ export async function setOrganizationRuleEnabled({
       },
       data: { enabled: true },
     });
-    await prisma.rule.updateMany({
-      where: { organizationRuleId, organizationRuleMemberEnabled: false },
-      data: { enabled: false },
+    await writeAndCancelInactiveRuleActions({
+      rules: { organizationRuleId, organizationRuleMemberEnabled: false },
+      write: [
+        prisma.rule.updateMany({
+          where: { organizationRuleId, organizationRuleMemberEnabled: false },
+          data: { enabled: false },
+        }),
+      ],
     });
   } else {
-    await prisma.rule.updateMany({
-      where: { organizationRuleId },
-      data: { enabled: false },
+    await writeAndCancelInactiveRuleActions({
+      rules: { organizationRuleId },
+      write: [
+        prisma.rule.updateMany({
+          where: { organizationRuleId },
+          data: { enabled: false },
+        }),
+      ],
     });
   }
 }
@@ -299,15 +318,20 @@ export async function setMemberOrganizationRuleEnabled({
     throw new SafeError("This rule is not managed by your organization.");
   }
 
-  await prisma.rule.update({
-    where: { id_emailAccountId: { id: ruleId, emailAccountId } },
-    data: {
-      organizationRuleMemberEnabled: enabled,
-      enabled: computeMemberRuleEnabled({
-        orgEnabled: rule.organizationRule.enabled,
-        memberEnabled: enabled,
+  await writeAndCancelInactiveRuleActions({
+    rules: { id: ruleId, emailAccountId },
+    write: [
+      prisma.rule.update({
+        where: { id_emailAccountId: { id: ruleId, emailAccountId } },
+        data: {
+          organizationRuleMemberEnabled: enabled,
+          enabled: computeMemberRuleEnabled({
+            orgEnabled: rule.organizationRule.enabled,
+            memberEnabled: enabled,
+          }),
+        },
       }),
-    },
+    ],
   });
 }
 
@@ -499,33 +523,48 @@ async function materializeMemberRuleCopy({
       ...data,
       actions: { deleteMany: {}, createMany: { data: actionsCreateData } },
     };
+    // Replacing the actions or switching the copy off cancels the copy's
+    // waiting actions that no longer have an active rule action.
+    const rules = { id: existing.id, emailAccountId };
     try {
-      return await prisma.rule.update({
-        where: {
-          ...where,
-          organizationRuleMemberEnabled: existing.organizationRuleMemberEnabled,
-        },
-        data: {
-          ...updateData,
-          enabled: computeMemberRuleEnabled({
-            orgEnabled: organizationRule.enabled,
-            memberEnabled: existing.organizationRuleMemberEnabled ?? true,
+      const [rule] = await writeAndCancelInactiveRuleActions({
+        rules,
+        logger,
+        write: [
+          prisma.rule.update({
+            where: {
+              ...where,
+              organizationRuleMemberEnabled:
+                existing.organizationRuleMemberEnabled,
+            },
+            data: {
+              ...updateData,
+              enabled: computeMemberRuleEnabled({
+                orgEnabled: organizationRule.enabled,
+                memberEnabled: existing.organizationRuleMemberEnabled ?? true,
+              }),
+            },
           }),
-        },
+        ],
       });
+      return rule;
     } catch (error) {
       if (!isNotFoundError(error)) throw error;
       // A concurrent toggle invalidated the snapshot. Hold the row lock while applying the live opt-out.
-      return prisma.$transaction([
-        prisma.rule.update({
-          where,
-          data: { ...updateData, enabled: organizationRule.enabled },
-        }),
-        prisma.rule.updateMany({
-          where: { ...where, organizationRuleMemberEnabled: false },
-          data: { enabled: false },
-        }),
-      ]);
+      return writeAndCancelInactiveRuleActions({
+        rules,
+        logger,
+        write: [
+          prisma.rule.update({
+            where,
+            data: { ...updateData, enabled: organizationRule.enabled },
+          }),
+          prisma.rule.updateMany({
+            where: { ...where, organizationRuleMemberEnabled: false },
+            data: { enabled: false },
+          }),
+        ],
+      });
     }
   };
 

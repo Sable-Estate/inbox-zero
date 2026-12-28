@@ -1,4 +1,5 @@
 import {
+  type ActionType,
   ExecutedActionStatus,
   ExecutedRuleStatus,
   ScheduledActionStatus,
@@ -29,6 +30,13 @@ import {
 
 const MODULE = "scheduled-actions-executor";
 
+export const RULE_DELETED_REASON =
+  "Delayed action cancelled because its rule was deleted";
+export const RULE_SWITCHED_OFF_REASON =
+  "Delayed action cancelled because its rule was switched off";
+export const ACTION_REMOVED_REASON =
+  "Delayed action cancelled because the action was removed from its rule";
+
 /**
  * Execute a scheduled action
  */
@@ -47,26 +55,24 @@ export async function executeScheduledAction(
   log.info("Executing scheduled action");
 
   try {
+    const blockedReason = await getBlockedActionReason(scheduledAction);
+    if (blockedReason)
+      return await cancelScheduledAction(scheduledAction, blockedReason, log);
+
+    const inactiveRuleReason =
+      await getScheduledActionInactiveRuleReason(scheduledAction);
+    if (inactiveRuleReason)
+      return await cancelScheduledAction(
+        scheduledAction,
+        inactiveRuleReason,
+        log,
+      );
+
     const emailAccount = await getEmailAccountWithAiAndTokens({
       emailAccountId: scheduledAction.emailAccountId,
     });
     if (!emailAccount) {
       throw new Error("Email account not found");
-    }
-
-    const blockedReason = await getBlockedActionReason(scheduledAction);
-    if (blockedReason) {
-      await prisma.scheduledAction.update({
-        where: { id: scheduledAction.id },
-        data: { status: ScheduledActionStatus.CANCELLED },
-      });
-      await checkAndCompleteExecutedRule(
-        scheduledAction.executedRuleId,
-        log,
-        blockedReason,
-      );
-      log.info("Cancelled delayed action", { reason: blockedReason });
-      return { success: true, cancelled: true as const };
     }
 
     const emailMessage = await validateEmailState(client, scheduledAction, log);
@@ -80,6 +86,16 @@ export async function executeScheduledAction(
       await checkAndCompleteExecutedRule(scheduledAction.executedRuleId, log);
       return { success: true, reason: "Email no longer exists" };
     }
+
+    // Reading the email takes a moment; a rule switched off meanwhile still counts.
+    const lateInactiveRuleReason =
+      await getScheduledActionInactiveRuleReason(scheduledAction);
+    if (lateInactiveRuleReason)
+      return await cancelScheduledAction(
+        scheduledAction,
+        lateInactiveRuleReason,
+        log,
+      );
 
     const actionItem: ActionItem = {
       id: scheduledAction.id, // Use scheduled action ID temporarily
@@ -130,6 +146,25 @@ export async function executeScheduledAction(
     await checkAndCompleteExecutedRule(scheduledAction.executedRuleId, log);
     return { success: false, error };
   }
+}
+
+async function cancelScheduledAction(
+  scheduledAction: ScheduledAction,
+  reason: string,
+  log: Logger,
+) {
+  await prisma.scheduledAction.update({
+    where: { id: scheduledAction.id },
+    data: { status: ScheduledActionStatus.CANCELLED },
+  });
+  await recordCancelledReason(scheduledAction.executedRuleId, reason);
+  await checkAndCompleteExecutedRule(
+    scheduledAction.executedRuleId,
+    log,
+    reason,
+  );
+  log.info("Cancelled delayed action", { reason });
+  return { success: true, cancelled: true as const };
 }
 
 async function getBlockedActionReason(scheduledAction: ScheduledAction) {
@@ -435,4 +470,56 @@ export async function checkAndCompleteExecutedRule(
       });
     }
   }
+}
+
+type RuleState = {
+  enabled: boolean;
+  actions: { type: ActionType }[];
+} | null;
+
+export function getInactiveRuleReason(
+  rule: RuleState,
+  actionType: ActionType,
+): string | null {
+  if (!rule) return RULE_DELETED_REASON;
+  if (!rule.enabled) return RULE_SWITCHED_OFF_REASON;
+  if (!rule.actions.some((action) => action.type === actionType))
+    return ACTION_REMOVED_REASON;
+  return null;
+}
+
+async function getScheduledActionInactiveRuleReason({
+  executedRuleId,
+  actionType,
+}: Pick<ScheduledAction, "executedRuleId" | "actionType">) {
+  const executedRule = await prisma.executedRule.findUnique({
+    where: { id: executedRuleId },
+    select: {
+      rule: {
+        select: { enabled: true, actions: { select: { type: true } } },
+      },
+    },
+  });
+  if (!executedRule) return RULE_DELETED_REASON;
+  return getInactiveRuleReason(executedRule.rule, actionType);
+}
+
+export async function recordCancelledReason(
+  executedRuleId: string,
+  reason: string,
+) {
+  const executedRule = await prisma.executedRule.findUnique({
+    where: { id: executedRuleId },
+    select: { reason: true },
+  });
+  if (!executedRule || executedRule.reason?.includes(reason)) return;
+  await prisma.executedRule.update({
+    where: { id: executedRuleId },
+    data: { reason: appendReason(executedRule.reason, reason) },
+  });
+}
+
+function appendReason(existing: string | null, reason: string) {
+  if (existing?.includes(reason)) return existing;
+  return existing ? `${existing}\n${reason}` : reason;
 }

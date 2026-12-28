@@ -10,6 +10,9 @@ import {
 import { acceptOrganizationInvitation } from "@/utils/organizations/accept-invitation";
 
 vi.mock("@/utils/prisma");
+vi.mock("@/utils/scheduled-actions/cancel-inactive-rule-actions", () => ({
+  writeAndCancelInactiveRuleActions: vi.fn(({ write }) => Promise.all(write)),
+}));
 vi.mock("@/utils/team-comments/events", () => ({
   publishConversationChange: vi.fn(),
 }));

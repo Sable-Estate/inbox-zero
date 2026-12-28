@@ -34,6 +34,9 @@ vi.mock("@/utils/analytics/rule-events.server", () => ({
 
 vi.mock("next/cache", () => ({ revalidatePath: vi.fn() }));
 vi.mock("@/utils/prisma");
+vi.mock("@/utils/scheduled-actions/cancel-inactive-rule-actions", () => ({
+  writeAndCancelInactiveRuleActions: vi.fn(({ write }) => Promise.all(write)),
+}));
 vi.mock("@/utils/email/provider", () => ({
   createEmailProvider: createEmailProviderMock,
 }));
@@ -555,9 +558,7 @@ describe("toggleAllRulesAction analytics", () => {
     true,
     false,
   ])("does not report a failed bulk toggle to %s", async (enabled) => {
-    if (enabled)
-      prisma.rule.updateMany.mockRejectedValue(new Error("Update failed"));
-    else prisma.$transaction.mockRejectedValue(new Error("Update failed"));
+    prisma.rule.updateMany.mockRejectedValue(new Error("Update failed"));
 
     const result = await toggleAllRulesAction("ea_1", { enabled });
 

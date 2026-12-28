@@ -27,6 +27,7 @@ import {
   type ImportedRule,
 } from "@/utils/actions/rule.validation";
 import prisma from "@/utils/prisma";
+import { writeAndCancelInactiveRuleActions } from "@/utils/scheduled-actions/cancel-inactive-rule-actions";
 import { isDuplicateError, isNotFoundError } from "@/utils/prisma-helpers";
 import { flattenConditions } from "@/utils/condition";
 import { ActionType, SystemType } from "@/generated/prisma/enums";
@@ -419,7 +420,11 @@ export const createRulesOnboardingAction = actionClient
             },
           });
           if (!rule) return;
-          await prisma.rule.delete({ where: { id: rule.id } });
+          await writeAndCancelInactiveRuleActions({
+            rules: { id: rule.id },
+            write: [prisma.rule.delete({ where: { id: rule.id } })],
+            logger,
+          });
         };
         promises.push(promise());
       }
@@ -535,38 +540,39 @@ export const toggleRuleAction = actionClient
 export const toggleAllRulesAction = actionClient
   .metadata({ name: "toggleAllRules" })
   .inputSchema(toggleAllRulesBody)
-  .action(async ({ ctx: { emailAccountId }, parsedInput: { enabled } }) => {
-    if (enabled) {
-      await prisma.rule.updateMany({
-        where: { emailAccountId, organizationRuleId: null },
-        data: { enabled },
-      });
-    } else {
-      await prisma.$transaction([
-        prisma.rule.updateMany({
-          where: { emailAccountId, organizationRuleId: null },
-          data: { enabled },
-        }),
-        prisma.emailAccount.update({
-          where: { id: emailAccountId },
-          data: {
-            followUpAwaitingReplyDays: null,
-            followUpNeedsReplyDays: null,
-          },
-        }),
-      ]);
-    }
+  .action(
+    async ({ ctx: { emailAccountId, logger }, parsedInput: { enabled } }) => {
+      const rules = { emailAccountId, organizationRuleId: null };
+      if (enabled) {
+        await prisma.rule.updateMany({ where: rules, data: { enabled } });
+      } else {
+        await writeAndCancelInactiveRuleActions({
+          rules,
+          write: [
+            prisma.rule.updateMany({ where: rules, data: { enabled } }),
+            prisma.emailAccount.update({
+              where: { id: emailAccountId },
+              data: {
+                followUpAwaitingReplyDays: null,
+                followUpNeedsReplyDays: null,
+              },
+            }),
+          ],
+          logger,
+        });
+      }
 
-    after(() =>
-      trackRuleEvent({
-        emailAccountId,
-        event: RULE_ANALYTICS_EVENTS.allRulesToggled,
-        properties: { enabled },
-      }),
-    );
+      after(() =>
+        trackRuleEvent({
+          emailAccountId,
+          event: RULE_ANALYTICS_EVENTS.allRulesToggled,
+          properties: { enabled },
+        }),
+      );
 
-    return { success: true };
-  });
+      return { success: true };
+    },
+  );
 
 export const copyRulesFromAccountAction = actionClientUser
   .metadata({ name: "copyRulesFromAccount" })
