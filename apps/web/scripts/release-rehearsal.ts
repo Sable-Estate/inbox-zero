@@ -14,6 +14,7 @@ import {
   readdirSync,
   readFileSync,
   rmSync,
+  writeFileSync,
 } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
@@ -505,11 +506,14 @@ async function wayBack() {
     status: `'PENDING'`,
     heldForUndo: "true",
   });
-  await added("ScheduledAction", "wb", {});
-  await added("SnoozedThread", "wb", {});
+  await added("ExecutedAction", "wb", { draftId: `'draft-wb-' || g.i` });
+  await added("ScheduledAction", "wb", {
+    status: `'PENDING'`,
+    executedActionId: `'${ids.ExecutedAction[0]}'`,
+  });
+  await added("SnoozedThread", "wb", { status: `'PENDING'` });
   await added("MailWork", "wb", {});
   await added("Chat", "wb", { teamsThreadId: `'teams-thread-wb-' || g.i` });
-  await added("ExecutedAction", "wb", { draftId: `'draft-wb-' || g.i` });
   const waitingBefore = await rowChecksums(ids);
 
   const old = await oldPrisma(["migrate", "deploy"]);
@@ -518,7 +522,7 @@ async function wayBack() {
       "OLD's migrate deploy must end with 0 on the upgraded database",
     );
   console.log("OLD migrate deploy: exit 0");
-  await oldClient();
+  await oldClient(ids);
   const waitingAfter = await rowChecksums(ids);
   for (const [table, sum] of waitingBefore) {
     if (waitingAfter.get(table) !== sum)
@@ -533,7 +537,7 @@ async function rowChecksums(ids: Record<string, string[]>) {
   const out = new Map<string, string>();
   for (const [table, list] of Object.entries(ids)) {
     const { rows } = await db.query(
-      `SELECT md5(coalesce(string_agg(t::text, '|' ORDER BY t::text), '')) AS sum FROM "${table}" t WHERE id = ANY($1)`,
+      `SELECT md5(coalesce(string_agg(t::text, '|' ORDER BY t::text), '')) AS sum FROM "${table}" t WHERE ${await rowKey(table, "t")} = ANY($1)`,
       [list],
     );
     out.set(table, `${list.length}:${rows[0].sum}`);
@@ -648,6 +652,23 @@ async function assertEveryMigrationFinished() {
   console.log(`every one of ${folders.length} migration folders is finished`);
 }
 
+// The row's primary key as text: its "id", or its key columns as a row value.
+async function rowKey(table: string, alias?: string) {
+  const { rows } = await db.query(
+    `SELECT array_agg(a.attname::text ORDER BY k.ord) AS cols
+       FROM pg_index i, unnest(i.indkey) WITH ORDINALITY AS k(num, ord)
+       JOIN pg_attribute a ON a.attnum = k.num
+      WHERE i.indrelid = $1::regclass AND i.indisprimary AND a.attrelid = i.indrelid`,
+    [`public."${table}"`],
+  );
+  const cols: string[] | null = rows[0].cols;
+  if (!cols) throw new Error(`${table} has no primary key`);
+  const quoted = cols.map((c) => (alias ? `${alias}."${c}"` : `"${c}"`));
+  return cols.length === 1
+    ? `${quoted[0]}::text`
+    : `ROW(${quoted.join(", ")})::text`;
+}
+
 async function unindexedColumn(table: string) {
   const { rows } = await db.query(
     `SELECT a.attname FROM pg_attribute a
@@ -712,14 +733,18 @@ async function insertRows(
   overrides: Record<string, string>,
 ) {
   const columns = (await readColumns()).filter((c) => c.table === table);
-  const keys = (await readForeignKeys()).filter((k) => k.table === table);
+  // Composite keys first: a single-column key on a shared column is then
+  // satisfied through the composite parent, whose own key points at a real row.
+  const keys = (await readForeignKeys())
+    .filter((k) => k.table === table)
+    .sort((a, b) => b.columns.length - a.columns.length);
   const used = new Set<string>();
   const joins: string[] = [];
   const values = new Map<string, string>();
   keys.forEach((key, n) => {
     if (key.columns.some((c) => used.has(c) || overrides[c])) {
-      // A composite key sharing a column with another key: leave its own
-      // nullable columns empty so the pair cannot point at a missing parent.
+      // A key sharing a column with an earlier key: leave its own nullable
+      // columns empty so the pair cannot point at a missing parent.
       for (const c of key.columns) {
         const own = columns.find((column) => column.name === c);
         if (own && !own.notNull && !used.has(c) && !overrides[c]) {
@@ -755,7 +780,7 @@ async function insertRows(
     tag === "fill" ? 1 : 1_000_000 + Math.floor(Math.random() * 1_000_000);
   const sql = `INSERT INTO "${table}" (${insertColumns.join(", ")})
     SELECT ${expressions.join(", ")} FROM generate_series(${start}, ${start + count - 1}) AS g(i) ${joins.join(" ")}
-    RETURNING ${columns.some((c) => c.name === "id") ? `"id"::text AS id` : "NULL AS id"}`;
+    RETURNING ${await rowKey(table)} AS id`;
   try {
     const result = await db.query(sql);
     return result.rows.map((r) => r.id as string);
@@ -944,12 +969,25 @@ async function newMigrate(mustPass = true) {
   return result;
 }
 
-async function oldClient() {
-  const tsx = createRequire(path.join(oldWeb, "package.json")).resolve(
-    "tsx/dist/cli.mjs",
+async function oldClient(ids?: Record<string, string[]>) {
+  const tsx = path.join(
+    path.dirname(
+      createRequire(path.join(oldWeb, "package.json")).resolve(
+        "tsx/package.json",
+      ),
+    ),
+    "dist/cli.mjs",
   );
   const script = path.join(webDir, "scripts/release-rehearsal-old-client.ts");
-  const run = spawnSync(process.execPath, [tsx, script], {
+  const args = ["read"];
+  let dir = "";
+  if (ids) {
+    dir = mkdtempSync(path.join(tmpdir(), "release-rehearsal-"));
+    const file = path.join(dir, "ids.json");
+    writeFileSync(file, JSON.stringify(ids));
+    args.splice(0, 1, "way-back", file);
+  }
+  const run = spawnSync(process.execPath, [tsx, script, ...args], {
     cwd: oldWeb,
     env: childEnv(),
     encoding: "utf8",
@@ -961,6 +999,7 @@ async function oldClient() {
       .map((l) => `    | ${l}`)
       .join("\n")}\n`,
   );
+  if (dir) rmSync(dir, { recursive: true, force: true });
   if (run.status !== 0)
     throw new Error("OLD's Prisma client failed on this database");
 }
