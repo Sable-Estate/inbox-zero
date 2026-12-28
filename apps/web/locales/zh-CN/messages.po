@@ -4418,6 +4418,7 @@ msgid "Contracts go to Transactions by property address.\n"
 msgstr "合同按房产地址归入“Transactions”。\n"
 "收据按月份归入“Receipts”。"
 
+#: app/(app)/[emailAccountId]/assistant/condition-messages.ts
 #: app/(app)/[emailAccountId]/mail/chats/ChatInbox.tsx
 #: app/(app)/[emailAccountId]/mail/ThreadReader.tsx
 msgid "Conversation"
