@@ -894,7 +894,7 @@ describe("send hooks", () => {
           order.push("provider accepted");
           await accepted({ messageId: "<made-up@x>", threadId: "thread-1" });
           order.push("copy filed");
-          return { messageId: "stored-1" };
+          return { messageId: "stored-1", threadId: "thread-1" };
         },
       });
 
@@ -904,7 +904,7 @@ describe("send hooks", () => {
         messageId: "<made-up@x>",
         threadId: "thread-1",
       });
-      expect(result).toEqual({ messageId: "stored-1" });
+      expect(result).toEqual({ messageId: "stored-1", threadId: "thread-1" });
     });
 
     it("still resolves the send when onAccepted rejects", async () => {
