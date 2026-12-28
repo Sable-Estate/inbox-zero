@@ -3,7 +3,6 @@ import type { Prisma } from "@/generated/prisma/client";
 import prisma from "@/utils/prisma";
 import { createScopedLogger, type Logger } from "@/utils/logger";
 import {
-  ACTION_REMOVED_REASON,
   checkAndCompleteExecutedRule,
   getInactiveRuleReason,
   recordCancelledReason,
@@ -84,9 +83,12 @@ async function recordCancelledRuleRuns(
 
   const reasons = new Map<string, string>();
   for (const action of cancelled) {
-    const reason =
-      getInactiveRuleReason(action.executedRule.rule, action.actionType) ??
-      ACTION_REMOVED_REASON;
+    const reason = getInactiveRuleReason(
+      action.executedRule.rule,
+      action.actionType,
+    );
+    // Cancelled meanwhile for another reason, such as a newer run of the rule.
+    if (!reason) continue;
     if (!reasons.has(action.executedRuleId))
       reasons.set(action.executedRuleId, reason);
   }
