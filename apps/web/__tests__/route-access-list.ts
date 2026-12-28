@@ -107,7 +107,7 @@ export const OTHER_METHODS: Record<string, OtherAccess> = {
   },
   "POST app/api/ai/digest/queue/route.ts": {
     group: "queue",
-    check: "createForwardingQueueHandler",
+    check: "withVercelQueueHost",
   },
   "POST app/api/ai/digest/route.ts": {
     group: "secret",
@@ -139,7 +139,7 @@ export const OTHER_METHODS: Record<string, OtherAccess> = {
   },
   "POST app/api/automation-jobs/execute/queue/route.ts": {
     group: "queue",
-    check: "handleCallback",
+    check: "withVercelQueueHost",
   },
   "POST app/api/automation-jobs/execute/route.ts": {
     group: "secret",
@@ -147,7 +147,7 @@ export const OTHER_METHODS: Record<string, OtherAccess> = {
   },
   "POST app/api/bulk-inbox-action/process/queue/route.ts": {
     group: "queue",
-    check: "createForwardingQueueHandler",
+    check: "withVercelQueueHost",
   },
   "POST app/api/bulk-inbox-action/process/route.ts": {
     group: "secret",
@@ -203,7 +203,7 @@ export const OTHER_METHODS: Record<string, OtherAccess> = {
   },
   "POST app/api/cron/draft-cleanup/account/queue/route.ts": {
     group: "queue",
-    check: "createForwardingQueueHandler",
+    check: "withVercelQueueHost",
   },
   "POST app/api/cron/draft-cleanup/account/route.ts": {
     group: "secret",
@@ -327,7 +327,7 @@ export const OTHER_METHODS: Record<string, OtherAccess> = {
   },
   "POST app/api/follow-up-reminders/account/queue/route.ts": {
     group: "queue",
-    check: "handleCallback",
+    check: "withVercelQueueHost",
   },
   "POST app/api/follow-up-reminders/account/route.ts": {
     group: "secret",
@@ -412,7 +412,7 @@ export const OTHER_METHODS: Record<string, OtherAccess> = {
   },
   "POST app/api/meeting-recorder/process/queue/route.ts": {
     group: "queue",
-    check: "createForwardingQueueHandler",
+    check: "withVercelQueueHost",
   },
   "POST app/api/meeting-recorder/process/route.ts": {
     group: "secret",
@@ -428,7 +428,7 @@ export const OTHER_METHODS: Record<string, OtherAccess> = {
   },
   "POST app/api/meeting-recorder/transcript/queue/route.ts": {
     group: "queue",
-    check: "createForwardingQueueHandler",
+    check: "withVercelQueueHost",
   },
   "POST app/api/meeting-recorder/transcript/route.ts": {
     group: "secret",
@@ -536,7 +536,7 @@ export const OTHER_METHODS: Record<string, OtherAccess> = {
   },
   "POST app/api/resend/digest/queue/route.ts": {
     group: "queue",
-    check: "createForwardingQueueHandler",
+    check: "withVercelQueueHost",
   },
   "POST app/api/resend/digest/route.ts": {
     group: "secret",
@@ -552,7 +552,7 @@ export const OTHER_METHODS: Record<string, OtherAccess> = {
   },
   "POST app/api/resend/inbox-health/queue/route.ts": {
     group: "queue",
-    check: "createForwardingQueueHandler",
+    check: "withVercelQueueHost",
   },
   "POST app/api/resend/inbox-health/route.ts": {
     group: "secret",
@@ -568,7 +568,7 @@ export const OTHER_METHODS: Record<string, OtherAccess> = {
   },
   "POST app/api/resend/summary/queue/route.ts": {
     group: "queue",
-    check: "createForwardingQueueHandler",
+    check: "withVercelQueueHost",
   },
   "POST app/api/resend/summary/route.ts": {
     group: "secret",
@@ -616,7 +616,7 @@ export const OTHER_METHODS: Record<string, OtherAccess> = {
   },
   "POST app/api/stripe/invoice-email/queue/route.ts": {
     group: "queue",
-    check: "createForwardingQueueHandler",
+    check: "withVercelQueueHost",
   },
   "POST app/api/stripe/invoice-email/route.ts": {
     group: "secret",

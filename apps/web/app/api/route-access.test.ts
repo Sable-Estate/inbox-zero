@@ -10,9 +10,11 @@ import {
   ORG_ADMIN_CHECK,
   ORG_MEMBER_CHECKS,
   QUEUE_CHECKS,
+  QUEUE_HOST_WRAPPER,
   type RouteMethod,
   sameBinding,
   scanRoutes,
+  scanSource,
   SECRET_CHECKS,
   SIGNATURE_CHECKS,
   SIGNED_IN_WRAPPERS,
@@ -190,7 +192,58 @@ describe("queue routes", () => {
   it.each(queueFiles)("%s has a queue trigger in vercel.json", (file) => {
     expect(vercel.functions?.[file]?.experimentalTriggers?.length ?? 0).toBe(1);
   });
+
+  it("are all wrapped in the queue host check", () => {
+    expect(methodsWithoutQueueHost(methods)).toEqual([]);
+  });
+
+  const madeUpFile = "app/api/made-up/queue/route.ts";
+
+  it.each([
+    [
+      "handleCallback",
+      `import { handleCallback } from "@vercel/queue";
+const queueHandler = handleCallback(async () => {});
+export const POST = (request: Request) => queueHandler(request);`,
+    ],
+    [
+      "createForwardingQueueHandler",
+      `import { createForwardingQueueHandler } from "@/utils/queue/create-forwarding-queue-handler";
+export const POST = createForwardingQueueHandler({ path: "/api/made-up" });`,
+    ],
+    [
+      "a handler of its own",
+      "export async function POST() { return new Response(null); }",
+    ],
+  ])("fails a new queue route built with %s and no wrapper", (_name, source) => {
+    expect(
+      methodsWithoutQueueHost(scanSource(madeUpFile, source).methods),
+    ).toEqual([`POST ${madeUpFile}`]);
+  });
+
+  it("passes a new queue route inside the wrapper", () => {
+    const source = `import { withVercelQueueHost } from "@/utils/queue/vercel-queue-route";
+import { createForwardingQueueHandler } from "@/utils/queue/create-forwarding-queue-handler";
+export const POST = withVercelQueueHost(createForwardingQueueHandler({ path: "/api/made-up" }));`;
+    expect(
+      methodsWithoutQueueHost(scanSource(madeUpFile, source).methods),
+    ).toEqual([]);
+  });
 });
+
+function methodsWithoutQueueHost(scanned: RouteMethod[]) {
+  const libraryChecks = Object.values(QUEUE_CHECKS).filter(
+    (binding) => !sameBinding(binding, QUEUE_HOST_WRAPPER),
+  );
+  return scanned
+    .filter(
+      (method) =>
+        /\/queue\/route\.tsx?$/.test(method.file) ||
+        libraryChecks.some((binding) => usesBinding(method, binding)),
+    )
+    .filter((method) => !sameBinding(method.wrapper, QUEUE_HOST_WRAPPER))
+    .map(methodKey);
+}
 
 function groupOf(method: RouteMethod) {
   if (sameBinding(method.wrapper, ADMIN_WRAPPER)) return "admin";

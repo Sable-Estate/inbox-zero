@@ -68,8 +68,15 @@ export const SECRET_CHECKS: Record<string, Binding> = {
   HEALTH_API_KEY: { module: "@/env", name: "env.HEALTH_API_KEY" },
 };
 
-/** Delivery checks of a queue library. */
+/** The check that a queue route runs only on the host whose queue delivers to it. */
+export const QUEUE_HOST_WRAPPER: Binding = {
+  module: "@/utils/queue/vercel-queue-route",
+  name: "withVercelQueueHost",
+};
+
+/** Delivery checks of a queue library, and the host check around them. */
 export const QUEUE_CHECKS: Record<string, Binding> = {
+  withVercelQueueHost: QUEUE_HOST_WRAPPER,
   handleCallback: { module: "@vercel/queue", name: "handleCallback" },
   createForwardingQueueHandler: {
     module: "@/utils/queue/create-forwarding-queue-handler",
