@@ -38,7 +38,6 @@ jobs:
     env:
       DATABASE_URL: postgresql://postgres:postgres@127.0.0.1:5432/release1_test
       DIRECT_URL: postgresql://postgres:postgres@127.0.0.1:5432/release1_test
-      pnpm_config_node_linker: hoisted
       ELECTRON_SKIP_BINARY_DOWNLOAD: "1"
 
     steps:
@@ -59,7 +58,11 @@ jobs:
       - name: Generate the Prisma client
         run: pnpm --filter inbox-zero-ai exec prisma generate
 
+      # The image installs hoisted (Dockerfile.prod); the script sets the same
+      # for every pnpm process it starts in the old version.
       - name: Install the old version
+        env:
+          pnpm_config_node_linker: hoisted
         run: |
           git worktree add --detach "$RUNNER_TEMP/old" "$OLD_SHA"
           cd "$RUNNER_TEMP/old"

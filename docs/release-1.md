@@ -38,6 +38,11 @@ Names only; the values are set by whoever deploys. Source: `apps/web/env.ts` and
 | `NEXT_PUBLIC_CHAT_READ_ENABLED` | unset | Needs the `CHAT_READ_SLACK_*` or `CHAT_READ_TEAMS_*` values. |
 | `NEXT_PUBLIC_CONTACTS_ENABLED`, `NEXT_PUBLIC_GMAIL_OTHER_CONTACTS_ENABLED` | **on now** (were off) | Set to `false` to keep the old behaviour; they ask for the optional contact permission on the consent screen. |
 | `EMAIL_TEST_SINK` | off | Must never be set in production. |
+| `MICROSOFT_ADDIN_CLIENT_ID` | off | The Outlook add-in's app registration; without it the add-in addresses answer 404. |
+| `SALESFORCE_CLIENT_ID`, `SALESFORCE_CLIENT_SECRET` | off | Salesforce connection for contacts; unset, it cannot be connected. |
+| `MCP_PUBLIC_ADDRESSES` | unset | Extra public addresses the MCP server answers on, besides `NEXT_PUBLIC_BASE_URL`. |
+| `PDS_TEAM_QUOTA_GB` | 50 | The size limit in GB sent for every new team space in Raven Drive. |
+| `WORKER_QUEUES` | the built-in list | Comma-separated `name:concurrency` of the worker's queues. With BullMQ, sending to a queue not in the list fails. |
 
 New or stricter in `env.ts` compared with the live version (the closing checks at
 the end of the file are the same: `TELEGRAM_BOT_SECRET_TOKEN` with
@@ -97,8 +102,9 @@ The times are UTC. Whoever adds a cron address later adds it here too.
    answered healthy.
 3. The harm-check and the check of the screens without the engine are done.
 4. The line `Restarting the calls` under "Way back" below is filled.
-5. Live runs the major version of PostgreSQL that was rehearsed (the major version the green rehearsal printed), or the
-   rehearsal was repeated on live's version.
+5. Live runs PostgreSQL 16, the major version the green rehearsal on the server
+   printed (`server_version 16.16`), or the rehearsal was repeated on live's
+   version. The workflow `release-rehearsal.yml` rehearses on PostgreSQL 15.
 6. A fresh snapshot of the live database exists.
 7. This read-only SELECT returns nothing on live:
 
@@ -133,8 +139,9 @@ The start stops when a migration fails. Do these in order.
 
 1. **Stop the new version's automatic restarts** in the platform, so no second
    copy starts while you repair.
-2. Run the repair in a one-off copy of the same image, with the options of
-   `docker/scripts/migrate.sh:17`:
+2. Run the repair in a one-off copy of the same image. First
+   `. /app/docker/scripts/configure-rds-ca.sh`, as `docker/scripts/migrate.sh:4`
+   does, then every Prisma command with the options of `migrate.sh:17`:
    `prisma migrate <command> --config=/app/docker/scripts/prisma.config.ts --schema=./apps/web/prisma/schema.prisma`.
 3. **End the stopped run's own session.** While it waits it also blocks the old
    version's reads. Find it with this SELECT; the stopped migration holds the
@@ -177,12 +184,22 @@ holds the migration lock (error P1002), start again when it has finished.
 2. Start the old version (the commit of `LIVE_SHA`) on the same database and
    check `/api/health`, sign-in and reading mail. The rehearsal proves the old
    version's migrate, reads and writes work on the upgraded database.
-3. The new version leaves work that the old version does not know and will not
-   run: pending and held-for-undo rows in `ScheduledEmail`, `ScheduledAction`
-   rows of the newer kinds, `SnoozedThread`, `MailWork`, and Teams chats
-   (`Chat.teamsThreadId`). They stay in the database unchanged and wait; tell the
-   people affected that those sends and snoozes do not happen while the old
-   version runs.
+3. The new version leaves waiting work. The rehearsal adds one row of each kind,
+   and the old version reads them and leaves them unchanged. What the old
+   version does with each once the regular calls run again:
+   - `ScheduledEmail` waiting (`PENDING`), held for undo or not: the old
+     version knows them; `/api/cron/scheduled-actions` sends each one when its
+     `sendAt` has passed. A row left `PROCESSING` longer than the lease is sent
+     again, which can send it twice.
+   - `ScheduledAction` waiting: run by the same call when due.
+   - `SnoozedThread` waiting: brought back by the same call when due.
+   - `MailWork`: the old version has no such table; this work is not done and
+     waits for the new version.
+   - `Chat` with `teamsThreadId`: the old version does not know the column; it
+     shows the chat as an ordinary one, and replies in Teams are not routed.
+   - `ExecutedAction` with `draftId`: the old version knows the column; its
+     draft tracking and `/api/cron/draft-cleanup` treat the draft as its own
+     and may delete it when it is old.
 
 Restarting the calls: OPEN, harm-check fills this
 
