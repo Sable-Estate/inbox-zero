@@ -63,18 +63,23 @@ describe.skipIf(!stub.url)("questions against the engine stand-in", () => {
     );
     expect(answered.answer?.choice).toBe("a");
 
+    await askQuestion(person, create(`Choose ${run} on Fridays`, `qr3-${run}`));
     const earlier = createQuestionResponseSchema.parse(
-      await askQuestion(person, create(`Choose ${run}`, `qr3-${run}`)),
+      await askQuestion(person, create(`Choose ${run}`, `qr4-${run}`)),
     );
     expect(earlier.asked).toBe(false);
     expect(earlier.question.ref).toBe(made.question.ref);
-    expect(earlier.similar.length).toBeGreaterThan(0);
-    expect(earlier.similar[0].ref).toBe(made.question.ref);
+    expect(earlier.similar.map((question) => question.question)).toContain(
+      `Choose ${run} on Fridays`,
+    );
+    expect(earlier.similar.map((question) => question.ref)).not.toContain(
+      made.question.ref,
+    );
 
     const replacement = createQuestionResponseSchema.parse(
       await askQuestion(
         person,
-        create(`Replacement ${run}`, `qr4-${run}`, made.question.ref),
+        create(`Replacement ${run}`, `qr5-${run}`, made.question.ref),
       ),
     );
     expect(replacement.question.replaces).toBe(made.question.ref);
@@ -97,5 +102,29 @@ describe.skipIf(!stub.url)("questions against the engine stand-in", () => {
         await deleteQuestion(person, replacement.question.ref),
       ),
     ).toEqual({ removed: true });
+
+    const deleted = createQuestionResponseSchema.parse(
+      await askQuestion(person, create(`Deleted ${run}`, `qr6-${run}`)),
+    );
+    await answerQuestion(person, deleted.question.ref, {
+      choice: "a",
+      request_id: `qr7-${run}`,
+    });
+    await deleteQuestion(person, deleted.question.ref);
+    await expect(
+      answerQuestion(person, deleted.question.ref, {
+        choice: "a",
+        request_id: `qr7-${run}`,
+      }),
+    ).rejects.toMatchObject({ status: 404, code: "not_found" });
+    const open = createQuestionResponseSchema.parse(
+      await askQuestion(person, create(`Open ${run}`, `qr8-${run}`)),
+    );
+    await expect(
+      answerQuestion(person, open.question.ref, {
+        choice: "a",
+        request_id: `qr7-${run}`,
+      }),
+    ).rejects.toMatchObject({ status: 409, code: "request_deleted" });
   });
 });

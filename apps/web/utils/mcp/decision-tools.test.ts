@@ -310,9 +310,15 @@ describe("decision tools", () => {
       expect(new Set(messages).size).toBe(1);
       expect(messages[0]).toContain("no such decision");
     }
-    expect(await refusal(ask("anna", { replaces: "ABCDEFG" }))).toContain(
-      "replaced decision",
-    );
+    const count = engine.questions.questions.size;
+    const replacements = [
+      await refusal(ask("ben", { replaces: id })),
+      await refusal(ask("anna", { replaces: gone })),
+      await refusal(ask("anna", { replaces: "ABCDEFG" })),
+    ];
+    expect(new Set(replacements).size).toBe(1);
+    expect(replacements[0]).toContain("replaced decision");
+    expect(engine.questions.questions.size).toBe(count);
   });
 
   it("a colleague can read a shared decision but cannot answer or delete it", async () => {
@@ -344,12 +350,16 @@ describe("decision tools", () => {
   });
 
   it("normalizes lower case and ambiguous id letters, including replaces", async () => {
+    engine.questions.nextRef = "0A1B2C3";
     const id = await made();
-    const mistyped = id.toLowerCase().replace(/0/g, "o").replace(/1/g, "i");
-    expect((await search("anna", { id: mistyped })).decisions[0].ref).toBe(id);
-    engine.questions.setAnswered(id);
-    const replacement = await made("anna", { replaces: mistyped });
-    expect(engine.questions.questions.get(replacement)?.replaces).toBe(id);
+    for (const mistyped of ["OAIB2C3", "OALB2C3", "oaib2c3", "oalb2c3"]) {
+      expect((await search("anna", { id: mistyped })).decisions[0].ref).toBe(
+        id,
+      );
+      engine.questions.setAnswered(id);
+      const replacement = await made("anna", { replaces: mistyped });
+      expect(engine.questions.questions.get(replacement)?.replaces).toBe(id);
+    }
   });
 
   it.each([
@@ -452,7 +462,16 @@ describe("decision tools", () => {
     expect(await refusal(ask())).toContain("still setting up");
     prisma.enginePerson.findFirst.mockResolvedValue(people.anna as never);
     engine.questions.unknownPeople.add("p-anna");
-    expect(await refusal(search())).toContain("still setting up");
+    for (const args of [{}, { text: "plan", topic: "Planning", cursor: "0" }])
+      expect(await search("anna", args)).toMatchObject({
+        decisions: [],
+        nextCursor: null,
+        notices: [],
+        message: expect.stringContaining("still setting up"),
+      });
+    expect(await refusal(search("anna", { id: "ABCDEFG" }))).toContain(
+      "still setting up",
+    );
     force(404, "not_found", (r) => r.path === "/v1/questions/search");
     expect(await refusal(search())).toContain("aren't available yet");
   });
@@ -499,6 +518,35 @@ describe("decision tools", () => {
     vi.mocked(listProjectsFor).mockResolvedValue([]);
     expect((await ask()).id).toBeTruthy();
     expect((await search()).decisions).toHaveLength(1);
+  });
+
+  it("uses all four tools without an organization", async () => {
+    const actual = await vi.importActual<
+      typeof import("@/utils/projects/read")
+    >("@/utils/projects/read");
+    vi.mocked(listProjectsFor).mockImplementation(actual.listProjectsFor);
+    prisma.$queryRaw.mockResolvedValue([]);
+    const id = await made();
+    await answer(id);
+    expect((await search("anna", { id })).decisions[0].ref).toBe(id);
+    expect(await remove(id)).toMatchObject({ removed: true });
+  });
+
+  it("refuses projects without an organization before calling question routes", async () => {
+    const actual = await vi.importActual<
+      typeof import("@/utils/projects/read")
+    >("@/utils/projects/read");
+    vi.mocked(listProjectsFor).mockImplementation(actual.listProjectsFor);
+    prisma.$queryRaw.mockResolvedValue([]);
+    for (const promise of [
+      ask("anna", { project: "Alpha Team" }),
+      search("anna", { project: "Alpha Team" }),
+    ])
+      expect(await refusal(promise)).toContain("project isn't available");
+    expect(prisma.$queryRaw).toHaveBeenCalled();
+    expect(
+      engine.requests.filter((r) => r.path.startsWith("/v1/questions")),
+    ).toEqual([]);
   });
 
   it("pages with a cursor and includes both score forms or no failed score", async () => {
@@ -548,5 +596,210 @@ describe("decision tools", () => {
       "Private reason",
     ])
       expect(logged).not.toContain(privateText);
+  });
+});
+
+describe("fake question request precedence", () => {
+  const claim = { sub: "p-anna", org: "o1" };
+
+  function direct(method: string, path: string, body?: unknown) {
+    const response = engine.questions.route(method, path, body, claim);
+    expect(response).not.toBeNull();
+    return Promise.resolve(response as Response);
+  }
+  function directCreate(args: Record<string, unknown> = {}) {
+    return direct("POST", "/v1/questions", {
+      request_id: "create-request",
+      ...base,
+      app: "Test AI app",
+      ...args,
+    });
+  }
+  function directAnswer(ref: string, args: Record<string, unknown> = {}) {
+    return direct("POST", `/v1/questions/${ref}/answer`, {
+      choice: "a",
+      request_id: "answer-request",
+      ...args,
+    });
+  }
+  async function directRefusal(
+    run: () => Promise<Response>,
+    status: number,
+    code: string,
+  ) {
+    const before = JSON.stringify([...engine.questions.questions]);
+    const response = await run();
+    expect(response.status).toBe(status);
+    expect(await response.json()).toMatchObject({ error: { code } });
+    expect(JSON.stringify([...engine.questions.questions])).toBe(before);
+  }
+
+  it("validates create bodies, recommendations and membership", async () => {
+    await directRefusal(
+      () => directCreate({ question: "" }),
+      400,
+      "invalid_question-create",
+    );
+    await directRefusal(
+      () => directCreate({ recommended: "c" }),
+      400,
+      "invalid_question-create",
+    );
+    await directRefusal(
+      () => directCreate({ subject_id: "not-a-member" }),
+      404,
+      "not_found",
+    );
+  });
+
+  it("puts deleted create receipts before membership and body comparison", async () => {
+    const response = await directCreate();
+    const { question } = await response.json();
+    await direct("DELETE", `/v1/questions/${question.ref}`);
+    await directRefusal(
+      () => directCreate({ question: "" }),
+      400,
+      "invalid_question-create",
+    );
+    await directRefusal(
+      () => directCreate({ question: "Different", subject_id: "not-a-member" }),
+      409,
+      "request_deleted",
+    );
+  });
+
+  it("puts create membership and receipt comparison in order", async () => {
+    await directCreate();
+    await directRefusal(
+      () => directCreate({ subject_id: "not-a-member" }),
+      404,
+      "not_found",
+    );
+    await directRefusal(
+      () => directCreate({ replaces: "ABCDEFG" }),
+      409,
+      "request_reused",
+    );
+    await directRefusal(
+      () => directCreate({ question: "Different" }),
+      409,
+      "request_reused",
+    );
+  });
+
+  it("replays a create receipt without deleted similar questions", async () => {
+    const similarResponse = await directCreate({
+      request_id: "similar-request",
+    });
+    const { question: similar } = await similarResponse.json();
+    const response = await directCreate();
+    const made = await response.json();
+    engine.questions.similar = [similar.ref];
+    const secondResponse = await directCreate({ request_id: "second-request" });
+    const second = await secondResponse.json();
+    await direct("DELETE", `/v1/questions/${similar.ref}`);
+    const repeat = await (
+      await directCreate({ request_id: "second-request" })
+    ).json();
+    expect(repeat).toMatchObject({
+      asked: second.asked,
+      question: { ref: second.question.ref },
+      similar: [],
+    });
+    expect(made.question.ref).not.toBe(second.question.ref);
+  });
+
+  it("compares create receipts after defaults and ref normalization", async () => {
+    const earlierResponse = await directCreate({
+      request_id: "earlier-request",
+    });
+    const { question: earlier } = await earlierResponse.json();
+    await directAnswer(earlier.ref, { request_id: "earlier-answer" });
+    const response = await directCreate({ replaces: earlier.ref });
+    const first = await response.json();
+    const repeat = await (
+      await directCreate({
+        lasting: true,
+        again: false,
+        replaces: earlier.ref.toLowerCase(),
+      })
+    ).json();
+    expect(repeat).toMatchObject({
+      asked: first.asked,
+      question: { ref: first.question.ref },
+      similar: first.similar,
+    });
+  });
+
+  it("puts answer existence and schema before replacement and receipts", async () => {
+    const response = await directCreate();
+    const { question } = await response.json();
+    await directAnswer(question.ref);
+    await direct("DELETE", `/v1/questions/${question.ref}`);
+    await directRefusal(
+      () => directAnswer(question.ref, { choice: "invalid" }),
+      404,
+      "not_found",
+    );
+    const oldResponse = await directCreate({ request_id: "old-request" });
+    const { question: old } = await oldResponse.json();
+    await directAnswer(old.ref, { request_id: "old-answer" });
+    await directCreate({
+      request_id: "replacement-request",
+      replaces: old.ref,
+    });
+    await directRefusal(
+      () =>
+        directAnswer(old.ref, { choice: "invalid", request_id: "old-answer" }),
+      400,
+      "invalid_question-answer",
+    );
+    await directRefusal(
+      () => directAnswer(old.ref, { request_id: "old-answer" }),
+      409,
+      "replaced",
+    );
+  });
+
+  it("puts deleted answer receipts before answer content and other refs", async () => {
+    const response = await directCreate();
+    const { question } = await response.json();
+    await directAnswer(question.ref);
+    await direct("DELETE", `/v1/questions/${question.ref}`);
+    const openResponse = await directCreate({ request_id: "open-request" });
+    const { question: open } = await openResponse.json();
+    await directRefusal(
+      () => directAnswer(open.ref, { choice: "own" }),
+      409,
+      "request_deleted",
+    );
+  });
+
+  it("checks answer content before reused ids and other questions", async () => {
+    const response = await directCreate();
+    const { question } = await response.json();
+    await directAnswer(question.ref);
+    await directRefusal(
+      () => directAnswer(question.ref, { choice: "c" }),
+      409,
+      "request_reused",
+    );
+    const otherResponse = await directCreate({ request_id: "other-request" });
+    const { question: other } = await otherResponse.json();
+    await directRefusal(
+      () => directAnswer(other.ref, { choice: "own" }),
+      409,
+      "request_reused",
+    );
+    await directRefusal(() => directAnswer(other.ref), 409, "request_reused");
+  });
+
+  it("returns the current question for an identical answer receipt", async () => {
+    const response = await directCreate();
+    const { question } = await response.json();
+    await directAnswer(question.ref);
+    engine.questions.questions.get(question.ref)!.topic = "Changed";
+    const repeat = await (await directAnswer(question.ref)).json();
+    expect(repeat).toMatchObject({ ref: question.ref, topic: "Changed" });
   });
 });

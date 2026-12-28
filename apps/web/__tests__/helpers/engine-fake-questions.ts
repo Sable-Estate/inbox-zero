@@ -98,6 +98,7 @@ export class FakeQuestions {
   similar: string[] = [];
   score: unknown = null;
   estimate = true;
+  nextRef: string | null = null;
   private readonly receipts = new Map<string, Receipt>();
   private sequence = 0;
   private readonly projects: FakeProjects;
@@ -457,6 +458,11 @@ export class FakeQuestions {
   }
 
   private newRef() {
+    if (this.nextRef) {
+      const ref = this.nextRef;
+      this.nextRef = null;
+      return ref;
+    }
     let ref = "";
     do {
       ref = Array.from(
