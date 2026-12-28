@@ -191,25 +191,63 @@ describe("saveToDriveForMcp links", () => {
     const result = await save({});
     expect(result.link).toBeUndefined();
     expect(createPdsShareLink).not.toHaveBeenCalled();
+    expect(result.note).toBeUndefined();
   });
 
   it("still makes a link when one is asked for", async () => {
     mockSource(10);
     const result = await save({ createLink: true });
     expect(result.link?.url).toContain("/s/s1");
+    expect(result.note).toBeUndefined();
   });
 
-  it("links a file over the size limit even when createLink is false", async () => {
+  it("makes no link for a file over the size limit when createLink is false, and says how to get one", async () => {
     mockSource(EMAIL_ATTACHMENT_LIMITS.maxFileBytes + 1);
     const result = await save({ createLink: false });
-    expect(result.link?.url).toContain("/s/s1");
+    expect(result.link).toBeUndefined();
+    expect(createPdsShareLink).not.toHaveBeenCalled();
+    expect(result.note).toMatch(/too large to attach/i);
+    expect(result.note).toMatch(/save_to_drive again/i);
+    expect(result.note).toMatch(/createLink true/i);
+  });
+
+  it("makes no link for a file over the size limit when createLink is left out, and says how to get one", async () => {
+    mockSource(EMAIL_ATTACHMENT_LIMITS.maxFileBytes + 1);
+    const result = await save({});
+    expect(result.link).toBeUndefined();
+    expect(createPdsShareLink).not.toHaveBeenCalled();
+    expect(result.note).toMatch(/too large to attach/i);
+    expect(result.note).toMatch(/createLink true/i);
+  });
+
+  it("gives no note for a file exactly at the size limit without a link", async () => {
+    mockSource(EMAIL_ATTACHMENT_LIMITS.maxFileBytes);
+    const result = await save({});
+    expect(result.link).toBeUndefined();
+    expect(result.note).toBeUndefined();
   });
 
   it("links a file too big to attach, because it is being sent", async () => {
     mockSource(EMAIL_ATTACHMENT_LIMITS.maxFileBytes + 1);
-    const result = await save({});
+    const result = await save({ createLink: true });
     expect(result.link?.url).toContain("/s/s1");
     expect(createPdsShareLink).toHaveBeenCalledTimes(1);
+    expect(result.note).toBeUndefined();
+  });
+
+  it("links the same saved file when a second call asks for a link", async () => {
+    mockSource(EMAIL_ATTACHMENT_LIMITS.maxFileBytes + 1);
+    const first = await save({ createLink: false });
+    expect(first.link).toBeUndefined();
+    expect(first.note).toMatch(/too large to attach/i);
+
+    const second = await save({ createLink: true });
+    expect(second.file.fileId).toBe(first.file.fileId);
+    expect(second.link?.url).toContain("/s/s1");
+    expect(second.note).toBeUndefined();
+    expect(vi.mocked(createPdsShareLink).mock.calls[0]?.[0]).toMatchObject({
+      fileId: first.file.fileId,
+    });
   });
 
   it("a failed share link still reports the file as saved, with a note (outcome 3)", async () => {
@@ -344,11 +382,13 @@ describe("saveToDriveForMcp links", () => {
     const result = await saveToDriveForMcp({
       userId: "u1",
       url: "https://files.example.com/report.pdf",
+      createLink: true,
       logger,
       fetchFn: drive().fetchFn,
     });
     expect(loadAttachmentSource).not.toHaveBeenCalled();
     expect(result.link?.url).toContain("/s/s1");
+    expect(result.note).toBeUndefined();
     expect(vi.mocked(uploadToPds).mock.calls[0][0]).toMatchObject({
       name: "report.pdf",
       mimeType: "application/pdf",

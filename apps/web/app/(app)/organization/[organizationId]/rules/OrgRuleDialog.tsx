@@ -5,7 +5,7 @@ import { useForm, useFieldArray, type UseFormReturn } from "react-hook-form";
 import { InboxIcon, ZapIcon } from "lucide-react";
 import { Trans, useLingui } from "@lingui/react/macro";
 import { LogicalOperator } from "@/generated/prisma/enums";
-import { ORGANIZATION_RULE_BLOCKED_ACTION_TYPES } from "@/utils/organizations/rule-action-types";
+import { isOrganizationRuleActionTypeAllowed } from "@/utils/organizations/rule-action-types";
 import {
   Dialog,
   DialogContent,
@@ -282,7 +282,7 @@ export function OrgRuleDialog({
 }
 
 function isBlockedAction(action: { type: OrgRule["actions"][number]["type"] }) {
-  return ORGANIZATION_RULE_BLOCKED_ACTION_TYPES.includes(action.type);
+  return !isOrganizationRuleActionTypeAllowed(action.type);
 }
 
 function toFormValues(rule?: OrgRule): OrgRuleFormValues {

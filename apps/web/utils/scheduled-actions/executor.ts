@@ -23,8 +23,8 @@ import {
 } from "@/utils/ai/executed-action-outcome";
 import { isSendingActionType } from "@/utils/ai/sending-action";
 import {
+  isOrganizationRuleActionTypeAllowed,
   ORGANIZATION_RULE_BLOCKED_ACTION_MESSAGE,
-  ORGANIZATION_RULE_BLOCKED_ACTION_TYPES,
 } from "@/utils/organizations/rule-action-types";
 
 const MODULE = "scheduled-actions-executor";
@@ -133,9 +133,7 @@ export async function executeScheduledAction(
 }
 
 async function getBlockedActionReason(scheduledAction: ScheduledAction) {
-  if (
-    !ORGANIZATION_RULE_BLOCKED_ACTION_TYPES.includes(scheduledAction.actionType)
-  )
+  if (isOrganizationRuleActionTypeAllowed(scheduledAction.actionType))
     return null;
   const executedRule = await prisma.executedRule.findUnique({
     where: { id: scheduledAction.executedRuleId },

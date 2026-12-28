@@ -20,6 +20,7 @@ import {
   saveLearnedPattern,
 } from "@/utils/rule/learned-patterns";
 import { shouldLearnAiSenderPatterns } from "@/utils/rule/ai-sender-pattern-learning";
+import { ORGANIZATION_RULE_ACTION_TYPES } from "@/utils/organizations/rule-action-types";
 import type { Action } from "@/generated/prisma/client";
 import { ConditionType } from "@/utils/config";
 import prisma from "@/utils/__mocks__/prisma";
@@ -1213,6 +1214,320 @@ describe("runRules outbound guardrails", () => {
           reason: expect.stringContaining("Team rules sort and draft"),
         }),
       }),
+    );
+  });
+});
+
+describe("runRules team rule allow list", () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+  });
+
+  it.each(
+    Object.values(ActionType),
+  )("runs a team rule's %s action exactly when the allow list names it", async (type) => {
+    const teamRule = {
+      ...createRule("team-rule", null, [
+        getAction({
+          id: "action-1",
+          type,
+          label: "Team",
+          folderName: "Archive",
+          messagingChannelId: "channel-1",
+          ruleId: "team-rule",
+        }),
+      ]),
+      organizationRuleId: "org-rule-1",
+    };
+    vi.mocked(findMatchingRules).mockResolvedValue({
+      matches: [
+        { rule: teamRule, matchReasons: [{ type: ConditionType.STATIC }] },
+      ],
+      reasoning: "Matched team rule",
+    } as any);
+    vi.mocked(getActionItemsWithAiArgs).mockResolvedValue([]);
+    mockExecutedRuleCreate({
+      id: "exec-team-allow",
+      status: ExecutedRuleStatus.APPLIED,
+      rule: teamRule,
+    });
+
+    const results = await runRulesWithDefaults({
+      message: getRunRulesMessage(),
+      rules: [teamRule],
+    });
+
+    const allowed = (
+      ORGANIZATION_RULE_ACTION_TYPES as readonly ActionType[]
+    ).includes(type);
+    if (allowed) {
+      expect(getActionItemsWithAiArgs).toHaveBeenCalledTimes(1);
+      const selectedRule = vi.mocked(getActionItemsWithAiArgs).mock
+        .calls[0]?.[0].selectedRule;
+      expect(selectedRule?.actions.map((action) => action.type)).toEqual([
+        type,
+      ]);
+    } else {
+      expect(getActionItemsWithAiArgs).not.toHaveBeenCalled();
+      expect(results[0]?.status).toBe(ExecutedRuleStatus.SKIPPED);
+      expect(prisma.executedRule.create).toHaveBeenCalledWith(
+        expect.objectContaining({
+          data: expect.objectContaining({
+            status: ExecutedRuleStatus.SKIPPED,
+            fromOrganizationRule: true,
+            reason: expect.stringContaining("Team rules sort and draft"),
+          }),
+        }),
+      );
+    }
+  });
+
+  it.each(
+    Object.values(ActionType),
+  )("still runs a personal rule's %s action", async (type) => {
+    const personalRule = createRule("personal-rule", null, [
+      getAction({
+        id: "action-1",
+        type,
+        label: "Personal",
+        folderName: "Archive",
+        messagingChannelId: "channel-1",
+        ruleId: "personal-rule",
+      }),
+    ]);
+    vi.mocked(findMatchingRules).mockResolvedValue({
+      matches: [
+        { rule: personalRule, matchReasons: [{ type: ConditionType.STATIC }] },
+      ],
+      reasoning: "Matched personal rule",
+    } as any);
+    vi.mocked(getActionItemsWithAiArgs).mockResolvedValue([]);
+    mockExecutedRuleCreate({
+      id: "exec-personal-allow",
+      status: ExecutedRuleStatus.APPLIED,
+      rule: personalRule,
+    });
+
+    await runRulesWithDefaults({
+      message: getRunRulesMessage(),
+      rules: [personalRule],
+    });
+
+    expect(getActionItemsWithAiArgs).toHaveBeenCalledTimes(1);
+    const selectedRule = vi.mocked(getActionItemsWithAiArgs).mock.calls[0]?.[0]
+      .selectedRule;
+    expect(selectedRule?.actions.map((action) => action.type)).toEqual([type]);
+  });
+
+  it("still labels with a team rule whose NOTIFY_SENDER action is skipped, logging it once", async () => {
+    const info = vi.spyOn(logger, "info");
+    const teamRule = {
+      ...createRule("team-rule", null, [
+        getAction({
+          id: "label-1",
+          type: ActionType.LABEL,
+          label: "Team",
+          ruleId: "team-rule",
+        }),
+        getAction({
+          id: "notify-1",
+          type: ActionType.NOTIFY_SENDER,
+          ruleId: "team-rule",
+        }),
+      ]),
+      organizationRuleId: "org-rule-1",
+    };
+    vi.mocked(findMatchingRules).mockResolvedValue({
+      matches: [
+        { rule: teamRule, matchReasons: [{ type: ConditionType.STATIC }] },
+      ],
+      reasoning: "Matched team rule",
+    } as any);
+    vi.mocked(getActionItemsWithAiArgs).mockResolvedValue([]);
+    mockExecutedRuleCreate({
+      id: "exec-team-label",
+      status: ExecutedRuleStatus.APPLIED,
+      rule: teamRule,
+    });
+
+    await runRulesWithDefaults({
+      message: getRunRulesMessage(),
+      rules: [teamRule],
+    });
+
+    const selectedRule = vi.mocked(getActionItemsWithAiArgs).mock.calls[0]?.[0]
+      .selectedRule;
+    expect(selectedRule?.actions.map((action) => action.type)).toEqual([
+      ActionType.LABEL,
+    ]);
+    const skipLogs = info.mock.calls.filter(
+      ([message]) =>
+        message === "Skipping team rule actions that are not allowed",
+    );
+    expect(skipLogs).toHaveLength(1);
+    expect(skipLogs[0]?.[1]).toMatchObject({
+      ruleId: "team-rule",
+      actionTypes: [ActionType.NOTIFY_SENDER],
+    });
+    info.mockRestore();
+  });
+
+  it("records a team rule with only NOTIFY_SENDER as skipped, with the reason", async () => {
+    const teamRule = {
+      ...createRule("team-rule", null, [
+        getAction({
+          id: "notify-1",
+          type: ActionType.NOTIFY_SENDER,
+          ruleId: "team-rule",
+        }),
+      ]),
+      organizationRuleId: "org-rule-1",
+    };
+    vi.mocked(findMatchingRules).mockResolvedValue({
+      matches: [
+        { rule: teamRule, matchReasons: [{ type: ConditionType.STATIC }] },
+      ],
+      reasoning: "Matched team rule",
+    } as any);
+    mockExecutedRuleCreate({
+      id: "exec-team-notify",
+      status: ExecutedRuleStatus.SKIPPED,
+      rule: teamRule,
+    });
+
+    await runRulesWithDefaults({
+      message: getRunRulesMessage(),
+      rules: [teamRule],
+    });
+
+    expect(getActionItemsWithAiArgs).not.toHaveBeenCalled();
+    expect(prisma.executedRule.create).toHaveBeenCalledWith(
+      expect.objectContaining({
+        data: expect.objectContaining({
+          status: ExecutedRuleStatus.SKIPPED,
+          fromOrganizationRule: true,
+          reason: expect.stringContaining("Team rules sort and draft"),
+        }),
+      }),
+    );
+  });
+
+  it("keeps a personal channel draft moved onto the matched team rule's draft", async () => {
+    const teamRule = {
+      ...createRule("team-rule", null, [
+        getAction({
+          id: "team-draft",
+          type: ActionType.DRAFT_EMAIL,
+          content: "Fixed team reply",
+          ruleId: "team-rule",
+        }),
+      ]),
+      organizationRuleId: "org-rule-1",
+    };
+    const personalRule = createRule("personal-rule", null, [
+      getAction({
+        id: "personal-draft",
+        type: ActionType.DRAFT_EMAIL,
+        content: null,
+        ruleId: "personal-rule",
+      }),
+      getAction({
+        id: "channel-draft",
+        type: ActionType.DRAFT_MESSAGING_CHANNEL,
+        content: null,
+        messagingChannelId: "channel-1",
+        ruleId: "personal-rule",
+      }),
+    ]);
+    vi.mocked(findMatchingRules).mockResolvedValue({
+      matches: [
+        { rule: teamRule, matchReasons: [{ type: ConditionType.STATIC }] },
+        { rule: personalRule, matchReasons: [{ type: ConditionType.STATIC }] },
+      ],
+      reasoning: "Matched both rules",
+    } as any);
+    vi.mocked(getActionItemsWithAiArgs).mockResolvedValue([]);
+    mockExecutedRuleCreate({
+      id: "exec-team-draft",
+      status: ExecutedRuleStatus.APPLIED,
+      rule: teamRule,
+    });
+
+    const results = await runRulesWithDefaults({
+      message: getRunRulesMessage(),
+      rules: [teamRule, personalRule],
+    });
+
+    const teamCall = vi
+      .mocked(getActionItemsWithAiArgs)
+      .mock.calls.find(([args]) => args.selectedRule.id === "team-rule");
+    expect(teamCall?.[0].selectedRule.actions.map((a) => a.type)).toEqual([
+      ActionType.DRAFT_EMAIL,
+      ActionType.DRAFT_MESSAGING_CHANNEL,
+    ]);
+    expect(teamCall?.[0].selectedRule.actions[1]).toMatchObject({
+      messagingChannelId: "channel-1",
+    });
+    expect(results.find((r) => r.rule?.id === "team-rule")?.status).not.toBe(
+      ExecutedRuleStatus.SKIPPED,
+    );
+  });
+
+  it("never moves a stored team channel draft onto a personal rule's draft", async () => {
+    const personalRule = createRule("personal-rule", null, [
+      getAction({
+        id: "personal-draft",
+        type: ActionType.DRAFT_EMAIL,
+        content: "Fixed personal reply",
+        ruleId: "personal-rule",
+      }),
+    ]);
+    const teamRule = {
+      ...createRule("team-rule", null, [
+        getAction({
+          id: "team-channel",
+          type: ActionType.DRAFT_MESSAGING_CHANNEL,
+          content: null,
+          messagingChannelId: "channel-1",
+          ruleId: "team-rule",
+        }),
+      ]),
+      organizationRuleId: "org-rule-1",
+    };
+    vi.mocked(findMatchingRules).mockResolvedValue({
+      matches: [
+        { rule: personalRule, matchReasons: [{ type: ConditionType.STATIC }] },
+        { rule: teamRule, matchReasons: [{ type: ConditionType.STATIC }] },
+      ],
+      reasoning: "Matched both rules",
+    } as any);
+    vi.mocked(getActionItemsWithAiArgs).mockResolvedValue([]);
+    mockExecutedRuleCreate({
+      id: "exec-personal-draft",
+      status: ExecutedRuleStatus.APPLIED,
+      rule: personalRule,
+    });
+
+    const results = await runRulesWithDefaults({
+      message: getRunRulesMessage(),
+      rules: [personalRule, teamRule],
+    });
+
+    for (const call of vi.mocked(getActionItemsWithAiArgs).mock.calls) {
+      expect(
+        call[0].selectedRule.actions.some(
+          (action) => action.type === ActionType.DRAFT_MESSAGING_CHANNEL,
+        ),
+      ).toBe(false);
+    }
+    const personalCall = vi
+      .mocked(getActionItemsWithAiArgs)
+      .mock.calls.find(([args]) => args.selectedRule.id === "personal-rule");
+    expect(personalCall?.[0].selectedRule.actions.map((a) => a.type)).toEqual([
+      ActionType.DRAFT_EMAIL,
+    ]);
+    expect(results.find((r) => r.rule?.id === "team-rule")?.status).toBe(
+      ExecutedRuleStatus.SKIPPED,
     );
   });
 });

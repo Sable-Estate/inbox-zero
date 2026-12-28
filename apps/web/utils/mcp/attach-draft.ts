@@ -77,7 +77,7 @@ function tooLarge(maxBytes = MAX_BYTES): never {
   const mb = maxBytes / (1024 * 1024);
   throw new Error(
     maxBytes === MAX_BYTES
-      ? `Attachments must be ${mb} MB or smaller. Save the file to Raven Drive and share a link instead (save_to_drive).`
+      ? `Attachments must be ${mb} MB or smaller. Save the file to Raven Drive with save_to_drive and createLink true, and put the link in the email instead.`
       : `Files must be ${mb} MB or smaller.`,
   );
 }
