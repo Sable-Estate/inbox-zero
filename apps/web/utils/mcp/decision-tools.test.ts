@@ -333,7 +333,7 @@ describe("decision tools", () => {
     engine.projects.subjects.set(subject.id, subject);
     engine.questions.share(id, subject.id);
     const read = await search("ben", { id });
-    expect(read.decisions[0].answer.reason).toBeNull();
+    expect(read.decisions[0].answer?.reason).toBeNull();
     expect(
       read.decisions[0].options.every(
         (option: { percent: number | null }) => option.percent === null,

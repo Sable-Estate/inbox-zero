@@ -304,6 +304,8 @@ export async function searchDecisionsForMcp({
     return {
       decisions: [],
       nextCursor: null,
+      notices: [],
+      score: undefined,
       message: "Raven Elite is still setting up. Try again in a minute.",
     };
   }
@@ -336,8 +338,9 @@ export async function searchDecisionsForMcp({
       })),
       nextCursor: listed.next_cursor,
       notices: notices(listed.questions),
+      score: score ? scoreLine(score) : undefined,
     };
-    return score ? { ...result, score: scoreLine(score) } : result;
+    return result;
   } catch (error) {
     throw refusal(error, "search", {
       id: Boolean(id),
