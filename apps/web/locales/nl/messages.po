@@ -1858,9 +1858,21 @@ msgstr "AI beslist op basis van de e-mail"
 msgid "AI files into these folders and can create subfolders inside them. When none fits, it can create a new folder at the drive root."
 msgstr "AI ordent bestanden in deze mappen en kan er submappen in aanmaken. Past geen enkele map, dan kan het een nieuwe map in de hoofdmap van de schijf aanmaken."
 
+#: app/(app)/[emailAccountId]/assistant/settings/AiLabelsSetting.tsx
+msgid "AI labels"
+msgstr "AI-labels"
+
+#: app/(app)/[emailAccountId]/cold-email-blocker/TestRules.tsx
+msgid "AI labels are off, so no AI checked whether this is a cold email."
+msgstr "AI-labels staan uit, dus geen AI heeft gecontroleerd of dit een koude e-mail is."
+
 #: app/(app)/[emailAccountId]/onboarding/StepIntent.tsx
 msgid "AI labels emails and drafts replies. Keep using Gmail or Outlook."
 msgstr "AI labelt e-mails en stelt antwoorden op. Blijf gewoon Gmail of Outlook gebruiken."
+
+#: app/(app)/[emailAccountId]/assistant/settings/AiLabelsSetting.tsx
+msgid "AI labels need AI access on your plan."
+msgstr "AI-labels vereisen AI-toegang in je abonnement."
 
 #: app/(app)/config/page.tsx
 msgid "AI Model Settings"
@@ -16049,6 +16061,7 @@ msgstr "Daar is al een concept van"
 msgid "There is no AI access"
 msgstr "Er is geen toegang tot AI"
 
+#: app/(app)/[emailAccountId]/assistant/settings/AiLabelsSetting.tsx
 #: app/(app)/[emailAccountId]/assistant/settings/MultiRuleSetting.tsx
 msgid "There was an error"
 msgstr "Er is een fout opgetreden"
@@ -17904,6 +17917,10 @@ msgstr "Indien ingeschakeld komt dit patroon nooit overeen."
 #: app/(app)/organization/[organizationId]/rules/OrgRuleDialog.tsx
 msgid "When I get an email"
 msgstr "Wanneer ik een e-mail krijg"
+
+#: app/(app)/[emailAccountId]/assistant/settings/AiLabelsSetting.tsx
+msgid "When off, these keep working: rules with fixed conditions, learned patterns, labels carried along a conversation, and workflows. These stop: matching by a rule's written instructions, finding new cold senders, sender categories, and label names with a variable. To Reply and the other states are no longer set, nor the automatic drafts that hang on them."
+msgstr "Als ze uit staan, blijft dit werken: regels met vaste voorwaarden, geleerde patronen, labels die in een gesprek worden meegenomen en workflows. Dit stopt: matchen op de geschreven instructies van een regel, nieuwe koude afzenders vinden, afzendercategorieën en labelnamen met een variabele. To Reply en de andere statussen worden niet meer ingesteld, net als de automatische concepten die daarvan afhangen."
 
 #: components/CommandK.tsx
 msgid "When should it return? Try Friday at 3pm"

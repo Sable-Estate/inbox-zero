@@ -14,6 +14,7 @@ import { createEmailProvider } from "@/utils/email/provider";
 import { handleOutboundMessage } from "@/utils/reply-tracker/handle-outbound";
 import { handleLabelRemovedEvent } from "@/utils/webhook/google/process-label-removed-event";
 import { matchSentMessageOpen } from "@/utils/email/sent-message-open/sent-message-open-match.server";
+import { runRules } from "@/utils/ai/choose-rule/run-rules";
 
 const logger = createTestLogger();
 
@@ -482,6 +483,42 @@ describe("processHistoryItem", () => {
       provider: mockProvider,
       logger: expect.anything(),
     });
+  });
+
+  it("marks mail that is put into the inbox, and runs no rules on it", async () => {
+    const options = {
+      ...defaultOptions,
+      emailAccount: getDefaultEmailAccount(),
+    };
+    const outcome = await processHistoryItem(
+      createHistoryItem("moved-1", "thread-1", HistoryEventType.LABEL_ADDED, [
+        GmailLabel.INBOX,
+      ]),
+      options,
+      logger,
+    );
+
+    expect(outcome).toBe("handled");
+    expect(redis.set).toHaveBeenCalledWith(
+      `message-moved-in:${options.emailAccount.email}:moved-1`,
+      "1",
+      expect.objectContaining({ ex: expect.any(Number) }),
+    );
+    expect(runRules).not.toHaveBeenCalled();
+  });
+
+  it("goes on with learning when the moved mark can't be written", async () => {
+    vi.mocked(redis.set).mockRejectedValueOnce(new Error("Redis down"));
+    const outcome = await processHistoryItem(
+      createHistoryItem("moved-2", "thread-1", HistoryEventType.LABEL_ADDED, [
+        GmailLabel.INBOX,
+      ]),
+      { ...defaultOptions, emailAccount: getDefaultEmailAccount() },
+      logger,
+    );
+
+    expect(outcome).toBe("handled");
+    expect(runRules).not.toHaveBeenCalled();
   });
 
   it("passes bulk-removal context to label-removal learning", async () => {

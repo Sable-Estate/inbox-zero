@@ -11,6 +11,10 @@ import { createEmailProvider } from "@/utils/email/provider";
 import { getEmailAccountWithAiAndTokens } from "@/utils/user/get";
 import { createTestLogger } from "@/__tests__/helpers";
 import prisma from "@/utils/__mocks__/prisma";
+import {
+  ORGANIZATION_RULE_ACTION_TYPES,
+  ORGANIZATION_RULE_BLOCKED_ACTION_MESSAGE,
+} from "@/utils/organizations/rule-action-types";
 import { executeScheduledAction } from "./executor";
 
 const logger = createTestLogger();
@@ -570,6 +574,76 @@ describe("executor", () => {
           ExecutedRuleStatus.SKIPPED,
           "Delayed action skipped because its rule origin is unknown",
         );
+      });
+    });
+
+    describe.each(
+      Object.values(ActionType),
+    )("delayed %s and the team allow list", (actionType) => {
+      const allowed = (
+        ORGANIZATION_RULE_ACTION_TYPES as readonly ActionType[]
+      ).includes(actionType);
+      const delayedAction = { ...mockScheduledAction, actionType };
+
+      it.each([
+        { origin: true, reason: ORGANIZATION_RULE_BLOCKED_ACTION_MESSAGE },
+        {
+          origin: null,
+          reason: "Delayed action skipped because its rule origin is unknown",
+        },
+      ])("with origin $origin, runs exactly when the allow list names it", async ({
+        origin,
+        reason,
+      }) => {
+        mockExecutedRuleFindWithOrigin(origin);
+        if (allowed) {
+          mockScheduledActionUpdate(ScheduledActionStatus.COMPLETED);
+          mockExecutedActionCreate({ type: actionType });
+          mockCompletionCounts({ pendingActions: 0, failedActions: 0 });
+          mockExecutedRuleUpdate(ExecutedRuleStatus.APPLIED);
+
+          const result = await executeScheduledAction(
+            delayedAction,
+            await getMockEmailProvider(),
+            logger,
+          );
+
+          expect(result.success).toBe(true);
+          expect(runActionFunction).toHaveBeenCalledTimes(1);
+        } else {
+          mockScheduledActionUpdate(ScheduledActionStatus.CANCELLED);
+          mockCompletionCounts({ pendingActions: 0, failedActions: 0 });
+          prisma.executedAction.count.mockResolvedValue(0);
+          mockExecutedRuleUpdate(ExecutedRuleStatus.SKIPPED);
+
+          const result = await executeScheduledAction(
+            delayedAction,
+            await getMockEmailProvider(),
+            logger,
+          );
+
+          expect(result).toEqual({ success: true, cancelled: true });
+          expect(runActionFunction).not.toHaveBeenCalled();
+          expect(prisma.executedAction.create).not.toHaveBeenCalled();
+          expectExecutedRuleStatus(ExecutedRuleStatus.SKIPPED, reason);
+        }
+      });
+
+      it("still runs for a personal rule whatever the type", async () => {
+        mockExecutedRuleFindWithOrigin(false);
+        mockScheduledActionUpdate(ScheduledActionStatus.COMPLETED);
+        mockExecutedActionCreate({ type: actionType });
+        mockCompletionCounts({ pendingActions: 0, failedActions: 0 });
+        mockExecutedRuleUpdate(ExecutedRuleStatus.APPLIED);
+
+        const result = await executeScheduledAction(
+          delayedAction,
+          await getMockEmailProvider(),
+          logger,
+        );
+
+        expect(result.success).toBe(true);
+        expect(runActionFunction).toHaveBeenCalledTimes(1);
       });
     });
   });

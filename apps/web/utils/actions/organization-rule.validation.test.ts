@@ -1,6 +1,10 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { ActionType } from "@/generated/prisma/enums";
 import {
+  ORGANIZATION_RULE_ACTION_TYPES,
+  ORGANIZATION_RULE_BLOCKED_ACTION_MESSAGE,
+} from "@/utils/organizations/rule-action-types";
+import {
   createOrganizationRuleBody,
   updateOrganizationRuleBody,
 } from "./organization-rule.validation";
@@ -139,6 +143,63 @@ describe("createOrganizationRuleBody", () => {
 
     expect(result.success).toBe(true);
   });
+
+  it.each(
+    Object.values(ActionType),
+  )("accepts %s on a team rule exactly when the allow list names it", (type) => {
+    const result = createOrganizationRuleBody.safeParse(
+      organizationRuleWithAction({
+        type,
+        label: "Team",
+        folderName: "Archive",
+      }),
+    );
+
+    expect(result.success).toBe(
+      (ORGANIZATION_RULE_ACTION_TYPES as readonly ActionType[]).includes(type),
+    );
+  });
+
+  it.each(
+    Object.values(ActionType).filter(
+      (type) =>
+        !(ORGANIZATION_RULE_ACTION_TYPES as readonly ActionType[]).includes(
+          type,
+        ),
+    ),
+  )("refuses %s with the plain team-rule message", (type) => {
+    const result = createOrganizationRuleBody.safeParse(
+      organizationRuleWithAction({ type }),
+    );
+
+    expect(result.success).toBe(false);
+    if (!result.success) {
+      expect(
+        result.error.issues.some(
+          (issue) => issue.message === ORGANIZATION_RULE_BLOCKED_ACTION_MESSAGE,
+        ),
+      ).toBe(true);
+    }
+  });
+
+  it("refuses a persisted disallowed action on update with the plain message", () => {
+    const result = updateOrganizationRuleBody.safeParse({
+      ...organizationRuleWithAction({
+        id: "organization-action-1",
+        type: ActionType.NOTIFY_SENDER,
+      }),
+      organizationRuleId: "organization-rule-1",
+    });
+
+    expect(result.success).toBe(false);
+    if (!result.success) {
+      expect(
+        result.error.issues.some(
+          (issue) => issue.message === ORGANIZATION_RULE_BLOCKED_ACTION_MESSAGE,
+        ),
+      ).toBe(true);
+    }
+  });
 });
 
 function organizationRuleWithAction(action: {
@@ -146,6 +207,8 @@ function organizationRuleWithAction(action: {
   type: ActionType;
   to?: string;
   url?: string;
+  label?: string;
+  folderName?: string;
 }) {
   return {
     organizationId: "organization-1",

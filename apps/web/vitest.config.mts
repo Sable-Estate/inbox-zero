@@ -38,6 +38,9 @@ export default defineConfig({
   },
   test: {
     environment: "node",
+    // Hooks that import app code (a `beforeAll` with a dynamic import) can need
+    // longer than the 10 s default on a busy machine. Tests keep their limit.
+    hookTimeout: 60_000,
     // Node 25+ enables its own Web Storage by default, and without a
     // --localstorage-file its global `localStorage` is undefined and shadows
     // jsdom's implementation in jsdom test files. --expose-gc lets a memory

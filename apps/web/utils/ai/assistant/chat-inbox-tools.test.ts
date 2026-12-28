@@ -1,3 +1,6 @@
+import { UNCHANGED_BODIES } from "@/__tests__/unchanged-bodies";
+import { load } from "cheerio";
+import { sanitizeAiHtml } from "@/utils/email/sanitize-ai-html";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { asSchema } from "ai";
 import type { ParsedMessage } from "@/utils/types";
@@ -253,6 +256,31 @@ describe("chat inbox tools", () => {
     });
 
     expect(send.pendingAction.messageHtml).toBe("<p>Hi a cat a dog</p>");
+  });
+
+  it.each(
+    UNCHANGED_BODIES.map((body) => [body.name, body.html]),
+  )("prepares an email with %s as its cleaned text", async (name, html) => {
+    prisma.emailAccount.findUnique.mockResolvedValue({
+      name: "Test User",
+      email: TEST_EMAIL,
+    } as any);
+
+    const send = await (
+      sendEmailTool({
+        email: TEST_EMAIL,
+        emailAccountId: "email-account-1",
+        provider: "google",
+        logger,
+      }).execute as any
+    )({ to: "recipient@example.com", subject: "Hello", messageHtml: html });
+
+    const { messageHtml } = send.pendingAction;
+    if (BODIES_WITH_ONLY_KEPT_MARKUP.has(name)) {
+      expect(describeParsed(messageHtml)).toEqual(describeParsed(html));
+    } else {
+      expect(messageHtml).toBe(sanitizeAiHtml(html));
+    }
   });
 
   it("rejects sendEmail input when recipient has no email address", async () => {
@@ -2736,3 +2764,33 @@ describe("chat inbox tools - sender categories", () => {
     vi.useRealTimers();
   });
 });
+
+// Bodies that only use tags and attributes the cleaner keeps.
+const BODIES_WITH_ONLY_KEPT_MARKUP = new Set([
+  "mailto link",
+  "link with a long address",
+  "unordered list",
+  "right to left",
+  "entities",
+  "unclosed tags",
+  "emoji",
+  "headings",
+  "blockquote",
+  "code block",
+  "table with header and footer",
+  "inline formatting",
+  "line breaks",
+  "plain text",
+]);
+
+function describeParsed(html: string): unknown[] {
+  const describe = (nodes: any[]): unknown[] =>
+    nodes.map((node: any) => {
+      if (node.type === "text") return node.data;
+      if (node.type !== "tag") return null;
+      const attributes = { ...node.attribs };
+      if (attributes.href) attributes.href = new URL(attributes.href).href;
+      return [node.name, attributes, describe(node.children ?? [])];
+    });
+  return describe(load(html, undefined, false).root().get(0)?.children ?? []);
+}

@@ -148,6 +148,7 @@ The Docker Compose setup includes a `cron` container that handles these schedule
 | **Engine calendar reader** | Every minute | `/api/cron/engine-calendar` | Reads the events of linked Google and Microsoft calendars (title, people, place, dates, never the description) and queues them for the Raven engine. Does nothing unless the same `ENGINE_` settings are set |
 | **IMAP mailbox reader** | Every 3 minutes | `/api/cron/imap-sync` | Reads new mail in linked IMAP mailboxes and runs rules and filing on it |
 | **New mail retry** | Every minute | `/api/cron/mail-work` | Runs rules, filing and alerts for new mail that the webhook could not finish, for up to 24 hours |
+| **Daily mail count** | Daily | `/api/cron/mail-daily-check` | Counts the mail and sends of the last day against the mail provider, and saves missed mail for the retry above. Reports counts only |
 | **Workflows** | Every minute | `/api/cron/workflows` | Runs saved workflows by themselves. Not yet run by the Docker Compose `cron` container or the Helm chart: add this one job by hand, as in the examples below. Does nothing unless the same `ENGINE_` settings are set. See [Workflows](#workflows) |
 | **Follow-up reminders** | Every hour | `/api/follow-up-reminders` | Processes follow-up reminder notifications |
 | **Retention cleanup** | Daily | `/api/cron/reasoning-retention`, `/api/cron/mobile-push-retention`, `/api/cron/email-send-operation-retention`, `/api/cron/draft-cleanup` | Redacts or deletes expired AI reasoning, sent-draft text, push records, send operations, and unused AI drafts |
@@ -191,6 +192,9 @@ If you previously scheduled `/api/cron/reasoning-retention` or `/api/cron/draft-
 
 # New mail retry - every minute
 * * * * * curl -s -X GET "https://yourdomain.com/api/cron/mail-work" -H "Authorization: Bearer YOUR_CRON_SECRET"
+
+# Daily mail count - daily, after the other nightly jobs
+15 5 * * * curl -s -X GET "https://yourdomain.com/api/cron/mail-daily-check" -H "Authorization: Bearer YOUR_CRON_SECRET"
 
 # Workflows - every minute (only when the ENGINE_ settings are set)
 * * * * * curl -s -X GET "https://yourdomain.com/api/cron/workflows" -H "Authorization: Bearer YOUR_CRON_SECRET"

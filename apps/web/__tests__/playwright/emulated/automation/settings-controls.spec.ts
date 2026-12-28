@@ -42,6 +42,7 @@ test("persists personalization, drafting, and advanced settings", async ({
     "Draft knowledge base",
     "Learned patterns",
     "Sync to browser extension",
+    "AI labels",
     "Multi-rule selection",
     "Include referral signature",
     "Allow hidden links in AI drafts",
@@ -106,6 +107,15 @@ test("persists personalization, drafting, and advanced settings", async ({
     })
     .toMatchObject({ draftReplyConfidence: "HIGH_CONFIDENCE" });
 
+  const aiLabelsItem = getAutomationSettingsCard(page, "AI labels");
+  await expect(aiLabelsItem.getByRole("switch")).toBeChecked();
+  await aiLabelsItem.getByRole("switch").click();
+  await expect
+    .poll(() => getAutomationSettingsState(emailAccountId), {
+      timeout: 60_000,
+    })
+    .toMatchObject({ aiLabelsEnabled: false });
+
   const multiRuleItem = getAutomationSettingsCard(page, "Multi-rule selection");
   await multiRuleItem.getByRole("switch").click();
   await expect
@@ -151,6 +161,7 @@ test("persists personalization, drafting, and advanced settings", async ({
   await expect(draftConfidence).toContainText("High confidence", {
     timeout: 60_000,
   });
+  await expect(aiLabelsItem.getByRole("switch")).not.toBeChecked();
   await expect(multiRuleItem.getByRole("switch")).toBeChecked();
   await expect(referralItem.getByRole("switch")).toBeChecked();
   await expect(hiddenLinksItem.getByRole("switch")).toBeChecked();
@@ -171,4 +182,60 @@ test("persists personalization, drafting, and advanced settings", async ({
   await expect(personalInstructionsDialog.getByRole("textbox")).toHaveValue(
     "I lead product. Keep replies concise and surface customer risks.",
   );
+});
+
+test("shows AI labels off and disabled without AI access", async ({
+  page,
+}, testInfo) => {
+  test.setTimeout(360_000);
+  const emailAccountId = await getEmailAccountId(page);
+  settingsCleanup = {
+    ...(await seedAutomationSettings(emailAccountId)),
+    emailAccountId,
+  };
+  await markAutomationOnboardingViewed(page);
+  await page.route("**/api/user/me", async (route) => {
+    const response = await route.fetch();
+    const user = await response.json();
+    await route.fulfill({
+      response,
+      json: {
+        ...user,
+        hasAiApiKey: false,
+        premium: {
+          ...user.premium,
+          tier: "PRO_MONTHLY",
+          stripeSubscriptionStatus: "active",
+          adminGrantTier: null,
+          adminGrantExpiresAt: null,
+        },
+      },
+    });
+  });
+
+  await page.goto(`/${emailAccountId}/automation?tab=settings`);
+  const aiLabelsItem = getAutomationSettingsCard(page, "AI labels");
+  await expect(aiLabelsItem.getByRole("switch")).not.toBeChecked({
+    timeout: 60_000,
+  });
+  await expect(aiLabelsItem.getByRole("switch")).toBeDisabled();
+  await expect(
+    aiLabelsItem.getByText("AI labels need AI access on your plan."),
+  ).toBeVisible();
+  await expect(aiLabelsItem.getByText(/Goes on|keep working/)).toHaveCount(0);
+  await aiLabelsItem.scrollIntoViewIfNeeded();
+  await page.screenshot({
+    path: testInfo.outputPath("ai-labels-no-access-desktop.png"),
+  });
+
+  await page.setViewportSize({ width: 390, height: 844 });
+  await aiLabelsItem.scrollIntoViewIfNeeded();
+  await page.screenshot({
+    path: testInfo.outputPath("ai-labels-no-access-phone.png"),
+  });
+
+  // The stored value stays on.
+  await expect
+    .poll(() => getAutomationSettingsState(emailAccountId))
+    .toMatchObject({ aiLabelsEnabled: true });
 });

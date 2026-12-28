@@ -23,6 +23,7 @@ import {
   processAttachment,
 } from "@/utils/drive/filing-engine";
 import type { DriveProviderType } from "@/utils/drive/types";
+import { emailAccountWithAiSelect } from "@/utils/llms/types";
 
 export const disconnectDriveAction = actionClient
   .metadata({ name: "disconnectDrive" })
@@ -275,29 +276,10 @@ export const fileAttachmentAction = actionClient
       const emailAccount = await prisma.emailAccount.findUnique({
         where: { id: emailAccountId },
         select: {
-          id: true,
-          userId: true,
-          email: true,
-          about: true,
-          multiRuleSelectionEnabled: true,
-          sensitiveDataPolicy: true,
-          timezone: true,
-          calendarBookingLink: true,
+          ...emailAccountWithAiSelect,
           filingEnabled: true,
           filingPrompt: true,
           filingConfirmationSendEmail: true,
-          user: {
-            select: {
-              aiProvider: true,
-              aiModel: true,
-              aiApiKey: true,
-            },
-          },
-          account: {
-            select: {
-              provider: true,
-            },
-          },
         },
       });
 

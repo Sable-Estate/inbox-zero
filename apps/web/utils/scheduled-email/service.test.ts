@@ -836,6 +836,38 @@ describe("scheduled replies", () => {
     );
   });
 
+  // The daily check calls such a letter overdue from its first queue time.
+  it.each([
+    ["always throws", () => Promise.reject(new Error("Send failed"))],
+    ["answers retry", () => Promise.resolve({ status: "retry" })],
+  ] as const)("keeps the first queue time and an open status while the send %s", async (_, send) => {
+    const queuedAt = new Date(now.getTime() - 40 * 60_000);
+    prisma.scheduledEmail.findMany.mockResolvedValue([
+      row({ executionQueuedAt: queuedAt }),
+    ]);
+    prisma.scheduledEmail.findUnique.mockResolvedValue(
+      row({ executionQueuedAt: queuedAt }),
+    );
+    prisma.scheduledEmail.updateMany.mockResolvedValue({ count: 1 });
+    prisma.emailAccount.findUniqueOrThrow.mockResolvedValue({
+      account: { provider: "google" },
+    } as never);
+    prisma.emailSendOperation.findUnique.mockResolvedValue(null);
+    vi.mocked(executeDurableEmailSend).mockImplementation(send as never);
+
+    await processDueScheduledEmails(logger, now);
+
+    expect(executeDurableEmailSend).toHaveBeenCalledTimes(1);
+    const updates = prisma.scheduledEmail.updateMany.mock.calls.map(
+      ([args]) => args.data,
+    );
+    expect(updates[0]).toMatchObject({ executionQueuedAt: queuedAt });
+    for (const data of updates) {
+      expect(["PENDING", "PROCESSING"]).toContain(data.status);
+      expect(data).not.toHaveProperty("executionQueuedAt", now);
+    }
+  });
+
   it("keeps a live durable send non-cancellable when it asks another worker to retry", async () => {
     prisma.scheduledEmail.findUnique.mockResolvedValue(row());
     prisma.scheduledEmail.updateMany.mockResolvedValue({ count: 1 });

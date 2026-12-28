@@ -11,11 +11,10 @@ import { isDuplicateError, isNotFoundError } from "@/utils/prisma-helpers";
 import type { Logger } from "@/utils/logger";
 import type { RuleActionCreateData } from "@/utils/rule/rule";
 import {
+  isOrganizationRuleActionTypeAllowed,
   isOrganizationRuleActionTypeAvailable,
   ORGANIZATION_RULE_ACTION_DISABLED_MESSAGE,
-  ORGANIZATION_RULE_ACTION_TYPES,
   ORGANIZATION_RULE_BLOCKED_ACTION_MESSAGE,
-  ORGANIZATION_RULE_BLOCKED_ACTION_TYPES,
 } from "@/utils/organizations/rule-action-types";
 
 export const RULE_MANAGED_BY_ORGANIZATION_ERROR =
@@ -86,22 +85,9 @@ export function assertOrganizationRuleActionsSupported(
   }
 
   if (
-    actions.some((action) =>
-      ORGANIZATION_RULE_BLOCKED_ACTION_TYPES.includes(action.type),
-    )
+    actions.some((action) => !isOrganizationRuleActionTypeAllowed(action.type))
   ) {
     throw new SafeError(ORGANIZATION_RULE_BLOCKED_ACTION_MESSAGE);
-  }
-
-  const supportedActionTypes: readonly ActionType[] =
-    ORGANIZATION_RULE_ACTION_TYPES;
-  const unsupportedAction = actions.find(
-    (action) => !supportedActionTypes.includes(action.type),
-  );
-  if (unsupportedAction) {
-    throw new SafeError(
-      "This action type can't be used in organization rules.",
-    );
   }
 
   const actionIds = actions.flatMap((action) => (action.id ? [action.id] : []));
@@ -344,7 +330,9 @@ export async function syncOrganizationRuleToMembers({
   });
 
   const actionsCreateData = mapOrganizationRuleActions(
+    organizationRule.id,
     organizationRule.actions,
+    logger,
   );
 
   if (!members.length) return;
@@ -410,7 +398,11 @@ export async function syncOrganizationRulesForNewMember({
         existing: copies.get(organizationRule.id),
         organizationRule,
         emailAccountId,
-        actionsCreateData: mapOrganizationRuleActions(organizationRule.actions),
+        actionsCreateData: mapOrganizationRuleActions(
+          organizationRule.id,
+          organizationRule.actions,
+          logger,
+        ),
         logger,
       }),
   );
@@ -431,13 +423,24 @@ function withoutOrganizationRuleActionId({
 }
 
 function mapOrganizationRuleActions(
+  organizationRuleId: string,
   actions: OrganizationRuleAction[],
+  logger: Logger,
 ): RuleActionCreateData[] {
-  // Rules saved before these actions were refused still hold them; members'
-  // copies never get them.
-  const allowed = actions.filter(
-    (action) => !ORGANIZATION_RULE_BLOCKED_ACTION_TYPES.includes(action.type),
+  // An older rule can still store an action the allow list does not name;
+  // members' copies never get it.
+  const allowed = actions.filter((action) =>
+    isOrganizationRuleActionTypeAllowed(action.type),
   );
+  const skipped = actions.filter(
+    (action) => !isOrganizationRuleActionTypeAllowed(action.type),
+  );
+  if (skipped.length) {
+    logger.info("Skipping team rule actions that are not allowed", {
+      organizationRuleId,
+      actionTypes: skipped.map((action) => action.type),
+    });
+  }
   return allowed.map((action) => {
     const data: Record<string, unknown> = {};
     for (const field of ORGANIZATION_RULE_ACTION_COPY_FIELDS) {

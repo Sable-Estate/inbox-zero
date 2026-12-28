@@ -13,6 +13,10 @@ import {
   syncOrganizationRuleToMembers,
   syncOrganizationRulesForNewMember,
 } from "./rules";
+import {
+  ORGANIZATION_RULE_ACTION_TYPES,
+  ORGANIZATION_RULE_BLOCKED_ACTION_MESSAGE,
+} from "./rule-action-types";
 
 const { mockEnv } = vi.hoisted(() => ({
   mockEnv: {
@@ -197,6 +201,47 @@ describe("assertOrganizationRuleActionsSupported", () => {
       ).toThrow();
     }
   });
+
+  it.each(
+    Object.values(ActionType),
+  )("accepts %s on save exactly when the allow list names it", (type) => {
+    const allowed = (
+      ORGANIZATION_RULE_ACTION_TYPES as readonly ActionType[]
+    ).includes(type);
+    if (allowed) {
+      expect(() =>
+        assertOrganizationRuleActionsSupported([{ type }]),
+      ).not.toThrow();
+    } else {
+      expect(() =>
+        assertOrganizationRuleActionsSupported([{ type }]),
+      ).toThrow();
+    }
+  });
+
+  it("keeps the messaging-channel message for both channel types", () => {
+    for (const type of [
+      ActionType.NOTIFY_MESSAGING_CHANNEL,
+      ActionType.DRAFT_MESSAGING_CHANNEL,
+    ]) {
+      expect(() => assertOrganizationRuleActionsSupported([{ type }])).toThrow(
+        "Messaging channel actions can't be used in organization rules because each member needs their own channel.",
+      );
+    }
+  });
+
+  it.each([
+    ActionType.REPLY,
+    ActionType.FORWARD,
+    ActionType.SEND_EMAIL,
+    ActionType.CALL_WEBHOOK,
+    ActionType.NOTIFY_SENDER,
+    ActionType.INTEGRATION,
+  ])("refuses %s with the plain team-rule message", (type) => {
+    expect(() => assertOrganizationRuleActionsSupported([{ type }])).toThrow(
+      ORGANIZATION_RULE_BLOCKED_ACTION_MESSAGE,
+    );
+  });
 });
 
 describe("syncOrganizationRuleToMembers", () => {
@@ -260,6 +305,64 @@ describe("syncOrganizationRuleToMembers", () => {
     expect(createData.actions.createMany.data.map((a) => a.type)).toEqual([
       ActionType.LABEL,
     ]);
+  });
+
+  it.each(
+    Object.values(ActionType),
+  )("copies %s to members exactly when the allow list names it", async (type) => {
+    prisma.organizationRule.findUnique.mockResolvedValue(
+      orgRule({
+        actions: [orgAction({ type, label: "Team", folderName: "Archive" })],
+      }) as never,
+    );
+    prisma.rule.findMany.mockResolvedValueOnce([]);
+    prisma.rule.create.mockResolvedValue({} as never);
+
+    await syncOrganizationRuleToMembers({
+      organizationRuleId: "org-rule-1",
+      logger,
+    });
+
+    const createData = prisma.rule.create.mock.calls[0]?.[0]?.data as {
+      actions: { createMany: { data: Record<string, unknown>[] } };
+    };
+    const allowed = (
+      ORGANIZATION_RULE_ACTION_TYPES as readonly ActionType[]
+    ).includes(type);
+    expect(createData.actions.createMany.data.map((a) => a.type)).toEqual(
+      allowed ? [type] : [],
+    );
+  });
+
+  it("logs the skipped action types once per rule when copying", async () => {
+    const info = vi.spyOn(logger, "info");
+    prisma.organizationRule.findUnique.mockResolvedValue(
+      orgRule({
+        actions: [
+          orgAction(),
+          orgAction({ id: "org-action-2", type: ActionType.NOTIFY_SENDER }),
+          orgAction({ id: "org-action-3", type: ActionType.INTEGRATION }),
+        ],
+      }) as never,
+    );
+    prisma.rule.findMany.mockResolvedValueOnce([]);
+    prisma.rule.create.mockResolvedValue({} as never);
+
+    await syncOrganizationRuleToMembers({
+      organizationRuleId: "org-rule-1",
+      logger,
+    });
+
+    const skipLogs = info.mock.calls.filter(
+      ([message]) =>
+        message === "Skipping team rule actions that are not allowed",
+    );
+    expect(skipLogs).toHaveLength(1);
+    expect(skipLogs[0]?.[1]).toMatchObject({
+      organizationRuleId: "org-rule-1",
+      actionTypes: [ActionType.NOTIFY_SENDER, ActionType.INTEGRATION],
+    });
+    info.mockRestore();
   });
 
   it("copies only portable action fields, never provider-specific ids", async () => {

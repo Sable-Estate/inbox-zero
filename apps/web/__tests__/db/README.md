@@ -17,8 +17,9 @@ The default unit run skips these tests. On PRs and pushes to main, the
 [Run Tests workflow](../../../../.github/workflows/test.yml) runs only
 `shared-conversations` and `snoozed-thread-scheduler` on shard 1.
 The [Database tests workflow](../../../../.github/workflows/database-tests.yml)
-runs every file nightly at 03:17 UTC and on manual dispatch. Files run serially
-because they share a database and some tests scan entire tables.
+runs every file nightly at 03:17 UTC, on pull requests to
+`feat/mcp-send-draft` and on manual dispatch. Files run serially because they
+share a database and some tests scan entire tables.
 
 Use a fresh disposable PostgreSQL 15 database. Tests delete rows, and newer
 PostgreSQL versions can mask whitespace escape bugs in the group item migration.

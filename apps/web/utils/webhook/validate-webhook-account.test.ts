@@ -1,6 +1,7 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import {
   cleanupWebhookAccountOnRateLimitSkip,
+  decideWebhookAccount,
   getWebhookEmailAccount,
   validateWebhookAccount,
 } from "./validate-webhook-account";
@@ -94,6 +95,9 @@ describe("validateWebhookAccount", () => {
         premium: {
           appleExpiresAt: null,
           appleRevokedAt: null,
+          appleSubscriptionStatus: null,
+          adminGrantExpiresAt: null,
+          adminGrantTier: null,
           lemonSqueezyRenewsAt: new Date(Date.now() + 86_400_000), // Tomorrow
           stripeSubscriptionStatus: "active",
           tier: PremiumTier.PRO_MONTHLY,
@@ -106,7 +110,7 @@ describe("validateWebhookAccount", () => {
       filingPrompt: overrides.filingPrompt ?? null,
       filingConfirmationSendEmail:
         overrides.filingConfirmationSendEmail ?? true,
-    };
+    } as unknown as NonNullable<ValidatedWebhookAccountData>;
   }
 
   describe("when emailAccount is null", () => {
@@ -547,5 +551,70 @@ describe("getWebhookEmailAccount", () => {
     expect(prisma.$queryRaw).not.toHaveBeenCalled();
     expect(prisma.emailAccount.findUnique).not.toHaveBeenCalled();
     expect(logErrorWithDedupe).not.toHaveBeenCalled();
+  });
+});
+
+describe("decideWebhookAccount", () => {
+  const input = {
+    filingEnabled: false,
+    filingPrompt: null,
+    sentMessageOpenTrackingChoice: false,
+    rules: [{}],
+    account: {
+      disconnectedAt: null,
+      access_token: "a",
+      refresh_token: "r",
+    },
+    user: {
+      email: "owner@test.com",
+      aiApiKey: null,
+      premium: {
+        tier: PremiumTier.PRO_MONTHLY,
+        stripeSubscriptionStatus: "active",
+        lemonSqueezyRenewsAt: null,
+        appleExpiresAt: null,
+        appleRevokedAt: null,
+      },
+    },
+  };
+
+  beforeEach(() => {
+    vi.mocked(isPremiumRecord).mockReturnValue(true);
+    vi.mocked(hasAiAccess).mockReturnValue(true);
+  });
+
+  it("works on a mailbox with rules, a plan and sign-in", () => {
+    expect(decideWebhookAccount(input)).toMatchObject({ ok: true });
+  });
+
+  it("gives the reason for each refusal", () => {
+    const disconnected = {
+      ...input,
+      account: { ...input.account, disconnectedAt: new Date() },
+    };
+    expect(decideWebhookAccount(disconnected)).toEqual({
+      ok: false,
+      reason: "disconnected",
+    });
+    expect(
+      decideWebhookAccount({
+        ...input,
+        account: { ...input.account, access_token: null },
+      }),
+    ).toEqual({ ok: false, reason: "no-tokens" });
+    expect(decideWebhookAccount({ ...input, rules: [] })).toEqual({
+      ok: false,
+      reason: "nothing-on",
+    });
+    vi.mocked(hasAiAccess).mockReturnValue(false);
+    expect(decideWebhookAccount(input)).toEqual({
+      ok: false,
+      reason: "no-ai-access",
+    });
+    vi.mocked(isPremiumRecord).mockReturnValue(false);
+    expect(decideWebhookAccount(input)).toEqual({
+      ok: false,
+      reason: "no-plan",
+    });
   });
 });

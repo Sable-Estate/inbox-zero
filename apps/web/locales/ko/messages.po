@@ -1858,9 +1858,21 @@ msgstr "AI가 이메일을 보고 결정"
 msgid "AI files into these folders and can create subfolders inside them. When none fits, it can create a new folder at the drive root."
 msgstr "AI가 이 폴더들에 파일을 정리하고 그 안에 하위 폴더를 만들 수 있어요. 맞는 폴더가 없으면 드라이브 루트에 새 폴더를 만들 수 있어요."
 
+#: app/(app)/[emailAccountId]/assistant/settings/AiLabelsSetting.tsx
+msgid "AI labels"
+msgstr "AI 라벨"
+
+#: app/(app)/[emailAccountId]/cold-email-blocker/TestRules.tsx
+msgid "AI labels are off, so no AI checked whether this is a cold email."
+msgstr "AI 라벨이 꺼져 있어 AI가 콜드 이메일인지 확인하지 않았습니다."
+
 #: app/(app)/[emailAccountId]/onboarding/StepIntent.tsx
 msgid "AI labels emails and drafts replies. Keep using Gmail or Outlook."
 msgstr "AI가 이메일에 라벨을 지정하고 답장 초안을 작성해요. Gmail이나 Outlook은 그대로 사용하세요."
+
+#: app/(app)/[emailAccountId]/assistant/settings/AiLabelsSetting.tsx
+msgid "AI labels need AI access on your plan."
+msgstr "AI 라벨을 사용하려면 요금제에 AI 액세스가 필요합니다."
 
 #: app/(app)/config/page.tsx
 msgid "AI Model Settings"
@@ -16049,6 +16061,7 @@ msgstr "이미 초안이 있습니다"
 msgid "There is no AI access"
 msgstr "AI에 접근할 수 없습니다"
 
+#: app/(app)/[emailAccountId]/assistant/settings/AiLabelsSetting.tsx
 #: app/(app)/[emailAccountId]/assistant/settings/MultiRuleSetting.tsx
 msgid "There was an error"
 msgstr "오류가 발생했어요"
@@ -17904,6 +17917,10 @@ msgstr "활성화하면 이 패턴과는 절대 일치하지 않아요."
 #: app/(app)/organization/[organizationId]/rules/OrgRuleDialog.tsx
 msgid "When I get an email"
 msgstr "이메일을 받으면"
+
+#: app/(app)/[emailAccountId]/assistant/settings/AiLabelsSetting.tsx
+msgid "When off, these keep working: rules with fixed conditions, learned patterns, labels carried along a conversation, and workflows. These stop: matching by a rule's written instructions, finding new cold senders, sender categories, and label names with a variable. To Reply and the other states are no longer set, nor the automatic drafts that hang on them."
+msgstr "꺼져 있어도 계속 작동하는 것: 고정 조건 규칙, 학습된 패턴, 대화에 이어지는 라벨, 워크플로. 중단되는 것: 규칙에 작성된 지침에 따른 매칭, 새로운 콜드 발신자 찾기, 발신자 카테고리, 변수가 들어간 라벨 이름. To Reply 및 기타 상태가 더 이상 설정되지 않으며, 이에 따른 자동 초안도 만들어지지 않습니다."
 
 #: components/CommandK.tsx
 msgid "When should it return? Try Friday at 3pm"

@@ -9,6 +9,7 @@ import {
   render,
   renderHook,
   screen,
+  within,
 } from "@testing-library/react";
 import { SWRConfig } from "swr";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -251,7 +252,13 @@ describe("Today page repairs", () => {
     expect(screen.getByText(/calendar of Home/)).toBeTruthy();
   });
 
-  it("shows the date of a waiting row older than a day", () => {
+  it.each([
+    "2026-12-25T12:00:00",
+    "2026-12-28T12:00:00",
+    "2026-12-31T12:00:00",
+  ])("shows the date of a waiting row older than a day, on %s", (today) => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(new Date(today));
     const sent = new Date(Date.now() - 3 * 86_400_000);
     hooks.waiting.mockReturnValue(
       ok({
@@ -275,7 +282,8 @@ describe("Today page repairs", () => {
       day: "numeric",
       month: "short",
     }).format(sent);
-    expect(screen.getByText(date)).toBeTruthy();
+    const waiting = screen.getByRole("region", { name: "Waiting on others" });
+    expect(within(waiting).getByText(date)).toBeTruthy();
   });
 
   it("reads the line on top out when it is ready", () => {

@@ -1,0 +1,86 @@
+name: Release rehearsal
+
+permissions:
+  contents: read
+
+on:
+  push:
+    branches: ["r67bsrh/release-*"]
+  # Works only once this file is on the default branch.
+  workflow_dispatch:
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  # The live commit at the time of the release (not a branch tip: after the
+  # release that tip is the new version).
+  OLD_SHA: 46076555a0dceeb93dc9e58f9c3e6b4d86a21a4e
+
+jobs:
+  rehearsal:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    services:
+      postgres:
+        image: postgres:15@sha256:868b5ee219026c0f34c99d696d4494ccb3705cf1a18bed1e0b9de64d9c011ccd
+        env:
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: release1_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres -d release1_test"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    env:
+      DATABASE_URL: postgresql://postgres:postgres@127.0.0.1:5432/release1_test
+      DIRECT_URL: postgresql://postgres:postgres@127.0.0.1:5432/release1_test
+      ELECTRON_SKIP_BINARY_DOWNLOAD: "1"
+
+    steps:
+      - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4
+        with:
+          fetch-depth: 0
+      # Checkout's recursive auth cleanup fails on the unmapped gitlink.
+      - name: Remove checkout credentials
+        run: git config --local --unset-all "http.${GITHUB_SERVER_URL}/.extraheader"
+      - uses: pnpm/action-setup@f40ffcd9367d9f12939873eb1018b921a783ffaa # v4
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: "24"
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Generate the Prisma client
+        run: pnpm --filter inbox-zero-ai exec prisma generate
+
+      # The image installs hoisted (Dockerfile.prod); the script sets the same
+      # for every pnpm process it starts in the old version.
+      - name: Install the old version
+        env:
+          pnpm_config_node_linker: hoisted
+        run: |
+          git worktree add --detach "$RUNNER_TEMP/old" "$OLD_SHA"
+          cd "$RUNNER_TEMP/old"
+          pnpm install --frozen-lockfile
+          pnpm --filter inbox-zero-ai exec prisma generate
+
+      - name: Rehearsal, database tests
+        run: pnpm -F inbox-zero-ai release-rehearsal "$RUNNER_TEMP/old" tests
+
+      - name: Rehearsal, stopped upgrades
+        run: pnpm -F inbox-zero-ai release-rehearsal "$RUNNER_TEMP/old" stopped
+
+      - name: Rehearsal, upgrade
+        run: pnpm -F inbox-zero-ai release-rehearsal "$RUNNER_TEMP/old" upgrade
+
+      - name: Every cron address is on the release page
+        run: |
+          node -e 'const t=require("fs").readFileSync("docs/release-1.md","utf8");for(const c of require("./apps/web/vercel.json").crons)if(!t.includes(c.path)){console.log("missing",c.path);process.exitCode=1}'
+
+      - name: Switches, Way back and PostgreSQL 16 line on the release page
+        run: node scripts/check-release-page.mjs

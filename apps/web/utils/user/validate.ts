@@ -6,6 +6,7 @@ import {
   premiumEntitlementSelect,
 } from "@/utils/premium";
 import prisma from "@/utils/prisma";
+import { emailAccountWithAiSelect } from "@/utils/llms/types";
 
 export async function validateUserAndAiAccess({
   emailAccountId,
@@ -15,14 +16,7 @@ export async function validateUserAndAiAccess({
   const emailAccount = await prisma.emailAccount.findUnique({
     where: { id: emailAccountId },
     select: {
-      id: true,
-      userId: true,
-      email: true,
-      about: true,
-      multiRuleSelectionEnabled: true,
-      sensitiveDataPolicy: true,
-      timezone: true,
-      calendarBookingLink: true,
+      ...emailAccountWithAiSelect,
       user: {
         select: {
           aiProvider: true,
@@ -33,7 +27,6 @@ export async function validateUserAndAiAccess({
           },
         },
       },
-      account: { select: { provider: true } },
     },
   });
   if (!emailAccount) throw new SafeError("User not found");
