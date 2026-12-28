@@ -1,0 +1,189 @@
+# Release 1: what to check, when to go, how to go back
+
+This page is for whoever releases the new version over the live one. The live
+version is the commit pinned as `LIVE_SHA` in `.github/workflows/release-image.yml`
+and as `OLD_SHA` in `.github/workflows/release-rehearsal.yml`. If the commit that
+is live is another one, change both and rehearse again before going.
+
+## What changes for users
+
+- Raven Elite replaces the old product name in the app and in its mail.
+- Mail: Trash and Spam everywhere, read status for sent mail, Undo of Delete,
+  Today over all mailboxes, scheduled sends that can be held for undo.
+- Raven Drive (files, earlier versions, Office documents in the browser, share
+  links), contacts, person pages, project pages, workflows that run by themselves.
+- Chats from Slack and Teams can be read; the search covers mail, files, chats and
+  calendar events.
+- Claude, ChatGPT and other AI apps get a mail viewer, if the switches below are on.
+- The database moves up by 41 new migrations. The old version still runs on the
+  result (proved by `release-rehearsal`, part `upgrade`).
+
+## Switches
+
+Names only; the values are set by whoever deploys. Source: `apps/web/env.ts` and
+`SWITCH_ON.md`.
+
+| Name | Default | What turns it on, and what else it turns off |
+|---|---|---|
+| `RAVEN_SSO_SECRET` | off (unset) | 32+ characters, also set in Raven. Without it `/api/raven/assertion` stays closed. |
+| `ENGINE_URL`, `ENGINE_SERVICE_KEY`, `ENGINE_CLAIM_KEY` | off; any one unset: nothing is queued, stored or called | `ENGINE_CLAIM_KEY` must be 32+ characters and also held by the engine. Off means: engine-sync, engine-mail, engine-calendar and workflows crons do nothing, and the contact address book does not come in. |
+| `ENGINE_SLACK_WORKSPACES` | off | Comma-separated Slack workspace ids. |
+| `OPEN_TRACKING_DEFAULT_ON_USERS` | off | Comma-separated sign-in addresses. |
+| `STORAGE_DROPBOX_ENABLED`, `STORAGE_BOX_ENABLED` | off | Also need the `DROPBOX_*` or `BOX_*` client id and secret. `STORAGE_SYNC_INTERVAL_MINUTES` is 5 or more (default 60). |
+| `COLLABORA_URL` | off | Office documents in the browser; off means they open read-only or not at all. `COLLABORA_ALLOW_UNSIGNED_CALLS` stays false. |
+| `INDEXNOW_KEY` | off | 8-128 letters, digits or dashes. |
+| `MCP_SERVER_ENABLED` | off (`env.ts:409`) | Must be `true` for the viewer. Off means: no MCP address answers, so no AI app can connect. |
+| `NEXT_PUBLIC_MAIL_APP_ENABLED` | on | Must not be `false`. `false` also turns off the compose box in the command menu, the announcement of mail sending, and the mail viewer. |
+| `MCP_MAILBOX_TOOLS_ENABLED` | on | Must not be `false`. `false` also removes every mailbox tool and the mailbox instructions from the MCP server, and the viewer. |
+| `NEXT_PUBLIC_CHAT_READ_ENABLED` | unset | Needs the `CHAT_READ_SLACK_*` or `CHAT_READ_TEAMS_*` values. |
+| `NEXT_PUBLIC_CONTACTS_ENABLED`, `NEXT_PUBLIC_GMAIL_OTHER_CONTACTS_ENABLED` | **on now** (were off) | Set to `false` to keep the old behaviour; they ask for the optional contact permission on the consent screen. |
+| `EMAIL_TEST_SINK` | off | Must never be set in production. |
+
+New or stricter in `env.ts` compared with the live version (the closing checks at
+the end of the file are the same: `TELEGRAM_BOT_SECRET_TOKEN` with
+`TELEGRAM_BOT_TOKEN`, `UNSUBSCRIBE_WORKER_SECRET` with `UNSUBSCRIBE_WORKER_URL`,
+and the key of the `DEFAULT_DECISION_MODEL` provider):
+
+- Nothing new is required. Every new setting is optional.
+- Stricter when set: `RAVEN_SSO_SECRET` and `ENGINE_CLAIM_KEY` need 32+ characters;
+  `ENGINE_URL`, `COLLABORA_URL`, `COLLABORA_INTERNAL_URL`, `NEXT_PUBLIC_EXTENSION_URL`,
+  `NEXT_PUBLIC_TELEGRAM_BOT_URL` and `NEXT_PUBLIC_CALL_LINK` must be addresses;
+  `EMAIL_TEST_SINK` must be an email address; `INDEXNOW_KEY` has a fixed shape;
+  `STORAGE_SYNC_INTERVAL_MINUTES` is at least 5.
+- Changed defaults: product name `Raven Elite` (set `NEXT_PUBLIC_BRAND_NAME` and
+  `NEXT_PUBLIC_SLACK_BOT_NAME` to keep another), sender and support address follow
+  the host of `NEXT_PUBLIC_BASE_URL` (set the sender and support settings to keep
+  the old ones), `NEXT_PUBLIC_CALL_LINK` has no default.
+
+## Regular calls
+
+Every address of `crons` in `apps/web/vercel.json`. Whoever runs the platform must
+call each of them with the internal key as the platform does today.
+
+| Address | How often |
+|---|---|
+| `/api/cron/scheduled-actions` | every minute |
+| `/api/cron/engine-sync` | every minute |
+| `/api/cron/engine-mail` | every minute |
+| `/api/cron/engine-calendar` | every minute |
+| `/api/cron/mail-work` | every minute |
+| `/api/cron/workflows` | every minute |
+| `/api/watch/all` | every hour |
+| `/api/resend/digest/all` | every 5 minutes |
+| `/api/resend/inbox-health/all` | daily 08:00 |
+| `/api/resend/summary/all` | Mondays 09:00 |
+| `/api/meeting-briefs` | every 15 minutes |
+| `/api/meeting-recorder/schedule` | every 5 minutes |
+| `/api/follow-up-reminders` | every hour |
+| `/api/cron/automation-jobs` | every 15 minutes |
+| `/api/cron/bulk-inbox-action-recovery` | every 10 minutes |
+| `/api/cron/reasoning-retention` | daily 03:00 |
+| `/api/cron/mobile-push-retention` | daily 03:30 |
+| `/api/cron/email-send-operation-retention` | daily 03:45 |
+| `/api/cron/draft-cleanup` | daily 04:00 |
+| `/api/cron/indexnow` | daily 06:30 |
+| `/api/cron/storage-sync` | every 15 minutes |
+| `/api/cron/chat-read-teams` | every 5 minutes |
+
+The times are UTC. Whoever adds a cron address later adds it here too.
+
+## Go only when
+
+1. Review, full tests, rehearsal and image check are clean on the final commit,
+   the daily mail check (#117) included. While GitHub starts no runs these are
+   run on the server.
+2. The old version has started on the rehearsed database and `/api/health`
+   answered healthy.
+3. The harm-check and the check of the screens without the engine are done.
+4. The line `Restarting the calls` under "Way back" below is filled.
+5. Live runs the major version of PostgreSQL that was rehearsed (15), or the
+   rehearsal was repeated on live's version.
+6. A fresh snapshot of the live database exists.
+7. This read-only SELECT returns nothing on live:
+
+<!-- sql:equal-domains -->
+```sql
+SELECT lower(btrim(domain)) AS domain, count(*) AS providers, array_agg(id ORDER BY id) AS ids
+FROM "ssoProvider"
+GROUP BY lower(btrim(domain))
+HAVING count(*) > 1;
+```
+
+8. The platform's start check waits longer than `MIGRATION_TIMEOUT_SECONDS`
+   (320 seconds unless set), so the platform does not restart a start that is
+   still migrating.
+
+## After the start
+
+Sign in, read mail, send a mail, make one scheduled send, open the viewer in
+Claude and in ChatGPT. Then watch for three days: 0 missed, 0 sent twice and
+0 overdue.
+
+## Stop and go back at once if
+
+- mail is missing at the provider,
+- mail was sent twice,
+- someone sees another person's data,
+- sign-in breaks.
+
+## If the new version stops at its start
+
+The start stops when a migration fails. Do these in order.
+
+1. **Stop the new version's automatic restarts** in the platform, so no second
+   copy starts while you repair.
+2. Run the repair in a one-off copy of the same image, with the options of
+   `docker/scripts/migrate.sh:17`:
+   `prisma migrate <command> --config=/app/docker/scripts/prisma.config.ts --schema=./apps/web/prisma/schema.prisma`.
+3. **End the stopped run's own session.** While it waits it also blocks the old
+   version's reads. Find it with this SELECT; the stopped migration holds the
+   advisory lock of Prisma, which the app's own `mail-work:` locks do not use:
+
+<!-- sql:stopped-session -->
+```sql
+SELECT a.pid, a.state, a.wait_event_type, a.wait_event, now() - a.query_start AS running_for, left(a.query, 80) AS query
+FROM pg_locks l
+JOIN pg_stat_activity a ON a.pid = l.pid
+WHERE l.locktype = 'advisory' AND l.granted
+  AND l.classid = 0 AND l.objid = 72707369 AND l.objsubid = 1
+  AND a.datname = current_database() AND a.pid <> pg_backend_pid();
+```
+
+   Check that the query is the migration, then `SELECT pg_terminate_backend(<pid>)`.
+   If a schema-engine process survived in the old copy, end it too.
+4. **Remove the cause:** the session or transaction that holds the lock, or for
+   equal sign-in domains the data (below).
+5. **Look whether the migration's change is in the database.**
+   `SELECT migration_name FROM _prisma_migrations WHERE finished_at IS NULL AND rolled_back_at IS NULL;`
+   names the stopped one. If its whole change is there:
+   `prisma migrate resolve --applied <name>`. Otherwise drop an unusable index
+   (`SELECT c.relname FROM pg_index i JOIN pg_class c ON c.oid = i.indexrelid WHERE NOT i.indisvalid;`
+   then `DROP INDEX "<name>"`; the two migrations that use CONCURRENTLY can
+   leave one) and run `prisma migrate resolve --rolled-back <name>`.
+6. `prisma migrate deploy` must end with 0. Then start the new version again.
+
+**Equal sign-in domains** (migration `20261225150000_unique_sso_provider_domain`
+refuses them). The SELECT in step 7 of "Go only when" lists the pairs. The
+person who owns the sign-in setup of the companies decides which domain changes;
+choose the row of the company that does not sign in with that domain today (the
+provider with no recent sign-ins or with the later `createdAt`). Change only its
+`domain` to a domain that company owns, then run steps 5 and 6. If another copy
+holds the migration lock (error P1002), start again when it has finished.
+
+## Way back
+
+1. Stop the regular calls above.
+2. Start the old version (the commit of `LIVE_SHA`) on the same database and
+   check `/api/health`, sign-in and reading mail. The rehearsal proves the old
+   version's migrate, reads and writes work on the upgraded database.
+3. The new version leaves work that the old version does not know and will not
+   run: pending and held-for-undo rows in `ScheduledEmail`, `ScheduledAction`
+   rows of the newer kinds, `SnoozedThread`, `MailWork`, and Teams chats
+   (`Chat.teamsThreadId`). They stay in the database unchanged and wait; tell the
+   people affected that those sends and snoozes do not happen while the old
+   version runs.
+
+Restarting the calls: OPEN, harm-check fills this
+
+Restoring the snapshot is the last resort: everything written since it was taken
+is lost.
