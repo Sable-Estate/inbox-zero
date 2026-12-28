@@ -2167,6 +2167,11 @@ msgstr "Anualmente"
 msgid "Another device"
 msgstr "Outro dispositivo"
 
+#: app/(app)/accounts/AddAccount.tsx
+#: app/(app)/accounts/ImapLinkDialog.tsx
+msgid "Another email provider"
+msgstr "Outro provedor de e-mail"
+
 #: components/app-navigation.ts
 msgid "Answers from the assistant that you saved"
 msgstr "Respostas do assistente que você salvou"
@@ -3701,6 +3706,10 @@ msgstr "Verificar enviados de {address}"
 msgid "Check Sent in {address} before retrying."
 msgstr "Verifique os enviados de {address} antes de tentar novamente."
 
+#: app/(app)/accounts/ImapLinkDialog.tsx
+msgid "Check the address and password."
+msgstr "Verifique o endereço e a senha."
+
 #: app/(app)/shared/[conversationId]/SharedConversationReader.tsx
 msgid "Checking access…"
 msgstr "Verificando acesso…"
@@ -4150,6 +4159,7 @@ msgstr "Confirmar salvamento"
 #: app/(app)/[emailAccountId]/integrations/SalesforceRow.tsx
 #: app/(app)/[emailAccountId]/settings/McpSection.tsx
 #: app/(app)/[emailAccountId]/setup/SetupContent.tsx
+#: app/(app)/accounts/ImapLinkDialog.tsx
 #: components/assistant-chat/messaging-channel-hint.tsx
 msgid "Connect"
 msgstr "Conectar"
@@ -4570,6 +4580,10 @@ msgstr "Não foi possível confirmar esta ação de e-mail."
 #: app/(app)/[emailAccountId]/compose/useComposeSend.ts
 msgid "Could not confirm this reply was queued. Check the thread delivery status before retrying."
 msgstr "Não foi possível confirmar se esta resposta entrou na fila. Verifique o status de envio da conversa antes de tentar novamente."
+
+#: app/(app)/accounts/ImapLinkDialog.tsx
+msgid "Could not connect this mailbox"
+msgstr "Não foi possível conectar esta caixa de entrada"
 
 #. placeholder {0}: integration.displayName
 #: app/(app)/[emailAccountId]/integrations/IntegrationRow.tsx
@@ -6219,6 +6233,7 @@ msgid "Email Actions"
 msgstr "Ações de e-mail"
 
 #: app/(app)/[emailAccountId]/stats/EmailAnalytics.tsx
+#: app/(app)/accounts/ImapLinkDialog.tsx
 msgid "Email address"
 msgstr "Endereço de e-mail"
 
@@ -6489,6 +6504,15 @@ msgstr "Digite endereços de e-mail separados por vírgulas"
 #: components/InviteMemberModal.tsx
 msgid "Enter email addresses to invite team members."
 msgstr "Digite endereços de e-mail para convidar membros da equipe."
+
+#. placeholder {0}: reconnect.email
+#: app/(app)/accounts/ImapLinkDialog.tsx
+msgid "Enter the password for {0} again."
+msgstr "Digite novamente a senha de {0}."
+
+#: app/(app)/accounts/ImapLinkDialog.tsx
+msgid "Enter your email address and password."
+msgstr "Digite seu endereço de e-mail e sua senha."
 
 #: app/(app)/[emailAccountId]/assistant/settings/PersonalSignatureSetting.tsx
 msgid "Enter your email signature..."
@@ -8578,6 +8602,10 @@ msgstr "Se a sua organização restringe o consentimento de usuários, peça ao 
 msgid "Image"
 msgstr "Imagem"
 
+#: app/(app)/accounts/ImapLinkDialog.tsx
+msgid "IMAP server"
+msgstr "Servidor IMAP"
+
 #: app/(app)/[emailAccountId]/assistant/settings/RuleImportExportSetting.tsx
 msgid "Import"
 msgstr "Importar"
@@ -10649,7 +10677,7 @@ msgstr "Movendo para a lixeira..."
 
 #: app/(app)/[emailAccountId]/storage/raven-drive/RavenDriveScreen.tsx
 msgid "Moving..."
-msgstr ""
+msgstr "Movendo..."
 
 #: app/(app)/[emailAccountId]/mail/LabelPickerDialog.tsx
 msgid "Moving…"
@@ -12164,6 +12192,10 @@ msgstr "Restaurado em parte. Alguns e-mails não voltaram ao seu lugar."
 msgid "Partly restored. Trying once more."
 msgstr "Restaurado em parte. Tentando mais uma vez."
 
+#: app/(app)/accounts/ImapLinkDialog.tsx
+msgid "Password"
+msgstr "Senha"
+
 #: app/(app)/[emailAccountId]/assistant/TestCustomEmailForm.tsx
 msgid "Paste in email content or write your own. e.g. Receipt from Stripe for $49"
 msgstr "Cole o conteúdo de um e-mail ou escreva o seu. Ex.: Recibo do Stripe de $49"
@@ -13000,6 +13032,7 @@ msgstr "destinatários"
 #: app/(app)/[emailAccountId]/integrations/IntegrationRow.tsx
 #: app/(app)/[emailAccountId]/integrations/SalesforceRow.tsx
 #: app/(app)/[emailAccountId]/search/SalesforceSearchGroup.tsx
+#: app/(app)/accounts/ImapLinkDialog.tsx
 #: components/SalesforcePart.tsx
 msgid "Reconnect"
 msgstr "Reconectar"
@@ -13031,6 +13064,10 @@ msgstr "Reconecte sua agenda"
 #: app/(app)/[emailAccountId]/compose/compose-error-messages.ts
 msgid "Reconnect your email account to send this reply."
 msgstr "Reconecte sua conta de e-mail para enviar esta resposta."
+
+#: app/(app)/accounts/ImapLinkDialog.tsx
+msgid "Reconnect your mailbox"
+msgstr "Reconectar sua caixa de entrada"
 
 #: app/(app)/[emailAccountId]/integrations/IntegrationRow.tsx
 msgid "Reconnecting..."
@@ -14527,6 +14564,10 @@ msgstr "Servidor adicionado"
 msgid "Server removed"
 msgstr "Servidor removido"
 
+#: app/(app)/accounts/ImapLinkDialog.tsx
+msgid "Server settings"
+msgstr "Configurações do servidor"
+
 #: app/(app)/[emailAccountId]/integrations/AddCustomMcpServerDialog.tsx
 msgid "Server URL"
 msgstr "URL do servidor"
@@ -15067,6 +15108,10 @@ msgstr "Workspace do Slack"
 #: app/(app)/[emailAccountId]/onboarding/StepWho.tsx
 msgid "Small Business Owner"
 msgstr "Dono de pequena empresa"
+
+#: app/(app)/accounts/ImapLinkDialog.tsx
+msgid "SMTP server"
+msgstr "Servidor SMTP"
 
 #: components/snippets/SnippetForm.tsx
 msgid "Snippet created"
@@ -15860,6 +15905,10 @@ msgstr "O rascunho local será descartado. Um rascunho ainda pode existir na cai
 msgid "The mail is in another mailbox"
 msgstr "O e-mail está em outra caixa de correio"
 
+#: components/PermissionsConsent.tsx
+msgid "The mail server no longer accepts the sign-in for this mailbox."
+msgstr "O servidor de e-mail não aceita mais o login desta caixa de e-mail."
+
 #: app/(app)/[emailAccountId]/workflows/workflow-words.ts
 msgid "The mailbox isn't linked any more"
 msgstr "A caixa de correio não está mais vinculada"
@@ -16267,6 +16316,10 @@ msgstr "Esta chave só vai funcionar para a conta de e-mail selecionada."
 #: utils/email/sent-file-link/sent-file-link-page.ts
 msgid "This link doesn't work"
 msgstr "Este link não funciona"
+
+#: components/PermissionsConsent.tsx
+msgid "This mailbox needs to be reconnected"
+msgstr "Esta caixa de e-mail precisa ser reconectada"
 
 #: app/(app)/[emailAccountId]/assistant/settings/FollowUpRemindersSetting.tsx
 msgid "This may take a few minutes depending on how many emails need to be checked."

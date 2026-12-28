@@ -131,6 +131,8 @@ describe("indexFreshness", () => {
     prisma.engineMailReader.findUnique.mockResolvedValue(reader() as never);
     await indexFreshness("user_1", NOW);
     const where = prisma.engineConnection.findMany.mock.calls[0][0]?.where;
-    expect(where?.source).toEqual({ in: ["gmail", "microsoft_mail"] });
+    expect(where?.source).toEqual({
+      in: ["gmail", "microsoft_mail", "imap_mail"],
+    });
   });
 });

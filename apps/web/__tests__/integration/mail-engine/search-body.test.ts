@@ -1,3 +1,4 @@
+import { mailCoreProvider } from "@/utils/mail-api/mail-core-provider";
 import { NextRequest } from "next/server";
 import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
@@ -220,7 +221,7 @@ async function runSearchBodySlice(input: {
   const store = await createSqliteMailStore(createNodeSqliteDriver(path));
   await store.ensureAccount({
     accountId: input.accountId,
-    provider: input.provider.name,
+    provider: mailCoreProvider(input.provider),
     generation: "gen-1",
   });
   const engine = createMailEngine({

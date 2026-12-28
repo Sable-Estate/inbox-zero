@@ -5,3 +5,4 @@ import "@/utils/engine/store-feeds/register";
 
 registerEngineFeed("gmail", mailFeed);
 registerEngineFeed("microsoft_mail", mailFeed);
+registerEngineFeed("imap_mail", mailFeed);
