@@ -193,10 +193,14 @@ describe.skipIf(!process.env.RUN_DB_TESTS)(
       expect(
         await prisma.session.findUnique({ where: { id: other.id } }),
       ).not.toBeNull();
-      const logs = await prisma.signInLog.findMany({ where: { userId } });
+      const logs = await prisma.signInLog.findMany({
+        where: { userId, event: "SIGNED_OUT_ELSEWHERE" },
+      });
       expect(logs).toHaveLength(1);
-      expect(logs[0].event).toBe("SIGNED_OUT_ELSEWHERE");
       expect(logs[0].sessionHash).toBe(hashSessionToken(here.token));
+      expect(
+        await prisma.signInLog.count({ where: { userId, event: "SIGNED_IN" } }),
+      ).toBe(2);
     });
 
     it("sign-out of a session that ran out writes nothing", async () => {
@@ -218,7 +222,14 @@ describe.skipIf(!process.env.RUN_DB_TESTS)(
       expect(
         await prisma.session.findUnique({ where: { id: ranOut.id } }),
       ).not.toBeNull();
-      expect(await prisma.signInLog.count({ where: { userId } })).toBe(0);
+      expect(
+        await prisma.signInLog.count({
+          where: { userId, event: "SIGNED_OUT_ELSEWHERE" },
+        }),
+      ).toBe(0);
+      expect(
+        await prisma.signInLog.count({ where: { userId, event: "SIGNED_IN" } }),
+      ).toBe(1);
     });
 
     it("sign-out never touches another person's session", async () => {
@@ -236,8 +247,15 @@ describe.skipIf(!process.env.RUN_DB_TESTS)(
         await prisma.session.findUnique({ where: { id: theirs.id } }),
       ).not.toBeNull();
       expect(
-        await prisma.signInLog.count({ where: { userId: otherUserId } }),
+        await prisma.signInLog.count({
+          where: { userId: otherUserId, event: "SIGNED_OUT_ELSEWHERE" },
+        }),
       ).toBe(0);
+      expect(
+        await prisma.signInLog.count({
+          where: { userId: otherUserId, event: "SIGNED_IN" },
+        }),
+      ).toBe(1);
     });
   },
 );
