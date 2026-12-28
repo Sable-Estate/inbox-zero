@@ -79,69 +79,99 @@ export async function cancelScheduledActionIfRuleInactive(
   return cancelledRuns.length > 0;
 }
 
+/**
+ * Cancels this action, waiting or claimed for sending, with the given reason,
+ * in the same single statement as the inactive-rule cancel.
+ */
+export async function cancelScheduledActionWithReason(
+  scheduledActionId: string,
+  reason: string,
+) {
+  const cancelledRuns = await cancelAndRecordRunStatus(Prisma.sql`
+    SELECT sa.id, 0 AS cause, ${reason}::text AS reason
+    FROM "ScheduledAction" sa
+    WHERE sa.id = ${scheduledActionId}
+      AND sa.status IN ('PENDING', 'EXECUTING')`);
+  return cancelledRuns.length > 0;
+}
+
 type CancelledRun = { id: string };
 
 /**
- * One statement, so the cancel, the reason and the rule run's status land
- * together or not at all. A waiting action is inactive when its rule is gone
- * or switched off, or when no action of the rule has the same type and the
- * same stored fields. A `{{...}}` part of a rule action's field matches any
- * text, since the stored action holds what the AI wrote there.
+ * A waiting action is inactive when its rule is gone or switched off, or when
+ * no action of the rule has the same type and the same stored fields. A
+ * `{{...}}` part of a rule action's field matches any text, since the stored
+ * action holds what the AI wrote there. The name is what identifies a label
+ * or folder: the app fills in and refreshes their ids by itself, so an id is
+ * compared only when the rule action has no name.
  */
 function cancelInactiveRuleActions(scope: Prisma.Sql) {
-  return prisma.$queryRaw<CancelledRun[]>`
-    WITH candidates AS (
-      SELECT sa.id,
-        CASE
-          WHEN r.id IS NULL THEN 1
-          WHEN NOT r.enabled THEN 2
-          WHEN NOT EXISTS (
-            SELECT 1 FROM "Action" a
-            WHERE a."ruleId" = r.id AND a.type = sa."actionType"
-          ) THEN 3
-          ELSE 4
-        END AS cause
-      FROM "ScheduledAction" sa
-      JOIN "ExecutedRule" er ON er.id = sa."executedRuleId"
-      LEFT JOIN "Rule" r ON r.id = er."ruleId"
-      WHERE ${scope}
-        AND (
-          r.id IS NULL
-          OR NOT r.enabled
-          OR NOT EXISTS (
-            SELECT 1 FROM "Action" a
-            WHERE a."ruleId" = r.id
-              AND a.type = sa."actionType"
-              AND ${fieldMatches("label")}
-              AND ${fieldMatches("labelId")}
-              AND ${fieldMatches("subject")}
-              AND ${fieldMatches("content")}
-              AND ${fieldMatches("to")}
-              AND ${fieldMatches("cc")}
-              AND ${fieldMatches("bcc")}
-              AND ${fieldMatches("url")}
-              AND ${fieldMatches("folderName")}
-              AND ${fieldMatches("folderId")}
-              AND COALESCE(a."staticAttachments", 'null'::jsonb)
-                = COALESCE(sa."staticAttachments", 'null'::jsonb)
-          )
+  return cancelAndRecordRunStatus(Prisma.sql`
+    SELECT c.id, c.cause,
+      CASE c.cause
+        WHEN 1 THEN ${RULE_DELETED_REASON}::text
+        WHEN 2 THEN ${RULE_SWITCHED_OFF_REASON}::text
+        WHEN 3 THEN ${ACTION_REMOVED_REASON}::text
+        ELSE ${ACTION_CHANGED_REASON}::text
+      END AS reason
+    FROM (
+    SELECT sa.id,
+      CASE
+        WHEN r.id IS NULL THEN 1
+        WHEN NOT r.enabled THEN 2
+        WHEN NOT EXISTS (
+          SELECT 1 FROM "Action" a
+          WHERE a."ruleId" = r.id AND a.type = sa."actionType"
+        ) THEN 3
+        ELSE 4
+      END AS cause
+    FROM "ScheduledAction" sa
+    JOIN "ExecutedRule" er ON er.id = sa."executedRuleId"
+    LEFT JOIN "Rule" r ON r.id = er."ruleId"
+    WHERE ${scope}
+      AND (
+        r.id IS NULL
+        OR NOT r.enabled
+        OR NOT EXISTS (
+          SELECT 1 FROM "Action" a
+          WHERE a."ruleId" = r.id
+            AND a.type = sa."actionType"
+            AND ${fieldMatches("label")}
+            AND (NULLIF(a."label", '') IS NOT NULL OR ${fieldMatches("labelId")})
+            AND ${fieldMatches("subject")}
+            AND ${fieldMatches("content")}
+            AND ${fieldMatches("to")}
+            AND ${fieldMatches("cc")}
+            AND ${fieldMatches("bcc")}
+            AND ${fieldMatches("url")}
+            AND ${fieldMatches("folderName")}
+            AND (NULLIF(a."folderName", '') IS NOT NULL OR ${fieldMatches("folderId")})
+            AND COALESCE(a."staticAttachments", 'null'::jsonb)
+              = COALESCE(sa."staticAttachments", 'null'::jsonb)
         )
-    ),
+      )
+    ) c`);
+}
+
+/**
+ * One statement, so the cancel, the reason and the rule run's status land
+ * together or not at all. `candidates` selects the actions to cancel as
+ * (id, cause, reason); a run cancelled for several causes records the reason
+ * of the lowest cause.
+ */
+function cancelAndRecordRunStatus(candidates: Prisma.Sql) {
+  return prisma.$queryRaw<CancelledRun[]>`
+    WITH candidates AS (${candidates}),
     cancelled AS (
       UPDATE "ScheduledAction" sa
       SET status = 'CANCELLED', "updatedAt" = now()
       FROM candidates c
       WHERE sa.id = c.id AND sa.status IN ('PENDING', 'EXECUTING')
-      RETURNING sa.id, sa."executedRuleId", c.cause
+      RETURNING sa.id, sa."executedRuleId", c.cause, c.reason
     ),
     runs AS (
       SELECT x."executedRuleId" AS id,
-        CASE min(x.cause)
-          WHEN 1 THEN ${RULE_DELETED_REASON}::text
-          WHEN 2 THEN ${RULE_SWITCHED_OFF_REASON}::text
-          WHEN 3 THEN ${ACTION_REMOVED_REASON}::text
-          ELSE ${ACTION_CHANGED_REASON}::text
-        END AS reason,
+        (array_agg(x.reason ORDER BY x.cause))[1] AS reason,
         EXISTS (
           SELECT 1 FROM "ScheduledAction" o
           WHERE o."executedRuleId" = x."executedRuleId"

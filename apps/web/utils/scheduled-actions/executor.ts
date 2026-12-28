@@ -21,11 +21,11 @@ import {
   persistExecutedActionOutcome,
 } from "@/utils/ai/executed-action-outcome";
 import { isSendingActionType } from "@/utils/ai/sending-action";
+import { checkAndCompleteExecutedRule } from "@/utils/scheduled-actions/rule-run-status";
 import {
-  checkAndCompleteExecutedRule,
-  recordCancelledReason,
-} from "@/utils/scheduled-actions/rule-run-status";
-import { cancelScheduledActionIfRuleInactive } from "@/utils/scheduled-actions/cancel-inactive-rule-actions";
+  cancelScheduledActionIfRuleInactive,
+  cancelScheduledActionWithReason,
+} from "@/utils/scheduled-actions/cancel-inactive-rule-actions";
 import {
   isOrganizationRuleActionTypeAllowed,
   ORGANIZATION_RULE_BLOCKED_ACTION_MESSAGE,
@@ -53,7 +53,8 @@ export async function executeScheduledAction(
   try {
     const blockedReason = await getBlockedActionReason(scheduledAction);
     if (blockedReason) {
-      await cancelScheduledAction(scheduledAction, blockedReason, log);
+      await cancelScheduledActionWithReason(scheduledAction.id, blockedReason);
+      log.info("Cancelled delayed action", { reason: blockedReason });
       return { success: true, cancelled: true as const };
     }
     if (await cancelIfRuleInactive(scheduledAction, log)) {
@@ -134,24 +135,6 @@ export async function executeScheduledAction(
     await checkAndCompleteExecutedRule(scheduledAction.executedRuleId, log);
     return { success: false, error };
   }
-}
-
-async function cancelScheduledAction(
-  scheduledAction: ScheduledAction,
-  reason: string,
-  log: Logger,
-) {
-  await prisma.scheduledAction.update({
-    where: { id: scheduledAction.id },
-    data: { status: ScheduledActionStatus.CANCELLED },
-  });
-  await recordCancelledReason(scheduledAction.executedRuleId, reason);
-  await checkAndCompleteExecutedRule(
-    scheduledAction.executedRuleId,
-    log,
-    reason,
-  );
-  log.info("Cancelled delayed action", { reason });
 }
 
 async function getBlockedActionReason(scheduledAction: ScheduledAction) {

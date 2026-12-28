@@ -516,10 +516,7 @@ describe("executor", () => {
 
       it("is cancelled and not run when its team rule was deleted", async () => {
         mockExecutedRuleFindWithOrigin(true);
-        mockScheduledActionUpdate(ScheduledActionStatus.CANCELLED);
-        mockCompletionCounts({ pendingActions: 0, failedActions: 0 });
-        prisma.executedAction.count.mockResolvedValue(0);
-        mockExecutedRuleUpdate(ExecutedRuleStatus.SKIPPED);
+        prisma.$queryRaw.mockResolvedValue([{ id: "rule-123" }]);
 
         const result = await executeScheduledAction(
           delayedAction,
@@ -530,22 +527,14 @@ describe("executor", () => {
         expect(result).toEqual({ success: true, cancelled: true });
         expect(runActionFunction).not.toHaveBeenCalled();
         expect(prisma.executedAction.create).not.toHaveBeenCalled();
-        expect(prisma.scheduledAction.update).toHaveBeenCalledWith({
-          where: { id: "scheduled-action-123" },
-          data: { status: ScheduledActionStatus.CANCELLED },
-        });
-        expectExecutedRuleStatus(
-          ExecutedRuleStatus.SKIPPED,
+        expectCancelledInOneStatement(
           "Team rules sort and draft. They can't reply, forward, send or call a web address.",
         );
       });
 
       it("is skipped when an old row has no rule and no recorded origin", async () => {
         mockExecutedRuleFindWithOrigin(null);
-        mockScheduledActionUpdate(ScheduledActionStatus.CANCELLED);
-        mockCompletionCounts({ pendingActions: 0, failedActions: 0 });
-        prisma.executedAction.count.mockResolvedValue(0);
-        mockExecutedRuleUpdate(ExecutedRuleStatus.SKIPPED);
+        prisma.$queryRaw.mockResolvedValue([{ id: "rule-123" }]);
 
         const result = await executeScheduledAction(
           delayedAction,
@@ -556,8 +545,7 @@ describe("executor", () => {
         expect(result).toEqual({ success: true, cancelled: true });
         expect(runActionFunction).not.toHaveBeenCalled();
         expect(prisma.executedAction.create).not.toHaveBeenCalled();
-        expectExecutedRuleStatus(
-          ExecutedRuleStatus.SKIPPED,
+        expectCancelledInOneStatement(
           "Delayed action skipped because its rule origin is unknown",
         );
       });
@@ -648,10 +636,7 @@ describe("executor", () => {
           expect(result.success).toBe(true);
           expect(runActionFunction).toHaveBeenCalledTimes(1);
         } else {
-          mockScheduledActionUpdate(ScheduledActionStatus.CANCELLED);
-          mockCompletionCounts({ pendingActions: 0, failedActions: 0 });
-          prisma.executedAction.count.mockResolvedValue(0);
-          mockExecutedRuleUpdate(ExecutedRuleStatus.SKIPPED);
+          prisma.$queryRaw.mockResolvedValue([{ id: "rule-123" }]);
 
           const result = await executeScheduledAction(
             delayedAction,
@@ -662,7 +647,7 @@ describe("executor", () => {
           expect(result).toEqual({ success: true, cancelled: true });
           expect(runActionFunction).not.toHaveBeenCalled();
           expect(prisma.executedAction.create).not.toHaveBeenCalled();
-          expectExecutedRuleStatus(ExecutedRuleStatus.SKIPPED, reason);
+          expectCancelledInOneStatement(reason);
         }
       });
 
@@ -813,6 +798,16 @@ function expectExecutedRuleStatus(status: ExecutedRuleStatus, reason?: string) {
     where: { id: "rule-123" },
     data: reason ? { status, reason } : { status },
   });
+}
+
+// The cancel, its reason and the run's status are one statement.
+function expectCancelledInOneStatement(reason: string) {
+  expect(prisma.$queryRaw).toHaveBeenCalledTimes(1);
+  expect(JSON.stringify(prisma.$queryRaw.mock.calls[0])).toContain(
+    JSON.stringify(reason),
+  );
+  expect(prisma.scheduledAction.update).not.toHaveBeenCalled();
+  expect(prisma.executedRule.update).not.toHaveBeenCalled();
 }
 
 function mockExecutedRuleFindWithOrigin(fromOrganizationRule: boolean | null) {

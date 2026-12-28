@@ -23,7 +23,6 @@ export const SCHEDULED_ACTIONS_FAILED_REASON =
 export async function checkAndCompleteExecutedRule(
   executedRuleId: string,
   log: Logger,
-  cancelledReason?: string,
 ) {
   const pendingActions = await prisma.scheduledAction.count({
     where: {
@@ -56,18 +55,9 @@ export async function checkAndCompleteExecutedRule(
         failedActions,
       });
     } else {
-      const onlyActionsCancelled =
-        cancelledReason &&
-        (await prisma.executedAction.count({ where: { executedRuleId } })) ===
-          0;
       await prisma.executedRule.update({
         where: { id: executedRuleId },
-        data: onlyActionsCancelled
-          ? {
-              status: ExecutedRuleStatus.SKIPPED,
-              reason: cancelledReason,
-            }
-          : { status: ExecutedRuleStatus.APPLIED },
+        data: { status: ExecutedRuleStatus.APPLIED },
       });
 
       log.info("Completed ExecutedRule - all scheduled actions finished", {
@@ -75,24 +65,4 @@ export async function checkAndCompleteExecutedRule(
       });
     }
   }
-}
-
-export async function recordCancelledReason(
-  executedRuleId: string,
-  reason: string,
-) {
-  const executedRule = await prisma.executedRule.findUnique({
-    where: { id: executedRuleId },
-    select: { reason: true },
-  });
-  if (!executedRule || executedRule.reason?.includes(reason)) return;
-  await prisma.executedRule.update({
-    where: { id: executedRuleId },
-    data: { reason: appendReason(executedRule.reason, reason) },
-  });
-}
-
-function appendReason(existing: string | null, reason: string) {
-  if (existing?.includes(reason)) return existing;
-  return existing ? `${existing}\n${reason}` : reason;
 }
