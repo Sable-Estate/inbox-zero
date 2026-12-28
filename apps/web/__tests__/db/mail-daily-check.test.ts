@@ -701,15 +701,10 @@ describe.skipIf(!process.env.RUN_DB_TESTS)("Daily mail check", () => {
       const ids = Array.from({ length: 12 }, (_, i) => `sa-${i}`);
       for (const id of ids) await seedSend("p-a", id);
       const asked = vi.fn();
-      let first = true;
       behaviours.set("p-a", {
         getMessage: async (id) => {
           asked(id);
-          if (first) {
-            first = false;
-            throw tooManyRequests("google");
-          }
-          throw notFound();
+          throw tooManyRequests("google");
         },
       });
 
@@ -726,7 +721,6 @@ describe.skipIf(!process.env.RUN_DB_TESTS)("Daily mail check", () => {
       for (const id of ids) await seedSend("p-a", id);
       const askedHome = vi.fn();
       const askedOther = vi.fn();
-      let first = true;
       behaviours.set("p-a", {
         getMessage: async (id) => {
           askedHome(id);
@@ -736,11 +730,7 @@ describe.skipIf(!process.env.RUN_DB_TESTS)("Daily mail check", () => {
       behaviours.set("p-b", {
         getMessage: async (id) => {
           askedOther(id);
-          if (first) {
-            first = false;
-            throw tooManyRequests("google");
-          }
-          throw notFound();
+          throw tooManyRequests("google");
         },
       });
 

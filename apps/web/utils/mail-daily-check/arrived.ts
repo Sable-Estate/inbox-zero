@@ -62,6 +62,7 @@ export async function countArrivedMail({
   for (const folder of folders) {
     for (const [id, threadId] of await listMessageIds({
       ctx,
+      emailAccountId,
       provider,
       folder,
       after: from,
@@ -72,7 +73,13 @@ export async function countArrivedMail({
   const recent = new Set<string>();
   for (const folder of folders) {
     for (const id of (
-      await listMessageIds({ ctx, provider, folder, after: to })
+      await listMessageIds({
+        ctx,
+        emailAccountId,
+        provider,
+        folder,
+        after: to,
+      })
     ).keys()) {
       recent.add(id);
     }

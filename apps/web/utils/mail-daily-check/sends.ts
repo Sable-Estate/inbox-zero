@@ -12,6 +12,7 @@ import {
   chunk,
   ensureTime,
   listMessageIds,
+  OutOfTimeError,
   type RunContext,
 } from "@/utils/mail-daily-check/context";
 import { LOOKUP_CHUNK } from "@/utils/mail-daily-check/arrived";
@@ -47,6 +48,7 @@ export async function checkSends({
   messageIds,
   window,
   onSend,
+  onSender,
   logger,
 }: {
   ctx: RunContext;
@@ -55,11 +57,12 @@ export async function checkSends({
   messageIds: string[];
   window: CheckWindow;
   onSend: (result: { notFound: boolean; error?: unknown }) => void;
+  onSender: (mailbox: Mailbox) => void;
   logger: RunContext["logger"];
 }) {
-  const senders = new Map<string, Mailbox>();
   const homeSent = await listMessageIds({
     ctx,
+    emailAccountId: home.emailAccountId,
     provider: home.provider,
     folder: "sent",
     after: window.from,
@@ -68,7 +71,7 @@ export async function checkSends({
 
   const missing: string[] = [];
   for (const id of messageIds) {
-    if (homeSent.has(id)) senders.set(home.emailAccountId, home);
+    if (homeSent.has(id)) onSender(home);
     else missing.push(id);
   }
   // Counted as found in the Sent list; no error can come from them.
@@ -79,35 +82,36 @@ export async function checkSends({
   for (const batch of chunk(missing, GET_MESSAGES_AT_ONCE)) {
     ensureTime(ctx);
     const results = await Promise.all(
-      batch.map((id) => lookUp(id, home, others)),
+      batch.map((id) => lookUp(ctx, id, home, others)),
     );
     for (const result of results) {
       if (result.status === "found") {
-        senders.set(result.mailbox.emailAccountId, result.mailbox);
+        onSender(result.mailbox);
         onSend({ notFound: false });
       } else if (result.status === "not-found") {
         onSend({ notFound: true });
       } else {
+        if (result.error instanceof OutOfTimeError) throw result.error;
         onSend({ notFound: false, error: result.error });
       }
     }
   }
-  return { senders, homeSent };
 }
 
 async function lookUp(
+  ctx: RunContext,
   messageId: string,
   home: Mailbox,
   others: OtherMailboxes,
 ): Promise<Lookup> {
   // The Sent list of the home mailbox was read in this run already.
-  const asked = await ask(home.provider, messageId, true);
+  const asked = await ask(ctx, home, messageId);
   if (asked !== "not-found") return result(asked, home);
 
   for (const candidate of await others.list()) {
     const mailbox = await others.open(candidate);
     if ("error" in mailbox) return { status: "unknown", error: mailbox.error };
-    const answer = await ask(mailbox.provider, messageId, true);
+    const answer = await ask(ctx, mailbox, messageId);
     if (answer !== "not-found") return result(answer, mailbox);
   }
   return { status: "not-found" };
@@ -123,26 +127,27 @@ function result(
 }
 
 async function ask(
-  provider: EmailProvider,
+  ctx: RunContext,
+  { emailAccountId, provider }: Mailbox,
   messageId: string,
-  sentFolderListed: boolean,
 ): Promise<"found" | "not-found" | { error: unknown }> {
   try {
-    await provider.getMessage(messageId, { format: "metadata" });
+    await ctx.call({ emailAccountId, providerName: provider.name }, () =>
+      provider.getMessage(messageId, { format: "metadata" }),
+    );
     return "found";
   } catch (error) {
-    return isNotThere(error, sentFolderListed) ? "not-found" : { error };
+    return isNotThere(error) ? "not-found" : { error };
   }
 }
 
-// A mailbox may refuse the id of another mailbox or provider as malformed,
-// and a failed sign-in can also be a 400; so 400 only counts for a mailbox
-// whose Sent folder could be listed in this run.
-function isNotThere(error: unknown, sentFolderListed: boolean) {
+// A mailbox may refuse the id of another mailbox or provider as malformed.
+// Only mailboxes whose Sent folder answered in this run are asked, so a 400
+// here is not a failed sign-in.
+function isNotThere(error: unknown) {
   if (isMessageNotFoundError(error) || isOutlookItemNotFoundError(error)) {
     return true;
   }
-  if (!sentFolderListed) return false;
   const statuses = [
     extractGmailErrorInfo(error).status,
     extractOutlookErrorInfo(error).status,
@@ -169,17 +174,22 @@ function createOtherMailboxes({
   const openNew = async ({ emailAccountId, providerName }: OtherMailbox) => {
     try {
       ensureTime(ctx);
-      const provider = await createEmailProvider({
-        emailAccountId,
-        provider: providerName,
-        logger,
-      });
+      const target = { emailAccountId, providerName };
+      const provider = await ctx.call(target, () =>
+        createEmailProvider({
+          emailAccountId,
+          provider: providerName,
+          logger,
+        }),
+      );
       // One page is enough to know that the mailbox answers.
-      await provider.getMessageIdsInFolder({
-        folder: "sent",
-        after: window.from,
-        maxResults: 1,
-      });
+      await ctx.call(target, () =>
+        provider.getMessageIdsInFolder({
+          folder: "sent",
+          after: window.from,
+          maxResults: 1,
+        }),
+      );
       return { emailAccountId, provider };
     } catch (error) {
       return { error };
@@ -229,6 +239,7 @@ export async function countUnknownCopies({
 }) {
   const listed = await listMessageIds({
     ctx,
+    emailAccountId: mailbox.emailAccountId,
     provider: mailbox.provider,
     folder: "sent",
     after: window.from,
@@ -236,7 +247,15 @@ export async function countUnknownCopies({
   const messages: ParsedMessage[] = [];
   for (const ids of chunk([...listed.keys()], READ_BATCH)) {
     ensureTime(ctx);
-    messages.push(...(await mailbox.provider.getMessagesBatch(ids)));
+    messages.push(
+      ...(await ctx.call(
+        {
+          emailAccountId: mailbox.emailAccountId,
+          providerName: mailbox.provider.name,
+        },
+        () => mailbox.provider.getMessagesBatch(ids),
+      )),
+    );
   }
   const inWindow = messages.filter((message) => {
     const sentAt = internalDateToDate(message.internalDate ?? message.date);
