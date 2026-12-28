@@ -317,6 +317,72 @@ describe("send once", () => {
     });
   });
 
+  describe("a release that fails", () => {
+    const failDeletes = (times: number) => {
+      let left = times;
+      prisma.emailSendOperation.deleteMany.mockImplementation((async (
+        args: never,
+      ) => {
+        if (left > 0) {
+          left -= 1;
+          throw new Error("Made-up database outage");
+        }
+        return store.deleteMany(args);
+      }) as never);
+    };
+    const sendOnce = async (sends: { count: number }) => {
+      const claim = await claim1({ found: await read() });
+      if (claim.status !== "claimed") return claim.status;
+      const outcome = await sendClaimed({
+        operationId: claim.operationId,
+        attempt: claim.attempt,
+        provider: "google",
+        logger,
+        send: async ({ beforeSend }) => {
+          await beforeSend();
+          sends.count += 1;
+          return { messageId: "m1", threadId: "t1" };
+        },
+      });
+      return outcome.status;
+    };
+
+    it("is tried once more, and the next attempt sends once", async () => {
+      const sends = { count: 0 };
+      const first = await claimed();
+      failDeletes(1);
+
+      expect(await first.attempt.release()).toBe(true);
+      expect(store.rows).toHaveLength(0);
+      expect(prisma.emailSendOperation.deleteMany).toHaveBeenCalledTimes(2);
+
+      expect(await sendOnce(sends)).toBe("sent");
+      expect(await sendOnce(sends)).toBe("sent");
+      expect(sends.count).toBe(1);
+    });
+
+    it("that fails twice keeps the record in stage copy, which a later attempt takes over and sends once", async () => {
+      const sends = { count: 0 };
+      const first = await claimed();
+      failDeletes(2);
+
+      await expect(first.attempt.release()).rejects.toThrow(
+        "Made-up database outage",
+      );
+      expect(prisma.emailSendOperation.deleteMany).toHaveBeenCalledTimes(2);
+      expect(store.rows).toMatchObject([
+        { status: "PROCESSING", result: { stage: "copy" } },
+      ]);
+
+      vi.setSystemTime(minutes(1));
+      expect(await sendOnce(sends)).toBe("in_progress");
+      vi.setSystemTime(minutes(3));
+      expect(await sendOnce(sends)).toBe("sent");
+      expect(await sendOnce(sends)).toBe("sent");
+      expect(sends.count).toBe(1);
+    });
+  });
+
   describe("an attempt that lost the record", () => {
     it.each([
       ["release", (a: ReturnType<typeof createAttempt>) => a.release()],

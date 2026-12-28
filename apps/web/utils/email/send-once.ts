@@ -105,9 +105,16 @@ export function createAttempt(operationId: string, initial: Date) {
           throw error;
         },
       ),
-    /** Removes the row: nothing was sent. */
-    release: async () =>
-      (await prisma.emailSendOperation.deleteMany({ where: own() })).count > 0,
+    /**
+     * Removes the row: nothing was sent. A failed delete is tried once more;
+     * a row that stays is in stage "copy", which a later attempt takes over.
+     */
+    release: async () => {
+      const remove = () =>
+        prisma.emailSendOperation.deleteMany({ where: own() });
+      const { count } = await remove().catch(() => remove());
+      return count > 0;
+    },
     markUncertain: async () =>
       (
         await prisma.emailSendOperation.updateMany({
