@@ -747,6 +747,58 @@ describe("messaging attachment handling", () => {
     expect(aiProcessAssistantChat).toHaveBeenCalledOnce();
     expect(post).toHaveBeenCalledOnce();
   });
+
+  it.each([
+    ["pending", true],
+    ["processing", false],
+    ["confirmed", false],
+  ] as const)("posts a Send card after the answer only for a %s draft: %s", async (confirmationState, postsCard) => {
+    const { thread, message, post } = createMessagingInput({});
+    message.raw = { type: "app_mention", team_id: "T-TEST" };
+    vi.mocked(aiProcessAssistantChat).mockResolvedValue({
+      toUIMessageStream: () =>
+        createUIMessageStream({
+          execute: ({ writer }) => {
+            writer.write({
+              type: "tool-input-available",
+              toolCallId: "draft-tool-call",
+              toolName: "sendEmail",
+              input: { to: "recipient@example.com" },
+            });
+            writer.write({
+              type: "tool-output-available",
+              toolCallId: "draft-tool-call",
+              output: {
+                confirmationState,
+                pendingAction: {
+                  to: "recipient@example.com",
+                  subject: "Demo subject",
+                  messageHtml: "<p>Demo body</p>",
+                },
+              },
+            });
+            writer.write({ type: "text-start", id: "assistant-text" });
+            writer.write({
+              type: "text-delta",
+              id: "assistant-text",
+              delta: "Here is the draft.",
+            });
+            writer.write({ type: "text-end", id: "assistant-text" });
+          },
+        }),
+    } as never);
+
+    await onMention(thread, message);
+
+    expect(post).toHaveBeenCalledOnce();
+    const posted = post.mock.calls[0][0];
+    if (postsCard) {
+      expect(posted).toMatchObject({ type: "card", title: "Review draft" });
+    } else {
+      expect(posted).not.toMatchObject({ type: "card" });
+      expect(JSON.stringify(posted)).toContain("Here is the draft.");
+    }
+  });
 });
 
 function createMessagingInput({

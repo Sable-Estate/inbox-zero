@@ -759,3 +759,232 @@ describe("a send that fails before the provider accepted it", () => {
     expect(prisma.sentMessageOpen.deleteMany).not.toHaveBeenCalled();
   });
 });
+
+describe("send hooks", () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    prisma.emailAccount.findUnique.mockResolvedValue({
+      sentMessageOpenTrackingChoice: true,
+      user: { email: "owner@example.com" },
+    } as never);
+    prisma.sentMessageOpen.update.mockResolvedValue({
+      id: "open-1",
+    } as Awaited<ReturnType<typeof prisma.sentMessageOpen.update>>);
+  });
+
+  describe("sendWithOpenTracking", () => {
+    it("runs beforeSend once, after the tracked html is stored, even when the provider finishes twice", async () => {
+      const { sendWithOpenTracking } = await import("./tracked-send.server");
+      const order: string[] = [];
+      prisma.sentMessageOpen.create.mockImplementation((async () => {
+        order.push("store tracked html");
+        return { id: "open-1" };
+      }) as never);
+      const beforeSend = vi.fn(async () => {
+        order.push("beforeSend");
+      });
+
+      await sendWithOpenTracking({
+        emailAccountId: "account-1",
+        logger: createTestLogger(),
+        beforeSend,
+        send: async (finishHtml) => {
+          const html = await finishHtml("<p>Hi</p>");
+          order.push(`finished ${html.includes("/t/") ? "tracked" : "plain"}`);
+          await finishHtml("<p>Hi</p>");
+          order.push("provider send");
+          return { messageId: "msg-1" };
+        },
+      });
+
+      expect(beforeSend).toHaveBeenCalledTimes(1);
+      expect(order).toEqual([
+        "store tracked html",
+        "beforeSend",
+        "finished tracked",
+        "provider send",
+      ]);
+    });
+
+    it("stops the send when beforeSend throws", async () => {
+      const { sendWithOpenTracking } = await import("./tracked-send.server");
+      prisma.sentMessageOpen.create.mockResolvedValue({
+        id: "open-1",
+      } as Awaited<ReturnType<typeof prisma.sentMessageOpen.create>>);
+      const providerSend = vi.fn();
+      const onAccepted = vi.fn();
+
+      await expect(
+        sendWithOpenTracking({
+          emailAccountId: "account-1",
+          logger: createTestLogger(),
+          beforeSend: async () => {
+            throw new Error("send record unavailable");
+          },
+          onAccepted,
+          send: async (finishHtml) => {
+            await finishHtml("<p>Hi</p>");
+            providerSend();
+            return { messageId: "msg-1" };
+          },
+        }),
+      ).rejects.toThrow("send record unavailable");
+
+      expect(providerSend).not.toHaveBeenCalled();
+      expect(onAccepted).not.toHaveBeenCalled();
+    });
+
+    it("runs onAccepted with the provider result before resolveMessageId", async () => {
+      const { sendWithOpenTracking } = await import("./tracked-send.server");
+      prisma.sentMessageOpen.create.mockResolvedValue({
+        id: "open-1",
+      } as Awaited<ReturnType<typeof prisma.sentMessageOpen.create>>);
+      const order: string[] = [];
+      const onAccepted = vi.fn(async () => {
+        order.push("onAccepted");
+      });
+
+      const result = await sendWithOpenTracking({
+        emailAccountId: "account-1",
+        logger: createTestLogger(),
+        onAccepted,
+        resolveMessageId: async () => {
+          order.push("resolveMessageId");
+          return "msg-found";
+        },
+        send: async (finishHtml) => {
+          await finishHtml("<p>Hi</p>");
+          order.push("provider send");
+          return { messageId: null, threadId: "thread-1" };
+        },
+      });
+
+      expect(order).toEqual([
+        "provider send",
+        "onAccepted",
+        "resolveMessageId",
+      ]);
+      expect(onAccepted).toHaveBeenCalledWith({
+        messageId: null,
+        threadId: "thread-1",
+      });
+      expect(result).toEqual({ messageId: "msg-found", threadId: "thread-1" });
+    });
+
+    it("still resolves the send when onAccepted rejects", async () => {
+      const { sendWithOpenTracking } = await import("./tracked-send.server");
+      prisma.sentMessageOpen.create.mockResolvedValue({
+        id: "open-1",
+      } as Awaited<ReturnType<typeof prisma.sentMessageOpen.create>>);
+
+      await expect(
+        sendWithOpenTracking({
+          emailAccountId: "account-1",
+          logger: createTestLogger(),
+          onAccepted: async () => {
+            throw new Error("db down");
+          },
+          send: async (finishHtml) => {
+            await finishHtml("<p>Hi</p>");
+            return { messageId: "msg-1" };
+          },
+        }),
+      ).resolves.toEqual({ messageId: "msg-1" });
+      expect(prisma.sentMessageOpen.update).toHaveBeenCalledWith(
+        expect.objectContaining({
+          data: expect.objectContaining({ messageId: "msg-1" }),
+        }),
+      );
+    });
+  });
+
+  describe("sendHtmlEmailWithOpenTracking", () => {
+    it("runs beforeSend after the tracked html is stored and before the provider send", async () => {
+      const order: string[] = [];
+      prisma.sentMessageOpen.create.mockImplementation((async () => {
+        order.push("store tracked html");
+        return { id: "open-1" };
+      }) as never);
+
+      await sendHtmlEmailWithOpenTracking({
+        emailAccountId: "account-1",
+        email: { to: "a@example.com", subject: "Hi", messageHtml: "<p>Hi</p>" },
+        emailProvider: {
+          sendEmailWithHtml: async () => {
+            order.push("provider send");
+            return { messageId: "msg-1", threadId: "thread-1" };
+          },
+        } as never,
+        logger: createTestLogger(),
+        beforeSend: async () => {
+          order.push("beforeSend");
+        },
+      });
+
+      expect(order).toEqual([
+        "store tracked html",
+        "beforeSend",
+        "provider send",
+      ]);
+    });
+
+    it("does not send when beforeSend throws", async () => {
+      prisma.sentMessageOpen.create.mockResolvedValue({
+        id: "open-1",
+      } as Awaited<ReturnType<typeof prisma.sentMessageOpen.create>>);
+      const sendEmailWithHtml = vi.fn();
+
+      await expect(
+        sendHtmlEmailWithOpenTracking({
+          emailAccountId: "account-1",
+          email: {
+            to: "a@example.com",
+            subject: "Hi",
+            messageHtml: "<p>Hi</p>",
+          },
+          emailProvider: { sendEmailWithHtml } as never,
+          logger: createTestLogger(),
+          beforeSend: async () => {
+            throw new Error("send record unavailable");
+          },
+        }),
+      ).rejects.toThrow("send record unavailable");
+      expect(sendEmailWithHtml).not.toHaveBeenCalled();
+    });
+
+    it("runs onAccepted with the provider result before resolveMessageId, and ignores its failure", async () => {
+      prisma.sentMessageOpen.create.mockResolvedValue({
+        id: "open-1",
+      } as Awaited<ReturnType<typeof prisma.sentMessageOpen.create>>);
+      const order: string[] = [];
+      const providerResult = { messageId: "", threadId: "thread-1" };
+
+      const result = await sendHtmlEmailWithOpenTracking({
+        emailAccountId: "account-1",
+        email: { to: "a@example.com", subject: "Hi", messageHtml: "<p>Hi</p>" },
+        emailProvider: {
+          sendEmailWithHtml: async () => {
+            order.push("provider send");
+            return providerResult;
+          },
+        } as never,
+        logger: createTestLogger(),
+        onAccepted: async (accepted) => {
+          order.push(`onAccepted ${accepted.threadId}`);
+          throw new Error("db down");
+        },
+        resolveMessageId: async () => {
+          order.push("resolveMessageId");
+          return "msg-found";
+        },
+      });
+
+      expect(order).toEqual([
+        "provider send",
+        "onAccepted thread-1",
+        "resolveMessageId",
+      ]);
+      expect(result).toEqual({ messageId: "msg-found", threadId: "thread-1" });
+    });
+  });
+});
