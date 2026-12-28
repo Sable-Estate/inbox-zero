@@ -1123,8 +1123,7 @@ function isScheduledClaim(name: string, operation: string, args: unknown) {
   return (
     name === "scheduledEmail" &&
     operation === "updateMany" &&
-    dataOf(args).status === "PROCESSING" &&
-    "updatedAt" in ((args as { where?: object }).where ?? {})
+    dataOf(args).status === "PROCESSING"
   );
 }
 
