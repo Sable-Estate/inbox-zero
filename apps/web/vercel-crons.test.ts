@@ -36,3 +36,45 @@ describe("engine crons", () => {
     expect(text).toContain("/api/cron/imap-sync");
   });
 });
+
+describe("mail crons", () => {
+  const root = join(import.meta.dirname, "..", "..");
+  const files = [
+    "apps/web/vercel.json",
+    "charts/inbox-zero/values.yaml",
+    "docker-compose.yml",
+    "docs/hosting/self-hosting.mdx",
+  ];
+  const read = (file: string) => readFileSync(join(root, file), "utf8");
+
+  it.each(files)("%s runs mail-work and the daily mail check", (file) => {
+    const text = read(file);
+    expect(text).toContain("/api/cron/mail-work");
+    expect(text).toContain("/api/cron/mail-daily-check");
+  });
+
+  it("runs mail-work every minute and the daily check once a day", () => {
+    const { crons } = JSON.parse(read("apps/web/vercel.json")) as {
+      crons: { path: string; schedule: string }[];
+    };
+    const schedule = (path: string) =>
+      crons.find((cron) => cron.path === path)?.schedule;
+    expect(schedule("/api/cron/mail-work")).toBe("* * * * *");
+    expect(schedule("/api/cron/mail-daily-check")).toBe("15 5 * * *");
+
+    const values = read("charts/inbox-zero/values.yaml");
+    expect(values).toMatch(
+      /mail-work:\n\s+schedule: "\* \* \* \* \*"\n\s+path: \/api\/cron\/mail-work/,
+    );
+    expect(values).toMatch(
+      /mail-daily-check:\n\s+schedule: "15 5 \* \* \*"\n\s+path: \/api\/cron\/mail-daily-check/,
+    );
+
+    expect(read("docker-compose.yml")).toMatch(
+      /sleep 300\n\s+while true; do\n(?:(?!done)[^\n]*\n)*?[^\n]*cron\/mail-daily-check[^\n]*\n\s+sleep 86400/,
+    );
+    expect(read("docs/hosting/self-hosting.mdx")).toContain(
+      '15 5 * * * curl -s -X GET "https://yourdomain.com/api/cron/mail-daily-check"',
+    );
+  });
+});

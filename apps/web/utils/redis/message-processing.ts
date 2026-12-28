@@ -65,6 +65,50 @@ export async function isMessageDone(message: MessageKey): Promise<boolean> {
   }
 }
 
+/** False when Redis can't tell, like `isMessageDone`. */
+export async function isMessageMovedIn(message: MessageKey): Promise<boolean> {
+  try {
+    return (await redis.get(getMessageMovedInKey(message))) != null;
+  } catch (error) {
+    createScopedLogger("message-processing").warn(
+      "Failed to read whether a message was moved in",
+      { error },
+    );
+    return false;
+  }
+}
+
+/**
+ * Like `isMessageDone`, and tells moved-in mail too, but a failed read throws:
+ * a check that counts mail must not take "can't tell" for "not done".
+ */
+export async function readMessageMarks(
+  message: MessageKey,
+): Promise<{ done: boolean; movedIn: boolean }> {
+  const [done, movedIn] = await Promise.all([
+    redis.get(getMessageDoneKey(message)),
+    redis.get(getMessageMovedInKey(message)),
+  ]);
+  return { done: done != null, movedIn: movedIn != null };
+}
+
+/**
+ * Gmail mail that is put into the inbox later gets only a label event, which
+ * runs no rules and leaves no done mark. This mark tells it from missed mail.
+ */
+export async function markMessageMovedIn(message: MessageKey) {
+  try {
+    await redis.set(getMessageMovedInKey(message), "1", {
+      ex: DONE_TTL_SECONDS,
+    });
+  } catch (error) {
+    createScopedLogger("message-processing").warn(
+      "Failed to mark a message as moved in",
+      { error },
+    );
+  }
+}
+
 /**
  * The lock token once for each message, then null, so that a second try can't
  * answer again. Free the claim only if it is certain that nothing was sent.
@@ -96,6 +140,10 @@ async function markMessageDone(message: MessageKey) {
 
 export function getMessageDoneKey({ userEmail, messageId }: MessageKey) {
   return `message-done:${userEmail}:${messageId}`;
+}
+
+export function getMessageMovedInKey({ userEmail, messageId }: MessageKey) {
+  return `message-moved-in:${userEmail}:${messageId}`;
 }
 
 export function getProcessingMessageKey({ userEmail, messageId }: MessageKey) {
