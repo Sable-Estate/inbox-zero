@@ -426,11 +426,7 @@ describe("mergeAccount", () => {
       expect(sql).toContain("kind = 'rule'");
       // Scoped to the moved mailbox's rules, not every rule of the source.
       expect(sql).toContain('"emailAccountId"');
-      expect(
-        vi
-          .mocked(prisma.$executeRaw)
-          .mock.calls.some((call) => call.includes(movedEmailAccountId)),
-      ).toBe(true);
+      expect(sql).toContain(movedEmailAccountId);
     });
 
     it("a partial move of the primary mailbox also moves the rule ids", async () => {
