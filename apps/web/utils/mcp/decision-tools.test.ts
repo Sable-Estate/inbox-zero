@@ -23,6 +23,7 @@ import {
   searchDecisionsForMcp,
 } from "@/utils/mcp/decision-tools";
 import { WorkflowToolError } from "@/utils/mcp/saved-workflow-tools";
+import type { Logger } from "@/utils/logger";
 
 const logger = {
   info: vi.fn(),
@@ -30,7 +31,7 @@ const logger = {
   error: vi.fn(),
   trace: vi.fn(),
   with: vi.fn(),
-} as never;
+} as unknown as Logger;
 const people: Record<string, { id: string; orgId: string }> = {
   anna: { id: "p-anna", orgId: "o1" },
   ben: { id: "p-ben", orgId: "o1" },
@@ -57,7 +58,7 @@ const base = {
     { text: "Alpha", guess: 70 },
     { text: "Beta", guess: 30 },
   ],
-  recommended: "a",
+  recommended: "a" as const,
 };
 function ask(userId = "anna", args: Record<string, unknown> = {}) {
   return askQuestionForMcp({
@@ -231,7 +232,7 @@ describe("decision tools", () => {
     const id = await made();
     await answer(id, "a");
     await answer(id, "b");
-    expect((await answer(id, "a")).question.answer.choice).toBe("a");
+    expect((await answer(id, "a")).question.answer?.choice).toBe("a");
     const requests = engine.requests.filter((r) => r.path.endsWith("/answer"));
     expect(new Set(requests.map((r) => r.body.request_id)).size).toBe(3);
   });
@@ -291,7 +292,7 @@ describe("decision tools", () => {
     engine.questions.loseNextQuestionAnswer = true;
     if (kind === "ask") expect((await ask()).id).toMatch(/^[0-9A-Z]{7}$/);
     if (kind === "answer")
-      expect((await answer(id)).question.answer.choice).toBe("a");
+      expect((await answer(id)).question.answer?.choice).toBe("a");
     if (kind === "delete")
       expect(await remove(id)).toMatchObject({ removed: true });
   });
@@ -535,8 +536,8 @@ describe("decision tools", () => {
     });
     await search("anna", { id });
     const calls = [
-      ...(logger.info as unknown as ReturnType<typeof vi.fn>).mock.calls,
-      ...(logger.warn as unknown as ReturnType<typeof vi.fn>).mock.calls,
+      ...vi.mocked(logger.info).mock.calls,
+      ...vi.mocked(logger.warn).mock.calls,
     ];
     const logged = JSON.stringify(calls);
     for (const privateText of [

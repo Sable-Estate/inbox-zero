@@ -883,8 +883,12 @@ describe("decision tools", () => {
         { userId: "user_1", scopes: ["mcp:read", "mcp:write"] },
       );
       const names = registerTool.mock.calls.map(([name]) => name);
-      const instructions =
-        mcpServerConstructor.mock.calls.at(-1)?.[1].instructions;
+      const instructions = (
+        mcpServerConstructor.mock.calls.at(-1) as unknown as [
+          unknown,
+          { instructions: string },
+        ]
+      )[1].instructions;
       for (const word of [
         "ask_question",
         "answer_question",
@@ -905,8 +909,12 @@ describe("decision tools", () => {
       new Request("http://localhost/mcp", { method: "POST" }),
       { userId: "user_1", scopes: ["mcp:read", "mcp:write"] },
     );
-    const instructions =
-      mcpServerConstructor.mock.calls.at(-1)?.[1].instructions;
+    const instructions = (
+      mcpServerConstructor.mock.calls.at(-1) as unknown as [
+        unknown,
+        { instructions: string },
+      ]
+    )[1].instructions;
     expect(instructions).toContain("search_decisions");
     expect(instructions).toContain("ask_question");
   });

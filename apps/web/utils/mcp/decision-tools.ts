@@ -171,7 +171,10 @@ export async function askQuestionForMcp({
           : 0,
     };
   });
-  const recommended = letter(args.recommended, "recommended");
+  const recommended = letter(args.recommended, "recommended") as
+    | "a"
+    | "b"
+    | "c";
   if (!["a", "b", "c"].slice(0, options.length).includes(recommended))
     throw new WorkflowToolError(
       "recommended must name one of the 2 or 3 options.",
@@ -207,6 +210,7 @@ export async function askQuestionForMcp({
     if (!response.asked)
       return {
         ...stored(response.question),
+        id: response.question.ref,
         earlierDecision: response.question,
         similar: response.similar,
         text: `${response.question.ref}: This was already decided. Don't ask again.\n${formatQuestion(response.question)}`,
@@ -325,7 +329,7 @@ export async function searchDecisionsForMcp({
       questionScore(subject).catch(() => null),
     ]);
     logger.info("Searched decisions", { count: listed.questions.length });
-    const result: Record<string, unknown> = {
+    const result = {
       decisions: listed.questions.map((question) => ({
         ...question,
         ...(question.replaced_by ? { newerId: question.replaced_by } : {}),
@@ -333,8 +337,7 @@ export async function searchDecisionsForMcp({
       nextCursor: listed.next_cursor,
       notices: notices(listed.questions),
     };
-    if (score) result.score = scoreLine(score);
-    return result;
+    return score ? { ...result, score: scoreLine(score) } : result;
   } catch (error) {
     throw refusal(error, "search", {
       id: Boolean(id),
