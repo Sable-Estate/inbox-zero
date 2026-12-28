@@ -47,7 +47,11 @@ import {
 import { extractEmailAddress, splitRecipientList } from "@/utils/email";
 import { composeMail, withoutBccHeader } from "@/utils/imap/compose";
 import type { ImapAccountSettings } from "@/utils/imap/connection";
-import { ImapReadRefusedError } from "@/utils/imap/errors";
+import {
+  errorName,
+  ImapReadRefusedError,
+  isImapReadRefusal,
+} from "@/utils/imap/errors";
 import { decodeMessageId, ImapMessageNotFoundError } from "@/utils/imap/ids";
 import {
   type FolderEntry,
@@ -702,13 +706,14 @@ export class ImapProvider implements EmailProvider {
 
   async getFolderCounts(): Promise<EmailFolderCount[]> {
     const folders = await this.mailbox.listFolders();
-    return Promise.all(
-      folders.map(async (folder) => ({
-        id: folder.path,
-        name: folder.name,
-        ...(await this.mailbox.folderCounts(folder.path)),
-      })),
+    const counted = await Promise.all(
+      folders.map(async (folder) => {
+        const counts = await this.countsOrNone(folder.path);
+        return counts && { id: folder.path, name: folder.name, ...counts };
+      }),
     );
+    // A count is a number here, so a folder that gave none is left out.
+    return counted.filter((c): c is EmailFolderCount => Boolean(c));
   }
 
   async getOrCreateFolderIdByName(folderName: string): Promise<string> {
@@ -877,7 +882,10 @@ export class ImapProvider implements EmailProvider {
         await this.archiveMessages(thread.messageIds);
         result.succeededThreadIds.push(thread.threadId);
       } catch (error) {
-        this.logger.warn("Archiving a thread failed", { error });
+        this.logger.warn("Archiving a thread failed", {
+          error: errorName(error),
+        });
+        this.logger.trace("Archiving a thread failed", { error });
         result.failedThreadIds.push(thread.threadId);
       }
     }
@@ -1132,7 +1140,10 @@ export class ImapProvider implements EmailProvider {
       const existing = await this.mailbox
         .findByHeaderMessageId(sent, headerMessageId)
         .catch((error) => {
-          this.logger.warn("Could not look for the sent copy", { error });
+          this.logger.warn("Could not look for the sent copy", {
+            error: errorName(error),
+          });
+          this.logger.trace("Could not look for the sent copy", { error });
           return null;
         });
       if (existing) return existing;
@@ -1146,7 +1157,10 @@ export class ImapProvider implements EmailProvider {
       return stored;
     } catch (error) {
       // The message is sent; failing to file the copy must not look like a failed send.
-      this.logger.warn("Could not file a copy of the sent message", { error });
+      this.logger.warn("Could not file a copy of the sent message", {
+        error: errorName(error),
+      });
+      this.logger.trace("Could not file a copy of the sent message", { error });
       return null;
     }
   }
@@ -1344,11 +1358,12 @@ export class ImapProvider implements EmailProvider {
     });
     const headerMessageId = parsed.headers["message-id"] ?? "";
     const sentId = await this.fileSentCopy(headerMessageId, stored);
-    await this.mailbox
-      .deleteForever([id])
-      .catch((error) =>
-        this.logger.warn("Could not remove the sent draft", { error }),
-      );
+    await this.mailbox.deleteForever([id]).catch((error) => {
+      this.logger.warn("Could not remove the sent draft", {
+        error: errorName(error),
+      });
+      this.logger.trace("Could not remove the sent draft", { error });
+    });
     const row = sentId ? await this.store.getRow(sentId) : null;
     return {
       messageId: sentId ?? headerMessageId,
@@ -1411,7 +1426,10 @@ export class ImapProvider implements EmailProvider {
   // failed change, which a retry would make twice.
   private readBackAttachments(draftId: string) {
     return this.getDraftAttachments(draftId).catch((error) => {
-      this.logger.warn("Could not read the draft back", { error });
+      this.logger.warn("Could not read the draft back", {
+        error: errorName(error),
+      });
+      this.logger.trace("Could not read the draft back", { error });
       return null;
     });
   }
@@ -1519,14 +1537,28 @@ export class ImapProvider implements EmailProvider {
   }
 
   private async toOutlookFolder(folder: FolderEntry): Promise<OutlookFolder> {
-    const counts = await this.mailbox.folderCounts(folder.path);
+    const counts = await this.countsOrNone(folder.path);
     return {
       id: folder.path,
       displayName: folder.name,
       childFolders: [],
-      totalItemCount: counts.total,
-      unreadItemCount: counts.unread,
+      totalItemCount: counts?.total,
+      unreadItemCount: counts?.unread,
     };
+  }
+
+  /** One folder that refuses its counts must not take the others away. */
+  private async countsOrNone(path: string) {
+    try {
+      return await this.mailbox.folderCounts(path);
+    } catch (error) {
+      if (!isImapReadRefusal(error)) throw error;
+      this.logger.warn("The mail server refused a folder's counts", {
+        error: errorName(error),
+      });
+      this.logger.trace("Refused folder counts", { folder: path, error });
+      return null;
+    }
   }
 
   private async threadMessages(

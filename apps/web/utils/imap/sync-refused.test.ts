@@ -308,3 +308,160 @@ describe("an empty answer in a folder that is not empty", () => {
     expect((await folderState("INBOX"))?.uidNext).toBe(3);
   });
 });
+
+describe("a FETCH answer without the message body", () => {
+  it("once fails the folder by name, keeps its position and the next run reads the mail", async () => {
+    const { server: s, run, add, subjects, folderState } = await setup();
+    await run();
+    add("INBOX");
+    const before = await folderState("INBOX");
+    s.addFault({ command: "FETCH", action: "noBody", folder: "INBOX" });
+
+    const missing = synced(await run());
+    expect(missing.failedFolders).toEqual(["INBOX"]);
+    expect(missing.newMessageIds).toEqual([]);
+    expect(subjects()).toEqual([]);
+    expect(await folderState("INBOX")).toEqual({
+      ...before,
+      bodyMissingTries: 1,
+    });
+
+    const next = synced(await run());
+    expect(next.failedFolders).toEqual([]);
+    expect(next.newMessageIds).toHaveLength(1);
+    expect(subjects()).toEqual(["M1"]);
+    expect((await folderState("INBOX"))?.bodyMissingTries).toBeUndefined();
+  });
+
+  it("always is given up after the tries a bad message gets, and stored from its headers", async () => {
+    const { server: s, run, add, subjects, folderState } = await setup();
+    await run();
+    add("INBOX");
+    const before = await folderState("INBOX");
+    s.addFault({
+      command: "FETCH",
+      action: "noBody",
+      folder: "INBOX",
+      when: "always",
+    });
+
+    for (const tries of [1, 2]) {
+      const result = synced(await run());
+      expect(result.failedFolders).toEqual(["INBOX"]);
+      expect(await folderState("INBOX")).toEqual({
+        ...before,
+        bodyMissingTries: tries,
+      });
+    }
+
+    const third = synced(await run());
+    expect(third.failedFolders).toEqual([]);
+    expect(third.newMessageIds).toHaveLength(1);
+    expect(subjects()).toEqual(["M1"]);
+    const after = await folderState("INBOX");
+    expect(after?.uidNext).toBe(s.folders.get("INBOX")?.uidNext);
+    expect(after?.bodyMissingTries).toBeUndefined();
+
+    add("INBOX");
+    s.faults.length = 0;
+    const fourth = synced(await run());
+    expect(fourth.newMessageIds).toHaveLength(1);
+    expect(subjects()).toEqual(["M1", "M2"]);
+  });
+
+  it("for a message removed in between moves on without it", async () => {
+    const { server: s, run, add, subjects, folderState } = await setup();
+    await run();
+    add("INBOX");
+    s.addFault({
+      command: "FETCH",
+      action: "noBodyThenGone",
+      folder: "INBOX",
+    });
+
+    const result = synced(await run());
+    expect(result.failedFolders).toEqual([]);
+    expect(result.newMessageIds).toEqual([]);
+    expect(subjects()).toEqual([]);
+    expect((await folderState("INBOX"))?.bodyMissingTries).toBeUndefined();
+
+    add("INBOX");
+    expect(synced(await run()).newMessageIds).toHaveLength(1);
+    expect(subjects()).toEqual(["M2"]);
+  });
+});
+
+describe("a refused flag-change read", () => {
+  it("after the new mail keeps that mail and reports the changes next run", async () => {
+    const { server: s, run, add, folderState, mailbox } = await setup();
+    const first = add("INBOX");
+    await run();
+    const before = await folderState("INBOX");
+    expect(before?.highestModseq).toBeDefined();
+    const [firstId] = (await mailbox.listFolder("INBOX", { limit: 5 }))
+      .messages;
+    await mailbox.setFlags([firstId?.id ?? ""], { add: ["\\Flagged"] });
+    expect(first.flags.has("\\Flagged")).toBe(true);
+    add("INBOX");
+    // The first FETCH of the run reads the new mail; the second asks
+    // CHANGEDSINCE.
+    s.addFault({
+      command: "FETCH",
+      action: "refuse",
+      folder: "INBOX",
+      when: { nth: 2 },
+    });
+
+    const refused = synced(await run());
+    expect(refused.failedFolders).toEqual(["INBOX"]);
+    expect(refused.newMessageIds).toHaveLength(1);
+    expect(refused.changedMessageIds).toEqual([]);
+    const saved = await folderState("INBOX");
+    expect(saved?.uidNext).toBe(3);
+    expect(saved?.highestModseq).toBe(before?.highestModseq);
+
+    const next = synced(await run());
+    expect(next.failedFolders).toEqual([]);
+    expect(next.newMessageIds).toEqual([]);
+    expect(next.changedMessageIds).toContain(firstId?.id);
+  });
+});
+
+describe("a folder renumbered between STATUS and the new-mail search", () => {
+  it("fails the folder, stores nothing under the new numbers and resets next run", async () => {
+    const { server: s, run, add, folderState, source, store } = await setup();
+    add("INBOX");
+    await run();
+    add("INBOX");
+    const before = await folderState("INBOX");
+    const statusCount = () =>
+      s.folderCommands.filter(
+        (c) => c.command === "STATUS" && c.folder === "INBOX",
+      ).length;
+    // The next use after the run's own STATUS of INBOX is the search.
+    const statusBefore = statusCount();
+    const use = source.use.bind(source);
+    let renumbered = false;
+    source.use = (fn) => {
+      if (statusCount() === statusBefore + 1 && !renumbered) {
+        renumbered = true;
+        s.changeUidValidity("INBOX");
+        add("INBOX");
+      }
+      return use(fn);
+    };
+
+    const result = synced(await run());
+    expect(renumbered).toBe(true);
+    expect(result.failedFolders).toEqual(["INBOX"]);
+    expect(result.newMessageIds).toEqual([]);
+    expect(await folderState("INBOX")).toEqual(before);
+    expect(store.rows.size).toBe(0);
+
+    const next = synced(await run());
+    expect(next.foldersReset).toEqual(["INBOX"]);
+    expect((await folderState("INBOX"))?.uidValidity).toBe(
+      s.folders.get("INBOX")?.uidValidity,
+    );
+  });
+});

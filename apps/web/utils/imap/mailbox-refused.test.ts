@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it } from "vitest";
-import { ImapConnectionError } from "@/utils/imap/errors";
+import { ImapConnectionError, ImapReadRefusedError } from "@/utils/imap/errors";
 import {
   type FakeMailServer,
   startFakeMailServer,
@@ -101,6 +101,75 @@ describe("listing and searching a folder", () => {
     s.addFault({ command: "LIST", action: "noFolders" });
     await expect(mailbox.listFolders(true)).rejects.toThrow();
     expect((await mailbox.listFolders()).map((f) => f.path)).toContain("INBOX");
+  });
+});
+
+describe("a refused STATUS for folder counts", () => {
+  it("throws instead of counting no mail", async () => {
+    const { server: s, mailbox } = await setup();
+    s.addMessage("INBOX", rawMessage({ subject: "A", messageId: "<a@x>" }));
+    s.addFault({ command: "STATUS", action: "refuse", folder: "INBOX" });
+    await expect(mailbox.folderCounts("INBOX")).rejects.toBeInstanceOf(
+      ImapReadRefusedError,
+    );
+    s.addFault({ command: "STATUS", action: "drop", folder: "INBOX" });
+    await expect(mailbox.folderCounts("INBOX")).rejects.toBeInstanceOf(
+      ImapConnectionError,
+    );
+    await expect(mailbox.folderCounts("INBOX")).resolves.toEqual({
+      total: 1,
+      unread: 1,
+    });
+  });
+
+  it("leaves that folder without counts and keeps the others", async () => {
+    const { server: s, provider } = await setupProvider();
+    s.addMessage("INBOX", rawMessage({ subject: "A", messageId: "<a@x>" }));
+    s.addMessage("Sent", rawMessage({ subject: "B", messageId: "<b@x>" }), {
+      flags: ["\\Seen"],
+    });
+    const refuseInbox = () =>
+      s.addFault({ command: "STATUS", action: "refuse", folder: "INBOX" });
+
+    refuseInbox();
+    const folders = await provider.getFolders();
+    const inbox = folders.find((f) => f.id === "INBOX");
+    expect(inbox).toBeDefined();
+    expect(inbox?.totalItemCount).toBeUndefined();
+    expect(inbox?.unreadItemCount).toBeUndefined();
+    expect(folders.find((f) => f.id === "Sent")).toMatchObject({
+      totalItemCount: 1,
+      unreadItemCount: 0,
+    });
+
+    refuseInbox();
+    const counts = await provider.getFolderCounts();
+    expect(counts.map((c) => c.id)).not.toContain("INBOX");
+    expect(counts.find((c) => c.id === "Sent")).toMatchObject({
+      total: 1,
+      unread: 0,
+    });
+
+    refuseInbox();
+    await expect(provider.getInboxStats()).rejects.toBeInstanceOf(
+      ImapReadRefusedError,
+    );
+    refuseInbox();
+    await expect(
+      provider.countMessages({ folderId: "INBOX" }),
+    ).rejects.toBeInstanceOf(ImapReadRefusedError);
+    await expect(provider.getInboxStats()).resolves.toEqual({
+      total: 1,
+      unread: 1,
+    });
+  });
+
+  it("a lost connection still fails the folder list", async () => {
+    const { server: s, provider } = await setupProvider();
+    s.addFault({ command: "STATUS", action: "drop", folder: "INBOX" });
+    await expect(provider.getFolders()).rejects.toBeInstanceOf(
+      ImapConnectionError,
+    );
   });
 });
 
