@@ -196,7 +196,8 @@ export async function processAccountFollowUps({
   });
 
   if (!lockToken) {
-    if (whenRunning === "throw") throw new SafeError("A scan is already running");
+    if (whenRunning === "throw")
+      throw new SafeError("A scan is already running");
     logger.info("Skipping follow-ups, another run is already working");
     return;
   }
@@ -466,7 +467,9 @@ async function processFollowUpsForType({
 
     for (const thread of threads) {
       if (Date.now() >= stopStartingAt) {
-        logger.warn("Stopping before the lock runs out, the rest follows at the next call");
+        logger.warn(
+          "Stopping before the lock runs out, the rest follows at the next call",
+        );
         return;
       }
       const threadLogger = logger.with({ threadId: thread.id });

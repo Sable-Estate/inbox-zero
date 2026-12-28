@@ -16,6 +16,7 @@ vi.mock("server-only", () => ({}));
 const control = vi.hoisted(() => ({
   sendSummary: null as null | (() => Promise<unknown>),
   sendHealth: null as null | (() => Promise<unknown>),
+  accountId: "",
   redisDown: false,
   applyLabelFails: false,
   threads: [] as { id: string; messageId: string }[],
@@ -54,6 +55,35 @@ vi.mock("@/utils/redis", () => {
     }),
   };
 });
+vi.mock("@/utils/middleware", async () => {
+  const { createScopedLogger } = await import("@/utils/logger");
+  const wrap = (handler: any) => (request: any) => {
+    request.logger = createScopedLogger("test");
+    request.auth = { emailAccountId: control.accountId };
+    return handler(request);
+  };
+  return {
+    withError: (_scope: string, handler: any) => wrap(handler),
+    withEmailAccount: (_scope: string, handler: any) => wrap(handler),
+  };
+});
+vi.mock("@/utils/sender-stats", () => ({
+  getSenderEmailStats: async () => ({ senders: [] }),
+}));
+vi.mock("@/utils/senders/filters", () => ({
+  getEmailFilters: async () => [],
+  getNewsletterStatuses: async () => [],
+}));
+vi.mock("@/utils/senders/enrich", () => ({
+  enrichSenderStats: () => ({ senders: [] }),
+}));
+vi.mock("@/app/api/resend/inbox-health/helpers", async (importOriginal) => ({
+  ...((await importOriginal()) as object),
+  getInboxHealthEmailData: () => ({
+    suggestionCount: 3,
+    yearlyEmailsAvoided: 100,
+  }),
+}));
 vi.mock("@/utils/cron", () => ({
   isAuthorizedCronOrInternalRequest: () => true,
   hasCronSecret: () => true,
@@ -113,6 +143,8 @@ describe.skipIf(!RUN_DB_TESTS)(
     let emailAccountId: string;
     let summaryPost: typeof import("@/app/api/resend/summary/route").POST;
     let healthPost: typeof import("@/app/api/resend/inbox-health/route").POST;
+    let summaryGet: typeof import("@/app/api/resend/summary/route").GET;
+    let healthGet: typeof import("@/app/api/resend/inbox-health/route").GET;
     let processAccountFollowUps: typeof import("@/utils/follow-up/process").processAccountFollowUps;
     let logger: import("@/utils/logger").Logger;
 
@@ -120,9 +152,9 @@ describe.skipIf(!RUN_DB_TESTS)(
       prisma = (await import("@/utils/prisma")).default;
       summaryPost = (await import("@/app/api/resend/summary/route")).POST;
       healthPost = (await import("@/app/api/resend/inbox-health/route")).POST;
-      ({ processAccountFollowUps } = await import(
-        "@/utils/follow-up/process"
-      ));
+      summaryGet = (await import("@/app/api/resend/summary/route")).GET;
+      healthGet = (await import("@/app/api/resend/inbox-health/route")).GET;
+      ({ processAccountFollowUps } = await import("@/utils/follow-up/process"));
       logger = (await import("@/utils/logger")).createScopedLogger("test");
     });
 
@@ -162,6 +194,7 @@ describe.skipIf(!RUN_DB_TESTS)(
         },
       });
       emailAccountId = emailAccount.id;
+      control.accountId = emailAccountId;
 
       const rule = await prisma.rule.create({
         data: {
@@ -227,28 +260,56 @@ describe.skipIf(!RUN_DB_TESTS)(
         const sent = vi.fn(async () => {});
         control.sendSummary = sent;
         await post(summaryPost);
-        const { GET } = await import("@/app/api/resend/summary/route");
-        expect(GET).toBeDefined();
-        expect(sent).toHaveBeenCalledTimes(1);
+        await summaryGet(
+          new NextRequest("http://localhost/api/resend/summary") as never,
+          {} as never,
+        );
+        expect(sent).toHaveBeenCalledTimes(2);
       });
     });
 
     describe("inbox health", () => {
       beforeEach(async () => {
-        vi.resetModules();
+        await prisma.account.updateMany({
+          where: { emailAccounts: { some: { id: emailAccountId } } },
+          data: { refresh_token: "made-up" },
+        });
       });
 
-      test("is exercised through the guard's database claim", async () => {
-        const first = await prisma.emailAccount.updateMany({
-          where: { id: emailAccountId, lastInboxHealthEmailAt: null },
-          data: { lastInboxHealthEmailAt: new Date() },
+      test("two runs at once send one mail", async () => {
+        const sent = vi.fn(async () => {
+          await new Promise((resolve) => setTimeout(resolve, 150));
         });
-        const second = await prisma.emailAccount.updateMany({
-          where: { id: emailAccountId, lastInboxHealthEmailAt: null },
-          data: { lastInboxHealthEmailAt: new Date() },
+        control.sendHealth = sent;
+        await Promise.all([post(healthPost), post(healthPost)]);
+        expect(sent).toHaveBeenCalledTimes(1);
+      });
+
+      test("a failed send is not counted as sent, so the retry can send", async () => {
+        control.sendHealth = async () => {
+          throw new Error("send failed");
+        };
+        await post(healthPost);
+        const row = await prisma.emailAccount.findUnique({
+          where: { id: emailAccountId },
         });
-        expect([first.count, second.count]).toEqual([1, 0]);
-        expect(healthPost).toBeDefined();
+        expect(row?.lastInboxHealthEmailAt).toBeNull();
+
+        const sent = vi.fn(async () => {});
+        control.sendHealth = sent;
+        await post(healthPost);
+        expect(sent).toHaveBeenCalledTimes(1);
+      });
+
+      test("force still sends right after a send", async () => {
+        const sent = vi.fn(async () => {});
+        control.sendHealth = sent;
+        await post(healthPost);
+        await healthGet(
+          new NextRequest("http://localhost/api/resend/inbox-health") as never,
+          {} as never,
+        );
+        expect(sent).toHaveBeenCalledTimes(2);
       });
     });
 
@@ -267,15 +328,6 @@ describe.skipIf(!RUN_DB_TESTS)(
       test("the user's scan beside a running run gets the already-running error", async () => {
         const account = await load();
         control.threads = [{ id: "t1", messageId: "m1" }];
-        let release: () => void = () => {};
-        const gate = new Promise<void>((resolve) => {
-          release = resolve;
-        });
-        control.afterFirstThread = () => {};
-        const running = vi
-          .spyOn(control, "afterFirstThread", "get")
-          .mockReturnValue(() => {});
-        running.mockRestore();
         control.store.set(`follow-up-reminders:running:${emailAccountId}`, "x");
         await expect(
           processAccountFollowUps({
@@ -287,8 +339,6 @@ describe.skipIf(!RUN_DB_TESTS)(
         // A scheduled run skips quietly and sends nothing.
         await processAccountFollowUps({ emailAccount: account, logger });
         expect(control.latestCalls).toBe(0);
-        release();
-        await gate;
       });
 
       test("Redis down fails the run and no reminder is made", async () => {

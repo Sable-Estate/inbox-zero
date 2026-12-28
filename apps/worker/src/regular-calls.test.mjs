@@ -37,14 +37,17 @@ describe("regular calls on a real Redis", { skip }, () => {
 
   function capture() {
     captured = [];
-    process.stdout.write = (chunk) => {
-      captured.push(String(chunk));
-      return true;
-    };
-    process.stderr.write = (chunk) => {
-      captured.push(String(chunk));
-      return true;
-    };
+    const keepOwn =
+      (real) =>
+      (chunk, ...rest) => {
+        if (/^\[(regular-calls|worker)\]/.test(String(chunk))) {
+          captured.push(String(chunk));
+          return true;
+        }
+        return real(chunk, ...rest);
+      };
+    process.stdout.write = keepOwn(realOut);
+    process.stderr.write = keepOwn(realErr);
   }
 
   async function server(handler) {
@@ -123,7 +126,7 @@ describe("regular calls on a real Redis", { skip }, () => {
       ok(_req, res);
     });
     capture();
-    await start(web.url, [call("/api/slow")]);
+    await start(web.url, [call("/api/slow"), call("/api/idle", "0 0 1 1 *")]);
     await sleep(3000);
     assert.equal(web.maxInFlight, 1);
     assert.equal(web.hits.length, 1);
@@ -192,7 +195,9 @@ describe("regular calls on a real Redis", { skip }, () => {
       });
       await sleep(30_000);
     });
-    const runtime = await start(web.url, [call("/api/long", EVERY_SECOND, 800)]);
+    const runtime = await start(web.url, [
+      call("/api/long", EVERY_SECOND, 800),
+    ]);
     await waitFor(() => web.hits.length === 1, 5000);
     const startedAt = Date.now();
     await runtime.close();
@@ -221,9 +226,13 @@ describe("regular calls on a real Redis", { skip }, () => {
     await closeServer(probe.srv);
     servers.pop();
     capture();
-    await start(`http://127.0.0.1:${port}`, [call("/api/late", "*/20 * * * * *")], {
-      options: { retryEveryMs: 200, retryForMs: 20_000 },
-    });
+    await start(
+      `http://127.0.0.1:${port}`,
+      [call("/api/late", "*/20 * * * * *")],
+      {
+        options: { retryEveryMs: 200, retryForMs: 20_000 },
+      },
+    );
     // The time is due while web is refusing connections.
     await waitFor(() => Date.now() % 20_000 < 2000, 25_000);
     await sleep(1500);
@@ -265,20 +274,20 @@ describe("regular calls on a real Redis", { skip }, () => {
     ]);
     const queue = second.regular.queue;
     const schedulers = await queue.getJobSchedulers(0, -1);
-    assert.deepEqual(
-      schedulers.map((s) => s.key).sort(),
-      ["/api/changed", "/api/keep"],
-    );
+    assert.deepEqual(schedulers.map((s) => s.key).sort(), [
+      "/api/changed",
+      "/api/keep",
+    ]);
     assert.equal(
       schedulers.find((s) => s.key === "/api/changed").pattern,
       "30 4 * * *",
     );
     const delayed = await queue.getDelayed();
     assert.equal(delayed.length, 2);
-    assert.deepEqual(
-      delayed.map((job) => job.data.path).sort(),
-      ["/api/changed", "/api/keep"],
-    );
+    assert.deepEqual(delayed.map((job) => job.data.path).sort(), [
+      "/api/changed",
+      "/api/keep",
+    ]);
   });
 
   test("without CRON_SECRET: one clear line, no calls, and the queues work as before", async () => {
@@ -331,7 +340,8 @@ describe("regular calls on a real Redis", { skip }, () => {
   test("401, 500, a refused connection and the time limit are logged once and never show the secret or the answer", async () => {
     const web = await server(async (req, res) => {
       if (req.url === "/api/denied") res.writeHead(401).end("answer-text-401");
-      else if (req.url === "/api/broken") res.writeHead(500).end("answer-text-500");
+      else if (req.url === "/api/broken")
+        res.writeHead(500).end("answer-text-500");
       else await sleep(5000);
     });
     capture();
@@ -362,10 +372,17 @@ describe("regular calls on a real Redis", { skip }, () => {
     await closeServer(dead.srv);
     servers.pop();
     captured = [];
-    await start(`http://127.0.0.1:${port}`, [call("/api/refused", "*/3 * * * * *")], {
-      options: { retryEveryMs: 100, retryForMs: 600 },
-    });
-    await waitFor(() => /failed \/api\/refused ECONNREFUSED/.test(captured.join("")), 9000);
+    await start(
+      `http://127.0.0.1:${port}`,
+      [call("/api/refused", "*/3 * * * * *")],
+      {
+        options: { retryEveryMs: 100, retryForMs: 600 },
+      },
+    );
+    await waitFor(
+      () => /failed \/api\/refused ECONNREFUSED/.test(captured.join("")),
+      9000,
+    );
     assert.doesNotMatch(captured.join(""), new RegExp(SECRET));
   });
 
@@ -375,9 +392,13 @@ describe("regular calls on a real Redis", { skip }, () => {
       else ok(req, res);
     });
     capture();
-    const runtime = await start(web.url, [call("/api/bad-gateway", "0 0 1 1 *")], {
-      options: { retryEveryMs: 150, retryForMs: 5000 },
-    });
+    const runtime = await start(
+      web.url,
+      [call("/api/bad-gateway", "0 0 1 1 *")],
+      {
+        options: { retryEveryMs: 150, retryForMs: 5000 },
+      },
+    );
     await runtime.regular.queue.add("/api/bad-gateway", {
       path: "/api/bad-gateway",
     });
@@ -386,7 +407,9 @@ describe("regular calls on a real Redis", { skip }, () => {
   });
 
   test("the old queue list never takes the repeating jobs left in Redis", async () => {
-    assert.ok(!DEFAULT_QUEUES.some((queue) => queue.name === REGULAR_CALLS_QUEUE));
+    assert.ok(
+      !DEFAULT_QUEUES.some((queue) => queue.name === REGULAR_CALLS_QUEUE),
+    );
     const web = await server(ok);
     const leftover = new Queue(REGULAR_CALLS_QUEUE, { connection: redis });
     await leftover.upsertJobScheduler(

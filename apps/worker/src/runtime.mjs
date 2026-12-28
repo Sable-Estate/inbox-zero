@@ -152,11 +152,22 @@ async function startRegularCalls({
     },
   });
   await removeSchedulers(queue, new Set(regularCalls.map((call) => call.path)));
+  // Upserting replaces the waiting job with one computed from now, which would
+  // lose a time that came due while everything was down. Those get one call.
+  const overdue = await getOverdueCalls(queue, regularCalls);
   for (const call of regularCalls) {
     await queue.upsertJobScheduler(
       call.path,
       { pattern: call.schedule, tz: "UTC" },
       { name: call.path, data: { path: call.path } },
+    );
+  }
+
+  for (const { call, dueAt } of overdue) {
+    await queue.add(
+      call.path,
+      { path: call.path },
+      { jobId: `catch-up:${call.path}:${dueAt}` },
     );
   }
 
@@ -202,6 +213,20 @@ async function startRegularCalls({
   };
 }
 
+async function getOverdueCalls(queue, regularCalls) {
+  const schedulers = await queue.getJobSchedulers(0, -1);
+  const now = Date.now();
+  return regularCalls.flatMap((call) => {
+    const existing = schedulers.find(
+      (scheduler) => scheduler.key === call.path,
+    );
+    if (!existing || existing.pattern !== call.schedule) return [];
+    return existing.next && existing.next <= now
+      ? [{ call, dueAt: existing.next }]
+      : [];
+  });
+}
+
 async function removeSchedulers(queue, keep) {
   const schedulers = await queue.getJobSchedulers(0, -1);
   for (const scheduler of schedulers) {
@@ -236,7 +261,8 @@ function getWorkerConfig(env) {
     redisUrl,
     workerQueues: env.WORKER_QUEUES,
     cronSecret: env.CRON_SECRET,
-    regularCallsEnabled: env.REGULAR_CALLS_ENABLED?.trim().toLowerCase() !== "false",
+    regularCallsEnabled:
+      env.REGULAR_CALLS_ENABLED?.trim().toLowerCase() !== "false",
   };
 }
 

@@ -350,7 +350,10 @@ async function sendEmail({
   // moves the date away from the value read at the start may send.
   const claimedAt = new Date();
   const claim = await prisma.emailAccount.updateMany({
-    where: { id: emailAccountId, lastSummaryEmailAt: lastSummaryEmailAtAtStart },
+    where: {
+      id: emailAccountId,
+      lastSummaryEmailAt: lastSummaryEmailAtAtStart,
+    },
     data: { lastSummaryEmailAt: claimedAt },
   });
   if (claim.count === 0) {

@@ -6,11 +6,7 @@ export const LEASE_SECONDS = 60;
 const RENEW_EVERY_MS = 20_000;
 const RETRY_EVERY_MS = 30_000;
 const RETRY_FOR_MS = 600_000;
-const RETRYABLE_CODES = new Set([
-  "ECONNREFUSED",
-  "ENOTFOUND",
-  "EAI_AGAIN",
-]);
+const RETRYABLE_CODES = new Set(["ECONNREFUSED", "ENOTFOUND", "EAI_AGAIN"]);
 
 const RENEW_SCRIPT = `
 if redis.call("GET", KEYS[1]) == ARGV[1] then

@@ -121,14 +121,12 @@ describe("worker regular calls", () => {
 
   it("is switched off on the Compose worker, which has its own timer", () => {
     expect(read("docker-compose.yml")).toMatch(
-      /command: \["\/app\/docker\/scripts\/start-worker\.sh"\][\s\S]*?REGULAR_CALLS_ENABLED: "false"[\s\S]*?\n  cron:/,
+      /command: \["\/app\/docker\/scripts\/start-worker\.sh"\][\s\S]*?REGULAR_CALLS_ENABLED: "false"[\s\S]*?\n {2}cron:/,
     );
   });
 
   it("is switched off on the Helm worker only while the chart's cron is on", () => {
-    expect(
-      read("charts/inbox-zero/templates/worker-deployment.yaml"),
-    ).toMatch(
+    expect(read("charts/inbox-zero/templates/worker-deployment.yaml")).toMatch(
       /\{\{- if \.Values\.cron\.enabled \}\}\s+- name: REGULAR_CALLS_ENABLED\s+value: "false"\s+\{\{- end \}\}/,
     );
   });
