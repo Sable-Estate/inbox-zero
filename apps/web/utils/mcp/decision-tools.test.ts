@@ -273,7 +273,11 @@ describe("decision tools", () => {
         ...base,
         app: "Test AI app",
       }),
-    ).toMatchObject(made);
+    ).toMatchObject({
+      asked: made.asked,
+      question: { ref: made.question.ref, answer: { choice: "a" } },
+      similar: made.similar,
+    });
     force(409, "request_reused");
     expect(await refusal(ask())).toContain("request was already used");
   });
