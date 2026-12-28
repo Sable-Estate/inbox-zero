@@ -64,6 +64,7 @@ const repoRoot = path.resolve(webDir, "../..");
 const docsPath = path.join(repoRoot, "docs/release-1.md");
 
 const open: string[] = [];
+const survivors: string[] = [];
 let databaseUrl = "";
 let oldWeb = "";
 let db: Client;
@@ -105,6 +106,10 @@ async function main() {
   } finally {
     await db.end().catch(() => {});
   }
+  if (survivors.length)
+    console.log(
+      `survivors of the SIGTERM (repair step 1 ends them):\n${survivors.map((line) => `- ${line}`).join("\n")}`,
+    );
   console.log(`PASS: ${part}`);
   if (open.length)
     console.log(`OPEN:\n${open.map((line) => `- ${line}`).join("\n")}`);
@@ -266,7 +271,7 @@ async function refusedCase() {
 }
 
 async function cutOffCase(
-  target: { label: string; lockTable: string; expected: string | undefined },
+  target: { label: string; lockTable: string; expected: string },
   order: "end survivors first" | "release lock first",
 ) {
   console.log(`\n== cut off in ${target.label}, ${order}`);
@@ -276,14 +281,11 @@ async function cutOffCase(
   const holder = new Client({ connectionString: databaseUrl });
   await holder.connect();
   await holder.query("BEGIN");
-  if (target.expected) {
-    const column = await unindexedColumn(target.lockTable);
-    await holder.query(
-      `UPDATE "${target.lockTable}" SET "${column}" = "${column}" WHERE ctid = (SELECT ctid FROM "${target.lockTable}" LIMIT 1)`,
-    );
-  } else {
-    await holder.query(`LOCK TABLE "${target.lockTable}" IN ACCESS SHARE MODE`);
-  }
+  // An update of a non-key column locks only this table, not its parents.
+  const column = await unindexedColumn(target.lockTable);
+  await holder.query(
+    `UPDATE "${target.lockTable}" SET "${column}" = "${column}" WHERE ctid = (SELECT ctid FROM "${target.lockTable}" LIMIT 1)`,
+  );
   // The app's own advisory lock must survive the repair's session search.
   const appLock = new Client({ connectionString: databaseUrl });
   await appLock.connect();
@@ -318,7 +320,7 @@ async function cutOffCase(
       `survivors: schema-engine processes [${engines.join(", ")}], database sessions [${sessions.rows.map((r) => r.pid).join(", ")}]`,
     );
     if (engines.length || sessions.rows.length) {
-      open.push(
+      survivors.push(
         `${target.label} (${order}): SIGTERM to the Prisma CLI left ${engines.length} schema-engine process(es) and ${sessions.rows.length} database session(s)`,
       );
     }
@@ -358,7 +360,7 @@ async function cutOffCase(
         throw new Error(
           `expected one unfinished migration, got ${unfinished.join()}`,
         );
-      if (target.expected && unfinished[0] !== target.expected) {
+      if (unfinished[0] !== target.expected) {
         throw new Error(
           `expected ${target.expected} to be unfinished, got ${unfinished[0]}`,
         );
