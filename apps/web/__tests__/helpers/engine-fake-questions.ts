@@ -198,7 +198,24 @@ export class FakeQuestions {
   private create(body: unknown, claim: Claim): Result {
     const parsed = createBody.safeParse(body);
     if (!parsed.success) return fail(400, "invalid_question-create");
-    const input = parsed.data;
+    const input = {
+      request_id: parsed.data.request_id,
+      question: parsed.data.question,
+      options: parsed.data.options,
+      recommended: parsed.data.recommended,
+      topic: parsed.data.topic,
+      subject_id: parsed.data.subject_id,
+      app: parsed.data.app,
+      lasting: parsed.data.lasting ?? true,
+      replaces: parsed.data.replaces?.toUpperCase(),
+      again: parsed.data.again ?? false,
+    };
+    if (
+      !input.options.some(
+        (_option, index) => letter(index) === input.recommended,
+      )
+    )
+      return fail(400, "invalid_question-create");
     const key = `${claim.sub}|create|${input.request_id}`;
     const receipt = this.receipts.get(key);
     if (receipt?.kind === "create") {
@@ -214,12 +231,6 @@ export class FakeQuestions {
         similar: this.questionsByRefs(receipt.similar, claim.sub),
       });
     }
-    if (
-      !input.options.some(
-        (_option, index) => letter(index) === input.recommended,
-      )
-    )
-      return fail(400, "invalid_question-create");
     if (input.subject_id && !this.member(input.subject_id, claim))
       return fail(404, "not_found");
     if (!this.asked) {
@@ -291,29 +302,28 @@ export class FakeQuestions {
   }
 
   private answer(question: Stored, body: unknown, claim: Claim): Result {
-    if (question.state === "replaced") return fail(409, "replaced");
     const parsed = answerBody.safeParse(body);
     if (!parsed.success) return fail(400, "invalid_question-answer");
     const input = parsed.data;
+    if (question.state === "replaced") return fail(409, "replaced");
+    const key = `${claim.sub}|answer|${input.request_id}`;
+    const receipt = this.receipts.get(key);
+    if (receipt?.kind === "answer") {
+      const existing = this.questions.get(receipt.ref);
+      if (!existing) return fail(409, "request_deleted");
+      if (
+        receipt.ref !== question.ref ||
+        JSON.stringify(receipt.body) !== JSON.stringify(input)
+      )
+        return fail(409, "request_reused");
+      return ok(this.view(existing, claim.sub));
+    }
     if (
       (input.choice !== "own" &&
         !question.options.some((o) => o.letter === input.choice)) ||
       (input.choice === "own" && !input.words)
     )
       return fail(400, "invalid_question-answer");
-    const key = `${claim.sub}|answer|${input.request_id}`;
-    const receipt = this.receipts.get(key);
-    if (receipt?.kind === "answer") {
-      if (
-        receipt.ref !== question.ref ||
-        JSON.stringify(receipt.body) !== JSON.stringify(input)
-      )
-        return fail(409, "request_reused");
-      const existing = this.questions.get(receipt.ref);
-      return existing
-        ? ok(this.view(existing, claim.sub))
-        : fail(404, "not_found");
-    }
     question.answer = {
       choice: input.choice,
       words: input.words ?? null,
