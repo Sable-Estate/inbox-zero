@@ -83,6 +83,10 @@ import { createRunClock } from "@/utils/engine/run-clock";
 import { captureException } from "@/utils/error";
 import { runRules } from "@/utils/ai/choose-rule/run-rules";
 import { runMailDailyCheck } from "@/utils/mail-daily-check/run";
+import { createTestLogger } from "@/__tests__/helpers";
+import { processHistoryItem as processGmailHistoryItem } from "@/utils/webhook/google/process-history-item";
+import { HistoryEventType } from "@/utils/webhook/google/types";
+import { processHistoryForUser as processOutlookHistory } from "@/utils/webhook/outlook/process-history";
 import { runMailWork } from "@/utils/mail-work/run";
 import { requestMailCheck } from "@/utils/mail-work/request";
 import { MIGRATION_NAME } from "@/utils/mail-daily-check/window";
@@ -1388,6 +1392,131 @@ describe.skipIf(!process.env.RUN_DB_TESTS)("Daily mail check", () => {
       withoutId: 1,
       notChecked: null,
     });
+  });
+
+  describe("moved-in mail through the webhooks", () => {
+    const at = () => new Date(Date.now() - 2 * HOUR);
+
+    it("marks Gmail mail moved from spam by its label event, saves nothing and runs no rule", async () => {
+      inbox.push({ id: "m-from-spam", receivedAt: at() });
+      known.add("m-from-spam");
+
+      await gmailLabelAdded("daily-a", "m-from-spam");
+      const result = await run();
+
+      expect(result.mailboxes["daily-a"]).toMatchObject({
+        arrived: 1,
+        movedIn: 1,
+        missed: 0,
+        notChecked: null,
+      });
+      expect(runRules).not.toHaveBeenCalled();
+      expect(
+        await prisma.mailWork.count({ where: savedRow("m-from-spam") }),
+      ).toBe(0);
+    });
+
+    it("goes on with the Gmail label event when the moved mark can't be written", async () => {
+      vi.mocked(redis.set).mockRejectedValueOnce(new Error("Redis down"));
+
+      await expect(gmailLabelAdded("daily-a", "m-from-spam")).resolves.toBe(
+        "handled",
+      );
+      expect(redis.set).toHaveBeenCalledWith(
+        "message-moved-in:daily-a@example.invalid:m-from-spam",
+        "1",
+        expect.anything(),
+      );
+      expect(runRules).not.toHaveBeenCalled();
+    });
+
+    it("counts Outlook mail moved into the inbox as handled through the webhook", async () => {
+      await prisma.account.updateMany({
+        where: { userId: "daily-a" },
+        data: { provider: "microsoft" },
+      });
+      inbox.push({ id: "m-moved", receivedAt: at() });
+      known.add("m-moved");
+
+      // Graph tells of a move into the inbox as a change to /me/messages.
+      await processOutlookHistory({
+        emailAddress: "daily-a@example.invalid",
+        resourceData: { id: "m-moved" },
+        isNewMessage: false,
+        logger: createTestLogger(),
+      });
+      const result = await run();
+
+      expect(runRules).toHaveBeenCalledTimes(1);
+      expect(result.mailboxes["daily-a"]).toMatchObject({
+        arrived: 1,
+        handled: 1,
+        movedIn: 0,
+        missed: 0,
+        notChecked: null,
+      });
+      expect(await prisma.mailWork.count({ where: savedRow("m-moved") })).toBe(
+        0,
+      );
+    });
+
+    it("counts Outlook mail moved into the inbox without the webhook as missed, and saves it", async () => {
+      await prisma.account.updateMany({
+        where: { userId: "daily-a" },
+        data: { provider: "microsoft" },
+      });
+      inbox.push({ id: "m-moved", receivedAt: at() });
+
+      const result = await run();
+
+      expect(result.mailboxes["daily-a"]).toMatchObject({
+        arrived: 1,
+        handled: 0,
+        movedIn: 0,
+        missed: 1,
+      });
+      expect(await prisma.mailWork.count({ where: savedRow("m-moved") })).toBe(
+        1,
+      );
+    });
+
+    function savedRow(messageId: string) {
+      return { emailAccountId: "daily-a", messageId, givenUpAt: null };
+    }
+
+    async function gmailLabelAdded(emailAccountId: string, messageId: string) {
+      const emailAccount = await prisma.emailAccount.findUniqueOrThrow({
+        where: { id: emailAccountId },
+        include: { user: true },
+      });
+      const provider = await createEmailProvider({
+        emailAccountId,
+        provider: "google",
+        logger: createTestLogger(),
+      });
+      return processGmailHistoryItem(
+        {
+          type: HistoryEventType.LABEL_ADDED,
+          item: {
+            message: { id: messageId, threadId: `thread-${messageId}` },
+            labelIds: ["INBOX"],
+          },
+        },
+        {
+          history: [],
+          spamLearnedThreadIds: new Set(),
+          gmail: {} as never,
+          provider,
+          accessToken: "made-up",
+          rules: [],
+          hasAutomationRules: true,
+          hasAiAccess: true,
+          matchingOnly: false,
+          emailAccount: emailAccount as never,
+        },
+        createTestLogger(),
+      );
+    }
   });
 
   it("never opens a mailbox of another person, and does not know their ids", async () => {
