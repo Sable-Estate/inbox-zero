@@ -111,6 +111,10 @@ describe.skipIf(!process.env.RUN_DB_TESTS)("Storage ledger", () => {
     // the first sync stays inside its write however slow the machine is.
     const holder = new Client({ connectionString: process.env.DATABASE_URL });
     await holder.connect();
+    const {
+      rows: [{ pid: holderPid }],
+    } = await holder.query<{ pid: number }>("SELECT pg_backend_pid() AS pid");
+    const waiting = () => waitersBehind(holderPid);
     try {
       await holder.query("BEGIN");
       await holder.query(
@@ -126,7 +130,7 @@ describe.skipIf(!process.env.RUN_DB_TESTS)("Storage ledger", () => {
         }),
         logger,
       });
-      await expect.poll(backendsWaitingOnALock, POLL).toBe(1);
+      await expect.poll(waiting, POLL).toBe(1);
       const state = await prisma.storageSyncState.findUniqueOrThrow({
         where: { connectionKey: `${userA}-conn` },
       });
@@ -145,7 +149,7 @@ describe.skipIf(!process.env.RUN_DB_TESTS)("Storage ledger", () => {
         });
 
       // The claim counts as waiting only once Postgres shows it blocked.
-      await expect.poll(backendsWaitingOnALock, POLL).toBe(2);
+      await expect.poll(waiting, POLL).toBe(2);
       expect(secondSettled).toBe(false);
       await holder.query("COMMIT");
       await expect(first).resolves.toEqual({ status: "synced", files: 1 });
@@ -365,10 +369,18 @@ async function cleanup() {
   await prisma.user.deleteMany({ where: { id: { in: ids } } });
 }
 
-async function backendsWaitingOnALock() {
+// Counts only the backends that wait, directly or through another waiter, on
+// the test's own connection, so other sessions on the same database do not.
+async function waitersBehind(holderPid: number) {
   const rows = await prisma.$queryRaw<{ count: number }[]>`
-    SELECT COUNT(*)::int AS count FROM pg_stat_activity
-    WHERE datname = current_database() AND wait_event_type = 'Lock'
+    WITH RECURSIVE waiters(pid) AS (
+      SELECT pid FROM pg_stat_activity
+      WHERE ${holderPid}::int = ANY(pg_blocking_pids(pid))
+      UNION
+      SELECT activity.pid FROM pg_stat_activity activity
+      JOIN waiters ON waiters.pid = ANY(pg_blocking_pids(activity.pid))
+    )
+    SELECT COUNT(*)::int AS count FROM waiters
   `;
   return rows[0].count;
 }
