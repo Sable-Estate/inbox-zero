@@ -134,3 +134,22 @@ export function isImapReadRefusal(error: unknown): boolean {
     e.code !== "ETHROTTLE"
   );
 }
+
+/**
+ * What a warning may log of an error. Server text can name a folder or a
+ * person, so the whole error goes to trace only.
+ */
+export function errorName(error: unknown): string {
+  return error instanceof Error ? error.name : typeof error;
+}
+
+/**
+ * FETCH answered for a message that is still in the folder, but without its
+ * body. A refused read: the folder stays where it was.
+ */
+export class ImapBodyMissingError extends ImapReadRefusedError {
+  constructor() {
+    super();
+    this.name = "ImapBodyMissingError";
+  }
+}

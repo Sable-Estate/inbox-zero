@@ -4,11 +4,14 @@ import { encodeMessageId } from "@/utils/imap/ids";
 import {
   getLock,
   type ImapMailbox,
+  type ReadFormat,
   searchFolder,
   throwIfConnectionLost,
 } from "@/utils/imap/mailbox";
 import type { ClientSource } from "@/utils/imap/client-source";
 import {
+  errorName,
+  ImapBodyMissingError,
   ImapConnectionError,
   ImapReadRefusedError,
   isImapReadRefusal,
@@ -42,6 +45,8 @@ export type SyncResult =
 const NEW_MAIL_FOLDERS = ["inbox", "sent"] as const;
 const BATCH = 50;
 export const MAX_RULE_TRIES = 3;
+/** Runs a folder waits for a body the server keeps leaving out, like a bad message for the rules. */
+const MAX_BODY_TRIES = MAX_RULE_TRIES;
 /** After UIDVALIDITY changes, this many of the newest messages are read again. */
 const REREAD_LIMIT = 200;
 
@@ -127,7 +132,13 @@ export async function syncImapMailbox({
       } catch (error) {
         if (error === rulesError || !isImapReadRefusal(error)) throw error;
         // This folder stays at its last saved batch; the next run reads on.
-        logger.warn("The mail server refused to read a folder", { error });
+        logger.warn("The mail server refused to read a folder", {
+          error: errorName(error),
+        });
+        logger.trace("The mail server refused to read a folder", {
+          folder,
+          error,
+        });
         result.failedFolders.push(folder);
         continue;
       }
@@ -201,18 +212,37 @@ async function syncFolder({
     return current;
   }
 
+  let position: FolderSyncState = previous;
+  const readStrict = async (ids: string[], format: ReadFormat) => {
+    try {
+      return await mailbox.readMessages(ids, format, { strict: true });
+    } catch (error) {
+      if (!(error instanceof ImapBodyMissingError)) throw error;
+      const tries = (position.bodyMissingTries ?? 0) + 1;
+      if (tries < MAX_BODY_TRIES) {
+        // The position stays; the next run asks for the body again.
+        await saveProgress({ ...position, bodyMissingTries: tries });
+        throw error;
+      }
+      logger.warn("Storing messages the server gives no body for", { tries });
+      return mailbox.readMessages(ids, format, {
+        strict: true,
+        acceptHeadersOnly: true,
+      });
+    }
+  };
+
   if (previous.uidValidity !== current.uidValidity) {
     // The old UIDs mean nothing now. Forget what we stored, read the newest
     // messages again, and never match old ids to new messages.
     logger.info("Folder was renumbered by the server; reading it again");
     await store.deleteFolderRows(folder, current.uidValidity);
     const first = Math.max(1, current.uidNext - REREAD_LIMIT);
-    await mailbox.readMessages(
+    await readStrict(
       range(first, current.uidNext).map((uid) =>
         encodeMessageId({ folder, uidValidity: current.uidValidity, uid }),
       ),
       "metadata",
-      { strict: true },
     );
     result.foldersReset.push(folder);
     return current;
@@ -225,12 +255,11 @@ async function syncFolder({
     for (let at = 0; at < uids.length; at += BATCH) {
       if (!(await keepLease())) return null;
       const batch = uids.slice(at, at + BATCH);
-      const read = await mailbox.readMessages(
+      const read = await readStrict(
         batch.map((uid) =>
           encodeMessageId({ folder, uidValidity: current.uidValidity, uid }),
         ),
         "full",
-        { strict: true },
       );
       const ids = read.map((m) => m.id);
       if (reportNew) {
@@ -239,11 +268,13 @@ async function syncFolder({
       }
       reached += batch.length;
       const last = batch.at(-1) ?? previous.uidNext;
-      await saveProgress({
+      position = {
         ...previous,
         uidNext: Math.max(previous.uidNext, last + 1),
         messages: reached,
-      });
+        bodyMissingTries: undefined,
+      };
+      await saveProgress(position);
     }
   }
 

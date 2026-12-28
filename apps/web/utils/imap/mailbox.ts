@@ -9,7 +9,12 @@ import type { Logger } from "@/utils/logger";
 import type { ParsedMessage } from "@/utils/types";
 import { GmailLabel } from "@/utils/gmail/label";
 import type { ClientSource } from "@/utils/imap/client-source";
-import { ImapConnectionError, ImapReadRefusedError } from "@/utils/imap/errors";
+import {
+  errorName,
+  ImapBodyMissingError,
+  ImapConnectionError,
+  ImapReadRefusedError,
+} from "@/utils/imap/errors";
 import {
   detectFolderRoles,
   type FolderRole,
@@ -114,25 +119,36 @@ export class ImapMailbox {
     );
   }
 
+  /** A refused STATUS throws: it is no answer, never a folder with no mail. */
   async folderCounts(path: string) {
-    const status = await this.source.use((client) =>
-      client.status(path, { messages: true, unseen: true }),
-    );
-    return {
-      total: status ? (status.messages ?? 0) : 0,
-      unread: status ? (status.unseen ?? 0) : 0,
-    };
+    return this.source.use(async (client) => {
+      const status = await client.status(path, {
+        messages: true,
+        unseen: true,
+      });
+      if (!status) {
+        throwIfConnectionLost(client);
+        throw new ImapReadRefusedError();
+      }
+      if (status.messages === undefined || status.unseen === undefined) {
+        throw new ImapReadRefusedError();
+      }
+      return { total: status.messages, unread: status.unseen };
+    });
   }
 
   /**
    * Reads the messages the ids name. An id from before a UIDVALIDITY change is
    * skipped, and so is a folder that does not exist, unless `strict`: then
    * both throw, so a caller that moves on after the read knows it was done.
+   * A strict read also throws ImapBodyMissingError for a message the server
+   * answers without its body while it is still there, unless
+   * `acceptHeadersOnly`: then such a message is read from its headers alone.
    */
   async readMessages(
     ids: string[],
     format: ReadFormat = "full",
-    options: { strict?: boolean } = {},
+    options: { strict?: boolean; acceptHeadersOnly?: boolean } = {},
   ): Promise<ParsedMessage[]> {
     const byFolder = new Map<string, ImapMessageRef[]>();
     for (const id of ids) {
@@ -142,12 +158,7 @@ export class ImapMailbox {
     }
     const out = new Map<string, ParsedMessage>();
     for (const [folder, refs] of byFolder) {
-      const messages = await this.fetchFolder(
-        folder,
-        refs,
-        format,
-        options.strict ?? false,
-      );
+      const messages = await this.fetchFolder(folder, refs, format, options);
       for (const message of messages) out.set(message.id, message);
     }
     return ids
@@ -168,8 +179,9 @@ export class ImapMailbox {
     folder: string,
     refs: ImapMessageRef[],
     format: ReadFormat,
-    strict: boolean,
+    options: { strict?: boolean; acceptHeadersOnly?: boolean },
   ): Promise<ParsedMessage[]> {
+    const strict = options.strict ?? false;
     const fetched = await this.source.use(async (client) => {
       const lock = await getLock(client, folder);
       if (!lock) {
@@ -208,6 +220,9 @@ export class ImapMailbox {
           }
           // A FETCH that lost its folder with the connection can end quietly.
           throwIfConnectionLost(client);
+        }
+        if (strict) {
+          await completeBodies(client, messages, options.acceptHeadersOnly);
         }
         return { validity, messages };
       } finally {
@@ -465,7 +480,10 @@ export class ImapMailbox {
             target,
             headerId,
           ).catch((error) => {
-            this.logger.warn("Could not find a moved message", { error });
+            this.logger.warn("Could not find a moved message", {
+              error: errorName(error),
+            });
+            this.logger.trace("Could not find a moved message", { error });
             return null;
           });
           if (found) moved.set(encodeMessageId(ref), found);
@@ -534,7 +552,10 @@ export class ImapMailbox {
     // The message is stored; failing to find it only leaves its id unknown.
     return this.findByHeaderMessageId(folder, headerMessageId).catch(
       (error) => {
-        this.logger.warn("Could not find a stored message", { error });
+        this.logger.warn("Could not find a stored message", {
+          error: errorName(error),
+        });
+        this.logger.trace("Could not find a stored message", { error });
         return null;
       },
     );
@@ -653,9 +674,10 @@ export class ImapMailbox {
     const node = await ready;
     signal?.addEventListener("abort", () => node.destroy());
     node.on("close", () => release?.());
-    node.on("error", (error) =>
-      logger.warn("Attachment stream failed", { error }),
-    );
+    node.on("error", (error) => {
+      logger.warn("Attachment stream failed", { error: errorName(error) });
+      logger.trace("Attachment stream failed", { error });
+    });
     return Readable.toWeb(node) as ReadableStream<Uint8Array>;
   }
 
@@ -764,6 +786,37 @@ export async function searchFolder(
   if (Array.isArray(found)) return found;
   throwIfConnectionLost(client);
   throw new ImapReadRefusedError();
+}
+
+/**
+ * A message FETCH gave without its body would be skipped, and the sync would
+ * move past it for good. Looks again: one removed meanwhile is gone; one still
+ * there is a refused read, or is read from its headers when accepted.
+ */
+async function completeBodies(
+  client: ImapFlow,
+  messages: FetchMessageObject[],
+  acceptHeadersOnly = false,
+) {
+  const missing = messages.filter((m) => !m.source).map((m) => m.uid);
+  if (missing.length === 0) return;
+  const present = await searchFolder(client, { uid: missing.join(",") });
+  if (present.length === 0) return;
+  if (!acceptHeadersOnly) throw new ImapBodyMissingError();
+  const headers = new Map<number, Buffer>();
+  for await (const message of client.fetch(
+    present.join(","),
+    { uid: true, headers: true },
+    { uid: true },
+  )) {
+    if (message.headers) headers.set(message.uid, message.headers);
+  }
+  throwIfConnectionLost(client);
+  for (const message of messages) {
+    if (message.source || !present.includes(message.uid)) continue;
+    // A blank header block still stores the message, as one with no headers.
+    message.source = headers.get(message.uid) ?? Buffer.from("\r\n\r\n");
+  }
 }
 
 export function throwIfConnectionLost(client: ImapFlow) {

@@ -33,13 +33,21 @@ export type FakeReadCommand = "SEARCH" | "STATUS" | "FETCH" | "SELECT" | "LIST";
 
 /**
  * A read the server answers differently: refused with NO, the connection
- * dropped part way, an empty SEARCH, a STATUS without UIDNEXT or a LIST
- * without folders. `folder` limits it to one folder (all when left out);
+ * dropped part way, an empty SEARCH, a STATUS without UIDNEXT, a LIST
+ * without folders, or a FETCH that leaves out the message body (and, with
+ * "noBodyThenGone", expunges those messages right after). `folder` limits it to one folder (all when left out);
  * `when` is "once" (the default), "always" or the nth matching command.
  */
 export type FakeFault = {
   command: FakeReadCommand;
-  action: "refuse" | "drop" | "empty" | "noUidNext" | "noFolders";
+  action:
+    | "refuse"
+    | "drop"
+    | "empty"
+    | "noUidNext"
+    | "noFolders"
+    | "noBody"
+    | "noBodyThenGone";
   folder?: string;
   when?: "once" | "always" | { nth: number };
 };
@@ -934,6 +942,7 @@ class ImapSession {
       if (!items.includes("MODSEQ")) items.push("MODSEQ");
     }
     if (byUid && !items.includes("UID")) items = ["UID", ...items];
+    const noBody = this.fault === "noBody" || this.fault === "noBodyThenGone";
     for (const message of messages) {
       const seq = folder.messages.indexOf(message) + 1;
       const parts: Buffer[] = [];
@@ -967,6 +976,7 @@ class ImapSession {
           );
         else if (item.startsWith("BODY[") || item.startsWith("BODY.PEEK[")) {
           const section = item.slice(item.indexOf("[") + 1, item.indexOf("]"));
+          if (noBody && section === "") continue;
           const partial = /<(\d+)\.(\d+)>$/.exec(item);
           let data = sectionData(message.source, section);
           if (partial) {
@@ -1008,6 +1018,9 @@ class ImapSession {
           Buffer.from(")\r\n"),
         ]),
       );
+    }
+    if (this.fault === "noBodyThenGone") {
+      folder.messages = folder.messages.filter((m) => !messages.includes(m));
     }
     this.write(`${tag} OK done\r\n`);
   }
