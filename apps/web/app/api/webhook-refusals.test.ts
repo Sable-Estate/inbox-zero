@@ -3,14 +3,8 @@ import { existsSync } from "node:fs";
 import path from "node:path";
 import { exportJWK, generateKeyPair, SignJWT } from "jose";
 import { NextRequest } from "next/server";
-import Stripe from "stripe";
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { buildSignedAssetProxyUrl } from "@inboxzero/image-proxy/proxy-url";
-import { createSafeImageProxyFetch } from "@inboxzero/image-proxy/node-safe-fetch";
-import { verifyAppleNotificationPayload } from "@/ee/billing/apple";
-import { processEvent } from "@/app/api/stripe/webhook/controller";
-import { getWebhookEmailAccount } from "@/utils/webhook/validate-webhook-account";
-import { issueSentMessageOpenAddress } from "@/utils/email/sent-message-open/sent-message-open-address.server";
 import {
   methodKey,
   methodsUsing,
@@ -30,7 +24,7 @@ const state = vi.hoisted(() => ({
 
 // Settings: the real values, with the provider settings replaced per case.
 vi.mock("@/env", async (importOriginal) => {
-  const real = await importOriginal<typeof import("@/env")>();
+  const real = (await importOriginal()) as { env: object };
   const env = new Proxy(real.env, {
     get: (target, key) =>
       typeof key === "string" && key in state.settings
@@ -43,7 +37,7 @@ vi.mock("@/env", async (importOriginal) => {
   return { ...real, env };
 });
 vi.mock("next/headers", async (importOriginal) => ({
-  ...(await importOriginal<typeof import("next/headers")>()),
+  ...((await importOriginal()) as object),
   headers: async () => new Headers(state.request?.headers),
   cookies: async () => ({ get: () => undefined, getAll: () => [] }),
 }));
@@ -58,37 +52,45 @@ vi.mock("@/utils/email/provider", () => ({
     throw new Error("mail provider faked in tests");
   }),
 }));
-// The work behind each check.
-vi.mock("@/app/api/stripe/webhook/controller", () => ({
+// The work behind each check, and a spy on Apple's verifier.
+const work = vi.hoisted(() => ({
   processEvent: vi.fn(async () => undefined),
-}));
-vi.mock("@/utils/webhook/validate-webhook-account", async (importOriginal) => ({
-  ...(await importOriginal<
-    typeof import("@/utils/webhook/validate-webhook-account")
-  >()),
   getWebhookEmailAccount: vi.fn(async () => null),
-}));
-vi.mock(
-  "@/utils/email/sent-message-open/sent-message-open-address.server",
-  () => ({
-    issueSentMessageOpenAddress: vi.fn(
-      async () => "https://pixel.example.invalid/t/made-up",
-    ),
-  }),
-);
-vi.mock("@inboxzero/image-proxy/node-safe-fetch", () => ({
+  issueSentMessageOpenAddress: vi.fn(
+    async () => "https://pixel.example.invalid/t/made-up",
+  ),
   createSafeImageProxyFetch: vi.fn(
     async () =>
       new Response(new Uint8Array([71, 73, 70]), {
         headers: { "content-type": "image/gif" },
       }),
   ),
+  verifyAppleNotificationPayload: vi.fn(),
+}));
+vi.mock("@/app/api/stripe/webhook/controller", () => ({
+  processEvent: work.processEvent,
+}));
+vi.mock("@/utils/webhook/validate-webhook-account", async (importOriginal) => ({
+  ...((await importOriginal()) as object),
+  getWebhookEmailAccount: work.getWebhookEmailAccount,
+}));
+vi.mock(
+  "@/utils/email/sent-message-open/sent-message-open-address.server",
+  () => ({ issueSentMessageOpenAddress: work.issueSentMessageOpenAddress }),
+);
+vi.mock("@inboxzero/image-proxy/node-safe-fetch", () => ({
+  createSafeImageProxyFetch: work.createSafeImageProxyFetch,
 }));
 vi.mock("@/ee/billing/apple", async (importOriginal) => {
-  const real = await importOriginal<typeof import("@/ee/billing/apple")>();
+  const real = (await importOriginal()) as {
+    verifyAppleNotificationPayload: (payload: string) => Promise<unknown>;
+  };
+  work.verifyAppleNotificationPayload.mockImplementation(
+    real.verifyAppleNotificationPayload,
+  );
   return {
     ...real,
-    verifyAppleNotificationPayload: vi.fn(real.verifyAppleNotificationPayload),
+    verifyAppleNotificationPayload: work.verifyAppleNotificationPayload,
     syncAppleSubscriptionToDb: vi.fn(async () => undefined),
   };
 });
@@ -123,10 +125,10 @@ const SECRETS = {
 };
 
 const WORK = [
-  processEvent,
-  getWebhookEmailAccount,
-  issueSentMessageOpenAddress,
-  createSafeImageProxyFetch,
+  work.processEvent,
+  work.getWebhookEmailAccount,
+  work.issueSentMessageOpenAddress,
+  work.createSafeImageProxyFetch,
 ];
 
 let addInKeys: Awaited<ReturnType<typeof generateKeyPair>>;
@@ -294,7 +296,7 @@ const CASES: Record<string, ProviderCases> = {
         name: "right signature reaches the event handler",
         settings: STRIPE_SETTINGS,
         build: () => stripeRequest(stripeEvent),
-        expect: () => expect(processEvent).toHaveBeenCalledOnce(),
+        expect: () => expect(work.processEvent).toHaveBeenCalledOnce(),
       },
     ],
   },
@@ -359,7 +361,7 @@ const CASES: Record<string, ProviderCases> = {
           expect(await response.json()).toEqual({
             error: "Invalid signed payload",
           });
-          expect(verifyAppleNotificationPayload).toHaveBeenCalledOnce();
+          expect(work.verifyAppleNotificationPayload).toHaveBeenCalledOnce();
         },
       },
       {
@@ -399,14 +401,14 @@ const CASES: Record<string, ProviderCases> = {
         settings: { GOOGLE_PUBSUB_VERIFICATION_TOKEN: SECRETS.google },
         build: () =>
           post(`google/webhook?token=${SECRETS.google}`, googleBody()),
-        expect: () => expect(getWebhookEmailAccount).toHaveBeenCalledOnce(),
+        expect: () => expect(work.getWebhookEmailAccount).toHaveBeenCalledOnce(),
       },
       {
         // By design: an empty setting leaves the check to an upstream gateway.
         name: "empty setting lets the call through",
         settings: { GOOGLE_PUBSUB_VERIFICATION_TOKEN: "" },
         build: () => post("google/webhook", googleBody()),
-        expect: () => expect(getWebhookEmailAccount).toHaveBeenCalledOnce(),
+        expect: () => expect(work.getWebhookEmailAccount).toHaveBeenCalledOnce(),
       },
     ],
   },
@@ -1080,7 +1082,7 @@ function imageProxyCases(method: "GET" | "HEAD"): ProviderCases {
         name: "right signature reaches the image fetch",
         settings,
         build: async () => get(await signedUrl()),
-        expect: () => expect(createSafeImageProxyFetch).toHaveBeenCalledOnce(),
+        expect: () => expect(work.createSafeImageProxyFetch).toHaveBeenCalledOnce(),
       },
     ],
   };
@@ -1132,11 +1134,12 @@ function stripeRequest(
   payload: string,
   options: { secret?: string; body?: string; timestamp?: number } = {},
 ) {
-  const header = Stripe.webhooks.generateTestHeaderString({
-    payload,
-    secret: options.secret ?? SECRETS.stripe,
-    timestamp: options.timestamp,
-  });
+  // Stripe's documented scheme: t=<seconds>,v1=HMAC-SHA256("<t>.<body>").
+  const timestamp = options.timestamp ?? Math.floor(Date.now() / 1000);
+  const signature = createHmac("sha256", options.secret ?? SECRETS.stripe)
+    .update(`${timestamp}.${payload}`)
+    .digest("hex");
+  const header = `t=${timestamp},v1=${signature}`;
   return post("stripe/webhook", options.body ?? payload, {
     "stripe-signature": header,
   });
@@ -1243,7 +1246,7 @@ async function call(method: RouteMethod, req: NextRequest) {
 function expectNoWork() {
   expect(state.database).toEqual([]);
   expect(state.network).toEqual([]);
-  for (const work of WORK) expect(vi.mocked(work)).not.toHaveBeenCalled();
+  for (const fn of WORK) expect(vi.mocked(fn)).not.toHaveBeenCalled();
 }
 
 function databasePaths() {
