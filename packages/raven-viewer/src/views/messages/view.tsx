@@ -1,5 +1,5 @@
-import { useEffect, useRef, useState } from "react";
-import { callData } from "../../api";
+import { useCallback, useEffect, useRef, useState } from "react";
+import { callData, ToolRefused } from "../../api";
 import { InlineCard, type CardRow } from "../../card";
 import type {
   ViewerChatMessage,
@@ -153,6 +153,19 @@ function MessagesFull() {
     viewer.learn(page);
     return page;
   }, `messages:${nav.query}`);
+  // This component stays mounted after Back, so an answer that lands later
+  // reads the list from here; the list a closed conversation holds is out of date.
+  const listNow = useRef(list);
+  listNow.current = list;
+  const updateList = useCallback(
+    (change: (page: ViewerMessagesPage) => ViewerMessagesPage) => {
+      const current = listNow.current;
+      current.set((page) => (page ? change(page) : page));
+      // A load on its way would bring the old state back; a newer load replaces it.
+      if (current.loading) current.reload();
+    },
+    [],
+  );
   const openId = nav.itemId;
   const row = list.data?.rows.find((item) => item.id === openId);
   const accountId = nav.accountId ?? row?.emailAccountId ?? null;
@@ -162,7 +175,7 @@ function MessagesFull() {
         key={`${accountId}:${openId}`}
         accountId={accountId}
         conversationId={openId}
-        list={list}
+        updateList={updateList}
       />
     );
   return (
@@ -239,11 +252,13 @@ function MessagesList({
 function Conversation({
   accountId,
   conversationId,
-  list,
+  updateList,
 }: {
   accountId: string;
   conversationId: string;
-  list: Loaded<ViewerMessagesPage>;
+  updateList: (
+    change: (page: ViewerMessagesPage) => ViewerMessagesPage,
+  ) => void;
 }) {
   const viewer = useViewer();
   const { host, t, locale, timeZone, permissions } = viewer;
@@ -268,18 +283,35 @@ function Conversation({
   }, `conversation:${accountId}:${conversationId}`);
   const page = load.data;
 
+  // Unread only: a search also lists done conversations, so this never adds or
+  // removes a row.
+  const markUnread = useCallback(
+    (unread: boolean) =>
+      updateList((current) => ({
+        ...current,
+        rows: current.rows.map((item) =>
+          item.id === conversationId ? { ...item, unread } : item,
+        ),
+      })),
+    [updateList, conversationId],
+  );
+
   // Opening marks it read once; Older messages, Try again and a repeated host
   // result are not a new opening, so the guard stays set for this conversation.
   useEffect(() => {
     if (marked.current || !page || page.status !== "ok" || !permissions.write)
       return;
     marked.current = true;
-    marking.current = callData(host, "viewer_conversation_action", {
-      emailAccountId: accountId,
-      conversationId,
-      action: "read",
-    }).catch(() => undefined);
-  }, [page, permissions.write, host, accountId, conversationId]);
+    marking.current = callData<ViewerConversationState>(
+      host,
+      "viewer_conversation_action",
+      { emailAccountId: accountId, conversationId, action: "read" },
+    )
+      .then((state) => {
+        if (state.status === "ok") markUnread(state.unread);
+      })
+      .catch(() => undefined);
+  }, [page, permissions.write, host, accountId, conversationId, markUnread]);
 
   useEffect(() => {
     // Ids only: the text reaches the model through the tools that mark it as others'.
@@ -321,7 +353,7 @@ function Conversation({
     setOlderBusy(false);
   };
 
-  const rowFromPage = (): ViewerChatRow => {
+  const rowFromPage = (unread: boolean): ViewerChatRow => {
     const last = page?.messages.at(-1);
     return {
       id: conversationId,
@@ -330,19 +362,18 @@ function Conversation({
       at: last?.at ?? null,
       link: chatPath(conversationId),
       emailAccountId: accountId,
-      unread: page?.unread ?? false,
+      unread,
     };
   };
 
   const applyToList = (state: ViewerConversationState) => {
-    list.set((current) => {
-      if (!current) return current;
+    updateList((current) => {
       const exists = current.rows.some((item) => item.id === conversationId);
       let rows: ViewerChatRow[];
       if (state.isDone)
         rows = current.rows.filter((item) => item.id !== conversationId);
       else if (!exists)
-        rows = [...current.rows, rowFromPage()].sort((a, b) =>
+        rows = [...current.rows, rowFromPage(state.unread)].sort((a, b) =>
           (b.at ?? "").localeCompare(a.at ?? ""),
         );
       else
@@ -372,6 +403,7 @@ function Conversation({
         return;
       }
       if (action === "unread" && !state.unread) {
+        markUnread(state.unread);
         setNotice(t("stayedRead"));
         return;
       }
@@ -385,6 +417,8 @@ function Conversation({
             "viewer_conversation_action",
             { emailAccountId: accountId, conversationId, action: undoAction },
           );
+          if (back.status !== "ok")
+            throw new ToolRefused("The undo was refused");
           applyToList(back);
         },
       });

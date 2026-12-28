@@ -719,12 +719,13 @@ describe("Messages read state follows the server's answers", () => {
     await waitFor(() => expect(calls).toBe(2));
     expect(await undo.undo()).toBe(true);
     await waitFor(() => expect(calls).toBeGreaterThanOrEqual(3));
-    await screen.findByText("Harbor team");
+    // The reload the Undo started replaces the local row with the server's list row.
+    await screen.findByText("Chat conv-1");
     await act(async () => {
       retry.release();
     });
-    expect(screen.getByText("Harbor team")).toBeTruthy();
-    expect(unreadDot("Harbor team")).toBeNull();
+    expect(screen.getByText("Chat conv-1")).toBeTruthy();
+    expect(unreadDot("Chat conv-1")).toBeNull();
   });
 
   it("Done while the list is held reloads it, so the held list cannot bring the done row back", async () => {
