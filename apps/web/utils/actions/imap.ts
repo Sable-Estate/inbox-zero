@@ -149,5 +149,10 @@ export const syncImapMailboxNowAction = actionClient
         }),
       );
     }
+    if (result.status === "synced" && result.failedFolders.length > 0) {
+      throw new SafeError(
+        "Some folders could not be read. New mail in the others was read; try again later.",
+      );
+    }
     return { status: result.status };
   });

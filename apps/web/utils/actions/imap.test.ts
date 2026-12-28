@@ -2,6 +2,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { syncImapMailboxNowAction } from "./imap";
 import { runImapSync } from "@/utils/imap/run-sync";
 import { createScopedLogger } from "@/utils/logger";
+import { SafeError } from "@/utils/error";
 
 const afterTasks = vi.hoisted(() => [] as (() => unknown)[]);
 
@@ -47,6 +48,7 @@ describe("syncImapMailboxNowAction", () => {
       changedMessageIds: [],
       removedMessageIds: [],
       foldersReset: [],
+      failedFolders: [],
     });
 
     const result = await (
@@ -72,6 +74,7 @@ describe("syncImapMailboxNowAction", () => {
       changedMessageIds: ["m1"],
       removedMessageIds: [],
       foldersReset: [],
+      failedFolders: [],
     });
     await (syncImapMailboxNowAction as unknown as () => Promise<unknown>)();
     expect(afterTasks).toHaveLength(0);
@@ -81,5 +84,20 @@ describe("syncImapMailboxNowAction", () => {
     vi.mocked(runImapSync).mockResolvedValue({ status: "busy" });
     await (syncImapMailboxNowAction as unknown as () => Promise<unknown>)();
     expect(afterTasks).toHaveLength(0);
+  });
+
+  it("starts the rules for what was read, then fails when a folder could not be read", async () => {
+    vi.mocked(runImapSync).mockResolvedValue({
+      status: "synced",
+      newMessageIds: ["m1"],
+      changedMessageIds: [],
+      removedMessageIds: [],
+      foldersReset: [],
+      failedFolders: ["Sent"],
+    });
+    await expect(
+      (syncImapMailboxNowAction as unknown as () => Promise<unknown>)(),
+    ).rejects.toBeInstanceOf(SafeError);
+    expect(afterTasks).toHaveLength(1);
   });
 });

@@ -47,7 +47,8 @@ import {
 import { extractEmailAddress, splitRecipientList } from "@/utils/email";
 import { composeMail, withoutBccHeader } from "@/utils/imap/compose";
 import type { ImapAccountSettings } from "@/utils/imap/connection";
-import { decodeMessageId } from "@/utils/imap/ids";
+import { ImapReadRefusedError } from "@/utils/imap/errors";
+import { decodeMessageId, ImapMessageNotFoundError } from "@/utils/imap/ids";
 import {
   type FolderEntry,
   type ImapMailbox,
@@ -639,8 +640,16 @@ export class ImapProvider implements EmailProvider {
       }
       return page;
     } catch (error) {
-      if (!isSearchRefusal(error)) throw error;
-      return this.searchStoredText(criteria, options.maxResults ?? 50);
+      // Only the server's search itself may fall back: the stored text has
+      // no filters such as unread, so any other failure is an error.
+      if (
+        error instanceof ImapReadRefusedError &&
+        hasNonAscii(criteria) &&
+        !options.pageToken
+      ) {
+        return this.searchStoredText(criteria, options.maxResults ?? 50);
+      }
+      throw error;
     }
   }
 
@@ -1119,10 +1128,13 @@ export class ImapProvider implements EmailProvider {
     try {
       const sent = await this.mailbox.maybeRoleFolder("sent");
       if (!sent) return null;
-      const existing = await this.mailbox.findByHeaderMessageId(
-        sent,
-        headerMessageId,
-      );
+      // A second copy in Sent is better than none, so a failed lookup files one.
+      const existing = await this.mailbox
+        .findByHeaderMessageId(sent, headerMessageId)
+        .catch((error) => {
+          this.logger.warn("Could not look for the sent copy", { error });
+          return null;
+        });
       if (existing) return existing;
       const stored = await this.mailbox.append(
         sent,
@@ -1257,7 +1269,10 @@ export class ImapProvider implements EmailProvider {
   ): Promise<(ParsedMessage & { draftVersion?: string }) | null> {
     const id = await this.resolveDraft(draftId);
     if (!id) return null;
-    return this.mailbox.readMessage(id).catch(() => null);
+    return this.mailbox.readMessage(id).catch((error) => {
+      if (error instanceof ImapMessageNotFoundError) return null;
+      throw error;
+    });
   }
 
   async getDraftReferenceForMessage(messageId: string) {
@@ -1371,7 +1386,7 @@ export class ImapProvider implements EmailProvider {
         contentType: attachment.mimeType,
       },
     });
-    const attachments = (await this.getDraftAttachments(draftId)) ?? {
+    const attachments = (await this.readBackAttachments(draftId)) ?? {
       messageId: "",
       attachments: [],
     };
@@ -1385,11 +1400,20 @@ export class ImapProvider implements EmailProvider {
   ): Promise<DraftAttachmentsResult> {
     await this.rewriteDraft(draftId, { removeAttachmentId: attachmentId });
     return (
-      (await this.getDraftAttachments(draftId)) ?? {
+      (await this.readBackAttachments(draftId)) ?? {
         messageId: "",
         attachments: [],
       }
     );
+  }
+
+  // The change is stored: a failed read afterwards must not look like a
+  // failed change, which a retry would make twice.
+  private readBackAttachments(draftId: string) {
+    return this.getDraftAttachments(draftId).catch((error) => {
+      this.logger.warn("Could not read the draft back", { error });
+      return null;
+    });
   }
 
   startDraftAttachmentUpload(): never {
@@ -1710,18 +1734,6 @@ function groupIntoThreads(messages: ParsedMessage[]): EmailThread[] {
       id,
       list.sort((a, b) => Number(a.internalDate) - Number(b.internalDate)),
     ),
-  );
-}
-
-function isSearchRefusal(error: unknown) {
-  const info = error as {
-    serverResponseCode?: string;
-    responseStatus?: string;
-  };
-  return (
-    info.serverResponseCode === "BADCHARSET" ||
-    info.responseStatus === "NO" ||
-    info.responseStatus === "BAD"
   );
 }
 

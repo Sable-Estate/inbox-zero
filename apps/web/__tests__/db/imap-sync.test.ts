@@ -46,6 +46,7 @@ vi.mock("@/utils/ai/choose-rule/run-rules", async (importOriginal) => {
 });
 
 import { runRules } from "@/utils/ai/choose-rule/run-rules";
+import { notifyMailboxChanged } from "@/utils/mailbox-push";
 import { ActionType } from "@/generated/prisma/enums";
 import { saveImapMailbox } from "@/utils/imap/connection-store";
 import {
@@ -113,6 +114,43 @@ describe.skipIf(!process.env.RUN_DB_TESTS)("IMAP sync", () => {
     expect(runRules).toHaveBeenCalledTimes(1);
   });
 
+  it("keeps Sent as it was when Sent refuses the search, and still acts on new mail in the inbox", async () => {
+    const box = await linkMailbox({ withRule: true });
+    await run(box);
+    box.server.addMessage("Sent", message("Mine 1"), { date: new Date() });
+    box.server.addMessage("Sent", message("Mine 2"), { date: new Date() });
+    await run(box);
+    const sentRows = () =>
+      prisma.imapMessageIndex.findMany({
+        where: { emailAccountId: box.id, folder: "Sent" },
+        select: { messageId: true, subject: true },
+        orderBy: { uid: "asc" },
+      });
+    const rowsBefore = await sentRows();
+    expect(rowsBefore.map((r) => r.subject)).toEqual(["Mine 1", "Mine 2"]);
+    const stateBefore = await sentState(box.id);
+
+    box.server.folders.get("Sent")?.messages.splice(0, 1);
+    box.server.addMessage("Sent", message("Mine 3"), { date: new Date() });
+    box.server.addMessage("INBOX", message("New"), { date: new Date() });
+    box.server.addFault({
+      command: "SEARCH",
+      action: "refuse",
+      folder: "Sent",
+      when: "always",
+    });
+    vi.mocked(notifyMailboxChanged).mockClear();
+    const searchesBefore = sentSearches(box.server);
+
+    const result = await run(box);
+    expect(sentSearches(box.server)).toBeGreaterThan(searchesBefore);
+    expect(await sentRows()).toEqual(rowsBefore);
+    expect(await sentState(box.id)).toEqual(stateBefore);
+    expect(result).toMatchObject({ status: "synced", failedFolders: ["Sent"] });
+    expect(runRules).toHaveBeenCalledTimes(1);
+    expect(notifyMailboxChanged).toHaveBeenCalled();
+  });
+
   it("lists a healthy mailbox before one whose server is down", async () => {
     const a = await linkMailbox({ withRule: true, name: "a" });
     const b = await linkMailbox({ withRule: true, name: "b" });
@@ -165,6 +203,21 @@ describe.skipIf(!process.env.RUN_DB_TESTS)("IMAP sync", () => {
 });
 
 type Box = Awaited<ReturnType<typeof linkMailbox>>;
+
+async function sentState(emailAccountId: string) {
+  const row = await prisma.imapConnection.findUnique({
+    where: { emailAccountId },
+    select: { syncState: true },
+  });
+  return (row?.syncState as { folders?: Record<string, unknown> } | null)
+    ?.folders?.Sent;
+}
+
+function sentSearches(server: FakeMailServer) {
+  return server.folderCommands.filter(
+    (c) => c.command === "SEARCH" && c.folder === "Sent",
+  ).length;
+}
 
 function message(subject: string) {
   counter += 1;

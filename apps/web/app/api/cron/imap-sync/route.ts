@@ -39,7 +39,13 @@ async function syncAll(logger: Logger) {
           emailAccountId,
           logger: logger.with({ emailAccountId }),
         });
-        if (result.status === "synced") counts.synced++;
+        if (result.status === "synced" && result.failedFolders.length > 0) {
+          counts.failed++;
+          logger.warn("IMAP sync failed", {
+            emailAccountId,
+            error: "ImapReadRefusedError",
+          });
+        } else if (result.status === "synced") counts.synced++;
         else counts.skipped++;
       } catch (error) {
         counts.failed++;
