@@ -15,6 +15,7 @@ vi.mock("@/utils/projects/read", () => ({
 
 import prisma from "@/utils/__mocks__/prisma";
 import { listProjectsFor } from "@/utils/projects/read";
+import { answerQuestion, askQuestion } from "@/utils/engine/client";
 import {
   answerQuestionForMcp,
   askQuestionForMcp,
@@ -233,6 +234,48 @@ describe("decision tools", () => {
     expect((await answer(id, "a")).question.answer.choice).toBe("a");
     const requests = engine.requests.filter((r) => r.path.endsWith("/answer"));
     expect(new Set(requests.map((r) => r.body.request_id)).size).toBe(3);
+  });
+
+  it("rejects a reused request id with another ref or body without changing anything", async () => {
+    const subject = { personId: "p-anna", orgId: "o1" };
+    const made = await askQuestion(subject, {
+      request_id: "create-request",
+      ...base,
+      app: "Test AI app",
+    });
+    const first = await answerQuestion(subject, made.question.ref, {
+      choice: "a",
+      request_id: "answer-request",
+    });
+    await expect(
+      answerQuestion(subject, made.question.ref, {
+        choice: "b",
+        request_id: "answer-request",
+      }),
+    ).rejects.toMatchObject({
+      status: 409,
+      code: "request_reused",
+    });
+    expect(
+      (await search("anna", { id: made.question.ref })).decisions[0],
+    ).toMatchObject(first);
+    await expect(
+      askQuestion(subject, {
+        request_id: "create-request",
+        ...base,
+        question: "Another question?",
+        app: "Test AI app",
+      }),
+    ).rejects.toMatchObject({ status: 409, code: "request_reused" });
+    expect(
+      await askQuestion(subject, {
+        request_id: "create-request",
+        ...base,
+        app: "Test AI app",
+      }),
+    ).toMatchObject(made);
+    force(409, "request_reused");
+    expect(await refusal(ask())).toContain("request was already used");
   });
 
   it.each([
