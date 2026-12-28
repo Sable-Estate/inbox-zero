@@ -1092,8 +1092,12 @@ function withoutOrganizationBlockedActions(rule: RuleWithActions) {
   };
 }
 
-// Without AI a label name with a variable can't be filled in. The actions
-// that take mail out of the inbox go too, so mail never leaves without its label.
+// Without AI a label name with a variable can't be filled in, so those LABEL
+// actions are dropped. The rule for the others: ARCHIVE, MOVE_FOLDER, MARK_SPAM
+// and DELETE are dropped only when the rule had a LABEL and dropping left it
+// with none, so mail never leaves the inbox without the label the rule meant to
+// give it. A rule that never had a LABEL (only ARCHIVE, say) needs no AI and
+// keeps all its actions; so does a rule that still has a fixed LABEL.
 function withoutAiLabelActions(rule: RuleWithActions): RuleWithActions {
   const hadLabel = rule.actions.some(
     (action) => action.type === ActionType.LABEL,
