@@ -888,8 +888,8 @@ function fillOrder(tables: string[], keys: ForeignKey[]) {
 
 // ---------------------------------------------------------------- processes
 
-function childEnv() {
-  const env: Record<string, string | undefined> = { ...process.env };
+function childEnv(): NodeJS.ProcessEnv {
+  const env: NodeJS.ProcessEnv = { ...process.env };
   for (const key of Object.keys(env))
     if (key.startsWith("PREVIEW_")) env[key] = undefined;
   env.DATABASE_URL_UNPOOLED = undefined;
