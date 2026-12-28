@@ -4418,6 +4418,7 @@ msgid "Contracts go to Transactions by property address.\n"
 msgstr "Les contrats vont dans Transactions par adresse du bien.\n"
 "Les reçus vont dans Reçus par mois."
 
+#: app/(app)/[emailAccountId]/assistant/condition-messages.ts
 #: app/(app)/[emailAccountId]/mail/chats/ChatInbox.tsx
 #: app/(app)/[emailAccountId]/mail/ThreadReader.tsx
 msgid "Conversation"

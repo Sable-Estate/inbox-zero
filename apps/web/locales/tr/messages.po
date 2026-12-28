@@ -4418,6 +4418,7 @@ msgid "Contracts go to Transactions by property address.\n"
 msgstr "Sözleşmeler mülk adresine göre İşlemler klasörüne gider.\n"
 "Makbuzlar aya göre Makbuzlar klasörüne gider."
 
+#: app/(app)/[emailAccountId]/assistant/condition-messages.ts
 #: app/(app)/[emailAccountId]/mail/chats/ChatInbox.tsx
 #: app/(app)/[emailAccountId]/mail/ThreadReader.tsx
 msgid "Conversation"
