@@ -74,6 +74,9 @@ import {
 
 const MODULE = "ai/choose-rule";
 
+export const AI_LABEL_ACTIONS_SKIPPED_REASON =
+  "AI labels are off, so actions that need an AI-filled label were skipped";
+
 const INBOX_LEAVING_ACTION_TYPES = new Set<ActionType>([
   ActionType.ARCHIVE,
   ActionType.MOVE_FOLDER,
@@ -497,6 +500,11 @@ async function executeMatchedRule(
     };
   }
 
+  const executionReason =
+    rule.actions.length < ruleWithoutBlockedActions.actions.length
+      ? [reason, AI_LABEL_ACTIONS_SKIPPED_REASON].filter(Boolean).join(". ")
+      : reason;
+
   // The scheduler skips non-delayable types, so a delay stored on one (e.g.
   // from older rule data) would silently drop the action. Run it now instead.
   const { immediateActions, delayedActions } = groupBy(actionItems, (item) =>
@@ -512,7 +520,7 @@ async function executeMatchedRule(
       rule,
       actionItems,
       executedRule: null,
-      reason,
+      reason: executionReason,
       matchReasons,
       createdAt: batchTimestamp,
     };
@@ -565,7 +573,7 @@ async function executeMatchedRule(
           threadId: message.threadId,
           automated: true,
           status: ExecutedRuleStatus.APPLYING, // Changed from PENDING - rules are now always automated
-          reason,
+          reason: executionReason,
           matchMetadata: serializeMatchReasons(matchReasons),
           rule: rule?.id ? { connect: { id: rule.id } } : undefined,
           fromOrganizationRule: Boolean(rule?.organizationRuleId),
@@ -707,7 +715,7 @@ async function executeMatchedRule(
     rule,
     actionItems,
     executedRule,
-    reason,
+    reason: executionReason,
     matchReasons,
     status: finalStatus,
     createdAt: batchTimestamp,

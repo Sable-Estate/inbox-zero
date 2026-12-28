@@ -4,6 +4,7 @@ import {
   ensureConversationRuleContinuity,
   ensureConversationRuleForAiCalendarMatch,
   limitDraftEmailActions,
+  AI_LABEL_ACTIONS_SKIPPED_REASON,
   runRules,
   shouldAnalyzeSenderPattern,
 } from "./run-rules";
@@ -563,6 +564,30 @@ describe("runRules with AI labels off", () => {
     expect(createSpy).toHaveBeenCalledWith(
       expect.objectContaining({
         data: expect.objectContaining({ status: ExecutedRuleStatus.SKIPPED }),
+      }),
+    );
+  });
+
+  it("records why ARCHIVE was dropped when another action still runs", async () => {
+    const forward = getAction({
+      id: "forward",
+      type: ActionType.FORWARD,
+      to: "forward@example.com",
+    });
+    const rule = createRule("variable-forward", null, [
+      variableLabel,
+      archive,
+      forward,
+    ]);
+    const { results, createSpy } = await runFor(rule);
+
+    expect(results[0].status).not.toBe(ExecutedRuleStatus.SKIPPED);
+    expect(results[0].reason).toContain(AI_LABEL_ACTIONS_SKIPPED_REASON);
+    expect(createSpy).toHaveBeenCalledWith(
+      expect.objectContaining({
+        data: expect.objectContaining({
+          reason: expect.stringContaining(AI_LABEL_ACTIONS_SKIPPED_REASON),
+        }),
       }),
     );
   });
