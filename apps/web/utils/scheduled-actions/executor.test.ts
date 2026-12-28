@@ -15,12 +15,12 @@ import {
   ORGANIZATION_RULE_ACTION_TYPES,
   ORGANIZATION_RULE_BLOCKED_ACTION_MESSAGE,
 } from "@/utils/organizations/rule-action-types";
+import { executeScheduledAction } from "./executor";
 import {
   ACTION_REMOVED_REASON,
-  executeScheduledAction,
   RULE_DELETED_REASON,
   RULE_SWITCHED_OFF_REASON,
-} from "./executor";
+} from "./rule-run-status";
 
 const logger = createTestLogger();
 const failedScheduledActionReason = "One or more scheduled actions failed";

@@ -1,10 +1,8 @@
 import { z } from "zod";
 import { withError } from "@/utils/middleware";
 import { markQStashActionAsExecuting } from "@/utils/scheduled-actions/scheduler";
-import {
-  checkAndCompleteExecutedRule,
-  executeScheduledAction,
-} from "@/utils/scheduled-actions/executor";
+import { executeScheduledAction } from "@/utils/scheduled-actions/executor";
+import { checkAndCompleteExecutedRule } from "@/utils/scheduled-actions/rule-run-status";
 import prisma from "@/utils/prisma";
 import { ScheduledActionStatus } from "@/generated/prisma/enums";
 import { createEmailProvider } from "@/utils/email/provider";

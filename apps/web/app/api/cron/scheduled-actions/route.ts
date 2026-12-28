@@ -6,10 +6,8 @@ import { captureException } from "@/utils/error";
 import prisma from "@/utils/prisma";
 import { ScheduledActionStatus } from "@/generated/prisma/enums";
 import { createEmailProvider } from "@/utils/email/provider";
-import {
-  checkAndCompleteExecutedRule,
-  executeScheduledAction,
-} from "@/utils/scheduled-actions/executor";
+import { executeScheduledAction } from "@/utils/scheduled-actions/executor";
+import { checkAndCompleteExecutedRule } from "@/utils/scheduled-actions/rule-run-status";
 import { markQStashActionAsExecuting } from "@/utils/scheduled-actions/scheduler";
 import { env } from "@/env";
 import type { Logger } from "@/utils/logger";

@@ -6,7 +6,7 @@ import {
   checkAndCompleteExecutedRule,
   getInactiveRuleReason,
   recordCancelledReason,
-} from "@/utils/scheduled-actions/executor";
+} from "@/utils/scheduled-actions/rule-run-status";
 
 const defaultLogger = createScopedLogger("cancel-inactive-rule-actions");
 
