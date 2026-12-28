@@ -6,6 +6,7 @@ import {
 } from "@/generated/prisma/enums";
 import { runActionFunction } from "@/utils/ai/actions";
 import { retryFailedRuleActions } from "@/utils/ai/choose-rule/retry-failed-actions";
+import { ORGANIZATION_RULE_ACTION_TYPES } from "@/utils/organizations/rule-action-types";
 import prisma from "@/utils/prisma";
 import type { EmailProvider } from "@/utils/email/types";
 import type { ParsedMessage } from "@/utils/types";
@@ -136,6 +137,24 @@ describe("retryFailedRuleActions", () => {
     expect(mockRunActionFunction).not.toHaveBeenCalled();
     expect(mockExecutedRuleUpdate).not.toHaveBeenCalled();
     expect(status).toBe(ExecutedRuleStatus.ERROR);
+  });
+
+  it.each(
+    Object.values(ActionType),
+  )("repeats %s only when the team allow list names it", async (type) => {
+    mockFindExecutedRule.mockResolvedValue(
+      buildExecutedRule([
+        action("candidate", type, ExecutedActionStatus.FAILED),
+      ]),
+    );
+
+    await retry();
+
+    const repeated = ranActionIds().includes("candidate");
+    const allowed = (
+      ORGANIZATION_RULE_ACTION_TYPES as readonly ActionType[]
+    ).includes(type);
+    expect(repeated && !allowed).toBe(false);
   });
 
   it("creates a draft that never got created", async () => {

@@ -1,6 +1,11 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { ActionType } from "@/generated/prisma/enums";
-import { getAvailableOrganizationRuleActionTypes } from "./rule-action-types";
+import {
+  getAvailableOrganizationRuleActionTypes,
+  isOrganizationRuleActionTypeAllowed,
+  isOrganizationRuleActionTypeAvailable,
+  ORGANIZATION_RULE_ACTION_TYPES,
+} from "./rule-action-types";
 
 const { mockEnv } = vi.hoisted(() => ({
   mockEnv: {
@@ -69,6 +74,33 @@ describe("getAvailableOrganizationRuleActionTypes", () => {
 
     expect(getAvailableOrganizationRuleActionTypes()).not.toContain(
       ActionType.DELETE,
+    );
+  });
+});
+
+describe("isOrganizationRuleActionTypeAllowed", () => {
+  it.each(
+    Object.values(ActionType),
+  )("allows %s exactly when the allow list names it", (type) => {
+    expect(isOrganizationRuleActionTypeAllowed(type)).toBe(
+      (ORGANIZATION_RULE_ACTION_TYPES as readonly ActionType[]).includes(type),
+    );
+  });
+});
+
+describe("isOrganizationRuleActionTypeAvailable", () => {
+  beforeEach(() => {
+    mockEnv.autoDraftDisabled = false;
+    mockEnv.emailSendEnabled = true;
+    mockEnv.webhookActionEnabled = true;
+    mockEnv.deleteEmailActionEnabled = true;
+  });
+
+  it.each(
+    Object.values(ActionType),
+  )("answers for %s with the allow list first, deployment switches on", (type) => {
+    expect(isOrganizationRuleActionTypeAvailable(type)).toBe(
+      (ORGANIZATION_RULE_ACTION_TYPES as readonly ActionType[]).includes(type),
     );
   });
 });
