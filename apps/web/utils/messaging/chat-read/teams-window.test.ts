@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 const prismaMock = vi.hoisted(() => ({ current: null as unknown }));
 
@@ -228,6 +228,52 @@ describe("Teams reads only its window", () => {
     expect(db.__store.chatReadMessage.map((m) => m.providerMessageId)).toEqual([
       "m1",
     ]);
+  });
+
+  describe("a chat the person left, whatever the clock does", () => {
+    afterEach(() => {
+      vi.useRealTimers();
+    });
+
+    async function readTwiceLeavingB(deps: { now?: () => number } = {}) {
+      const connection = await connect();
+      const now = Date.now();
+      const both = graph({
+        "19:a@thread.v2": [[message("m1", now - HOUR)]],
+        "19:b@thread.v2": [[message("m2", now - HOUR)]],
+      });
+      const one = graph({ "19:a@thread.v2": [[message("m1", now - HOUR)]] });
+      for (const { client } of [both, one]) {
+        await syncTeamsChatRead(
+          { id: connection.id, createdAt: connection.createdAt },
+          client,
+          { logger, ...deps },
+        );
+      }
+      return db.__store.chatReadConversation.map(
+        (row) => row.providerConversationId,
+      );
+    }
+
+    it.each([
+      "2026-12-28T10:59:59.999Z",
+      "2026-12-28T11:00:00.000Z",
+      "2026-12-28T23:59:59.999Z",
+      "2027-01-01T00:00:00.000Z",
+    ])("is removed when time stands still at %s", async (at) => {
+      vi.useFakeTimers({ toFake: ["Date"] });
+      vi.setSystemTime(new Date(at));
+      expect(await readTwiceLeavingB()).toEqual(["19:a@thread.v2"]);
+    });
+
+    it.each([
+      ["behind", -2000],
+      ["ahead of", 2000],
+    ])("is removed when the app clock runs %s the database clock", async (_name, skew) => {
+      expect(await readTwiceLeavingB({ now: () => Date.now() + skew })).toEqual(
+        ["19:a@thread.v2"],
+      );
+    });
   });
 
   describe("a marked chat that can no longer be read", () => {

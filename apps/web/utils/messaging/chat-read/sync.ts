@@ -39,6 +39,7 @@ import {
   clearPendingFetch,
   removeLeftConversation,
   removeMessagesByProviderId,
+  listStoredConversationIds,
   removeUnlistedConversations,
   removeUnreturnedMessages,
   recordConversationSync,
@@ -230,7 +231,7 @@ export async function syncSlackChatRead(
       ]),
     );
 
-    const listStartedAt = new Date(now());
+    const storedBeforeList = await listStoredConversationIds(connection.id);
     // conversations.list also returns public channels the person has not joined.
     const conversations = (
       await drainPages((cursor) => client.listConversations(cursor), {
@@ -256,7 +257,7 @@ export async function syncSlackChatRead(
     await removeUnlistedConversations({
       connectionId: connection.id,
       listedConversationIds: ids,
-      listStartedAt,
+      storedBeforeList,
       // drainPages returns only after the last page, or throws.
       listComplete: true,
     });
@@ -531,7 +532,9 @@ export async function syncTeamsChatRead(
   return result;
 
   async function readTeamsChats() {
-    const listStartedAt = new Date(clock());
+    const storedBeforeList = only
+      ? []
+      : await listStoredConversationIds(connection.id);
     const listed = only
       ? {
           items: await getMarkedChats({
@@ -566,7 +569,7 @@ export async function syncTeamsChatRead(
       await removeUnlistedConversations({
         connectionId: connection.id,
         listedConversationIds: ids,
-        listStartedAt,
+        storedBeforeList,
         listComplete: listed.complete,
       });
     }

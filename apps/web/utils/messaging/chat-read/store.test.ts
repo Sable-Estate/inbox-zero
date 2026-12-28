@@ -694,14 +694,13 @@ describe("removals", () => {
     return prisma;
   };
   const before = new Date("2026-12-01T00:00:00Z");
-  const asked = new Date("2026-12-02T00:00:00Z");
 
   it("a left conversation goes with its messages; the listed ones stay", async () => {
     const prisma = seedConversations(["kept", "left"], before);
     const removed = await removeUnlistedConversations({
       connectionId: "c1",
       listedConversationIds: ["kept"],
-      listStartedAt: asked,
+      storedBeforeList: ["kept", "left"],
       listComplete: true,
     });
     expect(removed).toBe(1);
@@ -716,7 +715,7 @@ describe("removals", () => {
     await removeUnlistedConversations({
       connectionId: "c1",
       listedConversationIds: [],
-      listStartedAt: asked,
+      storedBeforeList: ["a", "b"],
       listComplete: true,
     });
     expect(prisma.__store.chatReadConversation).toHaveLength(2);
@@ -727,21 +726,18 @@ describe("removals", () => {
     await removeUnlistedConversations({
       connectionId: "c1",
       listedConversationIds: ["a"],
-      listStartedAt: asked,
+      storedBeforeList: ["a", "b"],
       listComplete: false,
     });
     expect(prisma.__store.chatReadConversation).toHaveLength(2);
   });
 
-  it("a conversation that arrived after the list was asked for stays", async () => {
+  it("a conversation that arrived after the list was asked for stays, whatever its timestamp", async () => {
     const prisma = seedConversations(["old", "live"], before);
-    prisma.__store.chatReadConversation[1].createdAt = new Date(
-      asked.getTime() + 1,
-    );
     await removeUnlistedConversations({
       connectionId: "c1",
       listedConversationIds: ["listed"],
-      listStartedAt: asked,
+      storedBeforeList: ["old"],
       listComplete: true,
     });
     expect(prisma.__store.chatReadConversation.map((c) => c.id)).toEqual([
@@ -759,7 +755,7 @@ describe("removals", () => {
     const removed = await removeUnlistedConversations({
       connectionId: "c1",
       listedConversationIds: ids.slice(0, 5),
-      listStartedAt: asked,
+      storedBeforeList: ids,
       listComplete: true,
     });
     expect(removed).toBe(2495);

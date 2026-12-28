@@ -2,6 +2,7 @@ import { afterAll, beforeEach, describe, expect, it } from "vitest";
 import prisma from "@/utils/prisma";
 import {
   getStoredThreadStats,
+  listStoredConversationIds,
   purgeExpiredChatMessages,
   removeUnlistedConversations,
   removeUnreturnedMessages,
@@ -231,7 +232,7 @@ describe.skipIf(!process.env.RUN_DB_TESTS)(
       const removed = await removeUnlistedConversations({
         connectionId,
         listedConversationIds: [listed.id, ...keep],
-        listStartedAt: new Date(Date.now() + 1000),
+        storedBeforeList: await listStoredConversationIds(connectionId),
         listComplete: true,
       });
 
