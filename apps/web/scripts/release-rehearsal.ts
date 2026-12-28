@@ -134,8 +134,8 @@ async function partStopped() {
   console.log(`new migrations with CONCURRENTLY: ${concurrent.map((m) => m.name).join(", ")}`);
 
   await refusedCase();
-  await cutOffCase({ label: "normal migration", lockTable: "ExecutedRule", expected: undefined }, "end survivors first");
-  await cutOffCase({ label: "normal migration", lockTable: "ExecutedRule", expected: undefined }, "release lock first");
+  await cutOffCase({ label: "normal migration", lockTable: "ExecutedRule", expected: "20261225120000_record_executed_rule_origin" }, "end survivors first");
+  await cutOffCase({ label: "normal migration", lockTable: "ExecutedRule", expected: "20261225120000_record_executed_rule_origin" }, "release lock first");
   for (const migration of concurrent) {
     for (const order of ["end survivors first", "release lock first"] as const) {
       await cutOffCase({ label: migration.name, lockTable: migration.table, expected: migration.name }, order);
@@ -350,6 +350,7 @@ async function wayBack() {
   await added("SnoozedThread", "wb", {});
   await added("MailWork", "wb", {});
   await added("Chat", "wb", { teamsThreadId: `'teams-thread-wb-' || g.i` });
+  await added("ExecutedAction", "wb", { draftId: `'draft-wb-' || g.i` });
   const waitingBefore = await rowChecksums(ids);
 
   const old = await oldPrisma(["migrate", "deploy"]);

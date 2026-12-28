@@ -89,14 +89,15 @@ The times are UTC. Whoever adds a cron address later adds it here too.
 
 ## Go only when
 
-1. Review, full tests, rehearsal and image check are clean on the final commit,
-   the daily mail check (#117) included. While GitHub starts no runs these are
-   run on the server.
+1. The owner has said "deploy" for our own company, including switching on the
+   regular jobs on live. Review, full tests, rehearsal and image check are clean
+   on the final commit, the daily mail check (#117) included. While GitHub
+   starts no runs these are run on the server.
 2. The old version has started on the rehearsed database and `/api/health`
    answered healthy.
 3. The harm-check and the check of the screens without the engine are done.
 4. The line `Restarting the calls` under "Way back" below is filled.
-5. Live runs the major version of PostgreSQL that was rehearsed (15), or the
+5. Live runs the major version of PostgreSQL that was rehearsed (the major version the green rehearsal printed), or the
    rehearsal was repeated on live's version.
 6. A fresh snapshot of the live database exists.
 7. This read-only SELECT returns nothing on live:
