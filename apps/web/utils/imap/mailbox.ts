@@ -434,6 +434,7 @@ export class ImapMailbox {
               );
               if (found?.[1]) headerIds.set(m.uid, found[1]);
             }
+            throwIfConnectionLost(client);
           }
           if (client.capabilities.has("MOVE")) {
             const moveResult = await client.messageMove(range, target, {

@@ -114,7 +114,7 @@ describe("imap adapter with a folder that refuses", () => {
 
   it("saves the change cursor before the first catch-up page, so a refusal there does not stop changes", async () => {
     const { server: s, test, now, commits, pass, handed } = await setup();
-    pass.state.changeCursor = undefined;
+    pass.state.changeCursor = null;
     s.addFault({ command: "SELECT", action: "refuse", folder: "INBOX" });
     const adapter = imapAdapter(pass, test.mailbox);
 
@@ -147,9 +147,10 @@ describe("imap adapter with a folder that refuses", () => {
       uid: found ?? 0,
     });
     s.addFault({ ...fault, folder: "INBOX" });
-    const [row] = await imapAdapter(pass, test.mailbox).read([
-      { messageId: id },
-    ] as never);
+    const [row] = await imapAdapter(pass, test.mailbox).read(
+      [{ messageId: id }] as never,
+      "current",
+    );
     expect(row).toMatchObject({ id, gone: false, failed: { network: true } });
   });
 });
