@@ -105,6 +105,8 @@ async function sendEmail({
   const days = 7;
   const cutOffDate = subHours(new Date(), days * 24 - 1);
 
+  let lastSummaryEmailAtAtStart: Date | null = null;
+
   if (!force) {
     const emailAccount = await prisma.emailAccount.findUnique({
       where: { id: emailAccountId },
@@ -117,6 +119,7 @@ async function sendEmail({
     }
 
     const lastSummaryEmailAt = emailAccount.lastSummaryEmailAt;
+    lastSummaryEmailAtAtStart = lastSummaryEmailAt;
 
     if (lastSummaryEmailAt && lastSummaryEmailAt > cutOffDate) {
       logger.info("Last summary email was recent", {
@@ -330,15 +333,40 @@ async function sendEmail({
     });
   }
 
-  await Promise.all([
-    shouldSendEmail
-      ? sendEmail({ emailAccountId, userEmail: emailAccount.email })
-      : Promise.resolve(),
-    prisma.emailAccount.update({
-      where: { id: emailAccountId },
-      data: { lastSummaryEmailAt: new Date() },
-    }),
-  ]);
+  if (!shouldSendEmail || force) {
+    await Promise.all([
+      shouldSendEmail
+        ? sendEmail({ emailAccountId, userEmail: emailAccount.email })
+        : Promise.resolve(),
+      prisma.emailAccount.update({
+        where: { id: emailAccountId },
+        data: { lastSummaryEmailAt: new Date() },
+      }),
+    ]);
+    return { success: true };
+  }
+
+  // Two runs at the same moment both passed the check above; only the one that
+  // moves the date away from the value read at the start may send.
+  const claimedAt = new Date();
+  const claim = await prisma.emailAccount.updateMany({
+    where: { id: emailAccountId, lastSummaryEmailAt: lastSummaryEmailAtAtStart },
+    data: { lastSummaryEmailAt: claimedAt },
+  });
+  if (claim.count === 0) {
+    logger.info("Another run is sending the summary email");
+    return { success: true };
+  }
+
+  try {
+    await sendEmail({ emailAccountId, userEmail: emailAccount.email });
+  } catch (error) {
+    await prisma.emailAccount.updateMany({
+      where: { id: emailAccountId, lastSummaryEmailAt: claimedAt },
+      data: { lastSummaryEmailAt: lastSummaryEmailAtAtStart },
+    });
+    throw error;
+  }
 
   return { success: true };
 }

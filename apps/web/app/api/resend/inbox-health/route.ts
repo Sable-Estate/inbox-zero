@@ -192,18 +192,46 @@ async function sendEmail({
 
   const token = await createUnsubscribeToken({ emailAccountId });
 
-  await sendInboxHealthEmail({
-    from: env.RESEND_FROM_EMAIL,
-    to: emailAccount.email,
-    emailProps: {
-      baseUrl: env.NEXT_PUBLIC_BASE_URL,
-      emailAccountId,
-      unsubscribeToken: token,
-      ...emailData,
-    },
-  });
+  // Two runs at the same moment both passed the check above; only the one that
+  // moves the date away from the value read at the start may send. A forced
+  // send is the person's own request and is not claimed.
+  const claimedAt = new Date();
+  if (!force) {
+    const claim = await prisma.emailAccount.updateMany({
+      where: {
+        id: emailAccountId,
+        lastInboxHealthEmailAt: emailAccount.lastInboxHealthEmailAt,
+      },
+      data: { lastInboxHealthEmailAt: claimedAt },
+    });
+    if (claim.count === 0) {
+      logger.info("Another run is sending the inbox health email");
+      return { success: true, skipped: "already sending" };
+    }
+  }
 
-  await startNextInboxHealthWindow(emailAccountId);
+  try {
+    await sendInboxHealthEmail({
+      from: env.RESEND_FROM_EMAIL,
+      to: emailAccount.email,
+      emailProps: {
+        baseUrl: env.NEXT_PUBLIC_BASE_URL,
+        emailAccountId,
+        unsubscribeToken: token,
+        ...emailData,
+      },
+    });
+  } catch (error) {
+    if (!force) {
+      await prisma.emailAccount.updateMany({
+        where: { id: emailAccountId, lastInboxHealthEmailAt: claimedAt },
+        data: { lastInboxHealthEmailAt: emailAccount.lastInboxHealthEmailAt },
+      });
+    }
+    throw error;
+  }
+
+  if (force) await startNextInboxHealthWindow(emailAccountId);
 
   return { success: true };
 }
