@@ -112,8 +112,135 @@ describe("server upload record recovery", () => {
         memory.store.set(key, JSON.stringify(other));
       return realSet(key, value, options);
     });
-    await save("stale.pdf", content, drive.fetchFn);
+    const result = await save("stale.pdf", content, drive.fetchFn);
+    expect(result.fileId).toBe("other-file");
+    expect(drive.created).toBe(0);
     expect(memoryEntry("stale.pdf", content)).toEqual(other);
+  });
+
+  it("leaves another attempt's placeholder when create fails", async () => {
+    const content = Buffer.from("create failure");
+    const drive = makeDrive();
+    const foreign = { status: "creating", token: "other-attempt" };
+    const realFetch = drive.fetchFn;
+    const fetchFn = vi.fn(async (url: string, init?: RequestInit) => {
+      if (url.endsWith("/v2/file/create")) {
+        memory.store.set(
+          ledgerKey("create.pdf", content),
+          JSON.stringify(foreign),
+        );
+        throw new Error("create failed");
+      }
+      return realFetch(url, init);
+    }) as unknown as typeof fetch;
+
+    await expect(save("create.pdf", content, fetchFn)).rejects.toThrow(
+      "create failed",
+    );
+    expect(memoryEntry("create.pdf", content)).toEqual(foreign);
+  });
+
+  it("never completes its own upload after losing the record during create", async () => {
+    const content = Buffer.from("lost during create");
+    const drive = makeDrive();
+    const other = entry("other-file", "other-upload");
+    const realFetch = drive.fetchFn;
+    const completed: string[] = [];
+    const puts: string[] = [];
+    const fetchFn = vi.fn(async (url: string, init?: RequestInit) => {
+      if (url.startsWith("https://uploads.invalid/")) puts.push(url);
+      if (url.endsWith("/v2/file/create"))
+        memory.store.set(
+          ledgerKey("lost-create.pdf", content),
+          JSON.stringify(other),
+        );
+      if (url.endsWith("/v2/file/complete"))
+        completed.push(JSON.parse(String(init?.body)).file_id);
+      return realFetch(url, init);
+    }) as unknown as typeof fetch;
+
+    await save("lost-create.pdf", content, fetchFn);
+    expect(completed).not.toContain("file-1");
+    expect(
+      puts.some((url) => url.startsWith("https://uploads.invalid/1/")),
+    ).toBe(false);
+  });
+
+  it("stops without completing when the record is lost after reading begins", async () => {
+    const content = Buffer.from("stream bytes");
+    const drive = makeDrive();
+    const other = {
+      ...entry("other-file", "other-upload"),
+      size: content.length,
+      status: "uploaded" as const,
+    };
+    const realFetch = drive.fetchFn;
+    const completed: string[] = [];
+    const fetchFn = vi.fn(async (url: string, init?: RequestInit) => {
+      if (url.startsWith("https://uploads.invalid/"))
+        memory.store.set(
+          ledgerKey("lost-stream.pdf", content),
+          JSON.stringify(other),
+        );
+      if (url.endsWith("/v2/file/complete"))
+        completed.push(JSON.parse(String(init?.body)).file_id);
+      return realFetch(url, init);
+    }) as unknown as typeof fetch;
+
+    const source = {
+      size: content.length,
+      contentHash: contentHashOf(content),
+      read: vi.fn().mockResolvedValueOnce(content).mockResolvedValueOnce(null),
+    };
+    const result = await uploadToPds({
+      config,
+      name: "lost-stream.pdf",
+      content: source,
+      mimeType: "application/pdf",
+      personKey: "person-one",
+      fetchFn,
+    });
+    expect(result.fileId).toBe("other-file");
+    expect(completed).toEqual([]);
+  });
+
+  it("continues when the key becomes empty after reading begins", async () => {
+    const content = Buffer.from("empty after read");
+    const drive = makeDrive();
+    const realFetch = drive.fetchFn;
+    const fetchFn = vi.fn(async (url: string, init?: RequestInit) => {
+      if (url.startsWith("https://uploads.invalid/"))
+        memory.store.delete(ledgerKey("empty-stream.pdf", content));
+      return realFetch(url, init);
+    }) as unknown as typeof fetch;
+    await expect(
+      save("empty-stream.pdf", content, fetchFn),
+    ).resolves.toMatchObject({
+      fileId: "file-1",
+    });
+  });
+
+  it("stops claiming after ten waits without creating a file", async () => {
+    const content = Buffer.from("busy");
+    const drive = makeDrive();
+    memory.store.set(
+      ledgerKey("busy.pdf", content),
+      JSON.stringify({ status: "creating", token: "other" }),
+    );
+    const sleepFn = vi.fn(async () => undefined);
+    await expect(
+      uploadToPds({
+        config,
+        name: "busy.pdf",
+        content,
+        mimeType: "application/pdf",
+        personKey: "person-one",
+        fetchFn: drive.fetchFn,
+        sleepFn,
+      }),
+    ).rejects.toThrow("still being saved");
+    expect(sleepFn).toHaveBeenCalledTimes(10);
+    expect(drive.created).toBe(0);
   });
 
   it("restores over the stale record at the first part after reset and saves fail", async () => {
@@ -201,6 +328,7 @@ async function save(name: string, content: Buffer, fetchFn: typeof fetch) {
 
 function makeDrive() {
   const files = new Map<string, { size: number; available: boolean }>();
+  files.set("other-file", { size: 5, available: true });
   let created = 0;
   const fetchFn = vi.fn(async (url: string, init?: RequestInit) => {
     if (url.startsWith("https://uploads.invalid/"))

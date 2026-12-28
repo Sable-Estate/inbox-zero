@@ -2,8 +2,8 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { redis } from "@/utils/redis";
 import {
   addCompletedUploadPart,
-  clearUploadLedgerEntry,
   contentHashOf,
+  deleteOwnedUploadLedgerEntry,
   getUploadLedgerEntry,
   markUploadUploaded,
   replaceUploadedWithReservation,
@@ -140,14 +140,18 @@ describe("atomic upload progress", () => {
 });
 
 describe("reserveUploadSlot", () => {
-  it("claims a fresh key, and a second claim on the same key fails", async () => {
+  it("claims a fresh key and recognizes only its own placeholder", async () => {
     const key = "pds-upload:reserve-1";
-    expect(await reserveUploadSlot(key)).toBe(true);
-    expect(await reserveUploadSlot(key)).toBe(false);
-    expect(await getUploadLedgerEntry(key)).toEqual({ status: "creating" });
+    expect(await reserveUploadSlot(key, "mine")).toBe(true);
+    expect(await reserveUploadSlot(key, "other")).toBe(false);
+    expect(await reserveUploadSlot(key, "mine")).toBe(true);
+    expect(await getUploadLedgerEntry(key)).toEqual({
+      status: "creating",
+      token: "mine",
+    });
   });
 
-  it("replaces only the stale finished upload with a reservation", async () => {
+  it("replaces only the stale finished upload with an owned reservation", async () => {
     const key = "pds-upload:reserve-2";
     await saveUploadLedgerEntry(key, {
       fileId: "f1",
@@ -156,10 +160,16 @@ describe("reserveUploadSlot", () => {
       completedParts: [1],
       status: "uploaded",
     });
-    expect(await replaceUploadedWithReservation(key, "other")).toBe(false);
+    expect(await replaceUploadedWithReservation(key, "other", "mine")).toBe(
+      false,
+    );
     expect(await getUploadLedgerEntry(key)).toMatchObject({ uploadId: "up1" });
-    expect(await replaceUploadedWithReservation(key, "up1")).toBe(true);
-    expect(await getUploadLedgerEntry(key)).toEqual({ status: "creating" });
+    expect(await replaceUploadedWithReservation(key, "up1", "mine")).toBe(true);
+    expect(await getUploadLedgerEntry(key)).toEqual({
+      status: "creating",
+      token: "mine",
+    });
+    expect(await replaceUploadedWithReservation(key, "up1", "mine")).toBe(true);
   });
 
   it("does not let another upload change parts or finish the record", async () => {
@@ -180,7 +190,7 @@ describe("reserveUploadSlot", () => {
     });
   });
 
-  it("saves over nothing, a reservation, or only the named stale upload", async () => {
+  it("saves only over nothing, its reservation, its upload, or the named stale upload", async () => {
     const key = "pds-upload:atomic-save";
     const entry: UploadLedgerEntry = {
       fileId: "f2",
@@ -189,25 +199,74 @@ describe("reserveUploadSlot", () => {
       completedParts: [],
       status: "uploading",
     };
-    expect(await saveUploadLedgerEntry(key, entry)).toBe(true);
-    await reserveUploadSlot("pds-upload:other-reservation");
-    await clearUploadLedgerEntry(key);
-    await reserveUploadSlot(key);
-    expect(await saveUploadLedgerEntry(key, entry)).toBe(true);
+    expect(await saveUploadLedgerEntry(key, entry, "mine")).toBe(true);
+    await deleteOwnedUploadLedgerEntry(key, { uploadId: "up2" });
+    await reserveUploadSlot(key, "mine");
+    expect(await saveUploadLedgerEntry(key, entry, "other")).toBe(false);
+    expect(await saveUploadLedgerEntry(key, entry, "mine")).toBe(true);
     memory.store.set(
       key,
       JSON.stringify({ ...entry, uploadId: "stale", status: "uploaded" }),
     );
-    expect(await saveUploadLedgerEntry(key, entry)).toBe(false);
-    expect(await saveUploadLedgerEntry(key, entry, "other")).toBe(false);
-    expect(await saveUploadLedgerEntry(key, entry, "stale")).toBe(true);
+    expect(await saveUploadLedgerEntry(key, entry, "mine")).toBe(false);
+    expect(await saveUploadLedgerEntry(key, entry, "mine", "other")).toBe(
+      false,
+    );
+    expect(await saveUploadLedgerEntry(key, entry, "mine", "stale")).toBe(true);
   });
 
-  it("clearUploadLedgerEntry frees the key for an immediate fresh claim", async () => {
+  it("deletes only an owned placeholder or unfinished upload", async () => {
     const key = "pds-upload:reserve-3";
-    await reserveUploadSlot(key);
-    await clearUploadLedgerEntry(key);
+    await reserveUploadSlot(key, "mine");
+    await deleteOwnedUploadLedgerEntry(key, { token: "other" });
+    expect(await getUploadLedgerEntry(key)).not.toBeNull();
+    await deleteOwnedUploadLedgerEntry(key, { token: "mine" });
     expect(await getUploadLedgerEntry(key)).toBeNull();
-    expect(await reserveUploadSlot(key)).toBe(true);
+    await saveUploadLedgerEntry(key, {
+      fileId: "f1",
+      uploadId: "up1",
+      size: 10,
+      completedParts: [],
+      status: "uploaded",
+    });
+    await deleteOwnedUploadLedgerEntry(key, { uploadId: "up1" });
+    expect(await getUploadLedgerEntry(key)).not.toBeNull();
+  });
+
+  it("never touches an old placeholder without a token", async () => {
+    const key = "pds-upload:old-placeholder";
+    const old = { status: "creating" };
+    memory.store.set(key, JSON.stringify(old));
+    expect(await reserveUploadSlot(key, "mine")).toBe(false);
+    expect(await saveUploadLedgerEntry(key, entry("up1"), "mine")).toBe(false);
+    await deleteOwnedUploadLedgerEntry(key, { token: "mine" });
+    expect(await getUploadLedgerEntry(key)).toEqual(old);
+  });
+
+  it("keeps completed parts and uploaded status on a late save", async () => {
+    const key = "pds-upload:late-save";
+    memory.store.set(
+      key,
+      JSON.stringify({
+        ...entry("up1"),
+        completedParts: [1, 2],
+        status: "uploaded",
+      }),
+    );
+    expect(await saveUploadLedgerEntry(key, entry("up1"), "mine")).toBe(true);
+    expect(await getUploadLedgerEntry(key)).toMatchObject({
+      completedParts: [1, 2],
+      status: "uploaded",
+    });
   });
 });
+
+function entry(uploadId: string): UploadLedgerEntry {
+  return {
+    fileId: "f1",
+    uploadId,
+    size: 10,
+    completedParts: [],
+    status: "uploading",
+  };
+}

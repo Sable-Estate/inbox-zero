@@ -1,15 +1,26 @@
 import { createHash } from "node:crypto";
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import { redis } from "@/utils/redis";
+import {
+  getUploadLedgerEntry,
+  type UploadLedgerEntry,
+} from "@/utils/mcp/upload-ledger";
 
+vi.mock("@/utils/redis", async () => {
+  const { createMemoryRedis } = await import("@/utils/__mocks__/memory-redis");
+  return { redis: createMemoryRedis() };
+});
+
+const memory = redis as unknown as ReturnType<
+  typeof import("@/utils/__mocks__/memory-redis").createMemoryRedis
+>;
 const {
-  redisStore,
   pdsCall,
   putPart,
   renewPartUploadUrl,
   resolveDriveSpace,
   findExistingFile,
 } = vi.hoisted(() => ({
-  redisStore: new Map<string, unknown>(),
   pdsCall: vi.fn(),
   putPart: vi.fn(),
   renewPartUploadUrl: vi.fn(),
@@ -17,70 +28,6 @@ const {
   findExistingFile: vi.fn(),
 }));
 
-vi.mock("@/utils/redis", () => ({
-  redis: {
-    get: vi.fn(async (key: string) => redisStore.get(key) ?? null),
-    set: vi.fn(
-      async (key: string, value: unknown, options?: { nx?: boolean }) => {
-        if (options?.nx && redisStore.has(key)) return null;
-        redisStore.set(key, value);
-        return "OK";
-      },
-    ),
-    del: vi.fn(async (key: string) => {
-      redisStore.delete(key);
-    }),
-    eval: vi.fn(async (script: string, keys: string[], args: string[]) => {
-      const key = keys[0];
-      const current = redisStore.get(key) as
-        | {
-            status?: string;
-            uploadId?: string;
-            completedParts?: number[];
-          }
-        | undefined;
-      if (script.includes("-- op: upload-save")) {
-        if (
-          current &&
-          current.status !== "creating" &&
-          (current.status !== "uploaded" ||
-            !args[2] ||
-            current.uploadId !== args[2])
-        )
-          return 0;
-        redisStore.set(key, JSON.parse(args[0]));
-        return 1;
-      }
-      if (script.includes("-- op: upload-reset")) {
-        if (current?.status !== "uploaded" || current.uploadId !== args[2])
-          return 0;
-        redisStore.set(key, JSON.parse(args[0]));
-        return 1;
-      }
-      if (!current || current.status === "creating") return null;
-      if (script.includes('entry["completedParts"]')) {
-        if (current.uploadId !== args[2]) return null;
-        const partNumber = Number(args[0]);
-        if (!current.completedParts?.includes(partNumber))
-          current.completedParts = [
-            ...(current.completedParts || []),
-            partNumber,
-          ].sort((a, b) => a - b);
-        redisStore.set(key, current);
-        return current;
-      }
-      if (script.includes('entry["status"] = "uploaded"')) {
-        if (current.uploadId !== args[1]) return null;
-        current.status = "uploaded";
-        redisStore.set(key, current);
-        return current;
-      }
-      if (current.status !== "uploaded") return 0;
-      redisStore.set(key, JSON.parse(args[0]));
-      return 1;
-    }),
-  },
-}));
 vi.mock("@/utils/mcp/pds", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@/utils/mcp/pds")>()),
   pdsCall,
@@ -124,7 +71,7 @@ const input = {
 };
 
 beforeEach(() => {
-  redisStore.clear();
+  memory.store.clear();
   vi.clearAllMocks();
   resolveDriveSpace.mockResolvedValue({
     driveId: "space-one",
@@ -236,20 +183,23 @@ describe("browser uploads", () => {
     });
     await vi.waitFor(() => expect(putPart).toHaveBeenCalledTimes(2));
 
-    const record = redisStore.get(`pds-browser-upload:${created.uploadId}`) as {
+    const record = storedValue(`pds-browser-upload:${created.uploadId}`) as {
       ledgerKey: string;
     };
-    const ledger = redisStore.get(record.ledgerKey) as {
+    const ledger = storedValue(record.ledgerKey) as {
       completedParts: number[];
       status: string;
     };
     ledger.completedParts = [1, 2];
+    memory.store.set(record.ledgerKey, JSON.stringify(ledger));
     await completeBrowserUpload({ ...twoParts, uploadId: created.uploadId });
     releasePart();
     await latePart;
 
-    expect(ledger.status).toBe("uploaded");
-    expect(ledger.completedParts).toEqual([1, 2]);
+    expect(storedValue(record.ledgerKey)).toMatchObject({
+      status: "uploaded",
+      completedParts: [1, 2],
+    });
   });
 
   it("checks ownership and space again for every request", async () => {
@@ -385,11 +335,12 @@ describe("browser uploads", () => {
         completedParts: [],
       });
       const next = await createBrowserUpload(small);
-      const record = redisStore.get(`pds-browser-upload:${next.uploadId}`) as {
+      const record = storedValue(`pds-browser-upload:${next.uploadId}`) as {
         ledgerKey: string;
       };
-      const ledger = redisStore.get(record.ledgerKey) as { status: string };
+      const ledger = storedValue(record.ledgerKey) as { status: string };
       ledger.status = "uploaded";
+      memory.store.set(record.ledgerKey, JSON.stringify(ledger));
     }
   });
 
@@ -434,9 +385,124 @@ describe("browser uploads", () => {
     expect(creates).toBe(1);
   });
 
+  it("refuses parts and completion when the ledger belongs to another upload", async () => {
+    const created = await createBrowserUpload(input);
+    const record = storedValue(`pds-browser-upload:${created.uploadId}`) as {
+      ledgerKey: string;
+    };
+    const other: UploadLedgerEntry = {
+      fileId: "other-file",
+      uploadId: "other-upload",
+      size: input.size,
+      completedParts: [1, 2, 3, 4, 5],
+      status: "uploading",
+    };
+    memory.store.set(record.ledgerKey, JSON.stringify(other));
+
+    await expect(
+      uploadBrowserPart({
+        ...input,
+        uploadId: created.uploadId,
+        partNumber: 1,
+        content: testParts[0],
+        partHash: testHashes[0],
+      }),
+    ).rejects.toThrow("Upload not found.");
+    await expect(
+      completeBrowserUpload({ ...input, uploadId: created.uploadId }),
+    ).rejects.toThrow("Upload not found.");
+    expect(await getUploadLedgerEntry(record.ledgerKey)).toEqual(other);
+    expect(putPart).not.toHaveBeenCalled();
+    expect(pdsCall).not.toHaveBeenCalledWith(
+      expect.anything(),
+      "/v2/file/complete",
+      expect.anything(),
+      expect.anything(),
+      expect.anything(),
+    );
+  });
+
+  it("rejects a lost first save without removing the other placeholder", async () => {
+    const foreign = { status: "creating", token: "other-attempt" };
+    const realEval = memory.eval.bind(memory);
+    vi.spyOn(memory, "eval").mockImplementation(async (script, keys, args) => {
+      if (script.startsWith("-- op: upload-save"))
+        memory.store.set(keys[0]!, JSON.stringify(foreign));
+      return realEval(script, keys, args);
+    });
+    await expect(createBrowserUpload(input)).rejects.toThrow(
+      "already being uploaded",
+    );
+    expect([...memory.store.values()]).toContain(JSON.stringify(foreign));
+  });
+
+  it("refuses a browser record without its provider upload id", async () => {
+    const created = await createBrowserUpload(input);
+    const key = `pds-browser-upload:${created.uploadId}`;
+    const record = storedValue(key) as Record<string, unknown>;
+    record.upload_id = undefined;
+    memory.store.set(key, JSON.stringify(record));
+    await expect(
+      completeBrowserUpload({ ...input, uploadId: created.uploadId }),
+    ).rejects.toThrow("Upload not found.");
+  });
+
+  it("cleans only its reservation when Redis fails while reserving", async () => {
+    const realEval = memory.eval.bind(memory);
+    vi.spyOn(memory, "eval").mockImplementation(async (script, keys, args) => {
+      if (script.startsWith("-- op: upload-reserve"))
+        throw new Error("made-up outage");
+      return realEval(script, keys, args);
+    });
+    await expect(createBrowserUpload(input)).rejects.toThrow("made-up outage");
+    expect(memory.store.size).toBe(0);
+  });
+
+  it("does not write into an empty key after sending a part", async () => {
+    const created = await createBrowserUpload(input);
+    const record = storedValue(`pds-browser-upload:${created.uploadId}`) as {
+      ledgerKey: string;
+    };
+    putPart.mockImplementationOnce(async () => {
+      memory.store.delete(record.ledgerKey);
+      return new Response(null, { status: 200 });
+    });
+    await expect(
+      uploadBrowserPart({
+        ...input,
+        uploadId: created.uploadId,
+        partNumber: 1,
+        content: testParts[0],
+        partHash: testHashes[0],
+      }),
+    ).rejects.toThrow("Upload not found.");
+    expect(memory.store.has(record.ledgerKey)).toBe(false);
+  });
+
+  it("returns its file when the record is lost after provider completion", async () => {
+    const created = await createBrowserUpload(input);
+    const record = storedValue(`pds-browser-upload:${created.uploadId}`) as {
+      ledgerKey: string;
+    };
+    const ledger = storedValue(record.ledgerKey) as UploadLedgerEntry;
+    ledger.completedParts = [1, 2, 3, 4, 5];
+    memory.store.set(record.ledgerKey, JSON.stringify(ledger));
+    pdsCall.mockImplementation(async (_config, path) => {
+      if (path === "/v2/file/complete") memory.store.delete(record.ledgerKey);
+      return {};
+    });
+    await expect(
+      completeBrowserUpload({ ...input, uploadId: created.uploadId }),
+    ).resolves.toMatchObject({ fileId: "file-one" });
+  });
+
   it("hashes the ordered part digest list", () => {
     expect(contentHashFromPartHashes(["a", "b"])).not.toBe(
       contentHashFromPartHashes(["b", "a"]),
     );
   });
 });
+
+function storedValue(key: string): unknown {
+  return JSON.parse(memory.store.get(key)!);
+}

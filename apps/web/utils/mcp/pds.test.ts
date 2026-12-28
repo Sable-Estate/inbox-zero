@@ -518,6 +518,9 @@ describe("pds", () => {
     const setSpy = vi
       .spyOn(memory, "set")
       .mockRejectedValue(new Error("redis down"));
+    const evalSpy = vi
+      .spyOn(memory, "eval")
+      .mockRejectedValue(new Error("redis down"));
     try {
       const { fetchFn } = uploadServer({ totalParts: 1 });
       const result = await uploadToPds({
@@ -532,6 +535,7 @@ describe("pds", () => {
     } finally {
       getSpy.mockRestore();
       setSpy.mockRestore();
+      evalSpy.mockRestore();
     }
   });
 

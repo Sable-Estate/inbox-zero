@@ -1,4 +1,4 @@
-import { createHash, createHmac } from "node:crypto";
+import { createHash, createHmac, randomUUID } from "node:crypto";
 import { PDS_PART_BYTES } from "@/utils/mcp/pds-browser";
 import {
   addCompletedUploadPart,
@@ -290,131 +290,204 @@ export async function uploadToPds({
     contentHash,
   });
 
-  let entry = await claimOrWaitForEntry({ key, sleepFn });
-  let staleUploadId: string | undefined;
+  const token = randomUUID();
+  const claimBudget = { waits: 0 };
 
-  if (entry?.status === "uploaded") {
-    const existing = await findExistingFile({
-      config,
-      driveId,
-      fileId: entry.fileId,
-      expectedSize: entry.size,
-      fetchFn,
-      logger,
+  for (;;) {
+    const claim = await claimOrWaitForEntry({
+      key,
+      token,
       sleepFn,
+      budget: claimBudget,
     });
-    if (existing)
-      return { driveId, fileId: entry.fileId, name, size: entry.size };
-    // If the reset itself was lost, only this stale record may be replaced.
-    try {
-      await replaceUploadedWithReservation(key, entry.uploadId);
-    } catch {
-      staleUploadId = entry.uploadId;
-    }
-    entry = null;
-  }
+    let entry = claim.entry;
+    let staleUploadId: string | undefined;
 
-  // The part source, created fresh from a Buffer or lazily read from the
-  // PdsUploadSource. Local only: never written to the ledger (outcome 6/M3).
-  const partUrls: Record<number, string> = {};
-  let initialSaveNeeded = false;
-
-  if (!entry) {
-    let created: CreateFileResponse;
-    try {
-      created = await pdsCall<CreateFileResponse>(
+    if (entry?.status === "uploaded") {
+      const existing = await findExistingFile({
         config,
-        "/v2/file/create",
-        {
-          drive_id: driveId,
-          parent_file_id: folderId,
+        driveId,
+        fileId: entry.fileId,
+        expectedSize: entry.size,
+        fetchFn,
+        logger,
+        sleepFn,
+      });
+      if (existing)
+        return { driveId, fileId: entry.fileId, name, size: entry.size };
+      try {
+        if (
+          !(await replaceUploadedWithReservation(key, entry.uploadId, token))
+        ) {
+          await waitForClaim(claimBudget, sleepFn);
+          continue;
+        }
+      } catch {
+        // A lost reset reply leaves only this stale record eligible for replacement.
+        staleUploadId = entry.uploadId;
+      }
+      entry = null;
+    }
+
+    const partUrls: Record<number, string> = {};
+    let initialSaveNeeded = false;
+
+    if (!entry) {
+      let created: CreateFileResponse;
+      try {
+        created = await pdsCall<CreateFileResponse>(
+          config,
+          "/v2/file/create",
+          {
+            drive_id: driveId,
+            parent_file_id: folderId,
+            name,
+            type: "file",
+            size,
+            content_type: mimeType,
+            check_name_mode: "auto_rename",
+            part_info_list: Array.from({ length: partCount(size) }, (_, i) => ({
+              part_number: i + 1,
+            })),
+          },
+          fetchFn,
+          { retryable: false, logger },
+        );
+        if (!created.file_id || !created.upload_id)
+          throw new Error("Raven Drive did not return an upload address.");
+      } catch (err) {
+        // An uncompleted file stays unlisted until the provider clears it.
+        await deleteOwnedUploadLedgerEntry(key, { token }).catch(
+          () => undefined,
+        );
+        throw err;
+      }
+      Object.assign(partUrls, partUrlsFrom(created.part_info_list));
+      entry = {
+        fileId: created.file_id,
+        uploadId: created.upload_id,
+        size,
+        completedParts: [],
+        status: "uploading",
+      };
+      let saved: boolean | undefined;
+      try {
+        saved = await saveUploadLedgerEntry(key, entry, token, staleUploadId);
+      } catch {
+        initialSaveNeeded = true;
+      }
+      if (saved === false) {
+        // Do not complete this upload; an uncompleted upload stays unlisted and
+        // the provider clears it. Its signed URLs and stale id are discarded.
+        await waitForClaim(claimBudget, sleepFn);
+        continue;
+      }
+    }
+
+    try {
+      await uploadRemainingParts({
+        config,
+        driveId,
+        parts: partsFrom(content, size),
+        size,
+        entry,
+        key,
+        token,
+        partUrls,
+        initialSaveNeeded,
+        staleUploadId,
+        fetchFn,
+        logger,
+        sleepFn,
+      });
+    } catch (err) {
+      if (err instanceof UploadRecordLost)
+        return recoverLostUpload({
+          config,
+          driveId,
+          entry: err.entry,
           name,
-          type: "file",
           size,
-          content_type: mimeType,
-          check_name_mode: "auto_rename",
-          part_info_list: Array.from({ length: partCount(size) }, (_, i) => ({
-            part_number: i + 1,
-          })),
-        },
+          fetchFn,
+          logger,
+          sleepFn,
+        });
+      const existing = await findExistingFile({
+        config,
+        driveId,
+        fileId: entry.fileId,
+        expectedSize: size,
+        fetchFn,
+        logger,
+        sleepFn,
+      });
+      if (existing)
+        return {
+          driveId,
+          fileId: entry.fileId,
+          name: existing.name ?? name,
+          size: existing.size ?? size,
+        };
+      throw err;
+    }
+
+    // Ownership is checked immediately before complete. A later loss cannot be
+    // undone, so this attempt still returns the file it finished.
+    const current = await getUploadLedgerEntry(key).catch(() => undefined);
+    if (
+      current &&
+      (current.status === "creating" || current.uploadId !== entry.uploadId)
+    )
+      return recoverLostUpload({
+        config,
+        driveId,
+        entry: current,
+        name,
+        size,
+        fetchFn,
+        logger,
+        sleepFn,
+      });
+
+    let completed: { name?: string; size?: number };
+    try {
+      completed = await pdsCall<{ name?: string; size?: number }>(
+        config,
+        "/v2/file/complete",
+        { drive_id: driveId, file_id: entry.fileId, upload_id: entry.uploadId },
         fetchFn,
         { retryable: false, logger },
       );
     } catch (err) {
-      // A created file stays unlisted until complete, and is cleared after
-      // 10 days, so a lost reply here is safe to retry.
-      await deleteOwnedUploadLedgerEntry(key).catch(() => undefined);
-      throw err;
+      const existing = await findExistingFile({
+        config,
+        driveId,
+        fileId: entry.fileId,
+        expectedSize: size,
+        fetchFn,
+        logger,
+        sleepFn,
+      });
+      if (!existing) throw err;
+      completed = { name: existing.name, size: existing.size };
     }
-    if (!created.file_id || !created.upload_id)
-      throw new Error("Raven Drive did not return an upload address.");
-    Object.assign(partUrls, partUrlsFrom(created.part_info_list));
-    entry = {
-      fileId: created.file_id,
-      uploadId: created.upload_id,
-      size,
-      completedParts: [],
-      status: "uploading",
-    };
-    await saveUploadLedgerEntry(key, entry, staleUploadId).catch(() => {
-      initialSaveNeeded = true;
-    });
-  }
 
-  await uploadRemainingParts({
-    config,
-    driveId,
-    parts: partsFrom(content, size),
-    size,
-    entry,
-    key,
-    partUrls,
-    initialSaveNeeded,
-    staleUploadId,
-    fetchFn,
-    logger,
-    sleepFn,
-  });
-
-  let completed: { name?: string; size?: number };
-  try {
-    completed = await pdsCall<{ name?: string; size?: number }>(
-      config,
-      "/v2/file/complete",
-      { drive_id: driveId, file_id: entry.fileId, upload_id: entry.uploadId },
-      fetchFn,
-      { retryable: false, logger },
-    );
-  } catch (err) {
-    // outcome 6/M1: the reply to complete can be lost even though it ran.
-    const existing = await findExistingFile({
-      config,
+    const result = {
       driveId,
       fileId: entry.fileId,
-      expectedSize: size,
-      fetchFn,
-      logger,
-      sleepFn,
-    });
-    if (!existing) throw err;
-    completed = { name: existing.name, size: existing.size };
-  }
-
-  const result = {
-    driveId,
-    fileId: entry.fileId,
-    name: completed.name ?? name,
-    size: completed.size ?? size,
-  };
-  entry.status = "uploaded";
-  const finished = await markUploadUploaded(key, entry.uploadId).catch(
-    () => null,
-  );
-  if (!finished)
-    await saveUploadLedgerEntry(key, entry, staleUploadId).catch(
-      () => undefined,
+      name: completed.name ?? name,
+      size: completed.size ?? size,
+    };
+    entry.status = "uploaded";
+    const finished = await markUploadUploaded(key, entry.uploadId).catch(
+      () => null,
     );
-  return result;
+    if (!finished)
+      await saveUploadLedgerEntry(key, entry, token, staleUploadId).catch(
+        () => undefined,
+      );
+    return result;
+  }
 }
 
 export async function createPdsShareLink({
@@ -676,31 +749,55 @@ function partUrlsFrom(list: PartInfo[] | undefined): Record<number, string> {
   return urls;
 }
 
-/** Whether a creating/uploading/uploaded entry already exists, waiting briefly for a concurrent creator to finish. */
+type ClaimResult =
+  | { kind: "reserved"; entry: null }
+  | { kind: "existing"; entry: UploadLedgerEntry }
+  | { kind: "unavailable"; entry: null };
+
 async function claimOrWaitForEntry({
   key,
+  token,
   sleepFn,
+  budget,
 }: {
   key: string;
+  token: string;
   sleepFn: (ms: number) => Promise<void>;
-}): Promise<UploadLedgerEntry | null> {
-  let reserved: boolean;
-  try {
-    reserved = await reserveUploadSlot(key);
-  } catch {
-    // Redis down: proceed without the concurrency guard rather than fail the upload.
-    return null;
-  }
-  if (reserved) return null;
+  budget: { waits: number };
+}): Promise<ClaimResult> {
+  for (;;) {
+    let reserved: boolean;
+    try {
+      reserved = await reserveUploadSlot(key, token);
+    } catch {
+      // While Redis is unreachable, server saves proceed without a ledger.
+      return { kind: "unavailable", entry: null };
+    }
+    if (reserved) return { kind: "reserved", entry: null };
 
-  for (let attempt = 0; attempt < 10; attempt++) {
-    const found = await getUploadLedgerEntry(key).catch(() => null);
-    if (found && found.status !== "creating") return found;
-    await sleepFn(500);
+    let found: Awaited<ReturnType<typeof getUploadLedgerEntry>>;
+    try {
+      found = await getUploadLedgerEntry(key);
+    } catch {
+      return { kind: "unavailable", entry: null };
+    }
+    if (found && found.status !== "creating")
+      return { kind: "existing", entry: found };
+    if (!found) continue;
+    await waitForClaim(budget, sleepFn);
   }
-  throw new Error(
-    "This file is still being saved by another request. Try again shortly.",
-  );
+}
+
+async function waitForClaim(
+  budget: { waits: number },
+  sleepFn: (ms: number) => Promise<void>,
+) {
+  if (budget.waits >= 10)
+    throw new Error(
+      "This file is still being saved by another request. Try again shortly.",
+    );
+  budget.waits++;
+  await sleepFn(500);
 }
 
 /**
@@ -895,6 +992,7 @@ async function uploadRemainingParts({
   size,
   entry,
   key,
+  token,
   partUrls,
   initialSaveNeeded,
   staleUploadId,
@@ -908,6 +1006,7 @@ async function uploadRemainingParts({
   size: number;
   entry: UploadLedgerEntry;
   key: string;
+  token: string;
   partUrls: Record<number, string>;
   initialSaveNeeded: boolean;
   staleUploadId?: string;
@@ -917,19 +1016,24 @@ async function uploadRemainingParts({
 }) {
   const total = partCount(size);
   const done = new Set(entry.completedParts);
-  if (initialSaveNeeded)
-    await saveUploadLedgerEntry(key, entry, staleUploadId).catch(
-      () => undefined,
-    );
+  if (initialSaveNeeded) {
+    const saved = await saveUploadLedgerEntry(
+      key,
+      entry,
+      token,
+      staleUploadId,
+    ).catch(() => undefined);
+    if (saved === false) throw new UploadRecordLost(null);
+  }
   let partNumber = 0;
   let uploadedBytes = 0;
   for await (const chunk of parts) {
     partNumber++;
     uploadedBytes += chunk.length;
     if (uploadedBytes > size) {
-      await deleteOwnedUploadLedgerEntry(key, entry.uploadId).catch(
-        () => undefined,
-      );
+      await deleteOwnedUploadLedgerEntry(key, {
+        uploadId: entry.uploadId,
+      }).catch(() => undefined);
       throw new Error(
         `The file source delivered more than the declared ${size} bytes.`,
       );
@@ -990,19 +1094,83 @@ async function uploadRemainingParts({
       partNumber,
       entry.uploadId,
     ).catch(() => null);
-    if (!updated)
-      await saveUploadLedgerEntry(key, entry, staleUploadId).catch(
-        () => undefined,
-      );
+    if (!updated) {
+      const current = await getUploadLedgerEntry(key).catch(() => undefined);
+      if (
+        current &&
+        (current.status === "creating" || current.uploadId !== entry.uploadId)
+      )
+        throw new UploadRecordLost(current);
+      // An empty key is not lost: the own upload may be saved again. A link
+      // save joins only on its existing final-address-and-size hash.
+      const saved = await saveUploadLedgerEntry(
+        key,
+        entry,
+        token,
+        staleUploadId,
+      ).catch(() => undefined);
+      if (saved === false) throw new UploadRecordLost(current ?? null);
+    }
   }
   if (partNumber !== total || uploadedBytes !== size) {
-    await deleteOwnedUploadLedgerEntry(key, entry.uploadId).catch(
+    await deleteOwnedUploadLedgerEntry(key, { uploadId: entry.uploadId }).catch(
       () => undefined,
     );
     throw new Error(
       `The file source delivered ${uploadedBytes} of the declared ${size} bytes, in ${partNumber} of ${total} parts.`,
     );
   }
+}
+
+class UploadRecordLost extends Error {
+  readonly entry: Awaited<ReturnType<typeof getUploadLedgerEntry>>;
+
+  constructor(entry: Awaited<ReturnType<typeof getUploadLedgerEntry>>) {
+    super("Upload record ownership was lost");
+    this.entry = entry;
+  }
+}
+
+async function recoverLostUpload({
+  config,
+  driveId,
+  entry,
+  name,
+  size,
+  fetchFn,
+  logger,
+  sleepFn,
+}: {
+  config: PdsConfig;
+  driveId: string;
+  entry: Awaited<ReturnType<typeof getUploadLedgerEntry>>;
+  name: string;
+  size: number;
+  fetchFn: FetchLike;
+  logger?: Logger;
+  sleepFn: (ms: number) => Promise<void>;
+}) {
+  if (entry?.status === "uploaded") {
+    const existing = await findExistingFile({
+      config,
+      driveId,
+      fileId: entry.fileId,
+      expectedSize: entry.size,
+      fetchFn,
+      logger,
+      sleepFn,
+    });
+    if (existing)
+      return {
+        driveId,
+        fileId: entry.fileId,
+        name: existing.name ?? name,
+        size: existing.size ?? size,
+      };
+  }
+  throw new Error(
+    "This file is still being saved by another request. Try again shortly.",
+  );
 }
 
 async function findUserByAddress({

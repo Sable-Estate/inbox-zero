@@ -21,7 +21,7 @@ export type UploadLedgerEntry = {
   status: "uploading" | "uploaded";
 };
 
-export type ReservingLedgerEntry = { status: "creating" };
+export type ReservingLedgerEntry = { status: "creating"; token?: string };
 
 export function uploadLedgerKey({
   personKey,
@@ -49,29 +49,41 @@ export function contentHashOf(content: Buffer): string {
 export async function getUploadLedgerEntry(
   key: string,
 ): Promise<UploadLedgerEntry | ReservingLedgerEntry | null> {
-  return redis.get<UploadLedgerEntry | ReservingLedgerEntry>(key);
+  const entry = await redis.get<UploadLedgerEntry | ReservingLedgerEntry>(key);
+  if (!entry || entry.status === "creating") return entry;
+  return normalizeUploadEntry(entry);
 }
 
 export async function saveUploadLedgerEntry(
   key: string,
   entry: UploadLedgerEntry,
+  token?: string,
   staleUploadId?: string,
 ): Promise<boolean> {
   const result = await redis.eval<string[], number>(
     `-- op: upload-save
 local value = redis.call("GET", KEYS[1])
+local next = cjson.decode(ARGV[1])
 if value then
   local current = cjson.decode(value)
-  if current["status"] ~= "creating" then
-    if current["status"] ~= "uploaded" or ARGV[3] == "" or current["uploadId"] ~= ARGV[3] then
-      return 0
-    end
+  if current["status"] == "creating" then
+    if ARGV[3] == "" or current["token"] ~= ARGV[3] then return 0 end
+  elseif current["uploadId"] == next["uploadId"] then
+    next["completedParts"] = current["completedParts"]
+    if current["status"] == "uploaded" then next["status"] = "uploaded" end
+  elseif current["status"] ~= "uploaded" or ARGV[4] == "" or current["uploadId"] ~= ARGV[4] then
+    return 0
   end
 end
-redis.call("SET", KEYS[1], ARGV[1], "EX", ARGV[2])
+redis.call("SET", KEYS[1], cjson.encode(next), "EX", ARGV[2])
 return 1`,
     [key],
-    [JSON.stringify(entry), String(TTL_SECONDS), staleUploadId ?? ""],
+    [
+      JSON.stringify(entry),
+      String(TTL_SECONDS),
+      token ?? "",
+      staleUploadId ?? "",
+    ],
   );
   return result === 1;
 }
@@ -120,32 +132,59 @@ return cjson.encode(entry)`,
   return parseLedgerEntry(result);
 }
 
-export async function reserveUploadSlot(key: string): Promise<boolean> {
-  const result = await redis.set(
-    key,
-    { status: "creating" } satisfies ReservingLedgerEntry,
-    { nx: true, ex: RESERVATION_TTL_SECONDS },
+export async function reserveUploadSlot(
+  key: string,
+  token: string,
+): Promise<boolean> {
+  const result = await redis.eval<string[], number>(
+    `-- op: upload-reserve
+local value = redis.call("GET", KEYS[1])
+if value then
+  local current = cjson.decode(value)
+  if current["status"] == "creating" and current["token"] == ARGV[2] then return 1 end
+  return 0
+end
+redis.call("SET", KEYS[1], ARGV[1], "EX", ARGV[3])
+return 1`,
+    [key],
+    [
+      JSON.stringify({
+        status: "creating",
+        token,
+      } satisfies ReservingLedgerEntry),
+      token,
+      String(RESERVATION_TTL_SECONDS),
+    ],
   );
-  return result !== null;
+  return result === 1;
 }
 
 export async function replaceUploadedWithReservation(
   key: string,
   uploadId: string,
+  token: string,
 ): Promise<boolean> {
   const result = await redis.eval<string[], number>(
     `-- op: upload-reset
 local value = redis.call("GET", KEYS[1])
 if not value then return 0 end
 local entry = cjson.decode(value)
+if entry["status"] == "creating" then
+  if entry["token"] == ARGV[4] then return 1 end
+  return 0
+end
 if entry["status"] ~= "uploaded" or entry["uploadId"] ~= ARGV[3] then return 0 end
 redis.call("SET", KEYS[1], ARGV[1], "EX", ARGV[2])
 return 1`,
     [key],
     [
-      JSON.stringify({ status: "creating" } satisfies ReservingLedgerEntry),
+      JSON.stringify({
+        status: "creating",
+        token,
+      } satisfies ReservingLedgerEntry),
       String(RESERVATION_TTL_SECONDS),
       uploadId,
+      token,
     ],
   );
   return result === 1;
@@ -153,28 +192,23 @@ return 1`,
 
 export async function deleteOwnedUploadLedgerEntry(
   key: string,
-  uploadId?: string,
+  owner: { token?: string; uploadId?: string },
 ): Promise<void> {
   await redis.eval<string[], number>(
     `-- op: upload-delete
 local value = redis.call("GET", KEYS[1])
 if not value then return 0 end
 local entry = cjson.decode(value)
-if ARGV[1] == "" then
-  if entry["status"] ~= "creating" then return 0 end
-elseif entry["uploadId"] ~= ARGV[1] then
+if ARGV[2] ~= "" then
+  if entry["status"] == "uploaded" or entry["uploadId"] ~= ARGV[2] then return 0 end
+elseif entry["status"] ~= "creating" or ARGV[1] == "" or entry["token"] ~= ARGV[1] then
   return 0
 end
 redis.call("DEL", KEYS[1])
 return 1`,
     [key],
-    [uploadId ?? ""],
+    [owner.token ?? "", owner.uploadId ?? ""],
   );
-}
-
-/** Frees a browser reservation that never became a real entry. */
-export async function clearUploadLedgerEntry(key: string): Promise<void> {
-  await redis.del(key);
 }
 
 function parseLedgerEntry(
@@ -182,6 +216,10 @@ function parseLedgerEntry(
 ): UploadLedgerEntry | null {
   if (!result) return null;
   const entry = typeof result === "string" ? JSON.parse(result) : result;
+  return normalizeUploadEntry(entry);
+}
+
+function normalizeUploadEntry(entry: UploadLedgerEntry): UploadLedgerEntry {
   return {
     ...entry,
     completedParts: Array.isArray(entry.completedParts)
