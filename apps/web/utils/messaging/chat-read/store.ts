@@ -517,47 +517,51 @@ export async function removeMessagesByProviderId(input: {
 }
 
 /**
+ * The ids of the connection's stored conversations. Taken before a list is
+ * asked for, it names the only rows `removeUnlistedConversations` may judge.
+ */
+export async function listStoredConversationIds(
+  connectionId: string,
+): Promise<string[]> {
+  const rows = await prisma.chatReadConversation.findMany({
+    where: { connectionId },
+    select: { id: true },
+  });
+  return rows.map((row) => row.id);
+}
+
+/**
  * Removes the connection's conversations, and their messages, that a complete
  * list no longer holds: the person left them. It removes nothing unless the
- * list was read to its end and held at least one conversation, and it never
- * judges a row stored after the list was asked for (`listStartedAt`), such as a
- * conversation that arrived live meanwhile.
+ * list was read to its end and held at least one conversation, and it judges
+ * only rows already stored before the list was asked for
+ * (`storedBeforeList`, from `listStoredConversationIds`), so a conversation
+ * that arrived live meanwhile stays. Membership in that snapshot, not a
+ * timestamp, decides: a clock that stands still or differs from the
+ * database's cannot keep a left conversation.
  */
 export async function removeUnlistedConversations(input: {
   connectionId: string;
   listedConversationIds: string[];
-  listStartedAt: Date;
+  storedBeforeList: string[];
   listComplete: boolean;
 }): Promise<number> {
   if (!input.listComplete || input.listedConversationIds.length === 0) return 0;
   const listed = new Set(input.listedConversationIds);
+  const goneIds = input.storedBeforeList.filter((id) => !listed.has(id));
   let removed = 0;
-  let after: string | undefined;
-  for (;;) {
-    const page: Array<{ id: string }> =
-      await prisma.chatReadConversation.findMany({
-        where: {
-          connectionId: input.connectionId,
-          createdAt: { lt: input.listStartedAt },
-          ...(after === undefined ? {} : { id: { gt: after } }),
-        },
-        orderBy: { id: "asc" },
-        take: CHAT_READ_DELETE_BATCH,
-        select: { id: true },
-      });
-    if (page.length === 0) break;
-    after = page[page.length - 1].id;
-    const goneIds = page.map((row) => row.id).filter((id) => !listed.has(id));
-    if (goneIds.length > 0) {
-      await prisma.chatReadMessage.deleteMany({
-        where: { conversationId: { in: goneIds } },
-      });
-      const deleted = await prisma.chatReadConversation.deleteMany({
-        where: { id: { in: goneIds } },
-      });
-      removed += deleted.count;
-    }
-    if (page.length < CHAT_READ_DELETE_BATCH) break;
+  for (let start = 0; start < goneIds.length; start += CHAT_READ_DELETE_BATCH) {
+    const batch = goneIds.slice(start, start + CHAT_READ_DELETE_BATCH);
+    await prisma.chatReadMessage.deleteMany({
+      where: {
+        connectionId: input.connectionId,
+        conversationId: { in: batch },
+      },
+    });
+    const deleted = await prisma.chatReadConversation.deleteMany({
+      where: { connectionId: input.connectionId, id: { in: batch } },
+    });
+    removed += deleted.count;
   }
   return removed;
 }
