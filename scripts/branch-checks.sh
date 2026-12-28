@@ -166,6 +166,34 @@ if selected tests || selected package-tests; then
         done <<<"$failing_tests"
       fi
     fi
+
+    # Access proofs run on every branch, whatever it changes, and any failure
+    # fails the check without a base comparison.
+    access_proof_tests=(
+      app/api/route-access.test.ts
+      app/api/route-refusals.test.ts
+      app/api/webhook-refusals.test.ts
+      utils/actions/server-action-access.test.ts
+      utils/route-wrappers.test.ts
+      utils/actions/safe-action.test.ts
+      app/api/health/route.test.ts
+      app/api/raven/session-check/route.test.ts
+      app/api/wopi/files/wopi.test.ts
+    )
+    access_status=0
+    for test_file in "${access_proof_tests[@]}"; do
+      if [[ ! -f apps/web/$test_file ]]; then
+        echo "missing access proof: apps/web/$test_file"
+        access_status=1
+      fi
+    done
+    if [[ $access_status -eq 0 ]]; then
+      (cd apps/web && RUN_AI_TESTS=false "${PNPM[@]}" exec vitest run "${access_proof_tests[@]}") || access_status=1
+    fi
+    report "access proof tests" "$access_status"
+    if [[ $access_status -ne 0 ]]; then
+      test_status=1
+    fi
   fi
   for directory in "${!package_directories[@]}"; do
     node -e 'const p=require(process.cwd() + "/" + process.argv[1]); process.exit(p.scripts?.test ? 0 : 2)' "$directory/package.json"
