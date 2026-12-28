@@ -1,3 +1,5 @@
+import { createHash } from "node:crypto";
+
 export type ImapFailure =
   | "server_not_reached"
   | "password_refused"
@@ -136,11 +138,37 @@ export function isImapReadRefusal(error: unknown): boolean {
 }
 
 /**
- * What a warning may log of an error. Server text can name a folder or a
- * person, so the whole error goes to trace only.
+ * What a warning may log of an error: one of our own kinds, or the short code
+ * the server or the network gave. Server text can name a folder or a person,
+ * so the whole error goes to trace only.
  */
+export function errorCode(error: unknown): string {
+  if (error instanceof ImapConnectionError) return error.kind;
+  if (error instanceof ImapBodyMissingError) return "body_missing";
+  if (error instanceof ImapReadRefusedError) return "read_refused";
+  const e = (error ?? {}) as {
+    serverResponseCode?: unknown;
+    code?: unknown;
+    responseStatus?: unknown;
+  };
+  for (const value of [e.serverResponseCode, e.code, e.responseStatus]) {
+    if (typeof value === "string" && SHORT_CODE.test(value)) return value;
+  }
+  return "unknown";
+}
+
 export function errorName(error: unknown): string {
   return error instanceof Error ? error.name : typeof error;
+}
+
+const SHORT_CODE = /^[A-Za-z][A-Za-z0-9_-]{0,31}$/;
+
+/**
+ * How a warning names a folder: folder names are the person's own words, so
+ * only a short hash of the path is logged. The trace has the path.
+ */
+export function folderLogId(path: string): string {
+  return createHash("sha256").update(path).digest("hex").slice(0, 12);
 }
 
 /**

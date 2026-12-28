@@ -11,9 +11,11 @@ import { GmailLabel } from "@/utils/gmail/label";
 import type { ClientSource } from "@/utils/imap/client-source";
 import {
   errorName,
+  folderLogId,
   ImapBodyMissingError,
   ImapConnectionError,
   ImapReadRefusedError,
+  isImapReadRefusal,
 } from "@/utils/imap/errors";
 import {
   detectFolderRoles,
@@ -119,19 +121,27 @@ export class ImapMailbox {
     );
   }
 
-  /** A refused STATUS throws: it is no answer, never a folder with no mail. */
-  async folderCounts(path: string) {
+  /**
+   * A count the server refused or left out is unknown, never 0. A lost
+   * connection still throws.
+   */
+  async folderCounts(
+    path: string,
+  ): Promise<{ total?: number; unread?: number }> {
     return this.source.use(async (client) => {
-      const status = await client.status(path, {
-        messages: true,
-        unseen: true,
-      });
+      const status = await client
+        .status(path, { messages: true, unseen: true })
+        .catch((error) => {
+          if (!isImapReadRefusal(error)) throw error;
+          return null;
+        });
       if (!status) {
         throwIfConnectionLost(client);
-        throw new ImapReadRefusedError();
-      }
-      if (status.messages === undefined || status.unseen === undefined) {
-        throw new ImapReadRefusedError();
+        this.logger.warn("The mail server refused a folder's counts", {
+          error: "read_refused",
+          folder: folderLogId(path),
+        });
+        return {};
       }
       return { total: status.messages, unread: status.unseen };
     });

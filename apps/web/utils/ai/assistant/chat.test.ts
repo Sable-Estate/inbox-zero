@@ -93,6 +93,16 @@ describe("buildInboxSnapshotMessage", () => {
   it("returns null when no inboxStats are available", () => {
     expect(buildInboxSnapshotMessage(null)).toBeNull();
     expect(buildInboxSnapshotMessage(undefined)).toBeNull();
+    expect(buildInboxSnapshotMessage({})).toBeNull();
+  });
+
+  it("states only the counts the server gave", () => {
+    const message = buildInboxSnapshotMessage({ total: 240 });
+
+    expect(message?.content).toContain(
+      "At conversation start: 240 emails total. ",
+    );
+    expect(message?.content).not.toContain("undefined");
   });
 });
 

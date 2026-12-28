@@ -100,7 +100,7 @@ Return plain text only and keep the message short.`,
   return aiResponse.object.message;
 }
 
-function buildAutomationPrompt({
+export function buildAutomationPrompt({
   prompt,
   unreadCount,
   totalInboxCount,
@@ -108,8 +108,8 @@ function buildAutomationPrompt({
   emailAccount,
 }: {
   prompt: string;
-  unreadCount: number;
-  totalInboxCount: number;
+  unreadCount?: number;
+  totalInboxCount?: number;
   inboxMessages: Awaited<ReturnType<EmailProvider["getInboxMessages"]>>;
   emailAccount: AutomationCheckInEmailAccount;
 }) {
@@ -132,6 +132,14 @@ ${stringifyEmailSimple(email)}
         .join("\n")
     : "<email_list_empty>true</email_list_empty>";
 
+  // A count the server did not give is left out rather than shown as 0.
+  const inboxStatsLines = [
+    unreadCount === undefined ? "" : `  <unread>${unreadCount}</unread>`,
+    totalInboxCount === undefined ? "" : `  <total>${totalInboxCount}</total>`,
+  ]
+    .filter(Boolean)
+    .join("\n");
+
   const userContext = [
     `<email>${emailAccount.email}</email>`,
     emailAccount.name ? `<name>${emailAccount.name}</name>` : "",
@@ -146,8 +154,7 @@ ${prompt}
 </custom_instructions>
 
 <inbox_stats>
-  <unread>${unreadCount}</unread>
-  <total>${totalInboxCount}</total>
+${inboxStatsLines}
 </inbox_stats>
 
 <recent_inbox_messages>

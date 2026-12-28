@@ -113,8 +113,9 @@ export type EmailLabelUpdate = {
 export type EmailFolderCount = {
   id: string;
   name: string;
-  total: number;
-  unread: number;
+  /** Missing when the server gave no count: unknown, which is not 0. */
+  total?: number;
+  unread?: number;
   systemType?: OutlookSystemFolder;
 };
 
@@ -329,7 +330,8 @@ export interface EmailProvider {
   getFolders(): Promise<OutlookFolder[]>;
   getForwardingAddresses(): Promise<string[]>;
   getInboxMessages(maxResults?: number): Promise<ParsedMessage[]>;
-  getInboxStats(): Promise<{ total: number; unread: number }>;
+  /** A count the server did not give is missing, never 0. */
+  getInboxStats(): Promise<{ total?: number; unread?: number }>;
   getLabelById(
     labelId: string,
     options?: { throwOnError?: boolean },

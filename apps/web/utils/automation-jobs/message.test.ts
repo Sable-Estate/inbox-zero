@@ -2,6 +2,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { getEmailAccount, getMockEmailProvider } from "@/__tests__/helpers";
 import type { AutomationCheckInEmailAccount } from "@/utils/ai/automation-jobs/generate-check-in-message";
 import { createTestLogger } from "@/__tests__/helpers";
+import type { EmailProvider } from "@/utils/email/types";
 
 const { mockAiGenerateAutomationCheckInMessage } = vi.hoisted(() => {
   const mockAiGenerateAutomationCheckInMessage = vi.fn();
@@ -99,5 +100,22 @@ describe("getAutomationJobMessage", () => {
       "Your inbox looks clear right now. Want me to keep monitoring and ping again later?",
     );
     expect(mockAiGenerateAutomationCheckInMessage).not.toHaveBeenCalled();
+  });
+
+  it("names no number when the server gave no unread count", async () => {
+    const emailProvider = {
+      getInboxStats: async () => ({ total: 4 }),
+    } as unknown as EmailProvider;
+
+    const message = await getAutomationJobMessage({
+      prompt: null,
+      emailProvider,
+      emailAccount,
+      logger,
+    });
+
+    expect(message).toBe(
+      "I checked in on your inbox. Want to triage emails now?",
+    );
   });
 });

@@ -119,7 +119,7 @@ export async function aiProcessAssistantChat({
   chatLastSeenRulesRevision?: number | null;
   chatHasHistory?: boolean;
   memories?: { content: string; date: string }[];
-  inboxStats?: { total: number; unread: number } | null;
+  inboxStats?: { total?: number; unread?: number } | null;
   responseSurface?: "web" | "messaging";
   supportsInlineEmailCards?: boolean;
   /** The user is chatting from the web mail screen, which the assistant can drive. */
@@ -760,14 +760,19 @@ function getEmailCapabilitiesPolicy({
 }
 
 export function buildInboxSnapshotMessage(
-  inboxStats?: { total: number; unread: number } | null,
+  inboxStats?: { total?: number; unread?: number } | null,
 ): { role: "user"; content: string } | null {
-  if (!inboxStats) return null;
+  // A count the server did not give is left out rather than shown as 0.
+  const counts = [
+    inboxStats?.total === undefined ? null : `${inboxStats.total} emails total`,
+    inboxStats?.unread === undefined ? null : `${inboxStats.unread} unread`,
+  ].filter(Boolean);
+  if (counts.length === 0) return null;
 
   return {
     role: "user",
     content:
-      `[Automated inbox snapshot — not a message from the user] At conversation start: ${inboxStats.total} emails total, ${inboxStats.unread} unread. ` +
+      `[Automated inbox snapshot — not a message from the user] At conversation start: ${counts.join(", ")}. ` +
       "This snapshot is a starting point only — counts may have changed since then as new mail arrives or actions are taken. " +
       "Always call searchInbox to confirm the current state before answering questions about unread, new, or recent emails; do not rely on this number alone.",
   };

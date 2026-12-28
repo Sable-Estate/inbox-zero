@@ -33,7 +33,7 @@ export type FakeReadCommand = "SEARCH" | "STATUS" | "FETCH" | "SELECT" | "LIST";
 
 /**
  * A read the server answers differently: refused with NO, the connection
- * dropped part way, an empty SEARCH, a STATUS without UIDNEXT, a LIST
+ * dropped part way, an empty SEARCH, a STATUS without UIDNEXT or UNSEEN, a LIST
  * without folders, or a FETCH that leaves out the message body (and, with
  * "noBodyThenGone", expunges those messages right after). `folder` limits it to one folder (all when left out);
  * `when` is "once" (the default), "always" or the nth matching command.
@@ -45,6 +45,7 @@ export type FakeFault = {
     | "drop"
     | "empty"
     | "noUidNext"
+    | "noUnseen"
     | "noFolders"
     | "noBody"
     | "noBodyThenGone";
@@ -750,7 +751,7 @@ class ImapSession {
             parts.push(`UIDNEXT ${folder.uidNext}`);
           if (item === "UIDVALIDITY")
             parts.push(`UIDVALIDITY ${folder.uidValidity}`);
-          if (item === "UNSEEN")
+          if (item === "UNSEEN" && this.fault !== "noUnseen")
             parts.push(
               `UNSEEN ${folder.messages.filter((m) => !m.flags.has("\\Seen")).length}`,
             );

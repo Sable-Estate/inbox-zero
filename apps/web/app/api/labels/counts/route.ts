@@ -26,9 +26,9 @@ export type LabelCount = {
   id: string;
   name: string;
   kind: "system" | "category" | "label" | "folder";
-  /** Conversations or folder items in this scope, unread ones included. */
-  total: number;
-  unread: number;
+  /** Conversations or folder items in this scope, unread ones included. Missing when unknown. */
+  total?: number;
+  unread?: number;
 };
 
 export type LabelCountsResponse = {
@@ -240,7 +240,7 @@ async function refreshCachedInboxCount({
   }
 
   try {
-    let fresh: { total: number; unread: number };
+    let fresh: { total?: number; unread?: number };
     if (isGoogleProvider(emailProvider.name)) {
       // Not `getInboxStats`: for Gmail that reports message counts, while the
       // sidebar shows thread counts.

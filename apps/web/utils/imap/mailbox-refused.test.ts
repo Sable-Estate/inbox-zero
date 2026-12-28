@@ -105,13 +105,13 @@ describe("listing and searching a folder", () => {
 });
 
 describe("a refused STATUS for folder counts", () => {
-  it("throws instead of counting no mail", async () => {
+  it("is an unknown count, never a count of 0", async () => {
     const { server: s, mailbox } = await setup();
     s.addMessage("INBOX", rawMessage({ subject: "A", messageId: "<a@x>" }));
     s.addFault({ command: "STATUS", action: "refuse", folder: "INBOX" });
-    await expect(mailbox.folderCounts("INBOX")).rejects.toBeInstanceOf(
-      ImapReadRefusedError,
-    );
+    const refused = await mailbox.folderCounts("INBOX");
+    expect(refused.total).toBeUndefined();
+    expect(refused.unread).toBeUndefined();
     s.addFault({ command: "STATUS", action: "drop", folder: "INBOX" });
     await expect(mailbox.folderCounts("INBOX")).rejects.toBeInstanceOf(
       ImapConnectionError,
@@ -122,7 +122,16 @@ describe("a refused STATUS for folder counts", () => {
     });
   });
 
-  it("leaves that folder without counts and keeps the others", async () => {
+  it("without UNSEEN keeps the total and leaves the unread count unknown", async () => {
+    const { server: s, mailbox } = await setup();
+    s.addMessage("INBOX", rawMessage({ subject: "A", messageId: "<a@x>" }));
+    s.addFault({ command: "STATUS", action: "noUnseen", folder: "INBOX" });
+    const counts = await mailbox.folderCounts("INBOX");
+    expect(counts.total).toBe(1);
+    expect(counts.unread).toBeUndefined();
+  });
+
+  it("keeps that folder with unknown counts, and the others with theirs", async () => {
     const { server: s, provider } = await setupProvider();
     s.addMessage("INBOX", rawMessage({ subject: "A", messageId: "<a@x>" }));
     s.addMessage("Sent", rawMessage({ subject: "B", messageId: "<b@x>" }), {
@@ -144,16 +153,20 @@ describe("a refused STATUS for folder counts", () => {
 
     refuseInbox();
     const counts = await provider.getFolderCounts();
-    expect(counts.map((c) => c.id)).not.toContain("INBOX");
+    const inboxCount = counts.find((c) => c.id === "INBOX");
+    expect(inboxCount).toBeDefined();
+    expect(inboxCount?.total).toBeUndefined();
+    expect(inboxCount?.unread).toBeUndefined();
     expect(counts.find((c) => c.id === "Sent")).toMatchObject({
       total: 1,
       unread: 0,
     });
 
     refuseInbox();
-    await expect(provider.getInboxStats()).rejects.toBeInstanceOf(
-      ImapReadRefusedError,
-    );
+    const stats = await provider.getInboxStats();
+    expect(stats.total).toBeUndefined();
+    expect(stats.unread).toBeUndefined();
+    // A count asked for as a number has none to give: no 0 stands in.
     refuseInbox();
     await expect(
       provider.countMessages({ folderId: "INBOX" }),

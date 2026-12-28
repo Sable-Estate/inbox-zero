@@ -47,11 +47,7 @@ import {
 import { extractEmailAddress, splitRecipientList } from "@/utils/email";
 import { composeMail, withoutBccHeader } from "@/utils/imap/compose";
 import type { ImapAccountSettings } from "@/utils/imap/connection";
-import {
-  errorName,
-  ImapReadRefusedError,
-  isImapReadRefusal,
-} from "@/utils/imap/errors";
+import { errorName, ImapReadRefusedError } from "@/utils/imap/errors";
 import { decodeMessageId, ImapMessageNotFoundError } from "@/utils/imap/ids";
 import {
   type FolderEntry,
@@ -563,7 +559,10 @@ export class ImapProvider implements EmailProvider {
       return (await this.store.getMessageKeysWithLabel(options.labelId)).length;
     }
     const folder = options.folderId ?? (await this.mailbox.roleFolder("inbox"));
-    return (await this.mailbox.folderCounts(folder)).total;
+    const { total } = await this.mailbox.folderCounts(folder);
+    // A count asked for as a number has none to give: no 0 stands in.
+    if (total === undefined) throw new ImapReadRefusedError();
+    return total;
   }
 
   async countReceivedMessages(
@@ -706,14 +705,13 @@ export class ImapProvider implements EmailProvider {
 
   async getFolderCounts(): Promise<EmailFolderCount[]> {
     const folders = await this.mailbox.listFolders();
-    const counted = await Promise.all(
-      folders.map(async (folder) => {
-        const counts = await this.countsOrNone(folder.path);
-        return counts && { id: folder.path, name: folder.name, ...counts };
-      }),
+    return Promise.all(
+      folders.map(async (folder) => ({
+        id: folder.path,
+        name: folder.name,
+        ...(await this.mailbox.folderCounts(folder.path)),
+      })),
     );
-    // A count is a number here, so a folder that gave none is left out.
-    return counted.filter((c): c is EmailFolderCount => Boolean(c));
   }
 
   async getOrCreateFolderIdByName(folderName: string): Promise<string> {
@@ -1537,28 +1535,14 @@ export class ImapProvider implements EmailProvider {
   }
 
   private async toOutlookFolder(folder: FolderEntry): Promise<OutlookFolder> {
-    const counts = await this.countsOrNone(folder.path);
+    const counts = await this.mailbox.folderCounts(folder.path);
     return {
       id: folder.path,
       displayName: folder.name,
       childFolders: [],
-      totalItemCount: counts?.total,
-      unreadItemCount: counts?.unread,
+      totalItemCount: counts.total,
+      unreadItemCount: counts.unread,
     };
-  }
-
-  /** One folder that refuses its counts must not take the others away. */
-  private async countsOrNone(path: string) {
-    try {
-      return await this.mailbox.folderCounts(path);
-    } catch (error) {
-      if (!isImapReadRefusal(error)) throw error;
-      this.logger.warn("The mail server refused a folder's counts", {
-        error: errorName(error),
-      });
-      this.logger.trace("Refused folder counts", { folder: path, error });
-      return null;
-    }
   }
 
   private async threadMessages(

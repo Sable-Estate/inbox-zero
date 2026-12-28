@@ -36,6 +36,10 @@ export async function getAutomationJobMessage({
   try {
     const stats = await emailProvider.getInboxStats();
 
+    if (stats.unread === undefined) {
+      return "I checked in on your inbox. Want to triage emails now?";
+    }
+
     if (stats.unread === 0) {
       return "Your inbox looks clear right now. Want me to keep monitoring and ping again later?";
     }
