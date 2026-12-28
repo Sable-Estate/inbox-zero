@@ -243,6 +243,85 @@ describe("server upload record recovery", () => {
     expect(drive.created).toBe(0);
   });
 
+  it("returns the finished file when a creator's PUT fails after another completion", async () => {
+    const content = Buffer.from("finished put");
+    const drive = makeDrive();
+    const realFetch = drive.fetchFn;
+    const fetchFn = vi.fn(async (url: string, init?: RequestInit) => {
+      if (url.startsWith("https://uploads.invalid/"))
+        return new Response("already completed", { status: 400 });
+      if (url.endsWith("/v2/file/get"))
+        return Response.json({ file_id: "file-1", size: content.length });
+      return realFetch(url, init);
+    }) as unknown as typeof fetch;
+    await expect(
+      save("finished-put.pdf", content, fetchFn),
+    ).resolves.toMatchObject({
+      fileId: "file-1",
+    });
+  });
+
+  it("returns the finished file when a joined attempt cannot renew its address", async () => {
+    const content = Buffer.from("finished address");
+    memory.store.set(
+      ledgerKey("finished-address.pdf", content),
+      JSON.stringify({
+        ...entry("other-file", "other-upload"),
+        size: content.length,
+      }),
+    );
+    const drive = makeDrive();
+    const realFetch = drive.fetchFn;
+    const fetchFn = vi.fn(async (url: string, init?: RequestInit) => {
+      if (url.endsWith("/v2/file/get_upload_url"))
+        throw new Error("upload already completed");
+      if (url.endsWith("/v2/file/get"))
+        return Response.json({ file_id: "other-file", size: content.length });
+      return realFetch(url, init);
+    }) as unknown as typeof fetch;
+    await expect(
+      save("finished-address.pdf", content, fetchFn),
+    ).resolves.toMatchObject({ fileId: "other-file" });
+  });
+
+  it("lets two stale-record saves finish the same replacement", async () => {
+    const content = Buffer.from("stale race");
+    seedStale("stale-race.pdf", content);
+    const drive = makeDrive();
+    const realFetch = drive.fetchFn;
+    let creates = 0;
+    const fetchFn = vi.fn(async (url: string, init?: RequestInit) => {
+      if (url.endsWith("/v2/file/create")) creates++;
+      if (url.endsWith("/v2/file/get")) {
+        const { file_id } = JSON.parse(String(init?.body));
+        if (file_id === "lost-file")
+          return Response.json({
+            file_id,
+            size: content.length,
+            trashed: true,
+          });
+      }
+      return realFetch(url, init);
+    }) as unknown as typeof fetch;
+    const sleepFn = async () => undefined;
+
+    const results = await Promise.all(
+      [0, 1].map(() =>
+        uploadToPds({
+          config,
+          name: "stale-race.pdf",
+          content,
+          mimeType: "application/pdf",
+          personKey: "person-one",
+          fetchFn,
+          sleepFn,
+        }),
+      ),
+    );
+    expect(results.map(({ fileId }) => fileId)).toEqual(["file-1", "file-1"]);
+    expect(creates).toBe(1);
+  });
+
   it("restores over the stale record at the first part after reset and saves fail", async () => {
     const content = Buffer.from("stale restore");
     const drive = makeDrive();

@@ -496,6 +496,32 @@ describe("browser uploads", () => {
     ).resolves.toMatchObject({ fileId: "file-one" });
   });
 
+  it("allows only one completed file for two simultaneous uploads", async () => {
+    const small = { ...input, size: 5, partHashes: [testHashes[4]] };
+    const attempts = await Promise.allSettled([
+      createBrowserUpload(small),
+      createBrowserUpload(small),
+    ]);
+    const created = attempts.find((attempt) => attempt.status === "fulfilled");
+    if (created?.status !== "fulfilled") throw new Error("No upload started");
+    await uploadBrowserPart({
+      ...small,
+      uploadId: created.value.uploadId,
+      partNumber: 1,
+      content: testParts[4],
+      partHash: testHashes[4],
+    });
+    await expect(
+      completeBrowserUpload({ ...small, uploadId: created.value.uploadId }),
+    ).resolves.toMatchObject({ fileId: "file-one" });
+    expect(attempts.filter(({ status }) => status === "rejected")).toHaveLength(
+      1,
+    );
+    expect(
+      pdsCall.mock.calls.filter(([, path]) => path === "/v2/file/create"),
+    ).toHaveLength(1);
+  });
+
   it("hashes the ordered part digest list", () => {
     expect(contentHashFromPartHashes(["a", "b"])).not.toBe(
       contentHashFromPartHashes(["b", "a"]),
