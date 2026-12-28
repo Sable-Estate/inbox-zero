@@ -79,4 +79,24 @@ describe("GET /api/raven/assertion", () => {
     const res = await call();
     expect(res.status).toBe(401);
   });
+
+  it("keeps exactly today's response keys and claim keys", async () => {
+    const res = await call();
+    const body = await res.json();
+    expect(Object.keys(body)).toEqual(["assertion", "person"]);
+    expect(Object.keys(body.person)).toEqual(["personId", "email", "name"]);
+    const claims = JSON.parse(
+      Buffer.from(body.assertion.split(".")[0], "base64url").toString(),
+    );
+    expect(Object.keys(claims)).toEqual([
+      "iss",
+      "aud",
+      "iat",
+      "exp",
+      "sid",
+      "personId",
+      "email",
+      "name",
+    ]);
+  });
 });

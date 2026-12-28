@@ -139,6 +139,125 @@ describe("LoginForm", () => {
     });
   });
 
+  it("returns Apple straight to the Raven hand-off, not through connect-mailbox", async () => {
+    const ravenNext = `/raven/continue?state=${"s".repeat(43)}&code_challenge=${"c".repeat(43)}`;
+    mockUseSearchParams.mockReturnValue({
+      get: (key: string) => (key === "next" ? ravenNext : null),
+    });
+    mockSignInSocial.mockResolvedValue(undefined);
+
+    render(
+      <LoginForm
+        enabledProviders={["apple"]}
+        useGoogleOauthEmulator
+        otherOptions
+      />,
+    );
+
+    fireEvent.click(
+      screen.getByRole("button", { name: /continue with apple/i }),
+    );
+
+    await waitFor(() => {
+      expect(mockSignInSocial).toHaveBeenCalledWith({
+        provider: "apple",
+        callbackURL: ravenNext,
+        errorCallbackURL: "/login/error",
+      });
+    });
+  });
+
+  it("keeps an outside address out of Apple's callback, as today", async () => {
+    mockUseSearchParams.mockReturnValue({
+      get: (key: string) =>
+        key === "next" ? "https://outside.example.test/x" : null,
+    });
+    mockSignInSocial.mockResolvedValue(undefined);
+
+    render(
+      <LoginForm
+        enabledProviders={["apple"]}
+        useGoogleOauthEmulator
+        otherOptions
+      />,
+    );
+
+    fireEvent.click(
+      screen.getByRole("button", { name: /continue with apple/i }),
+    );
+
+    await waitFor(() => {
+      expect(mockSignInSocial).toHaveBeenCalledWith({
+        provider: "apple",
+        callbackURL: "/connect-mailbox?next=%2Fwelcome-redirect",
+        errorCallbackURL: "/login/error",
+      });
+    });
+  });
+
+  it("keeps the Raven hand-off address for Google and Microsoft sign-in", async () => {
+    const ravenNext = `/raven/continue?state=${"s".repeat(43)}&code_challenge=${"c".repeat(43)}`;
+    mockUseSearchParams.mockReturnValue({
+      get: (key: string) => (key === "next" ? ravenNext : null),
+    });
+    mockSignInSocial.mockResolvedValue(undefined);
+
+    render(
+      <LoginForm
+        enabledProviders={["google", "microsoft"]}
+        useGoogleOauthEmulator={false}
+      />,
+    );
+
+    fireEvent.click(
+      screen.getByRole("button", { name: /sign in with google/i }),
+    );
+    await waitFor(() => {
+      expect(mockSignInSocial).toHaveBeenCalledWith({
+        provider: "google",
+        callbackURL: ravenNext,
+        errorCallbackURL: "/login/error",
+      });
+    });
+
+    fireEvent.click(
+      screen.getByRole("button", { name: /sign in with microsoft/i }),
+    );
+    await waitFor(() => {
+      expect(mockSignInSocial).toHaveBeenCalledWith({
+        provider: "microsoft",
+        callbackURL: ravenNext,
+        errorCallbackURL: "/login/error",
+      });
+    });
+  });
+
+  it("keeps the Raven hand-off address in the email code and company sign-in links", () => {
+    const ravenNext = `/raven/continue?state=${"s".repeat(43)}&code_challenge=${"c".repeat(43)}`;
+    mockUseSearchParams.mockReturnValue({
+      get: (key: string) => (key === "next" ? ravenNext : null),
+    });
+
+    render(
+      <LoginForm
+        enabledProviders={["apple", "sso"]}
+        useGoogleOauthEmulator
+        otherOptions
+      />,
+    );
+
+    expect(
+      screen
+        .getByRole("link", { name: /email code \(existing accounts\)/i })
+        .getAttribute("href"),
+    ).toBe(`/login/email?next=${encodeURIComponent(ravenNext)}`);
+    expect(
+      screen
+        .getByRole("link", { name: /continue with sso/i })
+        .getAttribute("href"),
+    ).toBe(`/login/sso?next=${encodeURIComponent(ravenNext)}`);
+  });
+
   it("shows a stable message for Safari network failures during Microsoft sign-in", async () => {
     mockSignInSocial.mockRejectedValue(new Error("Load failed"));
 

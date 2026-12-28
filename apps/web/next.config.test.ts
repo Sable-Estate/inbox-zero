@@ -116,6 +116,7 @@ describe("hidden landing pages", () => {
     "/login",
     "/login/error",
     "/logout",
+    "/raven/continue",
     "/welcome",
     "/welcome-redirect",
     "/welcome-upgrade",

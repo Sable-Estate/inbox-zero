@@ -227,3 +227,79 @@ describe("HTTP Redis environment names", () => {
     expect(env.REDIS_HTTP_TOKEN).toBe("kv-token");
   });
 });
+
+describe("raven single sign-in settings", () => {
+  beforeEach(() => {
+    vi.resetModules();
+    delete process.env.RAVEN_SSO_SECRET;
+    delete process.env.RAVEN_URL;
+    process.env.DEFAULT_LLMS = "openai:gpt-5.4-mini";
+  });
+
+  afterEach(() => {
+    vi.resetModules();
+    for (const key of Object.keys(process.env)) delete process.env[key];
+    Object.assign(process.env, originalEnv);
+  });
+
+  it.each([
+    undefined,
+    "",
+    "   ",
+  ])("counts the secret %j as not set", async (value) => {
+    if (value !== undefined) process.env.RAVEN_SSO_SECRET = value;
+    const { env } = await import("./env");
+    expect(env.RAVEN_SSO_SECRET).toBeUndefined();
+  });
+
+  it.each([
+    undefined,
+    "",
+    "   ",
+  ])("counts the Raven address %j as not set", async (value) => {
+    if (value !== undefined) process.env.RAVEN_URL = value;
+    const { env } = await import("./env");
+    expect(env.RAVEN_URL).toBeUndefined();
+  });
+
+  it("keeps the secret's minimum of 32 characters", async () => {
+    process.env.RAVEN_SSO_SECRET = "short-secret";
+    await expect(import("./env")).rejects.toThrow(
+      "Invalid environment variables",
+    );
+  });
+
+  it("trims the secret's outer spaces", async () => {
+    const secret = "0123456789abcdef0123456789abcdef";
+    process.env.RAVEN_SSO_SECRET = `  ${secret}  `;
+    const { env } = await import("./env");
+    expect(env.RAVEN_SSO_SECRET).toBe(secret);
+  });
+
+  it.each([
+    "http://raven.example.com",
+    "https://raven.example.com/x",
+    "https://raven.example.com?q=1",
+    "https://user@raven.example.com",
+    "https://user:pass@raven.example.com",
+    "https://raven.example.com#frag",
+    "not a url",
+  ])("refuses the Raven address %j", async (value) => {
+    process.env.RAVEN_URL = value;
+    await expect(import("./env")).rejects.toThrow(
+      "Invalid environment variables",
+    );
+  });
+
+  it("accepts an https origin and drops a trailing slash", async () => {
+    process.env.RAVEN_URL = "https://raven.example.com/";
+    const { env } = await import("./env");
+    expect(env.RAVEN_URL).toBe("https://raven.example.com");
+  });
+
+  it("accepts http for localhost only", async () => {
+    process.env.RAVEN_URL = "http://localhost:3000";
+    const { env } = await import("./env");
+    expect(env.RAVEN_URL).toBe("http://localhost:3000");
+  });
+});

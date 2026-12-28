@@ -79,4 +79,16 @@ describe("POST /api/raven/session-check", () => {
     expect(res.status).toBe(400);
     expect(prisma.session.findFirst).not.toHaveBeenCalled();
   });
+
+  it("accepts the hand-off assertion with identities too", async () => {
+    prisma.session.findFirst.mockResolvedValue({ id: "sess_1" } as never);
+    const handOff = createRavenAssertion({
+      user,
+      sid: "sess_1",
+      secret,
+      identities: [{ provider: "google", subject: "google-sub-1", tenant: "" }],
+    });
+    const res = await call({ assertion: handOff });
+    expect(await res.json()).toEqual({ active: true });
+  });
 });
