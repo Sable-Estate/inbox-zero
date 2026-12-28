@@ -1,3 +1,4 @@
+import { ScheduledActionStatus } from "@/generated/prisma/enums";
 import type { EmailProvider } from "@/utils/email/types";
 import type { Logger } from "@/utils/logger";
 import prisma from "@/utils/prisma";
@@ -45,13 +46,31 @@ export async function labelMessageAndSync({
     });
 
     try {
-      const updateResult = await prisma.action.updateMany({
-        where: {
-          labelId,
-          rule: { emailAccountId },
-        },
-        data: { labelId: result.actualLabelId },
-      });
+      // Waiting actions take the fresh id in the same write: for a rule action
+      // with no label name the id is what identifies the label, and a waiting
+      // action whose id no longer matches its rule action is cancelled.
+      const [updateResult] = await prisma.$transaction([
+        prisma.action.updateMany({
+          where: {
+            labelId,
+            rule: { emailAccountId },
+          },
+          data: { labelId: result.actualLabelId },
+        }),
+        prisma.scheduledAction.updateMany({
+          where: {
+            labelId,
+            emailAccountId,
+            status: {
+              in: [
+                ScheduledActionStatus.PENDING,
+                ScheduledActionStatus.EXECUTING,
+              ],
+            },
+          },
+          data: { labelId: result.actualLabelId },
+        }),
+      ]);
 
       logger.info("Updated stale label IDs across all actions", {
         newLabelId: result.actualLabelId,
