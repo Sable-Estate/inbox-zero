@@ -20,7 +20,6 @@ import path from "node:path";
 import { Client } from "pg";
 import { getTestDatabaseUrl } from "./test-database-url";
 
-type Rows = Record<string, unknown>[];
 type Snapshot = Map<string, { rows: number; checksum: string }>;
 type Column = {
   table: string;
@@ -41,8 +40,22 @@ type ForeignKey = {
 };
 
 const PARTS = ["tests", "stopped", "upgrade"];
-const PRISMA_ADVISORY_KEY = 72707369;
+const PRISMA_ADVISORY_KEY = 72_707_369;
 const DEPLOY_LIMIT_SECONDS = 320;
+// Rows the catalog cannot invent: columns tied together by CHECK constraints.
+const HAND_COLUMNS: Record<string, Record<string, string>> = {
+  ContactResearch: {
+    found: "false",
+    role: "NULL",
+    confidence: "NULL",
+    company: "NULL",
+  },
+  Action: {
+    messagingChannelId: "NULL",
+    messagingChannelEmailAccountId: "NULL",
+  },
+  EmailAccount: { sensitiveDataPolicy: `'ALLOW'` },
+};
 const BIG_TABLES: Record<string, number> = { ExecutedRule: 100_000 };
 
 const webDir = path.resolve(import.meta.dirname, "..");
@@ -62,13 +75,20 @@ main().catch((error) => {
 async function main() {
   const [oldDir, part, ...extra] = process.argv.slice(2);
   if (!oldDir || !part || extra.length || !PARTS.includes(part)) {
-    throw new Error(`usage: release-rehearsal <old-worktree> <${PARTS.join("|")}>`);
+    throw new Error(
+      `usage: release-rehearsal <old-worktree> <${PARTS.join("|")}>`,
+    );
   }
   oldWeb = path.resolve(oldDir, "apps/web");
   if (!existsSync(path.join(oldWeb, "prisma/migrations"))) {
-    throw new Error(`${oldDir} is not an OLD worktree (no apps/web/prisma/migrations)`);
+    throw new Error(
+      `${oldDir} is not an OLD worktree (no apps/web/prisma/migrations)`,
+    );
   }
-  if (!existsSync(path.join(oldWeb, "node_modules")) && !existsSync(path.join(oldDir, "node_modules"))) {
+  if (
+    !existsSync(path.join(oldWeb, "node_modules")) &&
+    !existsSync(path.join(oldDir, "node_modules"))
+  ) {
     throw new Error(`${oldDir} has no installed dependencies`);
   }
   databaseUrl = getTestDatabaseUrl(process.env);
@@ -85,7 +105,8 @@ async function main() {
     await db.end().catch(() => {});
   }
   console.log(`PASS: ${part}`);
-  if (open.length) console.log(`OPEN:\n${open.map((line) => `- ${line}`).join("\n")}`);
+  if (open.length)
+    console.log(`OPEN:\n${open.map((line) => `- ${line}`).join("\n")}`);
 }
 
 // ---------------------------------------------------------------- parts
@@ -97,10 +118,14 @@ async function partTests() {
   await emptySchema();
   await oldMigrate();
   await newMigrate();
-  const second = await runOldDatabaseTests("OLD schema after the new migrations");
+  const second = await runOldDatabaseTests(
+    "OLD schema after the new migrations",
+  );
   const onlySecond = [...second].filter((name) => !first.has(name));
   if (onlySecond.length) {
-    throw new Error(`fail only after the new migrations:\n${onlySecond.join("\n")}`);
+    throw new Error(
+      `fail only after the new migrations:\n${onlySecond.join("\n")}`,
+    );
   }
   console.log(`tests failing on both: ${first.size}`);
   for (const name of first) console.log(`  both: ${name}`);
@@ -117,10 +142,14 @@ async function partUpgrade() {
   const started = Date.now();
   const deploy = await newMigrate(false);
   const seconds = (Date.now() - started) / 1000;
-  console.log(`new migrate deploy: exit ${deploy.code}, ${seconds.toFixed(1)} s`);
+  console.log(
+    `new migrate deploy: exit ${deploy.code}, ${seconds.toFixed(1)} s`,
+  );
   if (deploy.code !== 0) throw new Error("new migrate deploy failed");
   if (seconds > DEPLOY_LIMIT_SECONDS) {
-    open.push(`the deploy took ${seconds.toFixed(0)} s, above the ${DEPLOY_LIMIT_SECONDS} s of migrate.sh`);
+    open.push(
+      `the deploy took ${seconds.toFixed(0)} s, above the ${DEPLOY_LIMIT_SECONDS} s of migrate.sh`,
+    );
   }
 
   await assertEveryMigrationFinished();
@@ -131,14 +160,40 @@ async function partUpgrade() {
 
 async function partStopped() {
   const concurrent = concurrentMigrations();
-  console.log(`new migrations with CONCURRENTLY: ${concurrent.map((m) => m.name).join(", ")}`);
+  console.log(
+    `new migrations with CONCURRENTLY: ${concurrent.map((m) => m.name).join(", ")}`,
+  );
 
   await refusedCase();
-  await cutOffCase({ label: "normal migration", lockTable: "ExecutedRule", expected: "20261225120000_record_executed_rule_origin" }, "end survivors first");
-  await cutOffCase({ label: "normal migration", lockTable: "ExecutedRule", expected: "20261225120000_record_executed_rule_origin" }, "release lock first");
+  await cutOffCase(
+    {
+      label: "normal migration",
+      lockTable: "ExecutedRule",
+      expected: "20261225120000_record_executed_rule_origin",
+    },
+    "end survivors first",
+  );
+  await cutOffCase(
+    {
+      label: "normal migration",
+      lockTable: "ExecutedRule",
+      expected: "20261225120000_record_executed_rule_origin",
+    },
+    "release lock first",
+  );
   for (const migration of concurrent) {
-    for (const order of ["end survivors first", "release lock first"] as const) {
-      await cutOffCase({ label: migration.name, lockTable: migration.table, expected: migration.name }, order);
+    for (const order of [
+      "end survivors first",
+      "release lock first",
+    ] as const) {
+      await cutOffCase(
+        {
+          label: migration.name,
+          lockTable: migration.table,
+          expected: migration.name,
+        },
+        order,
+      );
     }
   }
 }
@@ -148,32 +203,60 @@ async function partStopped() {
 async function refusedCase() {
   console.log("\n== refused: equal sign-in domains");
   const oldColumns = await freshFilled();
-  const { rows: providers } = await db.query(`SELECT id FROM "ssoProvider" ORDER BY id LIMIT 2`);
-  if (providers.length < 2) throw new Error("fill left fewer than two ssoProvider rows");
+  const { rows: providers } = await db.query(
+    `SELECT id FROM "ssoProvider" ORDER BY id LIMIT 2`,
+  );
+  if (providers.length < 2)
+    throw new Error("fill left fewer than two ssoProvider rows");
   const [kept, changed] = providers.map((row) => row.id as string);
-  await db.query(`UPDATE "ssoProvider" SET domain = 'Example.test' WHERE id = $1`, [kept]);
-  await db.query(`UPDATE "ssoProvider" SET domain = '  example.test ' WHERE id = $1`, [changed]);
+  await db.query(
+    `UPDATE "ssoProvider" SET domain = 'Example.test' WHERE id = $1`,
+    [kept],
+  );
+  await db.query(
+    `UPDATE "ssoProvider" SET domain = '  example.test ' WHERE id = $1`,
+    [changed],
+  );
   const skip = { table: "ssoProvider", id: changed };
   const before = await snapshot(oldColumns, skip);
 
   const deploy = await newMigrate(false);
-  if (deploy.code === 0) throw new Error("migrate deploy should refuse equal domains");
+  if (deploy.code === 0)
+    throw new Error("migrate deploy should refuse equal domains");
   const unfinished = await unfinishedMigrations();
   console.log(`unfinished: ${unfinished.join(", ")}`);
   if (unfinished.join() !== "20261225150000_unique_sso_provider_domain") {
-    throw new Error(`expected the refusal of 20261225150000_unique_sso_provider_domain, got ${unfinished.join() || "none"}`);
+    throw new Error(
+      `expected the refusal of 20261225150000_unique_sso_provider_domain, got ${unfinished.join() || "none"}`,
+    );
   }
   const pair = await db.query(docSql("equal-domains"));
-  if (pair.rows.length !== 1) throw new Error("the page's SELECT for equal domains must return the pair before the repair");
-  console.log(`SELECT for equal domains before repair: ${JSON.stringify(pair.rows)}`);
+  if (pair.rows.length !== 1)
+    throw new Error(
+      "the page's SELECT for equal domains must return the pair before the repair",
+    );
+  console.log(
+    `SELECT for equal domains before repair: ${JSON.stringify(pair.rows)}`,
+  );
 
   await repairStep1();
-  const { rows: row } = await db.query(`SELECT id, domain FROM "ssoProvider" WHERE id = $1`, [changed]);
+  const { rows: row } = await db.query(
+    `SELECT id, domain FROM "ssoProvider" WHERE id = $1`,
+    [changed],
+  );
   const after = "example-changed.test";
-  await db.query(`UPDATE "ssoProvider" SET domain = $2 WHERE id = $1`, [changed, after]);
-  console.log(`ssoProvider ${changed}: domain "${row[0].domain}" -> "${after}"`);
+  await db.query(`UPDATE "ssoProvider" SET domain = $2 WHERE id = $1`, [
+    changed,
+    after,
+  ]);
+  console.log(
+    `ssoProvider ${changed}: domain "${row[0].domain}" -> "${after}"`,
+  );
   const none = await db.query(docSql("equal-domains"));
-  if (none.rows.length) throw new Error("the page's SELECT for equal domains must return nothing after the repair");
+  if (none.rows.length)
+    throw new Error(
+      "the page's SELECT for equal domains must return nothing after the repair",
+    );
   await assertUnchanged(oldColumns, before, "after step 2", skip);
   await oldClient();
   await repairStep3(unfinished[0]);
@@ -194,7 +277,9 @@ async function cutOffCase(
   await holder.query("BEGIN");
   if (target.expected) {
     const column = await unindexedColumn(target.lockTable);
-    await holder.query(`UPDATE "${target.lockTable}" SET "${column}" = "${column}" WHERE ctid = (SELECT ctid FROM "${target.lockTable}" LIMIT 1)`);
+    await holder.query(
+      `UPDATE "${target.lockTable}" SET "${column}" = "${column}" WHERE ctid = (SELECT ctid FROM "${target.lockTable}" LIMIT 1)`,
+    );
   } else {
     await holder.query(`LOCK TABLE "${target.lockTable}" IN ACCESS SHARE MODE`);
   }
@@ -202,7 +287,9 @@ async function cutOffCase(
   const appLock = new Client({ connectionString: databaseUrl });
   await appLock.connect();
   await appLock.query("BEGIN");
-  await appLock.query(`SELECT pg_advisory_xact_lock(hashtextextended('mail-work:rehearsal', 0))`);
+  await appLock.query(
+    `SELECT pg_advisory_xact_lock(hashtextextended('mail-work:rehearsal', 0))`,
+  );
   let released = false;
   const release = async () => {
     if (released) return;
@@ -213,23 +300,34 @@ async function cutOffCase(
   try {
     const cli = startPrisma(newWebCommand(), webDir);
     const waiting = await waitForLockWait(holder);
-    console.log(`stopped run waits: pid ${waiting.pid}, ${waiting.query.slice(0, 70).replace(/\s+/g, " ")}`);
+    console.log(
+      `stopped run waits: pid ${waiting.pid}, ${waiting.query.slice(0, 70).replace(/\s+/g, " ")}`,
+    );
     const children = childPids(cli.child.pid as number);
     process.kill(cli.child.pid as number, "SIGTERM");
     const exit = await cli.done;
     console.log(`prisma CLI ended: code ${exit.code}, signal ${exit.signal}`);
     await sleep(1000);
     const engines = children.filter(isAlive);
-    const sessions = await db.query(`SELECT pid FROM pg_stat_activity WHERE pid = $1`, [waiting.pid]);
-    console.log(`survivors: schema-engine processes [${engines.join(", ")}], database sessions [${sessions.rows.map((r) => r.pid).join(", ")}]`);
+    const sessions = await db.query(
+      "SELECT pid FROM pg_stat_activity WHERE pid = $1",
+      [waiting.pid],
+    );
+    console.log(
+      `survivors: schema-engine processes [${engines.join(", ")}], database sessions [${sessions.rows.map((r) => r.pid).join(", ")}]`,
+    );
     if (engines.length || sessions.rows.length) {
-      open.push(`${target.label} (${order}): SIGTERM to the Prisma CLI left ${engines.length} schema-engine process(es) and ${sessions.rows.length} database session(s)`);
+      open.push(
+        `${target.label} (${order}): SIGTERM to the Prisma CLI left ${engines.length} schema-engine process(es) and ${sessions.rows.length} database session(s)`,
+      );
     }
 
     if (order === "release lock first") {
       await release();
       await waitUntil(async () => !engines.some(isAlive), 60_000);
-      console.log(`survivors after the lock was released: schema-engine [${engines.filter(isAlive).join(", ")}]`);
+      console.log(
+        `survivors after the lock was released: schema-engine [${engines.filter(isAlive).join(", ")}]`,
+      );
     }
 
     // Step 1: end the stopped run's own session and a surviving engine.
@@ -237,22 +335,38 @@ async function cutOffCase(
     // Step 2: remove the cause.
     await release();
     await appLock.query("SELECT 1");
-    console.log("step 2: lock released; the app's mail-work lock session is still alive");
+    console.log(
+      "step 2: lock released; the app's mail-work lock session is still alive",
+    );
 
     const unfinished = await unfinishedMigrations();
     console.log(`unfinished: ${unfinished.join(", ") || "none"}`);
     const deploy = await newMigrate(false);
     if (unfinished.length === 0) {
-      if (order !== "release lock first") throw new Error("expected an unfinished migration");
-      console.log("a surviving schema engine recorded the migration as finished; repair step 3 skipped");
-      if (deploy.code !== 0) throw new Error("deploy should end with 0 when the migration was recorded as finished");
+      if (order !== "release lock first")
+        throw new Error("expected an unfinished migration");
+      console.log(
+        "a surviving schema engine recorded the migration as finished; repair step 3 skipped",
+      );
+      if (deploy.code !== 0)
+        throw new Error(
+          "deploy should end with 0 when the migration was recorded as finished",
+        );
     } else {
-      if (unfinished.length !== 1) throw new Error(`expected one unfinished migration, got ${unfinished.join()}`);
+      if (unfinished.length !== 1)
+        throw new Error(
+          `expected one unfinished migration, got ${unfinished.join()}`,
+        );
       if (target.expected && unfinished[0] !== target.expected) {
-        throw new Error(`expected ${target.expected} to be unfinished, got ${unfinished[0]}`);
+        throw new Error(
+          `expected ${target.expected} to be unfinished, got ${unfinished[0]}`,
+        );
       }
-      if (deploy.code === 0) throw new Error("migrate deploy without repair must end with an error");
-      console.log("migrate deploy without repair ends with an error, as expected");
+      if (deploy.code === 0)
+        throw new Error("migrate deploy without repair must end with an error");
+      console.log(
+        "migrate deploy without repair ends with an error, as expected",
+      );
       await assertUnchanged(oldColumns, before, "after step 2");
       await oldClient();
       await repairStep3(unfinished[0]);
@@ -272,7 +386,9 @@ async function repairStep1(engines: number[] = []) {
     console.log(`step 1: ended schema-engine process ${pid}`);
   }
   const found = await db.query(docSql("stopped-session"));
-  console.log(`step 1: the page's SELECT found ${found.rows.length} session(s)`);
+  console.log(
+    `step 1: the page's SELECT found ${found.rows.length} session(s)`,
+  );
   for (const row of found.rows) {
     await db.query("SELECT pg_terminate_backend($1)", [row.pid]);
     console.log(`step 1: ended session ${row.pid}`);
@@ -281,17 +397,26 @@ async function repairStep1(engines: number[] = []) {
     `SELECT count(*)::int AS n FROM pg_locks WHERE locktype = 'advisory' AND granted AND pid <> pg_backend_pid()
        AND NOT (classid = 0 AND objid = ${PRISMA_ADVISORY_KEY} AND objsubid = 1)`,
   );
-  if (found.rows.some((row) => row.pid === undefined)) throw new Error("the page's SELECT must return a pid column");
+  if (found.rows.some((row) => row.pid === undefined))
+    throw new Error("the page's SELECT must return a pid column");
   console.log(`step 1: other advisory locks still held: ${app.rows[0].n}`);
-  await waitUntil(async () => (await db.query(docSql("stopped-session"))).rows.length === 0, 15_000);
+  await waitUntil(
+    async () => (await db.query(docSql("stopped-session"))).rows.length === 0,
+    15_000,
+  );
 }
 
 async function repairStep3(name: string) {
-  const sql = readFileSync(path.join(webDir, "prisma/migrations", name, "migration.sql"), "utf8");
+  const sql = readFileSync(
+    path.join(webDir, "prisma/migrations", name, "migration.sql"),
+    "utf8",
+  );
   const wholly = await migrationIsInDatabase(sql);
   if (wholly) {
     await prismaNew(["migrate", "resolve", "--applied", name]);
-    console.log(`step 3: the change of ${name} is wholly in the database: resolve --applied`);
+    console.log(
+      `step 3: the change of ${name} is wholly in the database: resolve --applied`,
+    );
     return;
   }
   const invalid = await db.query(
@@ -303,36 +428,56 @@ async function repairStep3(name: string) {
     console.log(`step 3: dropped unusable index ${row.relname}`);
   }
   await prismaNew(["migrate", "resolve", "--rolled-back", name]);
-  console.log(`step 3: the change of ${name} is not wholly in the database: resolve --rolled-back`);
+  console.log(
+    `step 3: the change of ${name} is not wholly in the database: resolve --rolled-back`,
+  );
 }
 
 async function repairStep4() {
   const deploy = await newMigrate(false);
-  if (deploy.code !== 0) throw new Error("step 4: migrate deploy must end with 0");
+  if (deploy.code !== 0)
+    throw new Error("step 4: migrate deploy must end with 0");
   console.log("step 4: migrate deploy ended with 0");
   await assertEveryMigrationFinished();
 }
 
 async function migrationIsInDatabase(sql: string) {
   const checks: Promise<boolean>[] = [];
-  for (const match of sql.matchAll(/CREATE\s+(?:UNIQUE\s+)?INDEX\s+(?:CONCURRENTLY\s+)?"([^"]+)"/g)) {
+  for (const match of sql.matchAll(
+    /CREATE\s+(?:UNIQUE\s+)?INDEX\s+(?:CONCURRENTLY\s+)?"([^"]+)"/g,
+  )) {
     checks.push(
       db
-        .query(`SELECT i.indisvalid FROM pg_index i JOIN pg_class c ON c.oid = i.indexrelid WHERE c.relname = $1`, [match[1]])
+        .query(
+          "SELECT i.indisvalid FROM pg_index i JOIN pg_class c ON c.oid = i.indexrelid WHERE c.relname = $1",
+          [match[1]],
+        )
         .then((r) => r.rows.length === 1 && r.rows[0].indisvalid === true),
     );
   }
-  for (const match of sql.matchAll(/ALTER TABLE "([^"]+)"\s+ADD COLUMN\s+"([^"]+)"/g)) {
+  for (const match of sql.matchAll(
+    /ALTER TABLE "([^"]+)"\s+ADD COLUMN\s+"([^"]+)"/g,
+  )) {
     checks.push(
       db
-        .query(`SELECT 1 FROM information_schema.columns WHERE table_schema = 'public' AND table_name = $1 AND column_name = $2`, [match[1], match[2]])
+        .query(
+          `SELECT 1 FROM information_schema.columns WHERE table_schema = 'public' AND table_name = $1 AND column_name = $2`,
+          [match[1], match[2]],
+        )
         .then((r) => r.rows.length === 1),
     );
   }
   for (const match of sql.matchAll(/CREATE TABLE "([^"]+)"/g)) {
-    checks.push(db.query(`SELECT to_regclass($1) AS t`, [`public."${match[1]}"`]).then((r) => r.rows[0].t !== null));
+    checks.push(
+      db
+        .query("SELECT to_regclass($1) AS t", [`public."${match[1]}"`])
+        .then((r) => r.rows[0].t !== null),
+    );
   }
-  if (!checks.length) throw new Error("repair step 3 cannot tell what this migration changes; extend migrationIsInDatabase");
+  if (!checks.length)
+    throw new Error(
+      "repair step 3 cannot tell what this migration changes; extend migrationIsInDatabase",
+    );
   return (await Promise.all(checks)).every(Boolean);
 }
 
@@ -341,11 +486,25 @@ async function migrationIsInDatabase(sql: string) {
 async function wayBack() {
   console.log("\n== way back");
   const ids: Record<string, string[]> = {};
-  const added = async (table: string, tag: string, overrides: Record<string, string>, n = 1) => {
-    ids[table] = [...(ids[table] ?? []), ...(await insertRows(table, n, tag, overrides))];
+  const added = async (
+    table: string,
+    tag: string,
+    overrides: Record<string, string>,
+    n = 1,
+  ) => {
+    ids[table] = [
+      ...(ids[table] ?? []),
+      ...(await insertRows(table, n, tag, overrides)),
+    ];
   };
-  await added("ScheduledEmail", "wb1", { status: `'PENDING'`, heldForUndo: "false" });
-  await added("ScheduledEmail", "wb2", { status: `'PENDING'`, heldForUndo: "true" });
+  await added("ScheduledEmail", "wb1", {
+    status: `'PENDING'`,
+    heldForUndo: "false",
+  });
+  await added("ScheduledEmail", "wb2", {
+    status: `'PENDING'`,
+    heldForUndo: "true",
+  });
   await added("ScheduledAction", "wb", {});
   await added("SnoozedThread", "wb", {});
   await added("MailWork", "wb", {});
@@ -354,14 +513,20 @@ async function wayBack() {
   const waitingBefore = await rowChecksums(ids);
 
   const old = await oldPrisma(["migrate", "deploy"]);
-  if (old.code !== 0) throw new Error("OLD's migrate deploy must end with 0 on the upgraded database");
+  if (old.code !== 0)
+    throw new Error(
+      "OLD's migrate deploy must end with 0 on the upgraded database",
+    );
   console.log("OLD migrate deploy: exit 0");
   await oldClient();
   const waitingAfter = await rowChecksums(ids);
   for (const [table, sum] of waitingBefore) {
-    if (waitingAfter.get(table) !== sum) throw new Error(`waiting rows of ${table} changed after OLD ran`);
+    if (waitingAfter.get(table) !== sum)
+      throw new Error(`waiting rows of ${table} changed after OLD ran`);
   }
-  console.log(`waiting rows unchanged: ${[...waitingBefore.keys()].join(", ")}`);
+  console.log(
+    `waiting rows unchanged: ${[...waitingBefore.keys()].join(", ")}`,
+  );
 }
 
 async function rowChecksums(ids: Record<string, string[]>) {
@@ -393,15 +558,20 @@ async function freshFilled() {
 
 async function columnNames() {
   const { rows } = await db.query(
-    `SELECT c.relname AS t, array_agg(a.attname ORDER BY a.attnum) AS cols
+    `SELECT c.relname AS t, array_agg(a.attname::text ORDER BY a.attnum) AS cols
        FROM pg_attribute a JOIN pg_class c ON c.oid = a.attrelid
       WHERE c.relnamespace = 'public'::regnamespace AND c.relkind = 'r' AND a.attnum > 0 AND NOT a.attisdropped
       GROUP BY c.relname`,
   );
-  return new Map<string, string[]>(rows.map((r) => [r.t as string, r.cols as string[]]));
+  return new Map<string, string[]>(
+    rows.map((r) => [r.t as string, r.cols as string[]]),
+  );
 }
 
-async function snapshot(oldColumns: Map<string, string[]>, skip?: { table: string; id: string }) {
+async function snapshot(
+  oldColumns: Map<string, string[]>,
+  skip?: { table: string; id: string },
+) {
   const current = await columnNames();
   const result: Snapshot = new Map();
   for (const [table, oldCols] of oldColumns) {
@@ -409,9 +579,15 @@ async function snapshot(oldColumns: Map<string, string[]>, skip?: { table: strin
     const now = current.get(table);
     if (!now) throw new Error(`table ${table} is gone`);
     const missing = oldCols.filter((c) => !now.includes(c));
-    if (missing.length) throw new Error(`table ${table} lost old column(s) ${missing.join(", ")}`);
+    if (missing.length)
+      throw new Error(
+        `table ${table} lost old column(s) ${missing.join(", ")}`,
+      );
     const added = now.filter((c) => !oldCols.includes(c));
-    const where = skip?.table === table ? `WHERE t."id" <> '${skip.id.replace(/'/g, "''")}'` : "";
+    const where =
+      skip?.table === table
+        ? `WHERE t."id" <> '${skip.id.replace(/'/g, "''")}'`
+        : "";
     const { rows } = await db.query(
       `SELECT count(*)::int AS n, md5(coalesce(string_agg(r, E'\\n' ORDER BY r), '')) AS sum
          FROM (SELECT (to_jsonb(t) - $1::text[])::text AS r FROM "${table}" t ${where}) s`,
@@ -422,40 +598,53 @@ async function snapshot(oldColumns: Map<string, string[]>, skip?: { table: strin
   return result;
 }
 
-async function assertUnchanged(oldColumns: Map<string, string[]>, before: Snapshot, when: string, skip?: { table: string; id: string }) {
+async function assertUnchanged(
+  oldColumns: Map<string, string[]>,
+  before: Snapshot,
+  when: string,
+  skip?: { table: string; id: string },
+) {
   const after = await snapshot(oldColumns, skip);
   const bad = [...before].filter(([table, b]) => {
     const a = after.get(table);
     return !a || a.rows !== b.rows || a.checksum !== b.checksum;
   });
   if (bad.length) {
-    throw new Error(`old rows changed ${when} in table(s): ${bad.map(([t, b]) => `${t} (${b.rows} -> ${after.get(t)?.rows})`).join(", ")}`);
+    throw new Error(
+      `old rows changed ${when} in table(s): ${bad.map(([t, b]) => `${t} (${b.rows} -> ${after.get(t)?.rows})`).join(", ")}`,
+    );
   }
   console.log(`old rows unchanged ${when} (${before.size} tables)`);
 }
 
 function printSnapshot(label: string, snap: Snapshot) {
   console.log(`row counts and checksums ${label}:`);
-  for (const [table, s] of snap) console.log(`  ${table.padEnd(34)} ${String(s.rows).padStart(7)}  ${s.checksum}`);
+  for (const [table, s] of snap)
+    console.log(
+      `  ${table.padEnd(34)} ${String(s.rows).padStart(7)}  ${s.checksum}`,
+    );
 }
 
 async function unfinishedMigrations() {
   const { rows } = await db.query(
-    `SELECT migration_name FROM _prisma_migrations WHERE finished_at IS NULL AND rolled_back_at IS NULL ORDER BY migration_name`,
+    "SELECT migration_name FROM _prisma_migrations WHERE finished_at IS NULL AND rolled_back_at IS NULL ORDER BY migration_name",
   );
   return rows.map((r) => r.migration_name as string);
 }
 
 async function assertEveryMigrationFinished() {
-  const folders = readdirSync(path.join(webDir, "prisma/migrations"), { withFileTypes: true })
+  const folders = readdirSync(path.join(webDir, "prisma/migrations"), {
+    withFileTypes: true,
+  })
     .filter((e) => e.isDirectory())
     .map((e) => e.name);
   const { rows } = await db.query(
-    `SELECT migration_name FROM _prisma_migrations WHERE finished_at IS NOT NULL AND rolled_back_at IS NULL`,
+    "SELECT migration_name FROM _prisma_migrations WHERE finished_at IS NOT NULL AND rolled_back_at IS NULL",
   );
   const done = new Set(rows.map((r) => r.migration_name));
   const missing = folders.filter((f) => !done.has(f));
-  if (missing.length) throw new Error(`migrations not finished: ${missing.join(", ")}`);
+  if (missing.length)
+    throw new Error(`migrations not finished: ${missing.join(", ")}`);
   console.log(`every one of ${folders.length} migration folders is finished`);
 }
 
@@ -468,12 +657,16 @@ async function unindexedColumn(table: string) {
       ORDER BY a.attnum LIMIT 1`,
     [`public."${table}"`],
   );
-  if (!rows.length) throw new Error(`${table} has no column outside every index and constraint`);
+  if (!rows.length)
+    throw new Error(
+      `${table} has no column outside every index and constraint`,
+    );
   return rows[0].attname as string;
 }
 
 async function waitForLockWait(holder: Client) {
-  const holderPid = (await holder.query("SELECT pg_backend_pid() AS pid")).rows[0].pid;
+  const holderPid = (await holder.query("SELECT pg_backend_pid() AS pid"))
+    .rows[0].pid;
   let found: { pid: number; query: string } | undefined;
   await waitUntil(async () => {
     const { rows } = await db.query(
@@ -494,7 +687,12 @@ async function fillAll() {
   const keys = await readForeignKeys();
   const order = fillOrder([...new Set(columns.map((c) => c.table))], keys);
   for (const table of order) {
-    await insertRows(table, BIG_TABLES[table] ?? 2, "fill", {});
+    await insertRows(
+      table,
+      BIG_TABLES[table] ?? 2,
+      "fill",
+      HAND_COLUMNS[table] ?? {},
+    );
   }
   const { rows } = await db.query(
     `SELECT c.relname AS t, (xpath('/row/n/text()', query_to_xml(format('SELECT count(*) AS n FROM %I', c.relname), false, true, '')))[1]::text::int AS n
@@ -502,10 +700,17 @@ async function fillAll() {
   );
   const empty = rows.filter((r) => r.n === 0).map((r) => r.t);
   if (empty.length) throw new Error(`fill left empty: ${empty.join(", ")}`);
-  console.log(`filled ${rows.length} tables; ExecutedRule has ${rows.find((r) => r.t === "ExecutedRule")?.n} rows`);
+  console.log(
+    `filled ${rows.length} tables; ExecutedRule has ${rows.find((r) => r.t === "ExecutedRule")?.n} rows`,
+  );
 }
 
-async function insertRows(table: string, count: number, tag: string, overrides: Record<string, string>) {
+async function insertRows(
+  table: string,
+  count: number,
+  tag: string,
+  overrides: Record<string, string>,
+) {
   const columns = (await readColumns()).filter((c) => c.table === table);
   const keys = (await readForeignKeys()).filter((k) => k.table === table);
   const used = new Set<string>();
@@ -531,9 +736,12 @@ async function insertRows(table: string, count: number, tag: string, overrides: 
     const override = overrides[column.name];
     if (!override && column.hasDefault) continue;
     insertColumns.push(`"${column.name}"`);
-    expressions.push(override ?? values.get(column.name) ?? valueFor(column, tag));
+    expressions.push(
+      override ?? values.get(column.name) ?? valueFor(column, tag),
+    );
   }
-  const start = tag === "fill" ? 1 : 1_000_000 + Math.floor(Math.random() * 1_000_000);
+  const start =
+    tag === "fill" ? 1 : 1_000_000 + Math.floor(Math.random() * 1_000_000);
   const sql = `INSERT INTO "${table}" (${insertColumns.join(", ")})
     SELECT ${expressions.join(", ")} FROM generate_series(${start}, ${start + count - 1}) AS g(i) ${joins.join(" ")}
     RETURNING ${columns.some((c) => c.name === "id") ? `"id"::text AS id` : "NULL AS id"}`;
@@ -541,7 +749,9 @@ async function insertRows(table: string, count: number, tag: string, overrides: 
     const result = await db.query(sql);
     return result.rows.map((r) => r.id as string);
   } catch (error) {
-    throw new Error(`fill of ${table} failed: ${error instanceof Error ? error.message : error}`);
+    throw new Error(
+      `fill of ${table} failed: ${error instanceof Error ? error.message : error}`,
+    );
   }
 }
 
@@ -551,15 +761,18 @@ function valueFor(column: Column, tag: string) {
   if (column.typeKind === "e") {
     return `(enum_range(NULL${cast}))[1 + (g.i % cardinality(enum_range(NULL${cast})))]`;
   }
-  if (column.typeKind === "b" && column.typeName.startsWith("_")) return `'{}'${cast}`;
+  if (column.typeKind === "b" && column.typeName.startsWith("_"))
+    return `'{}'${cast}`;
   switch (column.typeName) {
     case "text":
     case "citext":
       return `${text}${cast}`;
     case "varchar":
-      return column.modifier > 4 ? `left(${text}, ${column.modifier - 4})` : text;
+      return column.modifier > 4
+        ? `left(${text}, ${column.modifier - 4})`
+        : text;
     case "int2":
-      return `((g.i % 20000) + 1)::int2`;
+      return "((g.i % 20000) + 1)::int2";
     case "int4":
     case "int8":
     case "float4":
@@ -568,7 +781,7 @@ function valueFor(column: Column, tag: string) {
     case "numeric":
       return `(g.i % 9)${cast}`;
     case "bool":
-      return `(g.i % 2 = 0)`;
+      return "(g.i % 2 = 0)";
     case "timestamp":
     case "timestamptz":
       return `('2026-01-01'::timestamp + g.i * interval '1 minute')${cast}`;
@@ -584,7 +797,9 @@ function valueFor(column: Column, tag: string) {
     case "interval":
       return `interval '1 hour'`;
     default:
-      throw new Error(`no value for column ${column.table}.${column.name} of type ${column.format}`);
+      throw new Error(
+        `no value for column ${column.table}.${column.name} of type ${column.format}`,
+      );
   }
 }
 
@@ -604,9 +819,9 @@ async function readColumns() {
 async function readForeignKeys() {
   const { rows } = await db.query(
     `SELECT c.relname AS "table", p.relname AS parent,
-            (SELECT array_agg(a.attname ORDER BY k.ord) FROM unnest(k.conkey) WITH ORDINALITY AS k2(num, ord)
+            (SELECT array_agg(a.attname::text ORDER BY k2.ord) FROM unnest(k.conkey) WITH ORDINALITY AS k2(num, ord)
                JOIN pg_attribute a ON a.attrelid = k.conrelid AND a.attnum = k2.num) AS columns,
-            (SELECT array_agg(a.attname ORDER BY k2.ord) FROM unnest(k.confkey) WITH ORDINALITY AS k2(num, ord)
+            (SELECT array_agg(a.attname::text ORDER BY k2.ord) FROM unnest(k.confkey) WITH ORDINALITY AS k2(num, ord)
                JOIN pg_attribute a ON a.attrelid = k.confrelid AND a.attnum = k2.num) AS "parentColumns"
        FROM pg_constraint k JOIN pg_class c ON c.oid = k.conrelid JOIN pg_class p ON p.oid = k.confrelid
       WHERE k.contype = 'f' AND c.relnamespace = 'public'::regnamespace`,
@@ -619,7 +834,9 @@ function fillOrder(tables: string[], keys: ForeignKey[]) {
   const order: string[] = [];
   while (remaining.size) {
     const ready = [...remaining].filter((t) =>
-      keys.every((k) => k.table !== t || k.parent === t || !remaining.has(k.parent)),
+      keys.every(
+        (k) => k.table !== t || k.parent === t || !remaining.has(k.parent),
+      ),
     );
     // A cycle: start with the table that waits for the fewest others.
     const next = ready.length ? ready : [[...remaining].sort()[0]];
@@ -635,8 +852,9 @@ function fillOrder(tables: string[], keys: ForeignKey[]) {
 
 function childEnv() {
   const env: Record<string, string | undefined> = { ...process.env };
-  for (const key of Object.keys(env)) if (key.startsWith("PREVIEW_")) delete env[key];
-  delete env.DATABASE_URL_UNPOOLED;
+  for (const key of Object.keys(env))
+    if (key.startsWith("PREVIEW_")) env[key] = undefined;
+  env.DATABASE_URL_UNPOOLED = undefined;
   env.DATABASE_URL = databaseUrl;
   env.DIRECT_URL = databaseUrl;
   env.pnpm_config_node_linker = "hoisted";
@@ -648,18 +866,28 @@ function newWebCommand() {
 }
 
 function prismaBin(dir: string) {
-  return createRequire(path.join(dir, "package.json")).resolve("prisma/build/index.js");
+  return createRequire(path.join(dir, "package.json")).resolve(
+    "prisma/build/index.js",
+  );
 }
 
 function startPrisma(args: string[], cwd: string) {
-  const child = spawn(process.execPath, [prismaBin(cwd), ...args], { cwd, env: childEnv(), stdio: ["ignore", "pipe", "pipe"] });
+  const child = spawn(process.execPath, [prismaBin(cwd), ...args], {
+    cwd,
+    env: childEnv(),
+    stdio: ["ignore", "pipe", "pipe"],
+  });
   let output = "";
   const collect = (chunk: Buffer) => {
     output += chunk.toString();
   };
   child.stdout.on("data", collect);
   child.stderr.on("data", collect);
-  const done = new Promise<{ code: number | null; signal: NodeJS.Signals | null; output: string }>((resolve) => {
+  const done = new Promise<{
+    code: number | null;
+    signal: NodeJS.Signals | null;
+    output: string;
+  }>((resolve) => {
     child.on("close", (code, signal) => resolve({ code, signal, output }));
   });
   return { child, done };
@@ -668,7 +896,13 @@ function startPrisma(args: string[], cwd: string) {
 async function runPrisma(args: string[], cwd: string, show: boolean) {
   const run = startPrisma(args, cwd);
   const result = await run.done;
-  if (show || result.code !== 0) process.stdout.write(result.output.split("\n").map((l) => `    | ${l}`).join("\n") + "\n");
+  if (show || result.code !== 0)
+    process.stdout.write(
+      `${result.output
+        .split("\n")
+        .map((l) => `    | ${l}`)
+        .join("\n")}\n`,
+    );
   return result;
 }
 
@@ -683,23 +917,41 @@ function oldPrisma(args: string[]) {
 }
 
 function prismaNew(args: string[]) {
-  return runPrisma([...args, "--config", "prisma.test-db.config.ts"], webDir, false).then((r) => {
+  return runPrisma(
+    [...args, "--config", "prisma.test-db.config.ts"],
+    webDir,
+    false,
+  ).then((r) => {
     if (r.code !== 0) throw new Error(`prisma ${args.join(" ")} failed`);
   });
 }
 
 async function newMigrate(mustPass = true) {
   const result = await runPrisma(newWebCommand(), webDir, false);
-  if (mustPass && result.code !== 0) throw new Error("new migrate deploy failed");
+  if (mustPass && result.code !== 0)
+    throw new Error("new migrate deploy failed");
   return result;
 }
 
 async function oldClient() {
-  const tsx = createRequire(path.join(oldWeb, "package.json")).resolve("tsx/dist/cli.mjs");
+  const tsx = createRequire(path.join(oldWeb, "package.json")).resolve(
+    "tsx/dist/cli.mjs",
+  );
   const script = path.join(webDir, "scripts/release-rehearsal-old-client.ts");
-  const run = spawnSync(process.execPath, [tsx, script], { cwd: oldWeb, env: childEnv(), encoding: "utf8" });
-  process.stdout.write(`${run.stdout}${run.stderr}`.split("\n").filter(Boolean).map((l) => `    | ${l}`).join("\n") + "\n");
-  if (run.status !== 0) throw new Error("OLD's Prisma client failed on this database");
+  const run = spawnSync(process.execPath, [tsx, script], {
+    cwd: oldWeb,
+    env: childEnv(),
+    encoding: "utf8",
+  });
+  process.stdout.write(
+    `${`${run.stdout}${run.stderr}`
+      .split("\n")
+      .filter(Boolean)
+      .map((l) => `    | ${l}`)
+      .join("\n")}\n`,
+  );
+  if (run.status !== 0)
+    throw new Error("OLD's Prisma client failed on this database");
 }
 
 async function runOldDatabaseTests(label: string) {
@@ -721,21 +973,36 @@ async function runOldDatabaseTests(label: string) {
   console.log(`\n== OLD's database tests on the ${label}`);
   const run = spawnSync(
     "pnpm",
-    ["run", "test-db", "--no-file-parallelism", "--maxWorkers=4", "--reporter=default", "--reporter=json", `--outputFile.json=${report}`],
+    [
+      "run",
+      "test-db",
+      "--no-file-parallelism",
+      "--maxWorkers=4",
+      "--reporter=default",
+      "--reporter=json",
+      `--outputFile.json=${report}`,
+    ],
     { cwd: oldWeb, env, encoding: "utf8", maxBuffer: 256 * 1024 * 1024 },
   );
   console.log(run.stdout.split("\n").slice(-12).join("\n"));
-  if (!existsSync(report)) throw new Error(`OLD's database tests wrote no report:\n${run.stderr.slice(-2000)}`);
+  if (!existsSync(report))
+    throw new Error(
+      `OLD's database tests wrote no report:\n${run.stderr.slice(-2000)}`,
+    );
   const json = JSON.parse(readFileSync(report, "utf8"));
   rmSync(dir, { recursive: true, force: true });
   const failed = new Set<string>();
   for (const file of json.testResults) {
-    if (file.status === "failed" && !file.assertionResults.length) failed.add(`${path.basename(file.name)} (file)`);
+    if (file.status === "failed" && !file.assertionResults.length)
+      failed.add(`${path.basename(file.name)} (file)`);
     for (const test of file.assertionResults) {
-      if (test.status === "failed") failed.add(`${path.basename(file.name)} > ${test.fullName}`);
+      if (test.status === "failed")
+        failed.add(`${path.basename(file.name)} > ${test.fullName}`);
     }
   }
-  console.log(`${label}: ${json.numPassedTests} passed, ${json.numFailedTests} failed, ${json.numPendingTests} skipped`);
+  console.log(
+    `${label}: ${json.numPassedTests} passed, ${json.numFailedTests} failed, ${json.numPendingTests} skipped`,
+  );
   return failed;
 }
 
@@ -746,19 +1013,29 @@ function concurrentMigrations() {
   const oldNames = new Set(readdirSync(path.join(oldWeb, "prisma/migrations")));
   const found: { name: string; table: string }[] = [];
   for (const name of readdirSync(dir).sort()) {
-    if (oldNames.has(name) || !existsSync(path.join(dir, name, "migration.sql"))) continue;
+    if (
+      oldNames.has(name) ||
+      !existsSync(path.join(dir, name, "migration.sql"))
+    )
+      continue;
     const sql = readFileSync(path.join(dir, name, "migration.sql"), "utf8");
-    const match = sql.match(/CREATE\s+(?:UNIQUE\s+)?INDEX\s+CONCURRENTLY[^;]*?\sON\s+"([^"]+)"/i);
+    const match = sql.match(
+      /CREATE\s+(?:UNIQUE\s+)?INDEX\s+CONCURRENTLY[^;]*?\sON\s+"([^"]+)"/i,
+    );
     if (match) found.push({ name, table: match[1] });
   }
-  if (!found.length) throw new Error("found no new migration with CONCURRENTLY");
+  if (!found.length)
+    throw new Error("found no new migration with CONCURRENTLY");
   return found;
 }
 
 function docSql(name: string) {
   const text = readFileSync(docsPath, "utf8");
-  const match = text.match(new RegExp(`<!-- sql:${name} -->\\s*\`\`\`sql\\n([\\s\\S]*?)\`\`\``));
-  if (!match) throw new Error(`docs/release-1.md has no <!-- sql:${name} --> block`);
+  const match = text.match(
+    new RegExp(`<!-- sql:${name} -->\\s*\`\`\`sql\\n([\\s\\S]*?)\`\`\``),
+  );
+  if (!match)
+    throw new Error(`docs/release-1.md has no <!-- sql:${name} --> block`);
   return match[1].trim().replace(/;$/, "");
 }
 
