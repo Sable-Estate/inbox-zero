@@ -69,7 +69,15 @@ describe("categorizeSender", () => {
     expect(result).toEqual({ categoryId: "cat-other" });
   });
 
-  it("makes no AI call and stores nothing when AI labels are off", async () => {
+  it("still categorises a sender the person asks for when AI labels are off", async () => {
+    vi.mocked(aiCategorizeSender).mockResolvedValue({
+      rationale: "made up",
+      category: defaultCategory.NOTIFICATION.name,
+    } as never);
+    vi.mocked(upsertSenderRecord).mockResolvedValue({
+      categoryId: "cat-notification",
+    } as Awaited<ReturnType<typeof upsertSenderRecord>>);
+
     const result = await categorizeSender(
       "unknown@example.com",
       getEmailAccount({ aiLabelsEnabled: false }),
@@ -77,10 +85,8 @@ describe("categorizeSender", () => {
       categories,
     );
 
-    expect(aiCategorizeSender).not.toHaveBeenCalled();
-    expect(provider.getThreadsFromSenderWithSubject).not.toHaveBeenCalled();
-    expect(upsertSenderRecord).not.toHaveBeenCalled();
-    expect(result).toEqual({ categoryId: undefined });
+    expect(aiCategorizeSender).toHaveBeenCalled();
+    expect(result).toEqual({ categoryId: "cat-notification" });
   });
 });
 
@@ -150,7 +156,11 @@ describe("categorizeWithAi", () => {
     ]);
   });
 
-  it("keeps static matches but makes no AI call when AI labels are off", async () => {
+  it("still runs a requested bulk categorisation with AI when AI labels are off", async () => {
+    vi.mocked(aiCategorizeSenders).mockResolvedValue([
+      { sender: "other@example.com", category: "Newsletter" },
+    ]);
+
     const result = await categorizeWithAi({
       emailAccount: getEmailAccount({ aiLabelsEnabled: false }),
       sendersWithEmails: new Map([
@@ -160,9 +170,14 @@ describe("categorizeWithAi", () => {
       categories: [{ name: "Newsletter", description: "Editorial" }],
     });
 
-    expect(aiCategorizeSenders).not.toHaveBeenCalled();
+    expect(aiCategorizeSenders).toHaveBeenCalledWith(
+      expect.objectContaining({
+        senders: [{ emailAddress: "other@example.com", emails: [] }],
+      }),
+    );
     expect(result).toEqual([
       { sender: "newsletter@substack.com", category: "Newsletter" },
+      { sender: "other@example.com", category: "Newsletter" },
     ]);
   });
 });
