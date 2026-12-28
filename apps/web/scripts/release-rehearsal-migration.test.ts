@@ -43,8 +43,54 @@ describe("migrationChanges", () => {
     ]);
   });
 
+  it("reads the guard, dropped index and new index of the domain migration", () => {
+    const sql = readFileSync(
+      path.join(
+        migrationsDir,
+        "20261225150000_unique_sso_provider_domain/migration.sql",
+      ),
+      "utf8",
+    );
+    expect(migrationChanges(sql)).toEqual([
+      { kind: "dropped index", name: "ssoProvider_domain_idx" },
+      { kind: "index", name: "ssoProvider_domain_lower_key" },
+    ]);
+  });
+
+  it("throws on a DO block that writes", () => {
+    const sql = [
+      "DO $$ BEGIN",
+      '  UPDATE "ssoProvider" SET domain = lower(domain);',
+      "  RAISE EXCEPTION 'stop';",
+      "END $$;",
+      'CREATE INDEX "x" ON "ssoProvider" (domain);',
+    ].join("\n");
+    expect(() => migrationChanges(sql)).toThrow(/DO \$\$/);
+  });
+
+  it("lets a row change ride on a checked change of the same transaction", () => {
+    const sql = readFileSync(
+      path.join(
+        migrationsDir,
+        "20261225120000_record_executed_rule_origin/migration.sql",
+      ),
+      "utf8",
+    );
+    expect(migrationChanges(sql)).toEqual([
+      { kind: "column", table: "ExecutedRule", column: "fromOrganizationRule" },
+    ]);
+  });
+
+  it("throws on a row change alone", () => {
+    expect(() => migrationChanges('UPDATE "Chat" SET "a" = 1;')).toThrow(
+      /what this migration changes/,
+    );
+  });
+
   it("throws when nothing in the migration is known", () => {
-    expect(() => migrationChanges('DROP INDEX "x";')).toThrow();
+    expect(() =>
+      migrationChanges("DO $$ BEGIN RAISE EXCEPTION 'stop'; END $$;"),
+    ).toThrow(/only guards/);
   });
 });
 

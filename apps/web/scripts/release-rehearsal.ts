@@ -459,6 +459,12 @@ async function migrationIsInDatabase(sql: string) {
       );
       return r.rows.length === 1 && r.rows[0].indisvalid === true;
     }
+    if (change.kind === "dropped index") {
+      const r = await db.query("SELECT to_regclass($1) AS t", [
+        `public."${change.name}"`,
+      ]);
+      return r.rows[0].t === null;
+    }
     if (change.kind === "column") {
       const r = await db.query(
         `SELECT 1 FROM information_schema.columns WHERE table_schema = 'public' AND table_name = $1 AND column_name = $2`,
