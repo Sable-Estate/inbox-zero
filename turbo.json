@@ -18,6 +18,7 @@
         "NEXTAUTH_SECRET",
         "AUTH_SECRET",
         "RAVEN_SSO_SECRET",
+        "RAVEN_URL",
         "ENGINE_URL",
         "ENGINE_SERVICE_KEY",
         "ENGINE_CLAIM_KEY",

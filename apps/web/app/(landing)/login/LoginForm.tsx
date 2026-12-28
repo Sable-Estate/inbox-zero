@@ -16,6 +16,7 @@ import {
 import { WELCOME_PATH } from "@/utils/config";
 import { toastError } from "@/components/Toast";
 import { normalizeInternalPath } from "@/utils/path";
+import { isRavenContinuePath } from "@/utils/raven/continue-path";
 import { buildRedirectUrl, redirectToSafeUrl } from "@/utils/redirect";
 import { writeRavenDriveChoiceCookie } from "@/utils/raven-drive-choice";
 import { createClientLogger } from "@/utils/logger-client";
@@ -45,7 +46,11 @@ export function LoginForm({
   const searchParams = useSearchParams();
   const next = searchParams?.get("next");
   const { callbackURL, errorCallbackURL } = getAuthCallbackUrls(next);
-  const appleCallbackURL = buildConnectMailboxUrl(callbackURL);
+  // The Raven hand-off goes straight back to its own address; connecting a
+  // mailbox is not part of that sign-in.
+  const appleCallbackURL = isRavenContinuePath(next)
+    ? callbackURL
+    : buildConnectMailboxUrl(callbackURL);
   const showOtherOptions =
     otherOptions ||
     !enabledProviders.some(

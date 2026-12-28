@@ -5,6 +5,7 @@ import { auth } from "@/utils/auth";
 import { getBrandTitle } from "@/utils/branding";
 import { WELCOME_PATH } from "@/utils/config";
 import { normalizeInternalPath } from "@/utils/path";
+import { isRavenContinuePath } from "@/utils/raven/continue-path";
 
 export const metadata: Metadata = {
   title: getBrandTitle("Sign in with email"),
@@ -20,7 +21,11 @@ export default async function EmailLoginPage({
     normalizeInternalPath(
       typeof params.next === "string" ? params.next : undefined,
     ) ?? WELCOME_PATH;
-  const session = await auth();
+  // The cookie copy can be 60 seconds old; the Raven hand-off reads the
+  // database so an ended session is not sent on in a loop.
+  const session = isRavenContinuePath(callbackURL)
+    ? await auth(undefined, { writeCookies: false })
+    : await auth();
   if (session?.user) redirect(callbackURL);
 
   return (

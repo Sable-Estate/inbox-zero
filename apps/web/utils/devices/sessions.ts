@@ -68,14 +68,14 @@ export async function signOutOtherDevices({
   return { count: sessions.length };
 }
 
-const endedSessionSelect = {
+export const endedSessionSelect = {
   id: true,
   sessionToken: true,
   ipAddress: true,
   userAgent: true,
 } as const;
 
-async function endSessions({
+export async function endSessions({
   userId,
   sessions,
   includeOrphanPushTokens = false,

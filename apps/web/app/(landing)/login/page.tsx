@@ -21,6 +21,8 @@ import { Button } from "@/components/ui/button";
 import { WELCOME_PATH } from "@/utils/config";
 import { MutedText } from "@/components/Typography";
 import { normalizeInternalPath } from "@/utils/path";
+import { isRavenContinuePath } from "@/utils/raven/continue-path";
+import { buildRedirectUrl } from "@/utils/redirect";
 import {
   BRAND_NAME,
   SUPPORT_EMAIL,
@@ -50,10 +52,15 @@ export default async function AuthenticationPage(props: {
   const hasSessionCookie =
     Boolean(cookieStore.get("__Secure-better-auth.session_token")?.value) ||
     Boolean(cookieStore.get("better-auth.session_token")?.value);
+  const nextPath = normalizeInternalPath(searchParams?.next);
+  const ravenContinue = isRavenContinuePath(nextPath);
   const { session, signedOutElsewhere } = await withinLoginLimit(async () => {
     const session =
       hasSessionCookie && !searchParams?.error
-        ? await auth().catch(() => null)
+        ? await (ravenContinue
+            ? auth(undefined, { writeCookies: false })
+            : auth()
+          ).catch(() => null)
         : null;
     const signedOutElsewhere =
       !session?.user &&
@@ -62,8 +69,13 @@ export default async function AuthenticationPage(props: {
       (await wasSignedOutElsewhere(cookieStore.getAll()).catch(() => false));
     return { session, signedOutElsewhere };
   });
-  if (signedOutElsewhere) redirect("/logout");
-  const nextPath = normalizeInternalPath(searchParams?.next);
+  if (signedOutElsewhere) {
+    redirect(
+      ravenContinue && nextPath
+        ? buildRedirectUrl("/logout", { next: nextPath })
+        : "/logout",
+    );
+  }
   const isSelfHosted = env.NEXT_PUBLIC_BYPASS_PREMIUM_CHECKS;
 
   if (session?.user && !searchParams?.error) {

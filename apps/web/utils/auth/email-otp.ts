@@ -123,7 +123,7 @@ async function isEmailOtpEnabled(email: string) {
   return user?.emailOtpEnabled === true;
 }
 
-async function assertEmailOtpSession(session: EmailOtpSession) {
+export async function assertEmailOtpSession(session: EmailOtpSession) {
   const active = await prisma.session.findFirst({
     where: {
       id: session.id,

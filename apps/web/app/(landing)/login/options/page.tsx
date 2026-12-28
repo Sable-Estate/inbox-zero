@@ -6,6 +6,7 @@ import { auth } from "@/utils/auth";
 import { getBrandTitle } from "@/utils/branding";
 import { WELCOME_PATH } from "@/utils/config";
 import { normalizeInternalPath } from "@/utils/path";
+import { isRavenContinuePath } from "@/utils/raven/continue-path";
 import { shouldShowMcpReviewSignIn } from "@/utils/app-review-demo";
 import { getPdsConfig } from "@/utils/mcp/pds";
 import { getEnabledLoginProviders } from "@/utils/oauth/login-providers";
@@ -23,7 +24,11 @@ export default async function LoginOptionsPage({
   const nextPath = normalizeInternalPath(
     typeof params.next === "string" ? params.next : undefined,
   );
-  const session = await auth();
+  // The cookie copy can be 60 seconds old; the Raven hand-off reads the
+  // database so an ended session is not sent on in a loop.
+  const session = isRavenContinuePath(nextPath)
+    ? await auth(undefined, { writeCookies: false })
+    : await auth();
   if (session?.user) redirect(nextPath ?? WELCOME_PATH);
   const showReviewSignIn = shouldShowMcpReviewSignIn(nextPath);
   const showRavenDrive = getPdsConfig() !== null;

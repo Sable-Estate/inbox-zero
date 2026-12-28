@@ -73,7 +73,22 @@ const parsedEnv = createEnv({
     ),
 
     AUTH_SECRET: z.string().optional(),
-    RAVEN_SSO_SECRET: z.string().min(32).optional(),
+    RAVEN_SSO_SECRET: z.preprocess(
+      optionalEnvValue,
+      z.string().min(32).optional(),
+    ),
+    // The fixed Raven address the browser is handed back to; an origin only.
+    RAVEN_URL: z.preprocess(
+      optionalEnvValue,
+      z
+        .string()
+        .refine(isRavenOrigin, {
+          message:
+            "RAVEN_URL must be an https origin (http only for localhost)",
+        })
+        .transform((value) => new URL(value).origin)
+        .optional(),
+    ),
     ENGINE_URL: z.preprocess(optionalEnvValue, z.string().url().optional()),
     ENGINE_SERVICE_KEY: z.preprocess(
       optionalEnvValue,
@@ -774,5 +789,22 @@ function redisHttpEnv(
   for (const name of legacyNames) {
     const legacy = optionalEnvValue(process.env[name]);
     if (legacy) return legacy;
+  }
+}
+
+function isRavenOrigin(value: string) {
+  try {
+    const url = new URL(value);
+    return (
+      (url.protocol === "https:" ||
+        (url.protocol === "http:" && url.hostname === "localhost")) &&
+      url.pathname === "/" &&
+      !url.search &&
+      !url.hash &&
+      !url.username &&
+      !url.password
+    );
+  } catch {
+    return false;
   }
 }
