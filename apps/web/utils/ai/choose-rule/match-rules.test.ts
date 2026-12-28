@@ -62,6 +62,70 @@ vi.mock("@/utils/decision-model/choose-rule", () => ({
   decisionModelChooseRule: vi.fn(),
 }));
 
+describe("findMatchingRules - AI labels off", () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    vi.mocked(getDecisionModelConfig).mockResolvedValue(null);
+    vi.mocked(getColdEmailRule).mockResolvedValue(null);
+    vi.mocked(isColdEmailRuleEnabled).mockReturnValue(false);
+    vi.mocked(aiChooseRule).mockRejectedValue(new Error("model must not run"));
+  });
+
+  const aiRule = {
+    ...getRule({
+      id: "ai-rule",
+      from: null,
+      to: null,
+      subject: null,
+      body: null,
+    }),
+    instructions: "Archive promotional emails",
+  };
+
+  it("never asks a model (aiChooseRule throws) and gives the reason when nothing else matched", async () => {
+    const result = await findMatchingRules({
+      rules: [aiRule],
+      message: getMessage(),
+      emailAccount: getEmailAccount({ aiLabelsEnabled: false }),
+      provider,
+      modelType: "default",
+      logger,
+    });
+
+    expect(aiChooseRule).not.toHaveBeenCalled();
+    expect(decisionModelChooseRule).not.toHaveBeenCalled();
+    expect(getDecisionModelConfig).not.toHaveBeenCalled();
+    expect(result.matches).toEqual([]);
+    expect(result.reasoning).toBe(AI_LABELS_OFF_REASON);
+  });
+
+  it("still matches a rule by its fixed condition", async () => {
+    const fixedRule = getRule({
+      id: "fixed-rule",
+      from: "news@example.com",
+      to: null,
+      subject: null,
+      body: null,
+    });
+
+    const result = await findMatchingRules({
+      rules: [fixedRule, aiRule],
+      message: getMessage({
+        headers: getHeaders({ from: "news@example.com" }),
+      }),
+      emailAccount: getEmailAccount({ aiLabelsEnabled: false }),
+      provider,
+      modelType: "default",
+      logger,
+    });
+
+    expect(aiChooseRule).not.toHaveBeenCalled();
+    expect(result.matches.map((match) => match.rule.id)).toEqual([
+      fixedRule.id,
+    ]);
+  });
+});
+
 describe("matchesStaticRule", () => {
   it("should match wildcard pattern at start of email", () => {
     const rule = getStaticRule({ from: "*@gmail.com" });
@@ -3116,70 +3180,6 @@ describe("findMatchingRules - Integration Tests", () => {
     } finally {
       spy.mockRestore();
     }
-  });
-});
-
-describe("findMatchingRules - AI labels off", () => {
-  beforeEach(() => {
-    vi.clearAllMocks();
-    vi.mocked(getDecisionModelConfig).mockResolvedValue(null);
-    vi.mocked(getColdEmailRule).mockResolvedValue(null);
-    vi.mocked(isColdEmailRuleEnabled).mockReturnValue(false);
-    vi.mocked(aiChooseRule).mockRejectedValue(new Error("model must not run"));
-  });
-
-  const aiRule = {
-    ...getRule({
-      id: "ai-rule",
-      from: null,
-      to: null,
-      subject: null,
-      body: null,
-    }),
-    instructions: "Archive promotional emails",
-  };
-
-  it("never asks a model and gives the reason when nothing else matched", async () => {
-    const result = await findMatchingRules({
-      rules: [aiRule],
-      message: getMessage(),
-      emailAccount: getEmailAccount({ aiLabelsEnabled: false }),
-      provider,
-      modelType: "default",
-      logger,
-    });
-
-    expect(aiChooseRule).not.toHaveBeenCalled();
-    expect(decisionModelChooseRule).not.toHaveBeenCalled();
-    expect(getDecisionModelConfig).not.toHaveBeenCalled();
-    expect(result.matches).toEqual([]);
-    expect(result.reasoning).toBe(AI_LABELS_OFF_REASON);
-  });
-
-  it("still matches a rule by its fixed condition", async () => {
-    const fixedRule = getRule({
-      id: "fixed-rule",
-      from: "news@example.com",
-      to: null,
-      subject: null,
-      body: null,
-    });
-
-    const result = await findMatchingRules({
-      rules: [fixedRule, aiRule],
-      message: getMessage({
-        headers: getHeaders({ from: "news@example.com" }),
-      }),
-      emailAccount: getEmailAccount({ aiLabelsEnabled: false }),
-      provider,
-      modelType: "default",
-      logger,
-    });
-
-    expect(aiChooseRule).not.toHaveBeenCalled();
-    expect(result.matches.map((match) => match.rule.id)).toEqual([
-      fixedRule.id,
-    ]);
   });
 });
 
