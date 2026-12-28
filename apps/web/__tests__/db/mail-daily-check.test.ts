@@ -1452,7 +1452,14 @@ describe.skipIf(!process.env.RUN_DB_TESTS)("Daily mail check", () => {
     });
   });
 
-  it("checks the sends of a mailbox without rules, and finds a send without an id", async () => {
+  it.each([
+    "google",
+    "microsoft",
+  ] as const)("checks the sends of a mailbox without rules, and finds a send without an id (%s)", async (provider) => {
+    await prisma.account.updateMany({
+      where: { userId: "daily-a" },
+      data: { provider },
+    });
     await prisma.rule.deleteMany({ where: { emailAccountId: "daily-a" } });
     await seedSend("daily-a", "gone");
     await prisma.emailSendOperation.create({
