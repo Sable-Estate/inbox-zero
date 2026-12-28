@@ -357,8 +357,9 @@ describe.skipIf(!process.env.RUN_DB_TESTS)("Daily mail check", () => {
 
     const result = await run();
 
+    // `sent` counts the sends with an id; `withoutId` those without.
     expect(result.mailboxes["daily-a"]).toMatchObject({
-      sent: 2,
+      sent: 1,
       sentNotFound: 1,
       withoutId: 1,
       notChecked: null,
@@ -1409,10 +1410,10 @@ describe.skipIf(!process.env.RUN_DB_TESTS)("Daily mail check", () => {
     const opened = vi
       .mocked(createEmailProvider)
       .mock.calls.filter(([args]) => args.emailAccountId === "daily-b");
-    // Only its own check opens it; a send of person 1 never does.
+    // Only its own jobs (arrived mail and sends) open it; a send of person 1 never does.
     expect(result.mailboxes["daily-a"].sentNotFound).toBe(1);
     expect(result.mailboxes["daily-a"].sentTwice).toBe(0);
-    expect(opened.length).toBeLessThanOrEqual(1);
+    expect(opened.length).toBeLessThanOrEqual(2);
   });
 
   describe("days and mailboxes", () => {
@@ -1837,7 +1838,11 @@ describe.skipIf(!process.env.RUN_DB_TESTS)("Daily mail check", () => {
     });
     await runMailWork(createRunClock(new Date(), undefined, 200_000));
 
-    expect(runRules).toHaveBeenCalledTimes(1);
+    expect(
+      vi
+        .mocked(runRules)
+        .mock.calls.filter(([args]) => args.emailAccount.id === "daily-a"),
+    ).toHaveLength(1);
     expect(
       await prisma.mailWork.count({
         where: { emailAccountId: "daily-a", messageId: "m-missed" },
@@ -1977,10 +1982,12 @@ describe.skipIf(!process.env.RUN_DB_TESTS)("Daily mail check", () => {
       [
         "moved-in mail only",
         async () => {
-          state.redis.set(
-            "message-moved-in:daily-a@example.invalid:m-moved",
-            "1",
-          );
+          // The inbox is shared by the three mailboxes.
+          for (const id of boxes)
+            state.redis.set(
+              `message-moved-in:${id}@example.invalid:m-moved`,
+              "1",
+            );
           inbox.push({
             id: "m-moved",
             receivedAt: new Date(Date.now() - 3 * HOUR),
