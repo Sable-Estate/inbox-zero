@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { expectLinearGrowth } from "@/__tests__/helpers/cpu-time";
 import { picturesAsAltText } from "./pictures-as-alt-text";
 
 const UNITS = [
@@ -40,18 +41,13 @@ describe("picturesAsAltText time", () => {
   it.each(
     cases,
   )("reads %j to %i characters on %s fast", (_unit, length, _kind, piece) => {
-    const input = piece
-      .repeat(Math.ceil(length / piece.length))
-      .slice(0, length);
+    const text = (size: number) =>
+      piece.repeat(Math.ceil(size / piece.length)).slice(0, size);
 
-    picturesAsAltText(input.slice(0, 2000));
-    const start = performance.now();
-    picturesAsAltText(input);
-
-    // Targets are 100 ms to 249,000 and 400 ms to 1 MB; five times that.
-    expect(performance.now() - start).toBeLessThan(
-      length > 500_000 ? 2000 : 500,
-    );
+    expectLinearGrowth((scale) => {
+      const input = text((length / 16) * scale);
+      return () => picturesAsAltText(input);
+    });
   });
 
   it("still replaces 50 pictures in a 50,000 character answer", () => {

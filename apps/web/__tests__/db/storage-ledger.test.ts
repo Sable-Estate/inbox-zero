@@ -1,3 +1,4 @@
+import { Client } from "pg";
 import { afterAll, beforeEach, describe, expect, it } from "vitest";
 import prisma from "@/utils/prisma";
 import { createScopedLogger } from "@/utils/logger";
@@ -12,6 +13,7 @@ const logger = createScopedLogger("storage-ledger-db-test");
 const userA = "storage-ledger-a";
 const userB = "storage-ledger-b";
 const ids = [userA, userB];
+const POLL = { timeout: 20_000, interval: 20 };
 
 describe.skipIf(!process.env.RUN_DB_TESTS)("Storage ledger", () => {
   beforeEach(async () => {
@@ -105,56 +107,63 @@ describe.skipIf(!process.env.RUN_DB_TESTS)("Storage ledger", () => {
       run: runWith([entry("shared")], { full: false }),
       logger,
     });
-    const fileLock = prisma.$transaction([
-      prisma.$executeRaw`
-        UPDATE "StorageFile" SET "name" = "name"
-        WHERE "connectionKey" = ${`${userA}-conn`} AND "fileId" = 'shared'
-      `,
-      prisma.$executeRaw`DO $$ BEGIN PERFORM pg_sleep(0.75); END $$`,
-    ]);
-    const first = syncStorageConnection({
-      target: target(userA),
-      run: runWith([entry("shared", { name: "first.pdf" })], { full: false }),
-      logger,
-    });
-    await expect
-      .poll(async () => {
-        const locks = await prisma.$queryRaw<{ count: number }[]>`
-          SELECT COUNT(*)::int AS count FROM pg_locks
-          WHERE relation = '"StorageSyncState"'::regclass
-            AND mode = 'RowExclusiveLock' AND granted
-        `;
-        return locks[0].count;
-      })
-      .toBeGreaterThan(0);
-    const state = await prisma.storageSyncState.findUniqueOrThrow({
-      where: { connectionKey: `${userA}-conn` },
-    });
-    let secondSettled = false;
-    const secondClaim = prisma.storageSyncState
-      .updateMany({
-        where: {
-          connectionKey: `${userA}-conn`,
-          leaseToken: state.leaseToken ?? undefined,
-        },
-        data: { leaseExpiresAt: new Date(Date.now() + 60_000) },
-      })
-      .then((result) => {
-        secondSettled = true;
-        return result;
-      });
+    // The test's own connection holds the file row until the test commits, so
+    // the first sync stays inside its write however slow the machine is.
+    const holder = new Client({ connectionString: process.env.DATABASE_URL });
+    await holder.connect();
+    const {
+      rows: [{ pid: holderPid }],
+    } = await holder.query<{ pid: number }>("SELECT pg_backend_pid() AS pid");
+    const waiting = () => waitersBehind(holderPid);
+    try {
+      await holder.query("BEGIN");
+      await holder.query(
+        `UPDATE "StorageFile" SET "name" = "name"
+         WHERE "connectionKey" = $1 AND "fileId" = 'shared'`,
+        [`${userA}-conn`],
+      );
 
-    await new Promise((resolve) => setTimeout(resolve, 150));
-    expect(secondSettled).toBe(false);
-    await fileLock;
-    await expect(first).resolves.toEqual({ status: "synced", files: 1 });
-    await expect(secondClaim).resolves.toEqual({ count: 1 });
-    expect(
-      await prisma.storageFile.findFirstOrThrow({
-        where: { connectionKey: `${userA}-conn`, fileId: "shared" },
-      }),
-    ).toMatchObject({ name: "first.pdf" });
-  });
+      const first = syncStorageConnection({
+        target: target(userA),
+        run: runWith([entry("shared", { name: "first.pdf" })], {
+          full: false,
+        }),
+        logger,
+      });
+      await expect.poll(waiting, POLL).toBe(1);
+      const state = await prisma.storageSyncState.findUniqueOrThrow({
+        where: { connectionKey: `${userA}-conn` },
+      });
+      let secondSettled = false;
+      const secondClaim = prisma.storageSyncState
+        .updateMany({
+          where: {
+            connectionKey: `${userA}-conn`,
+            leaseToken: state.leaseToken ?? undefined,
+          },
+          data: { leaseExpiresAt: new Date(Date.now() + 60_000) },
+        })
+        .then((result) => {
+          secondSettled = true;
+          return result;
+        });
+
+      // The claim counts as waiting only once Postgres shows it blocked.
+      await expect.poll(waiting, POLL).toBe(2);
+      expect(secondSettled).toBe(false);
+      await holder.query("COMMIT");
+      await expect(first).resolves.toEqual({ status: "synced", files: 1 });
+      await expect(secondClaim).resolves.toEqual({ count: 1 });
+      expect(
+        await prisma.storageFile.findFirstOrThrow({
+          where: { connectionKey: `${userA}-conn`, fileId: "shared" },
+        }),
+      ).toMatchObject({ name: "first.pdf" });
+    } finally {
+      await holder.query("ROLLBACK").catch(() => undefined);
+      await holder.end();
+    }
+  }, 60_000);
 
   it("keeps one row per connection and file id and stores the cursor", async () => {
     await syncStorageConnection({
@@ -358,4 +367,20 @@ describe.skipIf(!process.env.RUN_DB_TESTS)("Storage ledger", () => {
 
 async function cleanup() {
   await prisma.user.deleteMany({ where: { id: { in: ids } } });
+}
+
+// Counts only the backends that wait, directly or through another waiter, on
+// the test's own connection, so other sessions on the same database do not.
+async function waitersBehind(holderPid: number) {
+  const rows = await prisma.$queryRaw<{ count: number }[]>`
+    WITH RECURSIVE waiters(pid) AS (
+      SELECT pid FROM pg_stat_activity
+      WHERE ${holderPid}::int = ANY(pg_blocking_pids(pid))
+      UNION
+      SELECT activity.pid FROM pg_stat_activity activity
+      JOIN waiters ON waiters.pid = ANY(pg_blocking_pids(activity.pid))
+    )
+    SELECT COUNT(*)::int AS count FROM waiters
+  `;
+  return rows[0].count;
 }

@@ -1,4 +1,5 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
+import { expectLinearGrowth } from "@/__tests__/helpers/cpu-time";
 import {
   getMessagesBatch,
   hasPreviousCommunicationsWithSenderOrDomain,
@@ -404,30 +405,35 @@ describe("parseMessage", () => {
   });
 
   it("scans unterminated style and img tags in linear time", () => {
-    const pathologicalHtml = `${"<style>".repeat(10_000)}${"<img src='x' ".repeat(10_000)}`;
-    const start = performance.now();
-    const message = parseMessage({
-      attachments: [],
-      inline: [inlineImage],
-      headers: { date: "", subject: "" },
-      id: "message-pathological",
-      threadId: "thread-1",
-      payload: {
-        mimeType: "multipart/mixed",
-        parts: [
-          {
-            mimeType: "text/html",
-            body: {
-              data: Buffer.from(pathologicalHtml).toString("base64url"),
+    const pathological = (count: number) => {
+      const pathologicalHtml = `${"<style>".repeat(count)}${"<img src='x' ".repeat(count)}`;
+      return {
+        attachments: [],
+        inline: [inlineImage],
+        headers: { date: "", subject: "" },
+        id: "message-pathological",
+        threadId: "thread-1",
+        payload: {
+          mimeType: "multipart/mixed",
+          parts: [
+            {
+              mimeType: "text/html",
+              body: {
+                data: Buffer.from(pathologicalHtml).toString("base64url"),
+              },
             },
-          },
-        ],
-      },
-    } as never);
-    const elapsedMs = performance.now() - start;
+          ],
+        },
+      } as never;
+    };
 
-    expect(message.attachments).toEqual([inlineImage]);
-    expect(elapsedMs).toBeLessThan(200);
+    expect(parseMessage(pathological(10_000)).attachments).toEqual([
+      inlineImage,
+    ]);
+    expectLinearGrowth((scale) => {
+      const message = pathological(625 * scale);
+      return () => parseMessage(message);
+    });
   });
 });
 

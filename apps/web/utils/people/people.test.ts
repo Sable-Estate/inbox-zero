@@ -279,25 +279,28 @@ describe("the same-person question on a person's page", () => {
   });
 
   it("names the first match at once, without waiting for later ones that hang", async () => {
+    let hanging: AbortSignal | undefined;
     mocks.getContact.mockImplementation(
-      (_s, id: string, options?: { signal?: AbortSignal }) =>
-        id === "ann"
-          ? Promise.resolve(
-              contact("ann", { suggestions: [pair("fast"), pair("hangs")] }),
-            )
-          : id === "fast"
-            ? Promise.resolve(contact("fast"))
-            : new Promise((_resolve, reject) =>
-                options?.signal?.addEventListener("abort", () =>
-                  reject(new EngineHttpError(0, "timeout")),
-                ),
-              ),
+      (_s, id: string, options?: { signal?: AbortSignal }) => {
+        if (id === "ann")
+          return Promise.resolve(
+            contact("ann", { suggestions: [pair("fast"), pair("hangs")] }),
+          );
+        if (id === "fast") return Promise.resolve(contact("fast"));
+        hanging = options?.signal;
+        return new Promise((_resolve, reject) =>
+          options?.signal?.addEventListener("abort", () =>
+            reject(new EngineHttpError(0, "timeout")),
+          ),
+        );
+      },
     );
-    const began = Date.now();
     expect(await read()).toMatchObject({
       data: { samePerson: { contactId: "fast" } },
     });
-    expect(Date.now() - began).toBeLessThan(800);
+    // Waiting for the one that hangs would end only when its limit runs out.
+    expect(hanging).toBeInstanceOf(AbortSignal);
+    expect(hanging?.aborted).toBe(false);
   });
 
   it("asks no question, and opens the page, when the others come too late", async () => {
