@@ -188,7 +188,7 @@ export async function isColdEmail({
 
   if (guardResult) return guardResult;
 
-  if (!emailAccount.aiLabelsEnabled) {
+  if (emailAccount.aiLabelsEnabled === false) {
     return { isColdEmail: false, reason: "ai-labels-off" };
   }
 

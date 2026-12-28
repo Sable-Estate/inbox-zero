@@ -54,6 +54,7 @@ import {
   getOpenInMailboxLabel,
 } from "@/utils/url";
 import { env } from "@/env";
+import { emailAccountWithAiSelect } from "@/utils/llms/types";
 
 const FOLLOW_UP_ELIGIBILITY_WINDOW_MINUTES = 15;
 const FOLLOW_UP_THREAD_SCAN_LIMIT = 50;
@@ -65,29 +66,10 @@ const FOLLOW_UP_MAX_SCANNED_THREADS = 250;
 const FOLLOW_UP_SNIPPET_SOURCE_MAX_CHARS = 3000;
 
 const followUpReminderAccountSelect = {
-  id: true,
-  email: true,
-  about: true,
-  userId: true,
-  multiRuleSelectionEnabled: true,
-  sensitiveDataPolicy: true,
-  timezone: true,
-  calendarBookingLink: true,
+  ...emailAccountWithAiSelect,
   followUpAwaitingReplyDays: true,
   followUpNeedsReplyDays: true,
   followUpAutoDraftEnabled: true,
-  user: {
-    select: {
-      aiProvider: true,
-      aiModel: true,
-      aiApiKey: true,
-    },
-  },
-  account: {
-    select: {
-      provider: true,
-    },
-  },
 } as const;
 
 type FollowUpReminderAccount = EmailAccountWithAI & {

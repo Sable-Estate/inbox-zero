@@ -7,28 +7,31 @@ export type UserAIFields = Prisma.UserGetPayload<{
     aiApiKey: true;
   };
 }>;
+
+export const emailAccountWithAiSelect = {
+  id: true,
+  userId: true,
+  email: true,
+  about: true,
+  multiRuleSelectionEnabled: true,
+  aiLabelsEnabled: true,
+  sensitiveDataPolicy: true,
+  timezone: true,
+  calendarBookingLink: true,
+  user: {
+    select: {
+      aiProvider: true,
+      aiModel: true,
+      aiApiKey: true,
+    },
+  },
+  account: {
+    select: {
+      provider: true,
+    },
+  },
+} satisfies Prisma.EmailAccountSelect;
+
 export type EmailAccountWithAI = Prisma.EmailAccountGetPayload<{
-  select: {
-    id: true;
-    userId: true;
-    email: true;
-    about: true;
-    multiRuleSelectionEnabled: true;
-    aiLabelsEnabled: true;
-    sensitiveDataPolicy: true;
-    timezone: true;
-    calendarBookingLink: true;
-    user: {
-      select: {
-        aiProvider: true;
-        aiModel: true;
-        aiApiKey: true;
-      };
-    };
-    account: {
-      select: {
-        provider: true;
-      };
-    };
-  };
+  select: typeof emailAccountWithAiSelect;
 }>;

@@ -25,20 +25,14 @@ import {
   isImapProvider,
   isMicrosoftProvider,
 } from "@/utils/email/provider-types";
+import { emailAccountWithAiSelect } from "@/utils/llms/types";
 
 const subscriptionHistorySchema = z.array(
   z.object({ subscriptionId: z.string() }),
 );
 
 const webhookEmailAccountSelect = {
-  id: true,
-  email: true,
-  userId: true,
-  about: true,
-  multiRuleSelectionEnabled: true,
-  sensitiveDataPolicy: true,
-  timezone: true,
-  calendarBookingLink: true,
+  ...emailAccountWithAiSelect,
   draftReplyConfidence: true,
   lastSyncedHistoryId: true,
   autoCategorizeSenders: true,

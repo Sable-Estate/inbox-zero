@@ -83,7 +83,7 @@ export async function handleOutboundReply({
   let processedSuccessfully = false;
 
   try {
-    if (!emailAccount.aiLabelsEnabled) {
+    if (emailAccount.aiLabelsEnabled === false) {
       await clearAnsweredState({
         emailAccountId: emailAccount.id,
         message,

@@ -171,7 +171,7 @@ async function selectMatchingRules({
       logger,
     });
 
-  if (!emailAccount.aiLabelsEnabled && potentialAiMatches.length) {
+  if (emailAccount.aiLabelsEnabled === false && potentialAiMatches.length) {
     return {
       matches,
       reasoning: matches.length

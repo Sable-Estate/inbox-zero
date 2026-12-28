@@ -103,6 +103,36 @@ describe.skipIf(!RUN_DB_TESTS)(
       expect(b.aiLabelsEnabled).toBe(true);
     });
 
+    test("the webhook and rule loaders read AI labels as on by default and off once switched off", async () => {
+      const { getWebhookEmailAccount } = await import(
+        "@/utils/webhook/validate-webhook-account"
+      );
+      const {
+        getEmailAccountForRuleExecution,
+        getEmailAccountWithAi,
+        getEmailAccountWithAiAndTokens,
+      } = await import("@/utils/user/get");
+
+      const loadAll = async () => {
+        const accounts = await Promise.all([
+          getWebhookEmailAccount({ id: accountA }, logger),
+          getEmailAccountWithAi({ emailAccountId: accountA }),
+          getEmailAccountForRuleExecution({ emailAccountId: accountA }),
+          getEmailAccountWithAiAndTokens({ emailAccountId: accountA }),
+        ]);
+        return accounts.map((account) => account?.aiLabelsEnabled);
+      };
+
+      expect(await loadAll()).toEqual([true, true, true, true]);
+
+      await prisma.emailAccount.update({
+        where: { id: accountA },
+        data: { aiLabelsEnabled: false },
+      });
+
+      expect(await loadAll()).toEqual([false, false, false, false]);
+    });
+
     test("an answer resolves only the older tracker of its own type, thread and mailbox", async () => {
       await tracker(accountA, "open-old", { type: "NEEDS_REPLY", sentAt: t0 });
       await tracker(accountA, "reminded", {

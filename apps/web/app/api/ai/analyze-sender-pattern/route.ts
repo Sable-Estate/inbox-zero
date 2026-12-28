@@ -16,6 +16,7 @@ import { checkSenderRuleHistory } from "@/utils/rule/check-sender-rule-history";
 import { createEmailProvider } from "@/utils/email/provider";
 import type { EmailProvider } from "@/utils/email/types";
 import { upsertSenderRecord } from "@/utils/senders/record";
+import { emailAccountWithAiSelect } from "@/utils/llms/types";
 
 export const maxDuration = 60;
 
@@ -77,7 +78,7 @@ async function process({
       return NextResponse.json({ success: true });
     }
 
-    if (!emailAccount.aiLabelsEnabled) {
+    if (emailAccount.aiLabelsEnabled === false) {
       logger.info("Skipping sender pattern detection - AI labels are off");
       return NextResponse.json({ success: true });
     }
@@ -325,22 +326,7 @@ async function getEmailAccountWithRules({
   return await prisma.emailAccount.findUnique({
     where: { id: emailAccountId },
     select: {
-      id: true,
-      userId: true,
-      email: true,
-      about: true,
-      multiRuleSelectionEnabled: true,
-      aiLabelsEnabled: true,
-      sensitiveDataPolicy: true,
-      timezone: true,
-      calendarBookingLink: true,
-      user: {
-        select: {
-          aiProvider: true,
-          aiModel: true,
-          aiApiKey: true,
-        },
-      },
+      ...emailAccountWithAiSelect,
       account: {
         select: {
           provider: true,

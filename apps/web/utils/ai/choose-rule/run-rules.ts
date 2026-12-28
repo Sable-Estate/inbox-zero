@@ -178,7 +178,7 @@ export async function runRules({
 
   let skippedConversationReason: string | undefined;
 
-  if (conversationMatch && !emailAccount.aiLabelsEnabled) {
+  if (conversationMatch && emailAccount.aiLabelsEnabled === false) {
     skippedConversationReason = AI_LABELS_OFF_REASON;
   } else if (conversationMatch) {
     const { rule, reason } = await determineConversationStatus({
@@ -406,9 +406,10 @@ async function executeMatchedRule(
 ) {
   const ruleWithoutBlockedActions =
     withoutOrganizationBlockedActions(matchedRule);
-  const rule = emailAccount.aiLabelsEnabled
-    ? ruleWithoutBlockedActions
-    : withoutAiLabelActions(ruleWithoutBlockedActions);
+  const rule =
+    emailAccount.aiLabelsEnabled === false
+      ? withoutAiLabelActions(ruleWithoutBlockedActions)
+      : ruleWithoutBlockedActions;
   const blockedActionTypes = getBlockedLowTrustStaticFromActionTypes(
     rule.from,
     rule.actions.map((action) => action.type),
