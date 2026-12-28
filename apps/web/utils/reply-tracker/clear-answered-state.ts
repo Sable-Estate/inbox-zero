@@ -13,6 +13,17 @@ const STATUS_FOR_TRACKER = {
   [ThreadTrackerType.AWAITING]: "AWAITING_REPLY",
 } as const;
 
+// "failed": the label is still on and the tracker still open, so the mail must
+// be tried again. "nothing": there was nothing to clear.
+export type ClearAnsweredStateResult = "cleared" | "nothing" | "failed";
+
+export class AnsweredStateNotClearedError extends Error {
+  constructor() {
+    super("Could not remove the answered conversation status label");
+    this.name = "AnsweredStateNotClearedError";
+  }
+}
+
 // With AI labels off nothing decides an answer from the text, so any later real
 // mail in the other direction counts as the answer: the label goes and the
 // tracker is resolved. Needs no AI.
@@ -28,24 +39,32 @@ export async function clearAnsweredState({
   trackerType: "NEEDS_REPLY" | "AWAITING";
   provider: EmailProvider;
   logger: Logger;
-}): Promise<boolean> {
-  if (getAutomaticKind(message)) return false;
+}): Promise<ClearAnsweredStateResult> {
+  if (getAutomaticKind(message)) return "nothing";
+
+  const messageDate = internalDateToDate(message.internalDate);
 
   const trackers = await prisma.threadTracker.findMany({
     where: {
       emailAccountId,
       threadId: message.threadId,
       type: trackerType,
-      sentAt: { lt: internalDateToDate(message.internalDate) },
-      // A reminded tracker is resolved by the follow-up code, which leaves the label on.
+      sentAt: { lt: messageDate },
+      // A reminded tracker is resolved by the follow-up code, which leaves the
+      // label on. Once this mail cleared it, it was changed after the mail
+      // arrived, so the same mail again finds nothing to do.
       OR: [
         { resolved: false },
-        { resolved: true, followUpAppliedAt: { not: null } },
+        {
+          resolved: true,
+          followUpAppliedAt: { not: null },
+          updatedAt: { lt: messageDate },
+        },
       ],
     },
     select: { id: true },
   });
-  if (!trackers.length) return false;
+  if (!trackers.length) return "nothing";
 
   const removed = await removeConflictingThreadStatusLabels({
     emailAccountId,
@@ -55,7 +74,7 @@ export async function clearAnsweredState({
     provider,
     logger,
   });
-  if (!removed) return false;
+  if (!removed) return "failed";
 
   await withPrismaRetry(
     () =>
@@ -65,5 +84,5 @@ export async function clearAnsweredState({
       }),
     { logger },
   );
-  return true;
+  return "cleared";
 }

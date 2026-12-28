@@ -14,6 +14,7 @@ import {
 import { cleanupThreadAIDrafts, trackSentDraftStatus } from "./draft-tracking";
 import { handleOutboundMessage } from "./handle-outbound";
 import { handleOutboundReply } from "./outbound";
+import { AnsweredStateNotClearedError } from "./clear-answered-state";
 
 vi.mock("./draft-tracking", () => ({
   cleanupThreadAIDrafts: vi.fn(),
@@ -143,6 +144,25 @@ describe("handleOutboundMessage", () => {
       lockToken: "lock-token-1",
     });
     expect(clearOutboundMessageLock).not.toHaveBeenCalled();
+  });
+
+  it("passes on a failed answered-state clear so the message is tried again", async () => {
+    vi.mocked(handleOutboundReply).mockRejectedValue(
+      new AnsweredStateNotClearedError(),
+    );
+
+    await expect(
+      handleOutboundMessage({
+        emailAccount,
+        message: message as any,
+        provider,
+        logger,
+      }),
+    ).rejects.toBeInstanceOf(AnsweredStateNotClearedError);
+
+    expect(markOutboundMessageProcessed).not.toHaveBeenCalled();
+    expect(clearOutboundMessageLock).toHaveBeenCalled();
+    expect(clearFollowUpLabel).toHaveBeenCalled();
   });
 
   it("clears the outbound message lock when core tracking fails", async () => {

@@ -31,7 +31,7 @@ describe("clearAnsweredState", () => {
   }
 
   it("removes only To Reply and resolves the tracker older than the mail", async () => {
-    expect(await run()).toBe(true);
+    expect(await run()).toBe("cleared");
 
     expect(removeConflictingThreadStatusLabels).toHaveBeenCalledWith(
       expect.objectContaining({ only: "TO_REPLY", systemType: null }),
@@ -46,7 +46,11 @@ describe("clearAnsweredState", () => {
       sentAt: { lt: expect.any(Date) },
       OR: [
         { resolved: false },
-        { resolved: true, followUpAppliedAt: { not: null } },
+        {
+          resolved: true,
+          followUpAppliedAt: { not: null },
+          updatedAt: { lt: expect.any(Date) },
+        },
       ],
     });
   });
@@ -62,14 +66,14 @@ describe("clearAnsweredState", () => {
   it("makes no provider call without such a tracker", async () => {
     prisma.threadTracker.findMany.mockResolvedValue([]);
 
-    expect(await run()).toBe(false);
+    expect(await run()).toBe("nothing");
     expect(removeConflictingThreadStatusLabels).not.toHaveBeenCalled();
   });
 
   it("leaves the tracker open when the removal failed", async () => {
     vi.mocked(removeConflictingThreadStatusLabels).mockResolvedValue(false);
 
-    expect(await run()).toBe(false);
+    expect(await run()).toBe("failed");
     expect(prisma.threadTracker.updateMany).not.toHaveBeenCalled();
   });
 
@@ -83,7 +87,7 @@ describe("clearAnsweredState", () => {
     const message = getMockMessage({ id: "m3", threadId: "thread-1" });
     message.headers = { ...message.headers, ...headers };
 
-    expect(await run(message)).toBe(false);
+    expect(await run(message)).toBe("nothing");
     expect(prisma.threadTracker.findMany).not.toHaveBeenCalled();
   });
 });

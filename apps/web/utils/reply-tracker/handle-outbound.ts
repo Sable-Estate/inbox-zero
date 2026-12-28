@@ -4,6 +4,7 @@ import type { EmailProvider } from "@/utils/email/types";
 import type { Logger } from "@/utils/logger";
 import { captureException } from "@/utils/error";
 import { handleOutboundReply } from "./outbound";
+import { AnsweredStateNotClearedError } from "./clear-answered-state";
 import { cleanupThreadAIDrafts, trackSentDraftStatus } from "./draft-tracking";
 import { clearFollowUpLabel } from "@/utils/follow-up/labels";
 import { excludeRepliedSendersFromColdEmail } from "@/utils/cold-email/exclude-replied-sender";
@@ -69,6 +70,8 @@ export async function handleOutboundMessage({
   }
 
   let processedSuccessfully = false;
+  // The status label is still on, so the whole message must be tried again.
+  let answeredStateNotCleared: AnsweredStateNotClearedError | null = null;
 
   try {
     const results = await Promise.allSettled([
@@ -98,6 +101,13 @@ export async function handleOutboundMessage({
         error: trackSentDraftStatusResult.reason,
         capture: true,
       });
+    }
+
+    if (
+      handleOutboundReplyResult.status === "rejected" &&
+      handleOutboundReplyResult.reason instanceof AnsweredStateNotClearedError
+    ) {
+      answeredStateNotCleared = handleOutboundReplyResult.reason;
     }
 
     if (handleOutboundReplyResult.status === "rejected") {
@@ -172,4 +182,6 @@ export async function handleOutboundMessage({
       }
     }
   }
+
+  if (answeredStateNotCleared) throw answeredStateNotCleared;
 }

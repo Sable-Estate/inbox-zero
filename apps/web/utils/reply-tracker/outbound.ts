@@ -31,7 +31,10 @@ import {
   buildThreadStatusMessagesForLLM,
   excludeAssistantMessages,
 } from "@/utils/reply-tracker/thread-status-context";
-import { clearAnsweredState } from "@/utils/reply-tracker/clear-answered-state";
+import {
+  AnsweredStateNotClearedError,
+  clearAnsweredState,
+} from "@/utils/reply-tracker/clear-answered-state";
 import { isFilebotConversationMessage } from "@/utils/filebot/is-filebot-email";
 
 export async function handleOutboundReply({
@@ -84,13 +87,14 @@ export async function handleOutboundReply({
 
   try {
     if (emailAccount.aiLabelsEnabled === false) {
-      await clearAnsweredState({
+      const cleared = await clearAnsweredState({
         emailAccountId: emailAccount.id,
         message,
         trackerType: "NEEDS_REPLY",
         provider,
         logger,
       });
+      if (cleared === "failed") throw new AnsweredStateNotClearedError();
       processedSuccessfully = true;
       return;
     }
