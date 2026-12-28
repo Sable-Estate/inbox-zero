@@ -21,6 +21,8 @@ export async function categorizeSender(
   userCategories?: Pick<Category, "id" | "name" | "description">[],
   senderName?: string | null,
 ) {
+  if (emailAccount.aiLabelsEnabled === false) return { categoryId: undefined };
+
   const categories =
     userCategories ||
     (await getUserCategories({ emailAccountId: emailAccount.id }));
@@ -187,6 +189,10 @@ export async function categorizeWithAi({
     Array.from(sendersWithEmails.keys()),
     categories,
   );
+
+  if (emailAccount.aiLabelsEnabled === false) {
+    return categorizedSenders.filter((sender) => sender.category);
+  }
 
   const sendersToCategorizeWithAi = categorizedSenders
     .filter((sender) => !sender.category)

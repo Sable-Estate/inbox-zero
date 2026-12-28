@@ -68,6 +68,20 @@ describe("categorizeSender", () => {
     });
     expect(result).toEqual({ categoryId: "cat-other" });
   });
+
+  it("makes no AI call and stores nothing when AI labels are off", async () => {
+    const result = await categorizeSender(
+      "unknown@example.com",
+      getEmailAccount({ aiLabelsEnabled: false }),
+      provider as never,
+      categories,
+    );
+
+    expect(aiCategorizeSender).not.toHaveBeenCalled();
+    expect(provider.getThreadsFromSenderWithSubject).not.toHaveBeenCalled();
+    expect(upsertSenderRecord).not.toHaveBeenCalled();
+    expect(result).toEqual({ categoryId: undefined });
+  });
 });
 
 describe("categorizeWithAi", () => {
@@ -133,6 +147,22 @@ describe("categorizeWithAi", () => {
       { sender: "newsletter@substack.com", category: "Newsletter" },
       { sender: "receipt@example.com", category: "Receipt" },
       { sender: "other@example.com", category: undefined },
+    ]);
+  });
+
+  it("keeps static matches but makes no AI call when AI labels are off", async () => {
+    const result = await categorizeWithAi({
+      emailAccount: getEmailAccount({ aiLabelsEnabled: false }),
+      sendersWithEmails: new Map([
+        ["newsletter@substack.com", []],
+        ["other@example.com", []],
+      ]),
+      categories: [{ name: "Newsletter", description: "Editorial" }],
+    });
+
+    expect(aiCategorizeSenders).not.toHaveBeenCalled();
+    expect(result).toEqual([
+      { sender: "newsletter@substack.com", category: "Newsletter" },
     ]);
   });
 });
