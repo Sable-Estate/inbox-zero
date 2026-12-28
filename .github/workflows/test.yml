@@ -11,7 +11,7 @@ on:
       - "**/*.md"
       - "**/*.mdx"
   pull_request:
-    branches: [main]
+    branches: [main, feat/mcp-send-draft]
     paths-ignore:
       - "docs/**"
       - "**/*.md"
@@ -29,7 +29,7 @@ jobs:
       matrix:
         shard: [1, 2]
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    timeout-minutes: 30
 
     steps:
       - uses: actions/checkout@v4

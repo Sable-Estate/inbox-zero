@@ -10,6 +10,7 @@ import type { ParsedMessage, Attachment } from "@/utils/types";
 import type { EmailProvider } from "@/utils/email/types";
 import type { Logger } from "@/utils/logger";
 import type { DriveProviderType } from "@/utils/drive/types";
+import { emailAccountWithAiSelect } from "@/utils/llms/types";
 
 export type FilingPreviewResult = {
   filingId: string;
@@ -51,29 +52,10 @@ async function getPreviewData({
   const emailAccount = await prisma.emailAccount.findUnique({
     where: { id: emailAccountId },
     select: {
-      id: true,
-      userId: true,
-      email: true,
-      about: true,
-      multiRuleSelectionEnabled: true,
-      sensitiveDataPolicy: true,
-      timezone: true,
-      calendarBookingLink: true,
+      ...emailAccountWithAiSelect,
       filingEnabled: true,
       filingPrompt: true,
       filingConfirmationSendEmail: true,
-      user: {
-        select: {
-          aiProvider: true,
-          aiModel: true,
-          aiApiKey: true,
-        },
-      },
-      account: {
-        select: {
-          provider: true,
-        },
-      },
       filingFolders: {
         include: { driveConnection: true },
       },

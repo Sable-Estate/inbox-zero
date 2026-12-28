@@ -11,8 +11,6 @@ import { redis } from "@/utils/redis";
  * so they are never part of this record — a part always fetches a fresh one.
  */
 const TTL_SECONDS = 24 * 60 * 60;
-
-/** How long a `{status: "creating"}` placeholder holds the key for one caller. */
 const RESERVATION_TTL_SECONDS = 60;
 
 export type UploadLedgerEntry = {
@@ -23,8 +21,7 @@ export type UploadLedgerEntry = {
   status: "uploading" | "uploaded";
 };
 
-/** A placeholder that reserves the key while `/v2/file/create` is in flight. */
-export type ReservingLedgerEntry = { status: "creating" };
+export type ReservingLedgerEntry = { status: "creating"; token?: string };
 
 export function uploadLedgerKey({
   personKey,
@@ -52,53 +49,181 @@ export function contentHashOf(content: Buffer): string {
 export async function getUploadLedgerEntry(
   key: string,
 ): Promise<UploadLedgerEntry | ReservingLedgerEntry | null> {
-  return redis.get<UploadLedgerEntry | ReservingLedgerEntry>(key);
+  const entry = await redis.get<UploadLedgerEntry | ReservingLedgerEntry>(key);
+  if (!entry || entry.status === "creating") return entry;
+  return normalizeUploadEntry(entry);
 }
 
 export async function saveUploadLedgerEntry(
   key: string,
   entry: UploadLedgerEntry,
-): Promise<void> {
-  await redis.set(key, entry, { ex: TTL_SECONDS });
-}
-
-/** Reserves the key for a fresh create; false when someone else already holds it. */
-export async function reserveUploadSlot(key: string): Promise<boolean> {
-  const result = await redis.set(
-    key,
-    { status: "creating" } satisfies ReservingLedgerEntry,
-    { nx: true, ex: RESERVATION_TTL_SECONDS },
-  );
-  return result !== null;
-}
-
-/** Resets the key to "creating" when the caller already owns this upload (e.g. the stored file is gone). */
-export async function markCreating(key: string): Promise<void> {
-  await redis.set(key, { status: "creating" } satisfies ReservingLedgerEntry, {
-    ex: RESERVATION_TTL_SECONDS,
-  });
-}
-
-export async function replaceUploadedWithReservation(
-  key: string,
+  token?: string,
+  staleUploadId?: string,
 ): Promise<boolean> {
   const result = await redis.eval<string[], number>(
-    `local value = redis.call("GET", KEYS[1])
-if not value then return 0 end
-local entry = cjson.decode(value)
-if entry["status"] ~= "uploaded" then return 0 end
-redis.call("SET", KEYS[1], ARGV[1], "EX", ARGV[2])
+    `-- op: upload-save
+local value = redis.call("GET", KEYS[1])
+local next = cjson.decode(ARGV[1])
+if value then
+  local current = cjson.decode(value)
+  if current["status"] == "creating" then
+    if ARGV[3] == "" or current["token"] ~= ARGV[3] then return 0 end
+  elseif current["uploadId"] == next["uploadId"] then
+    next["completedParts"] = current["completedParts"]
+    if current["status"] == "uploaded" then next["status"] = "uploaded" end
+  elseif current["status"] ~= "uploaded" or ARGV[4] == "" or current["uploadId"] ~= ARGV[4] then
+    return 0
+  end
+end
+redis.call("SET", KEYS[1], cjson.encode(next), "EX", ARGV[2])
 return 1`,
     [key],
     [
-      JSON.stringify({ status: "creating" } satisfies ReservingLedgerEntry),
+      JSON.stringify(entry),
+      String(TTL_SECONDS),
+      token ?? "",
+      staleUploadId ?? "",
+    ],
+  );
+  return result === 1;
+}
+
+export async function addCompletedUploadPart(
+  key: string,
+  partNumber: number,
+  uploadId: string,
+): Promise<UploadLedgerEntry | null> {
+  const result = await redis.eval<string[], UploadLedgerEntry | string | null>(
+    `-- op: upload-part
+local value = redis.call("GET", KEYS[1])
+if not value then return nil end
+local entry = cjson.decode(value)
+if entry["status"] == "creating" or entry["uploadId"] ~= ARGV[3] then return nil end
+local part = tonumber(ARGV[1])
+for _, completed in ipairs(entry["completedParts"]) do
+  if completed == part then return cjson.encode(entry) end
+end
+table.insert(entry["completedParts"], part)
+table.sort(entry["completedParts"])
+redis.call("SET", KEYS[1], cjson.encode(entry), "EX", ARGV[2])
+return cjson.encode(entry)`,
+    [key],
+    [String(partNumber), String(TTL_SECONDS), uploadId],
+  );
+  return parseLedgerEntry(result);
+}
+
+export async function markUploadUploaded(
+  key: string,
+  uploadId: string,
+): Promise<UploadLedgerEntry | null> {
+  const result = await redis.eval<string[], UploadLedgerEntry | string | null>(
+    `-- op: upload-finish
+local value = redis.call("GET", KEYS[1])
+if not value then return nil end
+local entry = cjson.decode(value)
+if entry["status"] == "creating" or entry["uploadId"] ~= ARGV[2] then return nil end
+entry["status"] = "uploaded"
+redis.call("SET", KEYS[1], cjson.encode(entry), "EX", ARGV[1])
+return cjson.encode(entry)`,
+    [key],
+    [String(TTL_SECONDS), uploadId],
+  );
+  return parseLedgerEntry(result);
+}
+
+export async function reserveUploadSlot(
+  key: string,
+  token: string,
+): Promise<boolean> {
+  const result = await redis.eval<string[], number>(
+    `-- op: upload-reserve
+local value = redis.call("GET", KEYS[1])
+if value then
+  local current = cjson.decode(value)
+  if current["status"] == "creating" and current["token"] == ARGV[2] then return 1 end
+  return 0
+end
+redis.call("SET", KEYS[1], ARGV[1], "EX", ARGV[3])
+return 1`,
+    [key],
+    [
+      JSON.stringify({
+        status: "creating",
+        token,
+      } satisfies ReservingLedgerEntry),
+      token,
       String(RESERVATION_TTL_SECONDS),
     ],
   );
   return result === 1;
 }
 
-/** Frees a reservation that never became a real entry (e.g. `/v2/file/create`'s reply was lost), so a retry is not stuck waiting on it. */
-export async function clearUploadLedgerEntry(key: string): Promise<void> {
-  await redis.del(key);
+export async function replaceUploadedWithReservation(
+  key: string,
+  uploadId: string,
+  token: string,
+): Promise<boolean> {
+  const result = await redis.eval<string[], number>(
+    `-- op: upload-reset
+local value = redis.call("GET", KEYS[1])
+if not value then return 0 end
+local entry = cjson.decode(value)
+if entry["status"] == "creating" then
+  if entry["token"] == ARGV[4] then return 1 end
+  return 0
+end
+if entry["status"] ~= "uploaded" or entry["uploadId"] ~= ARGV[3] then return 0 end
+redis.call("SET", KEYS[1], ARGV[1], "EX", ARGV[2])
+return 1`,
+    [key],
+    [
+      JSON.stringify({
+        status: "creating",
+        token,
+      } satisfies ReservingLedgerEntry),
+      String(RESERVATION_TTL_SECONDS),
+      uploadId,
+      token,
+    ],
+  );
+  return result === 1;
+}
+
+export async function deleteOwnedUploadLedgerEntry(
+  key: string,
+  owner: { token?: string; uploadId?: string },
+): Promise<void> {
+  await redis.eval<string[], number>(
+    `-- op: upload-delete
+local value = redis.call("GET", KEYS[1])
+if not value then return 0 end
+local entry = cjson.decode(value)
+if ARGV[2] ~= "" then
+  if entry["status"] == "uploaded" or entry["uploadId"] ~= ARGV[2] then return 0 end
+elseif entry["status"] ~= "creating" or ARGV[1] == "" or entry["token"] ~= ARGV[1] then
+  return 0
+end
+redis.call("DEL", KEYS[1])
+return 1`,
+    [key],
+    [owner.token ?? "", owner.uploadId ?? ""],
+  );
+}
+
+function parseLedgerEntry(
+  result: UploadLedgerEntry | string | null,
+): UploadLedgerEntry | null {
+  if (!result) return null;
+  const entry = typeof result === "string" ? JSON.parse(result) : result;
+  return normalizeUploadEntry(entry);
+}
+
+function normalizeUploadEntry(entry: UploadLedgerEntry): UploadLedgerEntry {
+  return {
+    ...entry,
+    completedParts: Array.isArray(entry.completedParts)
+      ? entry.completedParts
+      : [],
+  };
 }

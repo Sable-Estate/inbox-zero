@@ -68,6 +68,26 @@ describe("categorizeSender", () => {
     });
     expect(result).toEqual({ categoryId: "cat-other" });
   });
+
+  it("still categorises a sender the person asks for when AI labels are off", async () => {
+    vi.mocked(aiCategorizeSender).mockResolvedValue({
+      rationale: "made up",
+      category: defaultCategory.NOTIFICATION.name,
+    } as never);
+    vi.mocked(upsertSenderRecord).mockResolvedValue({
+      categoryId: "cat-notification",
+    } as Awaited<ReturnType<typeof upsertSenderRecord>>);
+
+    const result = await categorizeSender(
+      "unknown@example.com",
+      getEmailAccount({ aiLabelsEnabled: false }),
+      provider as never,
+      categories,
+    );
+
+    expect(aiCategorizeSender).toHaveBeenCalled();
+    expect(result).toEqual({ categoryId: "cat-notification" });
+  });
 });
 
 describe("categorizeWithAi", () => {
@@ -133,6 +153,31 @@ describe("categorizeWithAi", () => {
       { sender: "newsletter@substack.com", category: "Newsletter" },
       { sender: "receipt@example.com", category: "Receipt" },
       { sender: "other@example.com", category: undefined },
+    ]);
+  });
+
+  it("still runs a requested bulk categorisation with AI when AI labels are off", async () => {
+    vi.mocked(aiCategorizeSenders).mockResolvedValue([
+      { sender: "other@example.com", category: "Newsletter" },
+    ]);
+
+    const result = await categorizeWithAi({
+      emailAccount: getEmailAccount({ aiLabelsEnabled: false }),
+      sendersWithEmails: new Map([
+        ["newsletter@substack.com", []],
+        ["other@example.com", []],
+      ]),
+      categories: [{ name: "Newsletter", description: "Editorial" }],
+    });
+
+    expect(aiCategorizeSenders).toHaveBeenCalledWith(
+      expect.objectContaining({
+        senders: [{ emailAddress: "other@example.com", emails: [] }],
+      }),
+    );
+    expect(result).toEqual([
+      { sender: "newsletter@substack.com", category: "Newsletter" },
+      { sender: "other@example.com", category: "Newsletter" },
     ]);
   });
 });

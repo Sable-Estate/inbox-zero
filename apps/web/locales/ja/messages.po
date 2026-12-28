@@ -1858,9 +1858,21 @@ msgstr "AI がメールから判断"
 msgid "AI files into these folders and can create subfolders inside them. When none fits, it can create a new folder at the drive root."
 msgstr "AI がこれらのフォルダにファイルを振り分け、その中にサブフォルダを作成できます。どれも合わない場合は、ドライブのルートに新しいフォルダを作成できます。"
 
+#: app/(app)/[emailAccountId]/assistant/settings/AiLabelsSetting.tsx
+msgid "AI labels"
+msgstr "AIラベル"
+
+#: app/(app)/[emailAccountId]/cold-email-blocker/TestRules.tsx
+msgid "AI labels are off, so no AI checked whether this is a cold email."
+msgstr "AIラベルがオフのため、コールドメールかどうかをAIは確認していません。"
+
 #: app/(app)/[emailAccountId]/onboarding/StepIntent.tsx
 msgid "AI labels emails and drafts replies. Keep using Gmail or Outlook."
 msgstr "AI がメールにラベルを付け、返信の下書きを作成します。Gmail や Outlook はそのまま使えます。"
+
+#: app/(app)/[emailAccountId]/assistant/settings/AiLabelsSetting.tsx
+msgid "AI labels need AI access on your plan."
+msgstr "AIラベルを使うには、プランでAIへのアクセスが必要です。"
 
 #: app/(app)/config/page.tsx
 msgid "AI Model Settings"
@@ -3982,6 +3994,10 @@ msgstr "メール設定を閉じる"
 #: app/(app)/[emailAccountId]/mail/SenderContextPanel.tsx
 msgid "Close sender profile"
 msgstr "送信者プロフィールを閉じる"
+
+#: app/(app)/[emailAccountId]/storage/RavenDriveUploadPanel.tsx
+msgid "Close upload"
+msgstr "アップロードを閉じる"
 
 #: app/(app)/[emailAccountId]/mail/ThreadRow.tsx
 msgid "Code copied"
@@ -7565,6 +7581,7 @@ msgid "Folder created!"
 msgstr "フォルダを作成しました!"
 
 #: app/(app)/[emailAccountId]/drive/AllowedFolders.tsx
+#: app/(app)/[emailAccountId]/storage/raven-drive/RavenDriveScreen.tsx
 #: app/(app)/organization/[organizationId]/rules/OrgActionSteps.tsx
 #: utils/action-item.ts
 msgid "Folder name"
@@ -10613,6 +10630,10 @@ msgstr "{0}を上に移動"
 msgid "Move conversations"
 msgstr "会話を移動"
 
+#: app/(app)/[emailAccountId]/storage/raven-drive/RavenDriveScreen.tsx
+msgid "Move here"
+msgstr "ここに移動"
+
 #. placeholder {0}: index + 1
 #: app/(app)/[emailAccountId]/workflows/WorkflowEditor.tsx
 msgid "Move step {0} down"
@@ -10643,11 +10664,6 @@ msgstr "受信トレイに移動"
 #: app/(app)/[emailAccountId]/bulk-unsubscribe/common.tsx
 msgid "Move to review"
 msgstr "確認待ちに移動"
-
-#. placeholder {0}: current.name
-#: app/(app)/[emailAccountId]/storage/raven-drive/RavenDriveScreen.tsx
-msgid "Move to the top of {0}, or enter a folder ID."
-msgstr "{0}の最上位へ移動するか、フォルダーIDを入力してください。"
 
 #: components/assistant-chat/tools.tsx
 msgid "Move to trash"
@@ -16045,6 +16061,7 @@ msgstr "すでに下書きがあります"
 msgid "There is no AI access"
 msgstr "AIにアクセスできません"
 
+#: app/(app)/[emailAccountId]/assistant/settings/AiLabelsSetting.tsx
 #: app/(app)/[emailAccountId]/assistant/settings/MultiRuleSetting.tsx
 msgid "There was an error"
 msgstr "エラーが発生しました"
@@ -17900,6 +17917,10 @@ msgstr "有効にすると、このパターンには一致しなくなります
 #: app/(app)/organization/[organizationId]/rules/OrgRuleDialog.tsx
 msgid "When I get an email"
 msgstr "メールを受信したとき"
+
+#: app/(app)/[emailAccountId]/assistant/settings/AiLabelsSetting.tsx
+msgid "When off, these keep working: rules with fixed conditions, learned patterns, labels carried along a conversation, and workflows. These stop: matching by a rule's written instructions, finding new cold senders, sender categories, and label names with a variable. To Reply and the other states are no longer set, nor the automatic drafts that hang on them."
+msgstr "オフの間も動作するもの: 固定条件のルール、学習済みパターン、会話に引き継がれるラベル、ワークフロー。停止するもの: ルールに書かれた指示による照合、新しいコールド送信者の検出、送信者カテゴリ、変数を含むラベル名。To Reply などの状態は設定されなくなり、それに基づく自動下書きも作成されません。"
 
 #: components/CommandK.tsx
 msgid "When should it return? Try Friday at 3pm"

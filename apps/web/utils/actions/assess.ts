@@ -11,6 +11,7 @@ import { createEmailProvider } from "@/utils/email/provider";
 import { SafeError } from "@/utils/error";
 import { scheduleAccountAnalysis } from "@/utils/ai/knowledge/schedule-account-analysis";
 import { whitelistInboxZero } from "@/utils/whitelist-inbox-zero";
+import { emailAccountWithAiSelect } from "@/utils/llms/types";
 
 const SENT_MESSAGE_SAMPLE_POOL_SIZE = 60;
 const STYLE_SAMPLE_SIZE = 20;
@@ -54,16 +55,8 @@ export const analyzeWritingStyleAction = actionClient
     const emailAccount = await prisma.emailAccount.findUnique({
       where: { id: emailAccountId },
       select: {
+        ...emailAccountWithAiSelect,
         writingStyle: true,
-        id: true,
-        userId: true,
-        email: true,
-        about: true,
-        multiRuleSelectionEnabled: true,
-        sensitiveDataPolicy: true,
-        timezone: true,
-        calendarBookingLink: true,
-        user: { select: { aiProvider: true, aiModel: true, aiApiKey: true } },
       },
     });
 

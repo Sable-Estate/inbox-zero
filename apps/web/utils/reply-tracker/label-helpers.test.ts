@@ -583,5 +583,57 @@ describe("applyThreadStatusLabel", () => {
         "label-to-reply",
       ]);
     });
+
+    test.each([
+      ["TO_REPLY", "label-to-reply"],
+      ["AWAITING_REPLY", "label-awaiting-reply"],
+    ] as const)("with only %s removes just that label", async (only, labelId) => {
+      const removed = await removeConflictingThreadStatusLabels({
+        emailAccountId,
+        threadId,
+        systemType: null,
+        only,
+        provider: mockProvider,
+        logger,
+      });
+
+      expect(removed).toBe(true);
+      expect(mockProvider.removeThreadLabels).toHaveBeenCalledTimes(1);
+      expect(mockProvider.removeThreadLabels).toHaveBeenCalledWith(threadId, [
+        labelId,
+      ]);
+    });
+
+    test("with only, the kept status does not protect the named label", async () => {
+      await removeConflictingThreadStatusLabels({
+        emailAccountId,
+        threadId,
+        systemType: "TO_REPLY",
+        only: "TO_REPLY",
+        provider: mockProvider,
+        logger,
+      });
+
+      expect(mockProvider.removeThreadLabels).toHaveBeenCalledWith(threadId, [
+        "label-to-reply",
+      ]);
+    });
+
+    test("with only, a failed removal reports false", async () => {
+      vi.mocked(mockProvider.removeThreadLabels).mockRejectedValue(
+        new Error("made-up provider outage"),
+      );
+
+      const removed = await removeConflictingThreadStatusLabels({
+        emailAccountId,
+        threadId,
+        systemType: null,
+        only: "AWAITING_REPLY",
+        provider: mockProvider,
+        logger,
+      });
+
+      expect(removed).toBe(false);
+    });
   });
 });

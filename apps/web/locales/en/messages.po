@@ -1858,9 +1858,21 @@ msgstr "AI decides from email"
 msgid "AI files into these folders and can create subfolders inside them. When none fits, it can create a new folder at the drive root."
 msgstr "AI files into these folders and can create subfolders inside them. When none fits, it can create a new folder at the drive root."
 
+#: app/(app)/[emailAccountId]/assistant/settings/AiLabelsSetting.tsx
+msgid "AI labels"
+msgstr "AI labels"
+
+#: app/(app)/[emailAccountId]/cold-email-blocker/TestRules.tsx
+msgid "AI labels are off, so no AI checked whether this is a cold email."
+msgstr "AI labels are off, so no AI checked whether this is a cold email."
+
 #: app/(app)/[emailAccountId]/onboarding/StepIntent.tsx
 msgid "AI labels emails and drafts replies. Keep using Gmail or Outlook."
 msgstr "AI labels emails and drafts replies. Keep using Gmail or Outlook."
+
+#: app/(app)/[emailAccountId]/assistant/settings/AiLabelsSetting.tsx
+msgid "AI labels need AI access on your plan."
+msgstr "AI labels need AI access on your plan."
 
 #: app/(app)/config/page.tsx
 msgid "AI Model Settings"
@@ -3982,6 +3994,10 @@ msgstr "Close mail setup"
 #: app/(app)/[emailAccountId]/mail/SenderContextPanel.tsx
 msgid "Close sender profile"
 msgstr "Close sender profile"
+
+#: app/(app)/[emailAccountId]/storage/RavenDriveUploadPanel.tsx
+msgid "Close upload"
+msgstr "Close upload"
 
 #: app/(app)/[emailAccountId]/mail/ThreadRow.tsx
 msgid "Code copied"
@@ -7565,6 +7581,7 @@ msgid "Folder created!"
 msgstr "Folder created!"
 
 #: app/(app)/[emailAccountId]/drive/AllowedFolders.tsx
+#: app/(app)/[emailAccountId]/storage/raven-drive/RavenDriveScreen.tsx
 #: app/(app)/organization/[organizationId]/rules/OrgActionSteps.tsx
 #: utils/action-item.ts
 msgid "Folder name"
@@ -10613,6 +10630,10 @@ msgstr "Move {0} up"
 msgid "Move conversations"
 msgstr "Move conversations"
 
+#: app/(app)/[emailAccountId]/storage/raven-drive/RavenDriveScreen.tsx
+msgid "Move here"
+msgstr "Move here"
+
 #. placeholder {0}: index + 1
 #: app/(app)/[emailAccountId]/workflows/WorkflowEditor.tsx
 msgid "Move step {0} down"
@@ -10643,11 +10664,6 @@ msgstr "Move to inbox"
 #: app/(app)/[emailAccountId]/bulk-unsubscribe/common.tsx
 msgid "Move to review"
 msgstr "Move to review"
-
-#. placeholder {0}: current.name
-#: app/(app)/[emailAccountId]/storage/raven-drive/RavenDriveScreen.tsx
-msgid "Move to the top of {0}, or enter a folder ID."
-msgstr "Move to the top of {0}, or enter a folder ID."
 
 #: components/assistant-chat/tools.tsx
 msgid "Move to trash"
@@ -16045,6 +16061,7 @@ msgstr "There is a draft for it already"
 msgid "There is no AI access"
 msgstr "There is no AI access"
 
+#: app/(app)/[emailAccountId]/assistant/settings/AiLabelsSetting.tsx
 #: app/(app)/[emailAccountId]/assistant/settings/MultiRuleSetting.tsx
 msgid "There was an error"
 msgstr "There was an error"
@@ -17900,6 +17917,10 @@ msgstr "When enabled, never match this pattern."
 #: app/(app)/organization/[organizationId]/rules/OrgRuleDialog.tsx
 msgid "When I get an email"
 msgstr "When I get an email"
+
+#: app/(app)/[emailAccountId]/assistant/settings/AiLabelsSetting.tsx
+msgid "When off, these keep working: rules with fixed conditions, learned patterns, labels carried along a conversation, and workflows. These stop: matching by a rule's written instructions, finding new cold senders, sender categories, and label names with a variable. To Reply and the other states are no longer set, nor the automatic drafts that hang on them."
+msgstr "When off, these keep working: rules with fixed conditions, learned patterns, labels carried along a conversation, and workflows. These stop: matching by a rule's written instructions, finding new cold senders, sender categories, and label names with a variable. To Reply and the other states are no longer set, nor the automatic drafts that hang on them."
 
 #: components/CommandK.tsx
 msgid "When should it return? Try Friday at 3pm"

@@ -1858,9 +1858,21 @@ msgstr "AI 根据邮件决定"
 msgid "AI files into these folders and can create subfolders inside them. When none fits, it can create a new folder at the drive root."
 msgstr "AI 会将文件归入这些文件夹，并可在其中创建子文件夹。如果没有合适的文件夹，它可以在云盘根目录创建新文件夹。"
 
+#: app/(app)/[emailAccountId]/assistant/settings/AiLabelsSetting.tsx
+msgid "AI labels"
+msgstr "AI 标签"
+
+#: app/(app)/[emailAccountId]/cold-email-blocker/TestRules.tsx
+msgid "AI labels are off, so no AI checked whether this is a cold email."
+msgstr "AI 标签已关闭，因此没有 AI 检查这是否为陌生邮件。"
+
 #: app/(app)/[emailAccountId]/onboarding/StepIntent.tsx
 msgid "AI labels emails and drafts replies. Keep using Gmail or Outlook."
 msgstr "AI 为邮件加标签并起草回复。你可以继续使用 Gmail 或 Outlook。"
+
+#: app/(app)/[emailAccountId]/assistant/settings/AiLabelsSetting.tsx
+msgid "AI labels need AI access on your plan."
+msgstr "AI 标签需要您的套餐包含 AI 访问权限。"
 
 #: app/(app)/config/page.tsx
 msgid "AI Model Settings"
@@ -3982,6 +3994,10 @@ msgstr "关闭邮件设置"
 #: app/(app)/[emailAccountId]/mail/SenderContextPanel.tsx
 msgid "Close sender profile"
 msgstr "关闭发件人资料"
+
+#: app/(app)/[emailAccountId]/storage/RavenDriveUploadPanel.tsx
+msgid "Close upload"
+msgstr "关闭上传"
 
 #: app/(app)/[emailAccountId]/mail/ThreadRow.tsx
 msgid "Code copied"
@@ -7565,6 +7581,7 @@ msgid "Folder created!"
 msgstr "文件夹已创建！"
 
 #: app/(app)/[emailAccountId]/drive/AllowedFolders.tsx
+#: app/(app)/[emailAccountId]/storage/raven-drive/RavenDriveScreen.tsx
 #: app/(app)/organization/[organizationId]/rules/OrgActionSteps.tsx
 #: utils/action-item.ts
 msgid "Folder name"
@@ -10613,6 +10630,10 @@ msgstr "将 {0} 上移"
 msgid "Move conversations"
 msgstr "移动会话"
 
+#: app/(app)/[emailAccountId]/storage/raven-drive/RavenDriveScreen.tsx
+msgid "Move here"
+msgstr "移动到此处"
+
 #. placeholder {0}: index + 1
 #: app/(app)/[emailAccountId]/workflows/WorkflowEditor.tsx
 msgid "Move step {0} down"
@@ -10643,11 +10664,6 @@ msgstr "移至收件箱"
 #: app/(app)/[emailAccountId]/bulk-unsubscribe/common.tsx
 msgid "Move to review"
 msgstr "移至待审核"
-
-#. placeholder {0}: current.name
-#: app/(app)/[emailAccountId]/storage/raven-drive/RavenDriveScreen.tsx
-msgid "Move to the top of {0}, or enter a folder ID."
-msgstr "移动到 {0} 的顶层，或输入文件夹 ID。"
 
 #: components/assistant-chat/tools.tsx
 msgid "Move to trash"
@@ -16045,6 +16061,7 @@ msgstr "已经有草稿了"
 msgid "There is no AI access"
 msgstr "无法访问 AI"
 
+#: app/(app)/[emailAccountId]/assistant/settings/AiLabelsSetting.tsx
 #: app/(app)/[emailAccountId]/assistant/settings/MultiRuleSetting.tsx
 msgid "There was an error"
 msgstr "出错了"
@@ -17900,6 +17917,10 @@ msgstr "启用后，将永不匹配此模式。"
 #: app/(app)/organization/[organizationId]/rules/OrgRuleDialog.tsx
 msgid "When I get an email"
 msgstr "当我收到邮件时"
+
+#: app/(app)/[emailAccountId]/assistant/settings/AiLabelsSetting.tsx
+msgid "When off, these keep working: rules with fixed conditions, learned patterns, labels carried along a conversation, and workflows. These stop: matching by a rule's written instructions, finding new cold senders, sender categories, and label names with a variable. To Reply and the other states are no longer set, nor the automatic drafts that hang on them."
+msgstr "关闭后仍可使用：固定条件的规则、已学习的模式、在对话中沿用的标签以及工作流。将停止：按规则中书写的说明进行匹配、发现新的陌生发件人、发件人类别，以及含变量的标签名称。To Reply 等状态将不再设置，依赖这些状态的自动草稿也不会生成。"
 
 #: components/CommandK.tsx
 msgid "When should it return? Try Friday at 3pm"

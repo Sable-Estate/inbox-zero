@@ -8,8 +8,10 @@ import {
   renewPartUploadUrl,
 } from "@/utils/mcp/pds";
 import {
-  clearUploadLedgerEntry,
+  addCompletedUploadPart,
+  deleteOwnedUploadLedgerEntry,
   getUploadLedgerEntry,
+  markUploadUploaded,
   replaceUploadedWithReservation,
   reserveUploadSlot,
   saveUploadLedgerEntry,
@@ -31,6 +33,7 @@ type BrowserUploadRecord = {
   mimeType: string;
   partHashes: string[];
   ledgerKey: string;
+  upload_id: string;
 };
 
 type CreateBrowserUploadInput = Base & {
@@ -57,47 +60,58 @@ export async function createBrowserUpload(input: CreateBrowserUploadInput) {
     name: input.name,
     contentHash,
   });
-  let entry = await getUploadLedgerEntry(ledgerKey);
-  let reserved = false;
-  if (entry?.status === "creating")
-    throw new Error("This file is already being uploaded. Try again shortly.");
-  if (entry?.status === "uploaded") {
-    const existing = await pdsCall<{
-      file_id?: string;
-      status?: string;
-      size?: number;
-      parent_file_id?: string;
-      trashed?: boolean;
-    }>(
-      space.driveConfig,
-      "/v2/file/get",
-      { drive_id: space.driveId, file_id: entry.fileId },
-      space.fetchFn,
-    );
-    if (
-      existing.file_id &&
-      existing.status !== "uploading" &&
-      existing.status !== "trashed" &&
-      existing.status !== "recycled" &&
-      !existing.trashed &&
-      existing.size === input.size &&
-      (existing.parent_file_id || "root") === (input.folderId || "root")
-    )
-      return resultFor(randomUUID(), space.driveId, entry, input.partHashes);
-    if (!(await replaceUploadedWithReservation(ledgerKey)))
+  const token = randomUUID();
+  let entry: Awaited<ReturnType<typeof getUploadLedgerEntry>> = null;
+  let reservationAttempted = false;
+  let saved = false;
+  try {
+    entry = await getUploadLedgerEntry(ledgerKey);
+    if (entry?.status === "creating")
       throw new Error(
         "This file is already being uploaded. Try again shortly.",
       );
-    reserved = true;
-    entry = null;
-  }
-  if (!entry) {
-    if (!reserved && !(await reserveUploadSlot(ledgerKey)))
-      throw new Error(
-        "This file is already being uploaded. Try again shortly.",
+    if (entry?.status === "uploaded") {
+      const existing = await pdsCall<{
+        file_id?: string;
+        status?: string;
+        size?: number;
+        parent_file_id?: string;
+        trashed?: boolean;
+      }>(
+        space.driveConfig,
+        "/v2/file/get",
+        { drive_id: space.driveId, file_id: entry.fileId },
+        space.fetchFn,
       );
-    let saved = false;
-    try {
+      const available =
+        existing.file_id &&
+        existing.status !== "uploading" &&
+        existing.status !== "trashed" &&
+        existing.status !== "recycled" &&
+        !existing.trashed &&
+        existing.size === input.size &&
+        (existing.parent_file_id || "root") === (input.folderId || "root");
+      if (!available) {
+        reservationAttempted = true;
+        if (
+          !(await replaceUploadedWithReservation(
+            ledgerKey,
+            entry.uploadId,
+            token,
+          ))
+        )
+          throw new Error(
+            "This file is already being uploaded. Try again shortly.",
+          );
+        entry = null;
+      }
+    }
+    if (!entry) {
+      reservationAttempted = true;
+      if (!(await reserveUploadSlot(ledgerKey, token)))
+        throw new Error(
+          "This file is already being uploaded. Try again shortly.",
+        );
       const quota = await pdsCall<{ used_size?: number; total_size?: number }>(
         space.driveConfig,
         "/v2/drive/get",
@@ -140,12 +154,18 @@ export async function createBrowserUpload(input: CreateBrowserUploadInput) {
         completedParts: [],
         status: "uploading",
       };
-      await saveUploadLedgerEntry(ledgerKey, entry);
+      if (!(await saveUploadLedgerEntry(ledgerKey, entry, token)))
+        throw new Error(
+          "This file is already being uploaded. Try again shortly.",
+        );
       saved = true;
-    } finally {
-      if (!saved) await clearUploadLedgerEntry(ledgerKey);
     }
+  } finally {
+    if (!saved && reservationAttempted)
+      await deleteOwnedUploadLedgerEntry(ledgerKey, { token });
   }
+
+  if (!entry) throw new Error("Upload not found.");
 
   const uploadId = randomUUID();
   const record: BrowserUploadRecord = {
@@ -158,6 +178,7 @@ export async function createBrowserUpload(input: CreateBrowserUploadInput) {
     mimeType: input.mimeType,
     partHashes: input.partHashes,
     ledgerKey,
+    upload_id: entry.uploadId,
   };
   await redis.set(browserUploadKey(uploadId), record, {
     ex: BROWSER_UPLOAD_TTL_SECONDS,
@@ -213,15 +234,17 @@ export async function uploadBrowserPart(
     sleepFn: (ms) => new Promise((resolve) => setTimeout(resolve, ms)),
   });
   if (!response.ok) throw new Error("Raven Drive refused this file part.");
-  entry.completedParts = [...entry.completedParts, input.partNumber].sort(
-    (a, b) => a - b,
+  const updated = await addCompletedUploadPart(
+    record.ledgerKey,
+    input.partNumber,
+    entry.uploadId,
   );
-  await saveUploadLedgerEntry(record.ledgerKey, entry);
+  if (!updated) throw new Error("Upload not found.");
   input.logger.info("Uploaded browser drive part", {
-    completed: entry.completedParts.length,
+    completed: updated.completedParts.length,
     total: record.partHashes.length,
   });
-  return { completedParts: entry.completedParts };
+  return { completedParts: updated.completedParts };
 }
 
 export async function completeBrowserUpload(
@@ -231,6 +254,7 @@ export async function completeBrowserUpload(
   if (entry.status !== "uploaded") {
     if (entry.completedParts.length !== record.partHashes.length)
       throw new Error("Some file parts are still missing.");
+    let providerFinished = false;
     try {
       await pdsCall(
         space.driveConfig,
@@ -243,6 +267,7 @@ export async function completeBrowserUpload(
         space.fetchFn,
         { retryable: false, logger: input.logger },
       );
+      providerFinished = true;
     } catch (error) {
       const existing = await findExistingFile({
         config: space.driveConfig,
@@ -253,9 +278,15 @@ export async function completeBrowserUpload(
         logger: input.logger,
       });
       if (!existing) throw error;
+      providerFinished = true;
     }
-    entry.status = "uploaded";
-    await saveUploadLedgerEntry(record.ledgerKey, entry);
+    const updated = await markUploadUploaded(record.ledgerKey, entry.uploadId);
+    if (!updated) {
+      if (providerFinished)
+        return { fileId: entry.fileId, spaceId: space.driveId };
+      throw new Error("Upload not found.");
+    }
+    entry.status = updated.status;
   }
   input.logger.info("Completed browser drive upload", { size: record.size });
   return { fileId: entry.fileId, spaceId: space.driveId };
@@ -274,7 +305,12 @@ async function authorizeUpload(input: Base & { uploadId: string }) {
   });
   if (space.driveId !== record.spaceId) throw new Error("Upload not found.");
   const entry = await getUploadLedgerEntry(record.ledgerKey);
-  if (!entry || entry.status === "creating")
+  if (
+    !entry ||
+    entry.status === "creating" ||
+    !record.upload_id ||
+    entry.uploadId !== record.upload_id
+  )
     throw new Error("Upload not found.");
   return { record, entry, space };
 }

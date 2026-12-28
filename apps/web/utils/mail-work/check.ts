@@ -5,14 +5,17 @@ import type { EmailProvider } from "@/utils/email/types";
 import type { RunClock } from "@/utils/engine/run-clock";
 import { getEarliestMailCheckDate } from "@/utils/mail-work/request";
 import { MAIL_CHECK_ROW_ID, saveMailWork } from "@/utils/mail-work/store";
-import { isMessageDone } from "@/utils/redis/message-processing";
+import {
+  isMessageDone,
+  isMessageMovedIn,
+} from "@/utils/redis/message-processing";
 
 const MINUTE_MS = 60 * 1000;
 const HOUR_MS = 60 * MINUTE_MS;
 const FIRST_RETRY_WAIT_MS = 5 * MINUTE_MS;
 const GIVE_UP_AFTER_MS = 24 * HOUR_MS;
 
-const MAX_MESSAGES = 2000;
+export const MAX_MESSAGES = 2000;
 const PAGE_SIZE = 500;
 const DONE_LOOKUPS_AT_ONCE = 20;
 
@@ -228,5 +231,12 @@ async function findUnhandled<T extends { id: string }>(
   const done = await mapWithConcurrency(rest, DONE_LOOKUPS_AT_ONCE, ({ id }) =>
     isMessageDone({ userEmail, messageId: id }),
   );
-  return rest.filter((_, i) => !done[i]);
+  const notDone = rest.filter((_, i) => !done[i]);
+  // Mail the webhook skipped on purpose: a failed read leaves it as it was.
+  const movedIn = await mapWithConcurrency(
+    notDone,
+    DONE_LOOKUPS_AT_ONCE,
+    ({ id }) => isMessageMovedIn({ userEmail, messageId: id }),
+  );
+  return notDone.filter((_, i) => !movedIn[i]);
 }

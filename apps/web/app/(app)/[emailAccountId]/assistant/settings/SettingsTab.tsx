@@ -13,6 +13,7 @@ import { PersonalSignatureSetting } from "@/app/(app)/[emailAccountId]/assistant
 import { SentWithSignatureSetting } from "@/app/(app)/[emailAccountId]/assistant/settings/SentWithSignatureSetting";
 import { SignaturesSetting } from "@/app/(app)/[emailAccountId]/assistant/settings/SignaturesSetting";
 import { SnippetsSetting } from "@/app/(app)/[emailAccountId]/assistant/settings/SnippetsSetting";
+import { AiLabelsSetting } from "@/app/(app)/[emailAccountId]/assistant/settings/AiLabelsSetting";
 import { MultiRuleSetting } from "@/app/(app)/[emailAccountId]/assistant/settings/MultiRuleSetting";
 import { SyncToExtensionSetting } from "@/app/(app)/[emailAccountId]/assistant/settings/SyncToExtensionSetting";
 import { WritingStyleSetting } from "@/app/(app)/[emailAccountId]/assistant/settings/WritingStyleSetting";
@@ -66,6 +67,7 @@ export function SettingsTab() {
           <Trans>Advanced</Trans>
         </SectionHeader>
         <SyncToExtensionSetting />
+        <AiLabelsSetting />
         <MultiRuleSetting />
         <ReferralSignatureSetting />
         <HiddenAiDraftLinksSetting />

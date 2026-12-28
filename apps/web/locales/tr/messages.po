@@ -1858,9 +1858,21 @@ msgstr "YZ e-postaya göre karar verir"
 msgid "AI files into these folders and can create subfolders inside them. When none fits, it can create a new folder at the drive root."
 msgstr "YZ belgeleri bu klasörlere dosyalar ve içlerinde alt klasörler oluşturabilir. Hiçbiri uymazsa sürücünün kök dizininde yeni bir klasör oluşturabilir."
 
+#: app/(app)/[emailAccountId]/assistant/settings/AiLabelsSetting.tsx
+msgid "AI labels"
+msgstr "AI etiketleri"
+
+#: app/(app)/[emailAccountId]/cold-email-blocker/TestRules.tsx
+msgid "AI labels are off, so no AI checked whether this is a cold email."
+msgstr "AI etiketleri kapalı, bu yüzden bunun soğuk bir e-posta olup olmadığını hiçbir AI kontrol etmedi."
+
 #: app/(app)/[emailAccountId]/onboarding/StepIntent.tsx
 msgid "AI labels emails and drafts replies. Keep using Gmail or Outlook."
 msgstr "YZ e-postaları etiketler ve yanıt taslakları hazırlar. Gmail veya Outlook kullanmaya devam edin."
+
+#: app/(app)/[emailAccountId]/assistant/settings/AiLabelsSetting.tsx
+msgid "AI labels need AI access on your plan."
+msgstr "AI etiketleri için planınızda AI erişimi gerekir."
 
 #: app/(app)/config/page.tsx
 msgid "AI Model Settings"
@@ -3982,6 +3994,10 @@ msgstr "Posta kurulumunu kapat"
 #: app/(app)/[emailAccountId]/mail/SenderContextPanel.tsx
 msgid "Close sender profile"
 msgstr "Gönderen profilini kapat"
+
+#: app/(app)/[emailAccountId]/storage/RavenDriveUploadPanel.tsx
+msgid "Close upload"
+msgstr "Yüklemeyi kapat"
 
 #: app/(app)/[emailAccountId]/mail/ThreadRow.tsx
 msgid "Code copied"
@@ -7565,6 +7581,7 @@ msgid "Folder created!"
 msgstr "Klasör oluşturuldu!"
 
 #: app/(app)/[emailAccountId]/drive/AllowedFolders.tsx
+#: app/(app)/[emailAccountId]/storage/raven-drive/RavenDriveScreen.tsx
 #: app/(app)/organization/[organizationId]/rules/OrgActionSteps.tsx
 #: utils/action-item.ts
 msgid "Folder name"
@@ -10613,6 +10630,10 @@ msgstr "Yukarı taşı: {0}"
 msgid "Move conversations"
 msgstr "Konuşmaları taşı"
 
+#: app/(app)/[emailAccountId]/storage/raven-drive/RavenDriveScreen.tsx
+msgid "Move here"
+msgstr "Buraya taşı"
+
 #. placeholder {0}: index + 1
 #: app/(app)/[emailAccountId]/workflows/WorkflowEditor.tsx
 msgid "Move step {0} down"
@@ -10643,11 +10664,6 @@ msgstr "Gelen kutusuna taşı"
 #: app/(app)/[emailAccountId]/bulk-unsubscribe/common.tsx
 msgid "Move to review"
 msgstr "İncelemeye taşı"
-
-#. placeholder {0}: current.name
-#: app/(app)/[emailAccountId]/storage/raven-drive/RavenDriveScreen.tsx
-msgid "Move to the top of {0}, or enter a folder ID."
-msgstr "{0} köküne taşıyın veya klasör kimliği girin."
 
 #: components/assistant-chat/tools.tsx
 msgid "Move to trash"
@@ -16045,6 +16061,7 @@ msgstr "Bunun için zaten bir taslak var"
 msgid "There is no AI access"
 msgstr "Yapay zekâ erişimi yok"
 
+#: app/(app)/[emailAccountId]/assistant/settings/AiLabelsSetting.tsx
 #: app/(app)/[emailAccountId]/assistant/settings/MultiRuleSetting.tsx
 msgid "There was an error"
 msgstr "Bir hata oluştu"
@@ -17900,6 +17917,10 @@ msgstr "Etkinleştirildiğinde bu kalıpla asla eşleşmez."
 #: app/(app)/organization/[organizationId]/rules/OrgRuleDialog.tsx
 msgid "When I get an email"
 msgstr "Bir e-posta aldığımda"
+
+#: app/(app)/[emailAccountId]/assistant/settings/AiLabelsSetting.tsx
+msgid "When off, these keep working: rules with fixed conditions, learned patterns, labels carried along a conversation, and workflows. These stop: matching by a rule's written instructions, finding new cold senders, sender categories, and label names with a variable. To Reply and the other states are no longer set, nor the automatic drafts that hang on them."
+msgstr "Kapalıyken çalışmaya devam edenler: sabit koşullu kurallar, öğrenilen desenler, bir konuşma boyunca taşınan etiketler ve iş akışları. Duranlar: bir kuralın yazılı talimatlarına göre eşleştirme, yeni soğuk gönderenleri bulma, gönderen kategorileri ve değişken içeren etiket adları. To Reply ve diğer durumlar artık ayarlanmaz; bunlara bağlı otomatik taslaklar da oluşturulmaz."
 
 #: components/CommandK.tsx
 msgid "When should it return? Try Friday at 3pm"

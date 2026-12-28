@@ -30,6 +30,10 @@ import {
   SafeError,
 } from "@/utils/error";
 import { logErrorWithDedupe } from "@/utils/log-error-with-dedupe";
+import {
+  AnsweredStateNotClearedError,
+  clearAnsweredState,
+} from "@/utils/reply-tracker/clear-answered-state";
 import { sendToReplyPushNotification } from "@/utils/to-reply-push";
 import { sendOtpPushNotification } from "@/utils/otp-push";
 import { internalDateToDate } from "@/utils/date";
@@ -209,6 +213,20 @@ export async function processHistoryItem(
       return;
     }
 
+    // First, so that a failure throws before anything else runs: the retry
+    // then does every step once. The follow-up clear below also waits for the
+    // retry, so that it does not resolve the tracker this clear still needs.
+    if (hasAiAccess && emailAccount.aiLabelsEnabled === false) {
+      const cleared = await clearAnsweredState({
+        emailAccountId,
+        message: parsedMessage,
+        trackerType: "AWAITING",
+        provider,
+        logger,
+      });
+      if (cleared === "failed") throw new AnsweredStateNotClearedError();
+    }
+
     try {
       await sendOtpPushNotification({
         emailAccountId,
@@ -227,7 +245,11 @@ export async function processHistoryItem(
 
     // categorize a sender if we haven't already
     // this is used for category filters in ai rules
-    if (emailAccount.autoCategorizeSenders && email) {
+    if (
+      emailAccount.aiLabelsEnabled !== false &&
+      emailAccount.autoCategorizeSenders &&
+      email
+    ) {
       const sender = email;
       const senderName = extractNameFromEmail(parsedMessage.headers.from);
       const displayName =

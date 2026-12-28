@@ -42,6 +42,17 @@ export function cancelAllUploads() {
   uploadControllers.forEach((controller) => controller.abort());
 }
 
+export function dismissUpload(id: string) {
+  uploadJobs = uploadJobs.filter(
+    (job) =>
+      job.id !== id ||
+      (job.status !== "done" &&
+        job.status !== "failed" &&
+        job.status !== "cancelled"),
+  );
+  publishJobs();
+}
+
 export async function uploadFiles({
   files,
   folderId,
@@ -61,18 +72,19 @@ export async function uploadFiles({
   const job: UploadJob = {
     id,
     name:
-      files.length === 1
-        ? files[0].name
-        : files.some((file) => file.webkitRelativePath)
-          ? "Folder upload"
-          : `${files.length} files`,
+      files
+        .find((file) => file.webkitRelativePath)
+        ?.webkitRelativePath.split("/")[0] ||
+      (files.length === 1 ? files[0].name : `${files.length} files`),
     files,
     status: "hashing",
     progress: 0,
     completedFiles: 0,
     totalFiles: files.length,
   };
-  uploadJobs = uploadJobs.filter((item) => item.status !== "done");
+  uploadJobs = uploadJobs.filter(
+    (item) => item.status !== "done" && item.status !== "cancelled",
+  );
   uploadJobs.push(job);
   const publish = () => publishJobs();
   job.retry = () =>
@@ -113,7 +125,12 @@ export async function uploadFiles({
       const bytes = await file
         .slice(offset, Math.min(offset + PDS_PART_BYTES, file.size))
         .arrayBuffer();
-      partHashes.push(hex(await crypto.subtle.digest("SHA-256", bytes)));
+      if (controller.signal.aborted)
+        throw new DOMException("Upload cancelled", "AbortError");
+      const digest = await crypto.subtle.digest("SHA-256", bytes);
+      if (controller.signal.aborted)
+        throw new DOMException("Upload cancelled", "AbortError");
+      partHashes.push(hex(digest));
     }
     job.status = "uploading";
     publish();

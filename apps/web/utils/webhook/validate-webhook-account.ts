@@ -25,20 +25,14 @@ import {
   isImapProvider,
   isMicrosoftProvider,
 } from "@/utils/email/provider-types";
+import { emailAccountWithAiSelect } from "@/utils/llms/types";
 
 const subscriptionHistorySchema = z.array(
   z.object({ subscriptionId: z.string() }),
 );
 
 const webhookEmailAccountSelect = {
-  id: true,
-  email: true,
-  userId: true,
-  about: true,
-  multiRuleSelectionEnabled: true,
-  sensitiveDataPolicy: true,
-  timezone: true,
-  calendarBookingLink: true,
+  ...emailAccountWithAiSelect,
   draftReplyConfidence: true,
   lastSyncedHistoryId: true,
   autoCategorizeSenders: true,
@@ -223,7 +217,7 @@ export async function cleanupWebhookAccountOnRateLimitSkip(
 ) {
   if (!emailAccount) return;
 
-  const premium = getWebhookAccountPremium(emailAccount);
+  const premium = getWebhookAccountPremium(emailAccount.user);
   const userHasAiAccess = hasAiAccess(
     getUserTier(premium),
     !!emailAccount.user.aiApiKey,
@@ -272,69 +266,60 @@ export async function cleanupWebhookAccountOnRateLimitSkip(
   });
 }
 
-export async function validateWebhookAccount(
-  emailAccount: ValidatedWebhookAccountData | null,
-  logger: Logger,
-): Promise<ValidationResult> {
-  if (!emailAccount) {
-    return { success: false, response: NextResponse.json({ ok: true }) };
-  }
+export type WebhookAccountRefusal =
+  | "disconnected"
+  | "no-plan"
+  | "no-ai-access"
+  | "nothing-on"
+  | "no-tokens";
 
+type WebhookDecisionInput = {
+  filingEnabled: boolean;
+  filingPrompt: string | null;
+  sentMessageOpenTrackingChoice: boolean | null;
+  rules: unknown[];
+  account: {
+    provider?: string | null;
+    disconnectedAt: Date | null;
+    access_token: string | null;
+    refresh_token: string | null;
+  } | null;
+  user: {
+    email: string;
+    aiApiKey: string | null;
+    premium: Parameters<typeof isPremiumRecord>[0];
+  };
+};
+
+/**
+ * Whether the webhook works on the new mail of a mailbox, and if not, why.
+ * Pure, so that the daily check can use the same rule without the side
+ * effects of `validateWebhookAccount`.
+ */
+export function decideWebhookAccount(emailAccount: WebhookDecisionInput):
+  | {
+      ok: true;
+      hasAutomationRules: boolean;
+      hasAiAccess: boolean;
+      matchingOnly: boolean;
+    }
+  | { ok: false; reason: WebhookAccountRefusal } {
   if (emailAccount.account?.disconnectedAt) {
-    logger.info("Skipping disconnected account");
-    return { success: false, response: NextResponse.json({ ok: true }) };
+    return { ok: false, reason: "disconnected" };
   }
 
-  const premium = getWebhookAccountPremium(emailAccount);
+  const premium = getWebhookAccountPremium(emailAccount.user);
+  if (!premium) return { ok: false, reason: "no-plan" };
 
-  if (!premium) {
-    logger.info("Account not premium", {
-      lemonSqueezyRenewsAt: emailAccount.user.premium?.lemonSqueezyRenewsAt,
-      appleExpiresAt: emailAccount.user.premium?.appleExpiresAt,
-      appleRevokedAt: emailAccount.user.premium?.appleRevokedAt,
-      stripeSubscriptionStatus:
-        emailAccount.user.premium?.stripeSubscriptionStatus,
-    });
-    const provider = await createEmailProvider({
-      emailAccountId: emailAccount.id,
-      provider: emailAccount.account?.provider,
-      logger,
-    });
-    await unwatchEmails({
-      emailAccountId: emailAccount.id,
-      provider,
-      subscriptionId: emailAccount.watchEmailsSubscriptionId,
-      logger,
-    });
-    return { success: false, response: NextResponse.json({ ok: true }) };
-  }
-
-  const tier = getUserTier(premium);
-  const userHasAiAccess = hasAiAccess(tier, !!emailAccount.user.aiApiKey);
-
-  if (!userHasAiAccess) {
-    logger.info("Does not have ai access - unwatching", {
-      tier,
-      hasApiKey: !!emailAccount.user.aiApiKey,
-    });
-    const provider = await createEmailProvider({
-      emailAccountId: emailAccount.id,
-      provider: emailAccount.account?.provider,
-      logger,
-    });
-    await unwatchEmails({
-      emailAccountId: emailAccount.id,
-      provider,
-      subscriptionId: emailAccount.watchEmailsSubscriptionId,
-      logger,
-    });
-    return { success: false, response: NextResponse.json({ ok: true }) };
-  }
+  const userHasAiAccess = hasAiAccess(
+    getUserTier(premium),
+    !!emailAccount.user.aiApiKey,
+  );
+  if (!userHasAiAccess) return { ok: false, reason: "no-ai-access" };
 
   const hasAutomationRules = emailAccount.rules.length > 0;
   const hasFilingEnabled =
     emailAccount.filingEnabled && !!emailAccount.filingPrompt;
-
   const matchingOnly =
     !hasAutomationRules &&
     !hasFilingEnabled &&
@@ -344,8 +329,7 @@ export async function validateWebhookAccount(
     });
 
   if (!hasAutomationRules && !hasFilingEnabled && !matchingOnly) {
-    logger.info("Has no rules enabled and filing not configured");
-    return { success: false, response: NextResponse.json({ ok: true }) };
+    return { ok: false, reason: "nothing-on" };
   }
 
   // An IMAP mailbox signs in with a password, so it has no tokens.
@@ -354,24 +338,84 @@ export async function validateWebhookAccount(
     (!emailAccount.account?.access_token ||
       !emailAccount.account?.refresh_token)
   ) {
-    logger.error("Missing access or refresh token");
-    return { success: false, response: NextResponse.json({ ok: true }) };
+    return { ok: false, reason: "no-tokens" };
   }
 
   return {
-    success: true,
-    data: {
-      emailAccount,
-      hasAutomationRules,
-      hasAiAccess: userHasAiAccess,
-      matchingOnly,
-    },
+    ok: true,
+    hasAutomationRules,
+    hasAiAccess: userHasAiAccess,
+    matchingOnly,
   };
 }
 
-function getWebhookAccountPremium(
-  emailAccount: NonNullable<ValidatedWebhookAccountData>,
-) {
+export async function validateWebhookAccount(
+  emailAccount: ValidatedWebhookAccountData | null,
+  logger: Logger,
+): Promise<ValidationResult> {
+  if (!emailAccount) {
+    return { success: false, response: NextResponse.json({ ok: true }) };
+  }
+
+  const decision = decideWebhookAccount(emailAccount);
+  if (decision.ok) {
+    return {
+      success: true,
+      data: {
+        emailAccount,
+        hasAutomationRules: decision.hasAutomationRules,
+        hasAiAccess: decision.hasAiAccess,
+        matchingOnly: decision.matchingOnly,
+      },
+    };
+  }
+
+  const refused = {
+    success: false as const,
+    response: NextResponse.json({ ok: true }),
+  };
+  switch (decision.reason) {
+    case "disconnected":
+      logger.info("Skipping disconnected account");
+      return refused;
+    case "no-plan":
+    case "no-ai-access": {
+      if (decision.reason === "no-plan") {
+        logger.info("Account not premium", {
+          lemonSqueezyRenewsAt: emailAccount.user.premium?.lemonSqueezyRenewsAt,
+          appleExpiresAt: emailAccount.user.premium?.appleExpiresAt,
+          appleRevokedAt: emailAccount.user.premium?.appleRevokedAt,
+          stripeSubscriptionStatus:
+            emailAccount.user.premium?.stripeSubscriptionStatus,
+        });
+      } else {
+        logger.info("Does not have ai access - unwatching", {
+          hasApiKey: !!emailAccount.user.aiApiKey,
+        });
+      }
+      const provider = await createEmailProvider({
+        emailAccountId: emailAccount.id,
+        provider: emailAccount.account?.provider,
+        logger,
+      });
+      await unwatchEmails({
+        emailAccountId: emailAccount.id,
+        provider,
+        subscriptionId: emailAccount.watchEmailsSubscriptionId,
+        logger,
+      });
+      return refused;
+    }
+    case "nothing-on":
+      logger.info("Has no rules enabled and filing not configured");
+      return refused;
+    case "no-tokens":
+      logger.error("Missing access or refresh token");
+      return refused;
+  }
+}
+
+function getWebhookAccountPremium(user: WebhookDecisionInput["user"]) {
   return env.NEXT_PUBLIC_BYPASS_PREMIUM_CHECKS
     ? {
         tier: "PROFESSIONAL_ANNUALLY" as const,
@@ -383,8 +427,8 @@ function getWebhookAccountPremium(
         adminGrantExpiresAt: null,
         adminGrantTier: null,
       }
-    : isPremiumRecord(emailAccount.user.premium)
-      ? emailAccount.user.premium
+    : isPremiumRecord(user.premium)
+      ? (user.premium as Parameters<typeof getUserTier>[0])
       : undefined;
 }
 

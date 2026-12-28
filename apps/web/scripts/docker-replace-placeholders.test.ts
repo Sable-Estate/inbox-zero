@@ -207,6 +207,75 @@ describe("replace-next-public-placeholders.sh without shell tools", () => {
   });
 });
 
+describe("replace-next-public-placeholders.sh and the address in lower case", () => {
+  // new URL() writes the host name of the address placeholder in lower case.
+  const LOWER = "next_public_base_url_placeholder";
+
+  it("replaces the lower-case address in .html, .rsc and .js files", () => {
+    const root = emptyBuild();
+    const dir = path.join(root, "apps/web/.next/server/app");
+    fs.mkdirSync(dir, { recursive: true });
+    const text = (base: string) =>
+      JSON.stringify({ url: `${base}/login`, host: base });
+    const row = (value: string) =>
+      `2b:T${Buffer.byteLength(value).toString(16)},${value}`;
+
+    fs.writeFileSync(
+      path.join(dir, "page.js"),
+      `var a="http://${LOWER}/x",b="${LOWER}";`,
+    );
+    fs.writeFileSync(
+      path.join(dir, "page.rsc"),
+      `0:{"b":"build"}\n${row(text(`http://${LOWER}`))}`,
+    );
+    fs.writeFileSync(
+      path.join(dir, "page.html"),
+      `<html><body><a href="http://${LOWER}/">x</a><script>self.__next_f.push(${JSON.stringify([1, row(text(`http://${LOWER}`))])})</script></body></html>`,
+    );
+
+    const result = spawnSync(scriptPath(), [], {
+      cwd: root,
+      env: {
+        ...runEnv(),
+        NEXT_PUBLIC_BASE_URL: "https://mail.example.com:8443/app",
+      },
+      encoding: "utf8",
+    });
+
+    expect(result.status).toBe(0);
+    expect(fs.readFileSync(path.join(dir, "page.js"), "utf8")).toBe(
+      'var a="https://mail.example.com:8443/x",b="mail.example.com";',
+    );
+    const rsc = fs.readFileSync(path.join(dir, "page.rsc"), "utf8");
+    expect(rsc).not.toContain(LOWER);
+    expect(rsc).toContain(row(text("https://mail.example.com:8443")));
+    const html = fs.readFileSync(path.join(dir, "page.html"), "utf8");
+    expect(html).not.toContain(LOWER);
+    expect(html).toContain('<a href="https://mail.example.com:8443/">');
+  });
+
+  it.each([
+    ["empty", ""],
+    ["not an address", "not a url"],
+    ["not a web address", "mailto:team@example.com"],
+  ])("leaves the lower-case address and exits 0 when the address is %s", (_name, address) => {
+    const root = emptyBuild();
+    const file = path.join(root, "apps/web/.next/page.js");
+    fs.writeFileSync(file, `var a="http://${LOWER}/",b="${placeholderOf(2)}";`);
+
+    const result = spawnSync(scriptPath(), [], {
+      cwd: root,
+      env: { ...runEnv(), NEXT_PUBLIC_BASE_URL: address },
+      encoding: "utf8",
+    });
+
+    expect(result.status).toBe(0);
+    expect(fs.readFileSync(file, "utf8")).toBe(
+      `var a="http://${LOWER}/",b="${ENV.NEXT_PUBLIC_SETTING_02}";`,
+    );
+  });
+});
+
 function scriptPath() {
   return path.join(SCRIPTS_DIR, "replace-next-public-placeholders.sh");
 }

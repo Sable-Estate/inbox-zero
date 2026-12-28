@@ -5,7 +5,10 @@ import { createEmailProvider } from "@/utils/email/provider";
 import { handleLabelRemovedEvent } from "@/utils/webhook/google/process-label-removed-event";
 import { handleLabelAddedEvent } from "@/utils/webhook/google/process-label-added-event";
 import { processHistoryItem as processHistoryItemShared } from "@/utils/webhook/process-history-item";
-import { withMessageProcessingLock } from "@/utils/redis/message-processing";
+import {
+  markMessageMovedIn,
+  withMessageProcessingLock,
+} from "@/utils/redis/message-processing";
 import { GmailLabel } from "@/utils/gmail/label";
 import type { Logger } from "@/utils/logger";
 import { isMessageNotFoundError } from "@/utils/email/is-message-not-found-error";
@@ -129,6 +132,13 @@ export async function processHistoryItem(
 
     if (labelAddedItem.labelIds?.includes(GmailLabel.SENT)) {
       return lockAndProcessShared();
+    }
+
+    if (messageId && labelAddedItem.labelIds?.includes(GmailLabel.INBOX)) {
+      await markMessageMovedIn({
+        userEmail: emailAccount.email,
+        messageId,
+      });
     }
 
     logger.info("Processing label added event for learning");

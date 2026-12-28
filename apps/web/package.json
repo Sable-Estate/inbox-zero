@@ -9,6 +9,7 @@
     "check-enums": "node scripts/check-enum-imports.js",
     "check-server-actions": "node scripts/check-server-action-exports.js",
     "check-test-fixtures": "tsx scripts/check-test-fixtures.ts",
+    "release-rehearsal": "tsx scripts/release-rehearsal.ts",
     "dev": "cross-env NODE_OPTIONS=--max_old_space_size=6144 next dev --turbopack",
     "dev:e2e": "dotenv run -q -f .env.e2e -- cross-env NODE_OPTIONS=--max_old_space_size=6144 next dev --turbopack",
     "emulate:google": "pnpm emulate:seed && emulate --service google --seed .tmp/emulate.generated.json --port 4002",

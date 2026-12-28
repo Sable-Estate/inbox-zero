@@ -1858,9 +1858,21 @@ msgstr "La IA decide según el correo"
 msgid "AI files into these folders and can create subfolders inside them. When none fits, it can create a new folder at the drive root."
 msgstr "La IA archiva en estas carpetas y puede crear subcarpetas dentro de ellas. Cuando ninguna encaja, puede crear una carpeta nueva en la raíz de la unidad."
 
+#: app/(app)/[emailAccountId]/assistant/settings/AiLabelsSetting.tsx
+msgid "AI labels"
+msgstr "Etiquetas con IA"
+
+#: app/(app)/[emailAccountId]/cold-email-blocker/TestRules.tsx
+msgid "AI labels are off, so no AI checked whether this is a cold email."
+msgstr "Las etiquetas con IA están desactivadas, así que ninguna IA comprobó si es un correo en frío."
+
 #: app/(app)/[emailAccountId]/onboarding/StepIntent.tsx
 msgid "AI labels emails and drafts replies. Keep using Gmail or Outlook."
 msgstr "La IA etiqueta tus correos y redacta borradores de respuesta. Sigue usando Gmail u Outlook."
+
+#: app/(app)/[emailAccountId]/assistant/settings/AiLabelsSetting.tsx
+msgid "AI labels need AI access on your plan."
+msgstr "Las etiquetas con IA requieren acceso a IA en tu plan."
 
 #: app/(app)/config/page.tsx
 msgid "AI Model Settings"
@@ -3982,6 +3994,10 @@ msgstr "Cerrar configuración del correo"
 #: app/(app)/[emailAccountId]/mail/SenderContextPanel.tsx
 msgid "Close sender profile"
 msgstr "Cerrar perfil del remitente"
+
+#: app/(app)/[emailAccountId]/storage/RavenDriveUploadPanel.tsx
+msgid "Close upload"
+msgstr "Cerrar carga"
 
 #: app/(app)/[emailAccountId]/mail/ThreadRow.tsx
 msgid "Code copied"
@@ -7565,6 +7581,7 @@ msgid "Folder created!"
 msgstr "¡Carpeta creada!"
 
 #: app/(app)/[emailAccountId]/drive/AllowedFolders.tsx
+#: app/(app)/[emailAccountId]/storage/raven-drive/RavenDriveScreen.tsx
 #: app/(app)/organization/[organizationId]/rules/OrgActionSteps.tsx
 #: utils/action-item.ts
 msgid "Folder name"
@@ -10613,6 +10630,10 @@ msgstr "Subir {0}"
 msgid "Move conversations"
 msgstr "Mover conversaciones"
 
+#: app/(app)/[emailAccountId]/storage/raven-drive/RavenDriveScreen.tsx
+msgid "Move here"
+msgstr "Mover aquí"
+
 #. placeholder {0}: index + 1
 #: app/(app)/[emailAccountId]/workflows/WorkflowEditor.tsx
 msgid "Move step {0} down"
@@ -10643,11 +10664,6 @@ msgstr "Mover a Recibidos"
 #: app/(app)/[emailAccountId]/bulk-unsubscribe/common.tsx
 msgid "Move to review"
 msgstr "Mover a revisión"
-
-#. placeholder {0}: current.name
-#: app/(app)/[emailAccountId]/storage/raven-drive/RavenDriveScreen.tsx
-msgid "Move to the top of {0}, or enter a folder ID."
-msgstr "Mover a la raíz de {0} o introducir un ID de carpeta."
 
 #: components/assistant-chat/tools.tsx
 msgid "Move to trash"
@@ -16045,6 +16061,7 @@ msgstr "Ya hay un borrador para esto"
 msgid "There is no AI access"
 msgstr "No hay acceso a la IA"
 
+#: app/(app)/[emailAccountId]/assistant/settings/AiLabelsSetting.tsx
 #: app/(app)/[emailAccountId]/assistant/settings/MultiRuleSetting.tsx
 msgid "There was an error"
 msgstr "Se produjo un error"
@@ -17900,6 +17917,10 @@ msgstr "Si está activado, nunca coincidir con este patrón."
 #: app/(app)/organization/[organizationId]/rules/OrgRuleDialog.tsx
 msgid "When I get an email"
 msgstr "Cuando reciba un correo"
+
+#: app/(app)/[emailAccountId]/assistant/settings/AiLabelsSetting.tsx
+msgid "When off, these keep working: rules with fixed conditions, learned patterns, labels carried along a conversation, and workflows. These stop: matching by a rule's written instructions, finding new cold senders, sender categories, and label names with a variable. To Reply and the other states are no longer set, nor the automatic drafts that hang on them."
+msgstr "Si están desactivadas, sigue funcionando: las reglas con condiciones fijas, los patrones aprendidos, las etiquetas que se mantienen en una conversación y los flujos de trabajo. Se detiene: la coincidencia según las instrucciones escritas de una regla, la detección de nuevos remitentes en frío, las categorías de remitentes y los nombres de etiqueta con una variable. To Reply y los demás estados ya no se asignan, ni los borradores automáticos que dependen de ellos."
 
 #: components/CommandK.tsx
 msgid "When should it return? Try Friday at 3pm"

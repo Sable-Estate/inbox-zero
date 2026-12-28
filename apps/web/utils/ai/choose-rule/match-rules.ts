@@ -67,6 +67,9 @@ import {
 } from "@/utils/ai/choose-rule/conversation-labels";
 import { CONVERSATION_TRACKING_META_RULE_ID } from "@/utils/reply-tracker/conversation-status-config";
 
+export const AI_LABELS_OFF_REASON =
+  "AI labels are off, so no AI chose a rule for this email.";
+
 const MODULE = "match-rules";
 
 const TO_REPLY_RECEIVED_THRESHOLD = 10;
@@ -167,6 +170,16 @@ async function selectMatchingRules({
       emailAccountId: emailAccount.id,
       logger,
     });
+
+  if (emailAccount.aiLabelsEnabled === false && potentialAiMatches.length) {
+    return {
+      matches,
+      reasoning: matches.length
+        ? getMatchesReasoning(matches)
+        : AI_LABELS_OFF_REASON,
+      selectionMetadata,
+    };
+  }
 
   const senderEmail = extractEmailAddress(message.headers.from);
   const classificationFeedback =

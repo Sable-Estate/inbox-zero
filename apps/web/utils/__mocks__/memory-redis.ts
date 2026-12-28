@@ -58,6 +58,97 @@ export function createMemoryRedis() {
           }
           return 1;
         }
+        case "upload-save": {
+          const current = parseStored(store.get(key));
+          const next = JSON.parse(args[0]!);
+          if (current) {
+            if (current.status === "creating") {
+              if (!args[2] || current.token !== args[2]) return 0;
+            } else if (current.uploadId === next.uploadId) {
+              next.completedParts = Array.isArray(current.completedParts)
+                ? current.completedParts
+                : [];
+              if (current.status === "uploaded") next.status = "uploaded";
+            } else if (
+              current.status !== "uploaded" ||
+              !args[3] ||
+              current.uploadId !== args[3]
+            )
+              return 0;
+          }
+          store.set(key, JSON.stringify(next));
+          ttls.set(key, Number(args[1]));
+          return 1;
+        }
+        case "upload-part": {
+          const current = parseStored(store.get(key));
+          if (
+            !current ||
+            current.status === "creating" ||
+            current.uploadId !== args[2]
+          )
+            return null;
+          const part = Number(args[0]);
+          current.completedParts = Array.isArray(current.completedParts)
+            ? current.completedParts
+            : [];
+          if (!current.completedParts.includes(part))
+            current.completedParts.push(part);
+          current.completedParts.sort((a: number, b: number) => a - b);
+          store.set(key, JSON.stringify(current));
+          ttls.set(key, Number(args[1]));
+          return current;
+        }
+        case "upload-finish": {
+          const current = parseStored(store.get(key));
+          if (
+            !current ||
+            current.status === "creating" ||
+            current.uploadId !== args[1]
+          )
+            return null;
+          current.status = "uploaded";
+          store.set(key, JSON.stringify(current));
+          ttls.set(key, Number(args[0]));
+          return current;
+        }
+        case "upload-reserve": {
+          const current = parseStored(store.get(key));
+          if (current) {
+            return current.status === "creating" && current.token === args[1]
+              ? 1
+              : 0;
+          }
+          store.set(key, args[0]!);
+          ttls.set(key, Number(args[2]));
+          return 1;
+        }
+        case "upload-reset": {
+          const current = parseStored(store.get(key));
+          if (current?.status === "creating")
+            return current.token === args[3] ? 1 : 0;
+          if (current?.status !== "uploaded" || current.uploadId !== args[2])
+            return 0;
+          store.set(key, args[0]!);
+          ttls.set(key, Number(args[1]));
+          return 1;
+        }
+        case "upload-delete": {
+          const current = parseStored(store.get(key));
+          if (!current) return 0;
+          if (args[1]) {
+            if (current.status === "uploaded" || current.uploadId !== args[1])
+              return 0;
+          } else if (
+            current.status !== "creating" ||
+            !args[0] ||
+            current.token !== args[0]
+          )
+            return 0;
+          store.delete(key);
+          ttls.delete(key);
+          return 1;
+        }
         case "wopi-lock-refresh":
         case "wopi-lock-release":
         case "wopi-lock-swap": {

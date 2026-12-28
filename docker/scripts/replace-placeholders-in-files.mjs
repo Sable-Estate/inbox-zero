@@ -13,8 +13,13 @@ import { readdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
 import { rewriteFlight, rewriteHtml } from "./replace-in-prerender.mjs";
 
 const BUILD_OUTPUT_PATHS = ["apps/web/.next/", "apps/web/public/"];
-const PLACEHOLDER_PATTERN =
-  /http:\/\/NEXT_PUBLIC_[A-Z0-9_]+_PLACEHOLDER|NEXT_PUBLIC_[A-Z0-9_]+_PLACEHOLDER/g;
+// new URL() writes the host name of the address placeholder in lower case, so
+// pages that build a URL from it hold that form as well.
+const LOWER_CASE_ADDRESS = "next_public_base_url_placeholder";
+const PLACEHOLDER_PATTERN = new RegExp(
+  `http://NEXT_PUBLIC_[A-Z0-9_]+_PLACEHOLDER|NEXT_PUBLIC_[A-Z0-9_]+_PLACEHOLDER|${LOWER_CASE_ADDRESS}`,
+  "g",
+);
 
 try {
   main();
@@ -42,6 +47,7 @@ function main() {
   const replacements = [];
   // Plain code unit order, the same as `sort -u` in the C locale for ASCII.
   for (const placeholder of [...placeholders].sort()) {
+    if (placeholder === LOWER_CASE_ADDRESS) continue;
     const envName = placeholder
       .replace(/^http:\/\//, "")
       .replace(/_PLACEHOLDER$/, "");
@@ -58,9 +64,36 @@ function main() {
     );
     replacements.push({ placeholder, value });
   }
+  if (placeholders.has(LOWER_CASE_ADDRESS)) {
+    replacements.push(...lowerCaseAddressReplacements());
+  }
   if (replacements.length === 0) return;
 
   for (const file of filesWithPlaceholders) replaceInFile(file, replacements);
+}
+
+// With the full address first, so the scheme of the placeholder goes too. An
+// address that is empty or not a web address leaves the lower-case form as it
+// is: it is a page address that cannot be told from a host name here.
+function lowerCaseAddressReplacements() {
+  let address;
+  try {
+    address = new URL((process.env.NEXT_PUBLIC_BASE_URL ?? "").trim());
+  } catch {
+    console.log("NEXT_PUBLIC_BASE_URL is not an address, the lower-case form stays.");
+    return [];
+  }
+  if (address.protocol !== "http:" && address.protocol !== "https:") {
+    console.log("NEXT_PUBLIC_BASE_URL is not a web address, the lower-case form stays.");
+    return [];
+  }
+  console.log(`Replacing the lower-case address placeholder with ${address.origin}.`);
+  return [
+    { placeholder: `http://${LOWER_CASE_ADDRESS}`, value: address.origin },
+    // The bare placeholder stands for a host name, so it carries no port: a
+    // build-time `.host` read from it loses the port of NEXT_PUBLIC_BASE_URL.
+    { placeholder: LOWER_CASE_ADDRESS, value: address.hostname },
+  ];
 }
 
 // Like grep -r on folders given on the command line: a missing folder is

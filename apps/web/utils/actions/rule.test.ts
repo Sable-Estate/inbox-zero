@@ -7,12 +7,17 @@ import {
 import { trackRuleEvent } from "@/utils/analytics/rule-events.server";
 import { ConditionType } from "@/utils/config";
 
-const { createEmailProviderMock, createRuleHistoryMock, setRuleEnabledMock } =
-  vi.hoisted(() => ({
-    createEmailProviderMock: vi.fn(),
-    createRuleHistoryMock: vi.fn(),
-    setRuleEnabledMock: vi.fn(),
-  }));
+const {
+  createEmailProviderMock,
+  createRuleHistoryMock,
+  setRuleEnabledMock,
+  validateUserAndAiAccessMock,
+} = vi.hoisted(() => ({
+  createEmailProviderMock: vi.fn(),
+  createRuleHistoryMock: vi.fn(),
+  setRuleEnabledMock: vi.fn(),
+  validateUserAndAiAccessMock: vi.fn(),
+}));
 
 vi.mock("@/utils/rule/rule", async (importOriginal) => {
   const actual = await importOriginal<typeof import("@/utils/rule/rule")>();
@@ -35,6 +40,9 @@ vi.mock("@/utils/email/provider", () => ({
 vi.mock("@/utils/rule/rule-history", () => ({
   createRuleHistory: createRuleHistoryMock,
 }));
+vi.mock("@/utils/user/validate", () => ({
+  validateUserAndAiAccess: validateUserAndAiAccessMock,
+}));
 vi.mock("@/utils/auth", () => ({
   auth: vi.fn(async () => ({ user: { id: "u1", email: "owner@example.com" } })),
 }));
@@ -44,6 +52,7 @@ import { createEmailProvider } from "@/utils/email/provider";
 import {
   createRulesOnboardingAction,
   deleteRuleAction,
+  enableAiLabelsAction,
   enableDraftRepliesAction,
   importRulesAction,
   toggleRuleAction,
@@ -136,6 +145,43 @@ describe("enableDraftRepliesAction", () => {
     expect(prisma.emailAccount.update).toHaveBeenCalledWith({
       where: { id: "ea_1" },
       data: { followUpAutoDraftEnabled: false },
+    });
+  });
+});
+
+describe("enableAiLabelsAction", () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    (
+      prisma.emailAccount.findUnique as ReturnType<typeof vi.fn>
+    ).mockResolvedValue({
+      email: "owner@example.com",
+      account: { userId: "u1", provider: "google" },
+    });
+  });
+
+  it("refuses the change without AI access", async () => {
+    validateUserAndAiAccessMock.mockRejectedValue(
+      new SafeError("Please upgrade for AI access", 403),
+    );
+
+    const result = await enableAiLabelsAction("ea_1", { enable: true });
+
+    expect(result?.serverError).toBe("Please upgrade for AI access");
+    expect(prisma.emailAccount.update).not.toHaveBeenCalled();
+  });
+
+  it("stores the switch for the signed-in mailbox with AI access", async () => {
+    validateUserAndAiAccessMock.mockResolvedValue({});
+
+    await enableAiLabelsAction("ea_1", { enable: false });
+
+    expect(validateUserAndAiAccessMock).toHaveBeenCalledWith({
+      emailAccountId: "ea_1",
+    });
+    expect(prisma.emailAccount.update).toHaveBeenCalledWith({
+      where: { id: "ea_1" },
+      data: { aiLabelsEnabled: false },
     });
   });
 });

@@ -97,8 +97,12 @@ export function getTestCertificate() {
       [
         "req",
         "-x509",
+        // An RSA key is a search for primes: seconds on a busy machine, inside
+        // the first test's time limit. An EC key costs a few milliseconds.
         "-newkey",
-        "rsa:2048",
+        "ec",
+        "-pkeyopt",
+        "ec_paramgen_curve:prime256v1",
         "-nodes",
         "-keyout",
         path.join(directory, "key.pem"),
