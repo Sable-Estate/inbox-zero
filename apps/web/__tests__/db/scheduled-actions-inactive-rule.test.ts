@@ -1183,7 +1183,7 @@ describe.skipIf(!RUN_DB_TESTS)(
       const rule = await prisma.rule.create({
         data: {
           emailAccountId: accountId,
-          name: "Made-up rule",
+          name: `Made-up rule ${crypto.randomUUID()}`,
           instructions: "Made-up instructions",
           actions: { create: [{ ...action, delayInMinutes: 60 }] },
         },
