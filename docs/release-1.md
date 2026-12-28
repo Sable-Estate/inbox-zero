@@ -15,8 +15,16 @@ is live is another one, change both and rehearse again before going.
 - Chats from Slack and Teams can be read; the search covers mail, files, chats and
   calendar events.
 - Claude, ChatGPT and other AI apps get a mail viewer, if the switches below are on.
-- The database moves up by 41 new migrations. The old version still runs on the
-  result (proved by `release-rehearsal`, part `upgrade`).
+- The database moves up by 43 new migrations (44 once the AI labels setting,
+  #124, is merged). The old version still runs on the result (proved by
+  `release-rehearsal`, part `upgrade`).
+- Each mailbox gets an "AI labels" setting in Settings, on by default (comes
+  with #124, branch `rjjr61g/labels-2`; not yet on this branch). Off, rules with
+  fixed conditions, learned patterns, labels carried along a conversation and
+  workflows keep working; matching by a rule's written instructions, new cold
+  senders, sender categories, label names with a variable, To Reply and the
+  other reply states, and the drafts that hang on them stop. It is a setting
+  per mailbox, not a switch: it has no name in `env.ts`.
 
 ## Switches
 
@@ -87,11 +95,39 @@ call each of them with the internal key as the platform does today.
 | `/api/cron/mobile-push-retention` | daily 03:30 |
 | `/api/cron/email-send-operation-retention` | daily 03:45 |
 | `/api/cron/draft-cleanup` | daily 04:00 |
+| `/api/cron/mail-daily-check` | daily 05:15 (Docker Compose: once a day, the first 5 minutes after the `cron` container starts) |
 | `/api/cron/indexnow` | daily 06:30 |
 | `/api/cron/storage-sync` | every 15 minutes |
 | `/api/cron/chat-read-teams` | every 5 minutes |
 
 The times are UTC. Whoever adds a cron address later adds it here too.
+
+**The daily mail check** (`/api/cron/mail-daily-check`, #117) has no switch and
+no setting of its own: it runs as soon as the platform calls it with the
+internal key (`CRON_SECRET`, GET or POST) and needs Redis. It looks at the day
+from 24 hours 45 minutes ago to 30 minutes ago, and runs at most 300 seconds.
+
+- What it does: for each Gmail and Outlook mailbox it lists the inbox and sent
+  mail at the provider (reading only) and counts arrived, handled, waiting,
+  moved-in and missed mail; from the database it counts sends not found at the
+  provider, sends made twice, rules run twice, and scheduled sends overdue,
+  uncertain or failed. Missed mail without a row is saved as a `MailWork` row,
+  so `/api/cron/mail-work` runs its rules within the next minutes. It logs one
+  "Daily mail check" line and reports to error tracking when any of missed,
+  sent twice, not found, overdue, uncertain, failed or not checked is above 0.
+- What it does not do: it sends no mail, changes no mail or label at the
+  provider, deletes nothing, and repairs no send made twice. It does not read
+  IMAP mailboxes yet (counted as left out), nor mailboxes without a plan, AI
+  access or anything switched on, nor ones signed out before the day began.
+  Mail older than its own migration is neither counted nor saved.
+- Its migration `20261227120000_mail_daily_check` has no statement, only a
+  comment: its `finished_at` in `_prisma_migrations` is where the check's first
+  day may begin. Until it is finished every mailbox reports
+  `MigrationNotFinished`.
+- New Redis marks `message-moved-in:<address>:<message id>`, set by the Gmail
+  webhook when mail is moved into the inbox later; they last 25 hours.
+
+The AI labels setting (#124) adds no regular call.
 
 ## Go only when
 
@@ -171,6 +207,15 @@ WHERE l.locktype = 'advisory' AND l.granted
    (`SELECT c.relname FROM pg_index i JOIN pg_class c ON c.oid = i.indexrelid WHERE NOT i.indisvalid;`
    then `DROP INDEX "<name>"`; the two migrations that use CONCURRENTLY can
    leave one) and run `prisma migrate resolve --rolled-back <name>`.
+   In a file without CONCURRENTLY an added column proves the backfill ran as
+   well: Postgres runs such a file, sent as one query, in one transaction, so
+   its `UPDATE` or `INSERT` is there whenever the column is. A dropped index
+   alone proves nothing (it is also missing when it never existed); it counts
+   only beside another change of the same file that is there.
+   `20261227120000_mail_daily_check` has no statement to look for: run
+   `prisma migrate resolve --rolled-back` for it and step 6 runs it again.
+   `20261228100000_ai_labels_enabled` (#124) only adds the column
+   `EmailAccount.aiLabelsEnabled`: if the column is there, its change is.
 6. `prisma migrate deploy` must end with 0. Then start the new version again.
 
 **Equal sign-in domains** (migration `20261225150000_unique_sso_provider_domain`
@@ -183,14 +228,14 @@ holds the migration lock (error P1002), start again when it has finished.
 
 ## Way back
 
-1. Stop the regular calls above.
+1. Stop the regular calls above, `/api/cron/mail-daily-check` included.
 2. Start the old version (the commit of `LIVE_SHA`) on the same database and
    check `/api/health`, sign-in and reading mail. The rehearsal proves the old
    version's migrate, reads and writes work on the upgraded database.
 3. The new version leaves waiting work. The rehearsal adds one row of each kind;
    the old version reads each row of a table it knows and leaves it unchanged,
    and it skips the tables and columns it does not know (`MailWork`,
-   `Chat.teamsThreadId`). The rehearsal does not run the old version's regular
+   `Chat.teamsThreadId`; with #124 also `EmailAccount.aiLabelsEnabled`). The rehearsal does not run the old version's regular
    calls. What the old version does with each once they run again:
    - `ScheduledEmail` waiting (`PENDING`), held for undo or not: the old
      version knows them (it has the `heldForUndo` column);
@@ -202,7 +247,20 @@ holds the migration lock (error P1002), start again when it has finished.
    - `SnoozedThread` waiting: brought back by the same call when due. (read in
      the old code, not run)
    - `MailWork`: the old version has no such table; this work is not done and
-     waits for the new version.
+     waits for the new version. That includes the missed mail the daily check
+     saved.
+   - `/api/cron/mail-daily-check`: the old version has no such address, and
+     its `proxy.ts` matches only `/` and `/pricing`, so a call that was not
+     stopped answers 404 and counts nothing. Its migration row stays in
+     `_prisma_migrations`; the old version's `migrate deploy` leaves it
+     (proved by the rehearsal, part `upgrade`). The old version never reads
+     the `message-moved-in:` marks; they run out after 25 hours. (read in the
+     old code, not run)
+   - `EmailAccount.aiLabelsEnabled` (#124): the old version does not know the
+     column and leaves it as it is, so a mailbox whose owner switched AI labels
+     off gets the AI steps again (matching by written instructions, cold
+     senders, categories, reply states, drafts) until the new version is back,
+     which then reads the setting unchanged. (read in the old code, not run)
    - `Chat` with `teamsThreadId`: the old version does not know the column; it
      shows the chat as an ordinary one, and replies in Teams are not routed.
    - `ExecutedAction` with `draftId`: the old version knows the column; its

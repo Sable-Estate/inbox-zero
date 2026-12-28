@@ -20,4 +20,6 @@
 | `PDS_TEAM_QUOTA_GB` | a size limit other than 50 GB for every new team space in Raven Drive | off (unset: 50 GB, `utils/mcp/pds.ts`) | a positive number | `utils/mcp/pds.ts` |
 | `WORKER_QUEUES` | a queue list other than the built-in one for the worker | off (unset: the built-in list) | comma-separated `name:concurrency`; with BullMQ, sending to a queue not in the list fails | `utils/queue/dispatch.ts` |
 
+Not switches, so not in the table: the daily mail check (`GET /api/cron/mail-daily-check`, #117) has none and runs once the platform calls it; the AI labels setting (#124, branch `rjjr61g/labels-2`, not yet merged here) is per mailbox in Settings, on by default (`EmailAccount.aiLabelsEnabled`), with no name in `env.ts`.
+
 The calendar reader stores an all-day event as midnight UTC of the provider's own date string (Google's `date`, Microsoft's `isAllDay`), so its day reads the same in every zone and is not shifted into the calendar's own zone.
