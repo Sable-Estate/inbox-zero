@@ -13,6 +13,7 @@ import {
 const state = vi.hoisted(() => ({
   redis: new Map<string, unknown>(),
   redisDown: false,
+  onGet: null as null | ((key: string) => void),
   bypassPremium: true,
 }));
 
@@ -39,6 +40,7 @@ vi.mock("@/utils/redis", () => ({
     }),
     get: vi.fn(async (key: string) => {
       if (state.redisDown) throw new Error("Redis unavailable");
+      state.onGet?.(key);
       return state.redis.get(key) ?? null;
     }),
     exists: vi.fn(async () => 0),
@@ -126,6 +128,7 @@ describe.skipIf(!process.env.RUN_DB_TESTS)("Daily mail check", () => {
     vi.clearAllMocks();
     state.redis.clear();
     state.redisDown = false;
+    state.onGet = null;
     inbox = [];
     sent = [];
     known = new Set();
@@ -954,6 +957,254 @@ describe.skipIf(!process.env.RUN_DB_TESTS)("Daily mail check", () => {
       }
       expect(await prisma.mailWork.count()).toBe(0);
       expect(captureException).toHaveBeenCalledTimes(1);
+    });
+  });
+
+  describe("refusals", () => {
+    const hours3 = () => new Date(Date.now() - 3 * HOUR);
+
+    it("refuses a mailbox with a stored rate limit, without a provider call", async () => {
+      state.redis.set(
+        "email-provider-rate-limit:daily-a",
+        JSON.stringify({
+          provider: "google",
+          retryAt: new Date(Date.now() + HOUR).toISOString(),
+          detectedAt: new Date().toISOString(),
+        }),
+      );
+      inbox.push({ id: "m-1", receivedAt: hours3() });
+
+      const result = await run();
+
+      expect(result.mailboxes["daily-a"].notChecked).toBe("RateLimited");
+      expect(
+        vi
+          .mocked(createEmailProvider)
+          .mock.calls.some(([args]) => args.emailAccountId === "daily-a"),
+      ).toBe(false);
+      expect(result.mailboxes["daily-b"].notChecked).toBeNull();
+    });
+
+    it.each([
+      "inbox",
+      "sent",
+    ] as const)("makes a mailbox with more %s ids than the limit not checked", async (folder) => {
+      const list = folder === "inbox" ? inbox : sent;
+      for (let i = 0; i < 2001; i++) {
+        list.push({ id: `many-${i}`, receivedAt: hours3() });
+      }
+
+      const result = await run();
+
+      expect(result.mailboxes["daily-a"]).toMatchObject({
+        arrived: 0,
+        missed: 0,
+        notChecked: "TooManyMessages",
+      });
+      expect(await prisma.mailWork.count()).toBe(0);
+    });
+
+    it("makes a mailbox not checked when Redis fails halfway through the marks", async () => {
+      for (let i = 0; i < 45; i++) {
+        inbox.push({ id: `m-${i}`, receivedAt: hours3() });
+      }
+      let reads = 0;
+      state.onGet = (key) => {
+        if (key.startsWith("message-") && ++reads > 25) {
+          throw new Error("Redis unavailable");
+        }
+      };
+
+      const result = await run();
+
+      expect(result.mailboxes["daily-a"]).toMatchObject({
+        missed: 0,
+        notChecked: "Error",
+      });
+      expect(await prisma.mailWork.count()).toBe(0);
+    });
+
+    it("ends on time when a provider call never answers, and a late answer changes nothing", async () => {
+      await seedWork("daily-b");
+      let answer: (value: { messages: never[] }) => void = () => {};
+      behaviours.set("daily-a", {
+        listIds: () =>
+          new Promise((resolve) => {
+            answer = resolve as typeof answer;
+          }),
+      });
+      inbox.push({ id: "m-late", receivedAt: hours3() });
+
+      const result = await Promise.race([runFor(1500), afterMs(10_000)]);
+      answer({ messages: [] });
+      await new Promise((resolve) => setTimeout(resolve, 300));
+
+      expect(result.mailboxes["daily-a"].notChecked).toBe("OutOfTime");
+      expect(result.mailboxes["daily-b"]).toMatchObject({
+        sent: 3,
+        uncertain: 1,
+      });
+      expect(
+        await prisma.mailWork.count({ where: { emailAccountId: "daily-a" } }),
+      ).toBe(0);
+    });
+
+    describe("time used up in the middle of a mailbox", () => {
+      let elapsed = 0;
+      const runWithClock = (random = () => 0) => {
+        const now = new Date();
+        return runMailDailyCheck({
+          now,
+          clock: createRunClock(now, () => elapsed),
+          random,
+        });
+      };
+      beforeEach(() => {
+        elapsed = 0;
+      });
+
+      it("between two list pages", async () => {
+        inbox.push({ id: "m-1", receivedAt: hours3() });
+        behaviours.set("daily-a", {
+          listIds: async () => {
+            elapsed = HOUR;
+            return {
+              messages: [{ id: "m-1", threadId: "t" }],
+              nextPageToken: "next",
+            } as never;
+          },
+        });
+
+        const result = await runWithClock();
+
+        expect(result.mailboxes["daily-a"]).toMatchObject({
+          arrived: 0,
+          missed: 0,
+          notChecked: "OutOfTime",
+        });
+        expect(await prisma.mailWork.count()).toBe(0);
+      });
+
+      it("between two batches of getMessage calls", async () => {
+        for (let i = 0; i < 6; i++) await seedSend("daily-a", `gone-${i}`);
+        behaviours.set("daily-a", {
+          getMessage: async () => {
+            elapsed = HOUR;
+            throw notFound();
+          },
+        });
+
+        const result = await runWithClock();
+
+        expect(result.mailboxes["daily-a"]).toMatchObject({
+          sentNotFound: 5,
+          notChecked: "OutOfTime",
+        });
+      });
+
+      it("between two batches of mark reads", async () => {
+        for (let i = 0; i < 45; i++) {
+          inbox.push({ id: `m-${i}`, receivedAt: hours3() });
+        }
+        state.onGet = (key) => {
+          if (key.startsWith("message-")) elapsed = HOUR;
+        };
+
+        const result = await runWithClock();
+
+        expect(result.mailboxes["daily-a"]).toMatchObject({
+          arrived: 0,
+          missed: 0,
+          notChecked: "OutOfTime",
+        });
+        expect(await prisma.mailWork.count()).toBe(0);
+      });
+
+      it.each([
+        0, 0.99,
+      ])("between mailboxes: the rest are not checked and finished counts show (shuffle %s)", async (shuffle) => {
+        await prisma.rule.deleteMany({ where: { emailAccountId: "daily-c" } });
+        await seedWork("daily-a");
+        await seedWork("daily-c");
+        state.onGet = (key) => {
+          if (key.startsWith("email-provider-rate-limit:")) elapsed = HOUR;
+        };
+
+        const result = await runWithClock(() => shuffle);
+
+        expect(result.total.leftOut.nothingOn).toBe(1);
+        expect(result.mailboxes["daily-a"]).toMatchObject({
+          uncertain: 1,
+          notChecked: "OutOfTime",
+        });
+        expect(result.mailboxes["daily-b"].notChecked).toBe("OutOfTime");
+        expect(result.mailboxes["daily-c"].uncertain).toBe(1);
+        expect(captureException).toHaveBeenCalledTimes(1);
+      });
+    });
+
+    it("leaves out a mailbox with no plan, and one with no AI access", async () => {
+      state.bypassPremium = false;
+      const premium = await prisma.premium.create({
+        data: { tier: "BASIC_MONTHLY", stripeSubscriptionStatus: "active" },
+      });
+      await prisma.user.update({
+        where: { id: "daily-b" },
+        data: { premiumId: premium.id },
+      });
+
+      const result = await run();
+
+      expect(result.total.leftOut).toMatchObject({ noPlan: 2, noAiAccess: 1 });
+      expect(result.total.notChecked).toBe(0);
+      expect(captureException).not.toHaveBeenCalled();
+      await prisma.user.update({
+        where: { id: "daily-b" },
+        data: { premiumId: null },
+      });
+      await prisma.premium.delete({ where: { id: premium.id } });
+    });
+
+    it("counts mailboxes whose tokens were cleared by when they were cleared", async () => {
+      await prisma.account.updateMany({
+        where: { userId: { in: ["daily-a", "daily-b"] } },
+        data: { access_token: null, refresh_token: null },
+      });
+      await prisma.$executeRaw`UPDATE "Account" SET "updatedAt" = ${new Date(Date.now() - 7 * DAY)} WHERE "userId" = 'daily-b'`;
+
+      const result = await run();
+
+      expect(result.mailboxes["daily-a"].notChecked).toBe("Disconnected");
+      expect(result.total.leftOut.disconnectedEarlier).toBe(1);
+    });
+
+    it("keeps the first error when a mailbox fails twice", async () => {
+      await seedSend("daily-a", "gone-1");
+      behaviours.set("daily-a", {
+        listIds: async ({ folder }) => {
+          if (folder === "sent")
+            throw Object.assign(new Error("x"), { name: "FirstError" });
+          return { messages: [] };
+        },
+      });
+      const original = prisma.scheduledEmail.findMany.bind(
+        prisma.scheduledEmail,
+      ) as (args: any) => unknown;
+      const spy = vi
+        .spyOn(prisma.scheduledEmail as any, "findMany")
+        .mockImplementation(((args: any) =>
+          args?.where?.emailAccountId === "daily-a"
+            ? Promise.reject(new Error("second"))
+            : original(args)) as never);
+      let result: Awaited<ReturnType<typeof run>>;
+      try {
+        result = await run();
+      } finally {
+        spy.mockRestore();
+      }
+
+      expect(result.total.notChecked).toBe(1);
+      expect(result.mailboxes["daily-a"].notChecked).toBe("FirstError");
     });
   });
 
