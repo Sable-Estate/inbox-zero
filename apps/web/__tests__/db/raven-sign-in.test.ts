@@ -4,7 +4,7 @@ import { afterAll, beforeEach, describe, expect, it, vi } from "vitest";
 
 // env.ts validates on module evaluation, before the imports below run.
 vi.hoisted(() => {
-  process.env.RAVEN_SSO_SECRET = "db-test-secret-db-test-secret-1234";
+  process.env.RAVEN_SSO_SECRET = "YOUR_DB_TEST_SECRET_0123456789_ABCDEFGHIJK";
   process.env.RAVEN_URL = "https://raven.example.test";
 });
 

@@ -263,14 +263,14 @@ describe("raven single sign-in settings", () => {
   });
 
   it("keeps the secret's minimum of 32 characters", async () => {
-    process.env.RAVEN_SSO_SECRET = "short-secret";
+    process.env.RAVEN_SSO_SECRET = "YOUR_SHORT_SECRET_0123456789";
     await expect(import("./env")).rejects.toThrow(
       "Invalid environment variables",
     );
   });
 
   it("trims the secret's outer spaces", async () => {
-    const secret = "0123456789abcdef0123456789abcdef";
+    const secret = "YOUR_TRIM_TEST_SECRET_0123456789_ABCDEFGHIJK";
     process.env.RAVEN_SSO_SECRET = `  ${secret}  `;
     const { env } = await import("./env");
     expect(env.RAVEN_SSO_SECRET).toBe(secret);
