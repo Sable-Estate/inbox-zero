@@ -2,12 +2,14 @@ import { captureException } from "@/utils/error";
 import type { Logger } from "@/utils/logger";
 import {
   checkDriveAccountMatch,
+  findDriveOwnershipConflict,
   isDriveAddressVerified,
 } from "@/utils/mcp/drive-link";
 import {
   driveEmailFor,
   ensureUserSpace,
   getPdsConfig,
+  type PdsConfig,
   pdsCall,
 } from "@/utils/mcp/pds";
 import prisma from "@/utils/prisma";
@@ -19,13 +21,17 @@ export async function provisionDriveForUser({
   userId,
   fetchFn = fetch,
   logger,
+  linkOnly = false,
 }: {
   userId: string;
   fetchFn?: typeof fetch;
   logger: Logger;
+  linkOnly?: boolean;
 }) {
   const previous = localLocks.get(userId) ?? Promise.resolve();
-  const run = previous.then(() => provisionDrive({ userId, fetchFn, logger }));
+  const run = previous.then(() =>
+    provisionDrive({ userId, fetchFn, logger, linkOnly }),
+  );
   localLocks.set(userId, run);
   try {
     return await run;
@@ -56,7 +62,7 @@ export async function provisionMissingDrives({
           },
         },
       ],
-      emailAccounts: { some: { members: { some: {} } } },
+      emailAccounts: { some: {} },
     },
     select: { id: true },
     orderBy: { driveProvisioningAttemptedAt: { sort: "asc", nulls: "first" } },
@@ -70,6 +76,7 @@ export async function provisionMissingDrives({
       userId: person.id,
       fetchFn,
       logger,
+      linkOnly: true,
     });
     if (result.status === "ready") results.ready += 1;
     if (result.status === "failed") results.failed += 1;
@@ -81,10 +88,12 @@ async function provisionDrive({
   userId,
   fetchFn,
   logger,
+  linkOnly,
 }: {
   userId: string;
   fetchFn: typeof fetch;
   logger: Logger;
+  linkOnly: boolean;
 }) {
   let claimed = false;
   try {
@@ -98,14 +107,15 @@ async function provisionDrive({
         emailAccounts: {
           select: { email: true },
           orderBy: { createdAt: "asc" },
-          take: 1,
         },
       },
     });
     if (!person?.ravenDriveEnabled) return { status: "disabled" as const };
     if (person.driveLinkEndedAt || person.emailAccounts.length === 0)
       return { status: "no-organization" as const };
-    if (canUseSharedDriveKey(person.emailAccounts[0].email)) {
+    const oldest = person.emailAccounts[0].email;
+    const oldestOnSharedKey = canUseSharedDriveKey(oldest);
+    if (oldestOnSharedKey && person.pdsUserId) {
       await prisma.user.updateMany({
         where: { id: userId },
         data: { driveProvisioningAttemptedAt: new Date() },
@@ -130,55 +140,78 @@ async function provisionDrive({
     claimed = true;
 
     const config = getPdsConfig();
-    if (!config) throw new Error("Raven Drive is not configured.");
-    const email = person.emailAccounts[0].email;
-    const driveEmail = driveEmailFor(email);
+    if (!config?.accessKeyId || !config.accessKeySecret)
+      throw new Error("The Raven Drive admin key is not set up.");
+    const adminConfig = { ...config, apiKey: undefined };
     let pdsUserId = person.pdsUserId;
+    let driveId: string | undefined;
 
     if (!pdsUserId) {
-      const found = await pdsCall<{
-        items?: { user_id: string; email?: string }[];
-      }>(config, "/v2/user/search", { email: driveEmail, limit: 10 }, fetchFn);
-      const match = (found.items ?? []).find(
-        (user) => user.email?.trim().toLowerCase() === driveEmail,
-      );
-      if (match) {
-        const allowed = await checkDriveAccountMatch({
-          userId,
-          email,
-          pdsUserId: match.user_id,
-        });
-        if (!allowed.ok) return { status: "unmatched" as const };
-        pdsUserId = match.user_id;
+      // Read after the claim, so someone who joined meanwhile may create.
+      const mayCreate =
+        !linkOnly ||
+        (await prisma.emailAccount.count({
+          where: { userId, members: { some: {} } },
+        })) > 0;
+      const found = await findExistingDrive({
+        userId,
+        mailboxes: person.emailAccounts.map((mailbox) => mailbox.email),
+        adminConfig,
+        fetchFn,
+        logger,
+      });
+      if (found.link) {
+        pdsUserId = found.link.pdsUserId;
+        driveId = found.link.driveId;
+        if (found.count > 1)
+          logger.warn("Raven Drive: more than one drive for this person", {
+            userId,
+            count: found.count,
+          });
+      } else if (oldestOnSharedKey) {
+        return { status: "shared-key" as const };
+      } else if (!mayCreate) {
+        return {
+          status: found.refused
+            ? ("unmatched" as const)
+            : ("no-drive-yet" as const),
+        };
+      } else if (found.oldestRefused || found.hiddenLaterDrive) {
+        return { status: "unmatched" as const };
       } else {
-        if (!(await isDriveAddressVerified({ userId, email })))
-          return { status: "unmatched" as const };
-        const created = await pdsCall<{ user_id?: string }>(
-          config,
-          "/v2/user/create",
-          { email: driveEmail, nick_name: person.email.split("@")[0] },
-          fetchFn,
-        );
-        if (!created.user_id)
-          throw new Error("Raven Drive did not create an account.");
-        pdsUserId = created.user_id;
+        if (found.oldestAccount) {
+          pdsUserId = found.oldestAccount;
+        } else {
+          if (!(await isDriveAddressVerified({ userId, email: oldest }))) {
+            logger.info("Raven Drive: address not verified for this person", {
+              userId,
+            });
+            return { status: "unmatched" as const };
+          }
+          const driveEmail = driveEmailFor(oldest);
+          const created = await pdsCall<{ user_id?: string }>(
+            adminConfig,
+            "/v2/user/create",
+            { email: driveEmail, nick_name: person.email.split("@")[0] },
+            fetchFn,
+          );
+          if (!created.user_id)
+            throw new Error("Raven Drive did not create an account.");
+          pdsUserId = created.user_id;
+        }
       }
     }
 
-    const space = await ensureUserSpace({
-      config,
-      email,
-      storedUserId: pdsUserId,
-      canMatchByAddress: async (candidate) =>
-        (
-          await checkDriveAccountMatch({
-            userId,
-            email,
-            pdsUserId: candidate,
-          })
-        ).ok,
-      fetchFn,
-    });
+    if (!driveId) {
+      const space = await ensureUserSpace({
+        config,
+        email: oldest,
+        storedUserId: pdsUserId,
+        canMatchByAddress: async () => true,
+        fetchFn,
+      });
+      driveId = space.driveId;
+    }
     if (!person.pdsUserId) {
       // Switched off while the space was being made: store nothing, so the
       // drive stays hidden and a later "on" finds the space again.
@@ -189,14 +222,14 @@ async function provisionDrive({
       if (!current?.ravenDriveEnabled) return { status: "disabled" as const };
       await prisma.user.update({
         where: { id: userId },
-        data: { pdsUserId: space.userId },
+        data: { pdsUserId },
       });
     }
     logger.info("Raven Drive is ready", { userId });
     return {
       status: "ready" as const,
-      userId: space.userId,
-      driveId: space.driveId,
+      userId: pdsUserId,
+      driveId,
     };
   } catch (error) {
     logger.error("Raven Drive provisioning failed; a later sweep will retry", {
@@ -221,4 +254,114 @@ async function provisionDrive({
           });
         });
   }
+}
+
+/**
+ * Looks through all of the person's mailboxes, oldest first, for a drive that
+ * already exists. Creates nothing; a failed call throws and ends the attempt.
+ */
+async function findExistingDrive({
+  userId,
+  mailboxes,
+  adminConfig,
+  fetchFn,
+  logger,
+}: {
+  userId: string;
+  mailboxes: string[];
+  adminConfig: PdsConfig;
+  fetchFn: typeof fetch;
+  logger: Logger;
+}) {
+  let link: { pdsUserId: string; driveId: string } | undefined;
+  let count = 0;
+  let refused = false;
+  let oldestRefused = false;
+  let hiddenLaterDrive = false;
+  let oldestAccount: string | undefined;
+
+  for (const [index, email] of mailboxes.entries()) {
+    if (canUseSharedDriveKey(email)) continue;
+    const driveEmail = driveEmailFor(email);
+    const search = await pdsCall<{
+      items?: { user_id: string; email?: string }[];
+    }>(adminConfig, "/v2/user/search", { email: driveEmail, limit: 10 }, fetchFn);
+    const match = (search.items ?? []).find(
+      (user) => user.email?.trim().toLowerCase() === driveEmail,
+    );
+    if (!match) continue;
+
+    const allowed = await checkDriveAccountMatch({
+      userId,
+      email,
+      pdsUserId: match.user_id,
+    });
+    if (!allowed.ok) {
+      logger.info("Raven Drive: account match refused", {
+        userId,
+        reason: allowed.reason,
+      });
+      refused = true;
+      if (index === 0) oldestRefused = true;
+      else if (!hiddenLaterDrive && !link) {
+        hiddenLaterDrive = await isHiddenLaterDrive({
+          userId,
+          email,
+          pdsUserId: match.user_id,
+          adminConfig,
+          fetchFn,
+        });
+      }
+      continue;
+    }
+    if (index === 0) oldestAccount = match.user_id;
+    const drives = await pdsCall<{ items?: { drive_id: string }[] }>(
+      adminConfig,
+      "/v2/drive/list",
+      { owner: match.user_id, owner_type: "user", limit: 10 },
+      fetchFn,
+    );
+    const driveId = drives.items?.[0]?.drive_id;
+    if (!driveId) continue;
+    count += 1;
+    link ??= { pdsUserId: match.user_id, driveId };
+  }
+  return {
+    link,
+    count,
+    refused,
+    oldestRefused,
+    hiddenLaterDrive,
+    oldestAccount,
+  };
+}
+
+// A later mailbox's drive that is not provably someone else's: making an empty
+// one for the oldest mailbox would hide this person's files.
+async function isHiddenLaterDrive({
+  userId,
+  email,
+  pdsUserId,
+  adminConfig,
+  fetchFn,
+}: {
+  userId: string;
+  email: string;
+  pdsUserId: string;
+  adminConfig: PdsConfig;
+  fetchFn: typeof fetch;
+}) {
+  const drives = await pdsCall<{ items?: { drive_id: string }[] }>(
+    adminConfig,
+    "/v2/drive/list",
+    { owner: pdsUserId, owner_type: "user", limit: 10 },
+    fetchFn,
+  );
+  if (!drives.items?.[0]?.drive_id) return false;
+  if (await isDriveAddressVerified({ userId, email })) return false;
+  return !(await findDriveOwnershipConflict({
+    userId,
+    address: email.trim().toLowerCase(),
+    pdsUserId,
+  }));
 }

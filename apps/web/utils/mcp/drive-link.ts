@@ -84,12 +84,30 @@ export async function checkDriveAccountMatch({
   if (!(await isDriveAddressVerified({ userId, email: address })))
     return { ok: false, reason: "address not verified for this person" };
 
+  const conflict = await findDriveOwnershipConflict({
+    userId,
+    address,
+    pdsUserId,
+  });
+  if (conflict) return { ok: false, reason: conflict };
+  return { ok: true };
+}
+
+/** Why the drive account or its address belongs to someone else, if it does. */
+export async function findDriveOwnershipConflict({
+  userId,
+  address,
+  pdsUserId,
+}: {
+  userId: string;
+  address: string;
+  pdsUserId: string;
+}) {
   const holder = await prisma.user.findFirst({
     where: { pdsUserId, id: { not: userId } },
     select: { id: true },
   });
-  if (holder)
-    return { ok: false, reason: "drive account held by someone else" };
+  if (holder) return "drive account held by someone else";
 
   const owner = await prisma.user.findFirst({
     where: {
@@ -106,8 +124,8 @@ export async function checkDriveAccountMatch({
     },
     select: { id: true },
   });
-  if (owner) return { ok: false, reason: "address belongs to another person" };
-  return { ok: true };
+  if (owner) return "address belongs to another person";
+  return null;
 }
 
 /**

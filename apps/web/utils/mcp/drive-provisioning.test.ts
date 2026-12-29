@@ -2,6 +2,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import prisma from "@/utils/prisma";
 import {
   checkDriveAccountMatch,
+  findDriveOwnershipConflict,
   isDriveAddressVerified,
 } from "@/utils/mcp/drive-link";
 import {
@@ -12,6 +13,7 @@ import {
 vi.mock("@/utils/prisma");
 vi.mock("@/utils/mcp/drive-link", () => ({
   checkDriveAccountMatch: vi.fn(async () => ({ ok: true })),
+  findDriveOwnershipConflict: vi.fn(async () => null),
   isDriveAddressVerified: vi.fn(async () => true),
 }));
 
@@ -93,6 +95,8 @@ describe("Raven Drive provisioning", () => {
     vi.clearAllMocks();
     vi.mocked(checkDriveAccountMatch).mockResolvedValue({ ok: true });
     vi.mocked(isDriveAddressVerified).mockResolvedValue(true);
+    vi.mocked(findDriveOwnershipConflict).mockResolvedValue(null);
+    vi.mocked(prisma.emailAccount.count).mockResolvedValue(0);
     vi.stubEnv("PDS_DOMAIN_ID", "example");
     vi.stubEnv("PDS_API_KEY", "");
     vi.stubEnv("PDS_ACCESS_KEY_ID", "test-id");
@@ -307,6 +311,289 @@ describe("sweep scheduling and cleanup", () => {
         orderBy: {
           driveProvisioningAttemptedAt: { sort: "asc", nulls: "first" },
         },
+      }),
+    );
+  });
+});
+
+describe("finding a drive under any mailbox", () => {
+  const two = [
+    { email: "first@example.invalid" },
+    { email: "second@example.invalid" },
+  ];
+  beforeEach(() => {
+    vi.mocked(checkDriveAccountMatch).mockResolvedValue({ ok: true });
+    vi.mocked(isDriveAddressVerified).mockResolvedValue(true);
+    vi.mocked(findDriveOwnershipConflict).mockResolvedValue(null);
+    vi.mocked(prisma.emailAccount.count).mockResolvedValue(0);
+    vi.mocked(prisma.user.updateMany).mockResolvedValue({ count: 1 });
+    vi.mocked(prisma.user.update).mockResolvedValue(person() as never);
+    vi.mocked(prisma.user.findUnique).mockImplementation(
+      (async () => person({ emailAccounts: two }) as never) as never,
+    );
+    vi.stubEnv("PDS_DOMAIN_ID", "example");
+    vi.stubEnv("PDS_API_KEY", "");
+    vi.stubEnv("PDS_API_KEY_OWNER_EMAILS", "");
+    vi.stubEnv("PDS_ACCESS_KEY_ID", "test-id");
+    vi.stubEnv("PDS_ACCESS_KEY_SECRET", "test-secret");
+  });
+
+  const created = (drive: ReturnType<typeof fakeDrive>) =>
+    drive.calls.filter((call) => call.path.endsWith("/create"));
+
+  it("links a drive under the second mailbox without creating anything", async () => {
+    const drive = fakeDrive();
+    drive.users.push({ user_id: "pds-b", email: "second@example.invalid" });
+    drive.drives.push({ drive_id: "drive-b", owner: "pds-b" });
+    await expect(
+      provisionDriveForUser({ userId: "u1", fetchFn: drive.fetchFn, logger }),
+    ).resolves.toMatchObject({ status: "ready", driveId: "drive-b" });
+    expect(created(drive)).toHaveLength(0);
+    expect(prisma.user.update).toHaveBeenCalledWith({
+      where: { id: "u1" },
+      data: { pdsUserId: "pds-b" },
+    });
+  });
+
+  it("links the oldest mailbox's drive when two have one, and logs the count", async () => {
+    const drive = fakeDrive();
+    drive.users.push(
+      { user_id: "pds-b", email: "second@example.invalid" },
+      { user_id: "pds-a", email: "first@example.invalid" },
+    );
+    drive.drives.push(
+      { drive_id: "drive-b", owner: "pds-b" },
+      { drive_id: "drive-a", owner: "pds-a" },
+    );
+    await expect(
+      provisionDriveForUser({ userId: "u1", fetchFn: drive.fetchFn, logger }),
+    ).resolves.toMatchObject({ status: "ready", userId: "pds-a" });
+    expect(logger.warn).toHaveBeenCalledWith(
+      expect.any(String),
+      expect.objectContaining({ userId: "u1", count: 2 }),
+    );
+  });
+
+  it("links a later drive when the oldest match is refused", async () => {
+    const drive = fakeDrive();
+    drive.users.push(
+      { user_id: "pds-a", email: "first@example.invalid" },
+      { user_id: "pds-b", email: "second@example.invalid" },
+    );
+    drive.drives.push({ drive_id: "drive-b", owner: "pds-b" });
+    vi.mocked(checkDriveAccountMatch).mockImplementation((async ({
+      pdsUserId,
+    }: never) =>
+      pdsUserId === "pds-a"
+        ? { ok: false, reason: "address not verified for this person" }
+        : { ok: true }) as never);
+    await expect(
+      provisionDriveForUser({ userId: "u1", fetchFn: drive.fetchFn, logger }),
+    ).resolves.toMatchObject({ status: "ready", userId: "pds-b" });
+    expect(logger.info).toHaveBeenCalledWith(
+      expect.any(String),
+      expect.objectContaining({ reason: expect.any(String) }),
+    );
+  });
+
+  it("link-only with no drive creates nothing and ends no-drive-yet", async () => {
+    const drive = fakeDrive();
+    await expect(
+      provisionDriveForUser({
+        userId: "u1",
+        fetchFn: drive.fetchFn,
+        logger,
+        linkOnly: true,
+      }),
+    ).resolves.toEqual({ status: "no-drive-yet" });
+    expect(created(drive)).toHaveLength(0);
+    expect(prisma.user.update).not.toHaveBeenCalled();
+  });
+
+  it("link-only makes no space for an account without one", async () => {
+    const drive = fakeDrive();
+    drive.users.push({ user_id: "pds-a", email: "first@example.invalid" });
+    await expect(
+      provisionDriveForUser({
+        userId: "u1",
+        fetchFn: drive.fetchFn,
+        logger,
+        linkOnly: true,
+      }),
+    ).resolves.toEqual({ status: "no-drive-yet" });
+    expect(created(drive)).toHaveLength(0);
+  });
+
+  it("link-only with a refused match ends unmatched", async () => {
+    const drive = fakeDrive();
+    drive.users.push({ user_id: "pds-a", email: "first@example.invalid" });
+    vi.mocked(checkDriveAccountMatch).mockResolvedValue({
+      ok: false,
+      reason: "address belongs to another person",
+    });
+    await expect(
+      provisionDriveForUser({
+        userId: "u1",
+        fetchFn: drive.fetchFn,
+        logger,
+        linkOnly: true,
+      }),
+    ).resolves.toEqual({ status: "unmatched" });
+    expect(created(drive)).toHaveLength(0);
+  });
+
+  it("link-only still creates for someone who joined a company meanwhile", async () => {
+    const drive = fakeDrive();
+    vi.mocked(prisma.emailAccount.count).mockResolvedValue(1);
+    await expect(
+      provisionDriveForUser({
+        userId: "u1",
+        fetchFn: drive.fetchFn,
+        logger,
+        linkOnly: true,
+      }),
+    ).resolves.toMatchObject({ status: "ready" });
+    expect(drive.drives).toHaveLength(1);
+  });
+
+  it("creates nothing when a later unverified mailbox has a space", async () => {
+    const drive = fakeDrive();
+    drive.users.push({ user_id: "pds-b", email: "second@example.invalid" });
+    drive.drives.push({ drive_id: "drive-b", owner: "pds-b" });
+    vi.mocked(checkDriveAccountMatch).mockResolvedValue({
+      ok: false,
+      reason: "address not verified for this person",
+    });
+    vi.mocked(isDriveAddressVerified).mockResolvedValue(false);
+    await expect(
+      provisionDriveForUser({ userId: "u1", fetchFn: drive.fetchFn, logger }),
+    ).resolves.toEqual({ status: "unmatched" });
+    expect(created(drive)).toHaveLength(0);
+  });
+
+  it("a later mailbox held by someone else does not block the person's own drive", async () => {
+    const drive = fakeDrive();
+    drive.users.push({ user_id: "pds-b", email: "second@example.invalid" });
+    drive.drives.push({ drive_id: "drive-b", owner: "pds-b" });
+    vi.mocked(checkDriveAccountMatch).mockResolvedValue({
+      ok: false,
+      reason: "drive account held by someone else",
+    });
+    vi.mocked(isDriveAddressVerified).mockResolvedValue(false);
+    vi.mocked(findDriveOwnershipConflict).mockResolvedValue(
+      "drive account held by someone else",
+    );
+    vi.mocked(isDriveAddressVerified).mockImplementation(
+      (async ({ email }: never) => email === "first@example.invalid") as never,
+    );
+    await expect(
+      provisionDriveForUser({ userId: "u1", fetchFn: drive.fetchFn, logger }),
+    ).resolves.toMatchObject({ status: "ready" });
+    expect(drive.drives).toHaveLength(2);
+  });
+
+  it("a failed search creates nothing", async () => {
+    vi.useFakeTimers();
+    try {
+      const drive = fakeDrive();
+      drive.failNext();
+      const result = expect(
+        provisionDriveForUser({ userId: "u1", fetchFn: drive.fetchFn, logger }),
+      ).resolves.toEqual({ status: "failed" });
+      await vi.advanceTimersByTimeAsync(8000);
+      await result;
+      expect(created(drive)).toHaveLength(0);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("never creates for a shared-key first mailbox and writes the attempt time", async () => {
+    vi.stubEnv("PDS_API_KEY_OWNER_EMAILS", "first@example.invalid");
+    const drive = fakeDrive();
+    await expect(
+      provisionDriveForUser({ userId: "u1", fetchFn: drive.fetchFn, logger }),
+    ).resolves.toEqual({ status: "shared-key" });
+    expect(created(drive)).toHaveLength(0);
+    expect(prisma.user.updateMany).toHaveBeenCalledWith(
+      expect.objectContaining({
+        data: expect.objectContaining({
+          driveProvisioningAttemptedAt: expect.any(Date),
+        }),
+      }),
+    );
+  });
+
+  it("links a drive under a later mailbox when the first is on the shared key", async () => {
+    vi.stubEnv("PDS_API_KEY_OWNER_EMAILS", "first@example.invalid");
+    const drive = fakeDrive();
+    drive.users.push({ user_id: "pds-b", email: "second@example.invalid" });
+    drive.drives.push({ drive_id: "drive-b", owner: "pds-b" });
+    await expect(
+      provisionDriveForUser({ userId: "u1", fetchFn: drive.fetchFn, logger }),
+    ).resolves.toMatchObject({ status: "ready", userId: "pds-b" });
+  });
+
+  it("searches with the admin key even when PDS_API_KEY is set", async () => {
+    vi.stubEnv("PDS_API_KEY", "shared-key-value");
+    const drive = fakeDrive();
+    await provisionDriveForUser({
+      userId: "u1",
+      fetchFn: drive.fetchFn,
+      logger,
+    });
+    const headers = vi
+      .mocked(drive.fetchFn)
+      .mock.calls.map(([, init]) =>
+        JSON.stringify((init as RequestInit).headers),
+      );
+    expect(headers.length).toBeGreaterThan(0);
+    for (const header of headers) expect(header).not.toContain("shared-key-value");
+  });
+
+  it("without the admin key makes no drive call but writes the attempt time", async () => {
+    vi.stubEnv("PDS_ACCESS_KEY_ID", "");
+    vi.stubEnv("PDS_ACCESS_KEY_SECRET", "");
+    vi.stubEnv("PDS_API_KEY", "shared-key-value");
+    const drive = fakeDrive();
+    await expect(
+      provisionDriveForUser({ userId: "u1", fetchFn: drive.fetchFn, logger }),
+    ).resolves.toEqual({ status: "failed" });
+    expect(drive.calls).toHaveLength(0);
+    expect(prisma.user.updateMany).toHaveBeenCalledWith(
+      expect.objectContaining({
+        data: expect.objectContaining({
+          driveProvisioningAttemptedAt: expect.any(Date),
+        }),
+      }),
+    );
+  });
+});
+
+describe("the sweep's selection", () => {
+  it("takes people with a mailbox, with or without a membership, in link-only mode", async () => {
+    vi.mocked(prisma.user.findMany).mockResolvedValue([{ id: "u1" }] as never);
+    vi.mocked(prisma.user.updateMany).mockResolvedValue({ count: 1 });
+    vi.mocked(prisma.user.findUnique).mockImplementation(
+      (async () => person() as never) as never,
+    );
+    vi.mocked(prisma.emailAccount.count).mockResolvedValue(0);
+    const drive = fakeDrive();
+    vi.stubEnv("PDS_DOMAIN_ID", "example");
+    vi.stubEnv("PDS_API_KEY_OWNER_EMAILS", "");
+    vi.stubEnv("PDS_ACCESS_KEY_ID", "test-id");
+    vi.stubEnv("PDS_ACCESS_KEY_SECRET", "test-secret");
+    const result = await provisionMissingDrives({
+      fetchFn: drive.fetchFn,
+      logger,
+    });
+    expect(result).toMatchObject({ attempted: 1, ready: 0 });
+    expect(drive.calls.some((call) => call.path.endsWith("/create"))).toBe(
+      false,
+    );
+    expect(prisma.user.findMany).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: expect.objectContaining({ emailAccounts: { some: {} } }),
       }),
     );
   });
