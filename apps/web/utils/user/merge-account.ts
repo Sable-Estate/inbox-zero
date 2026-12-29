@@ -78,6 +78,13 @@ export async function mergeAccount({
       },
     });
 
+    // The moved mailbox can bring a membership or a drive, so the next sweep
+    // looks again instead of waiting out the day.
+    const targetRetry = prisma.user.updateMany({
+      where: { id: targetUserId },
+      data: { driveProvisioningAttemptedAt: null },
+    });
+
     if (isPrimaryAccount) {
       const newPrimaryAccount = sourceUserEmailAccounts.find(
         (acc) => acc.id !== accountBeingMoved.id,
@@ -91,12 +98,13 @@ export async function mergeAccount({
           accountUpdate,
           emailAccountUpdate,
           userUpdate,
+          targetRetry,
         ]);
       } else {
-        await prisma.$transaction([accountUpdate, emailAccountUpdate]);
+        await prisma.$transaction([accountUpdate, emailAccountUpdate, targetRetry]);
       }
     } else {
-      await prisma.$transaction([accountUpdate, emailAccountUpdate]);
+      await prisma.$transaction([accountUpdate, emailAccountUpdate, targetRetry]);
     }
     await invalidateAccountValidation({
       userId: sourceUserId,
@@ -168,6 +176,10 @@ export async function mergeAccount({
     prisma.signInLog.updateMany({
       where: { userId: sourceUserId },
       data: { userId: targetUserId },
+    }),
+    prisma.user.updateMany({
+      where: { id: targetUserId },
+      data: { driveProvisioningAttemptedAt: null },
     }),
     prisma.user.delete({
       where: {

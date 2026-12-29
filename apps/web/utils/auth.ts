@@ -1121,6 +1121,10 @@ async function autoJoinOrganization(
       select: { id: true, createdAt: true },
     }),
     ...syncDriveLinkToMemberships(userId),
+    prisma.user.updateMany({
+      where: { id: userId },
+      data: { driveProvisioningAttemptedAt: null },
+    }),
   ]);
 
   logger.info("[autoJoinOrganization] Auto-joined user to organization", {

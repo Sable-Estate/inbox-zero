@@ -634,20 +634,27 @@ async function createOrganizationWithOwner({
   emailAccountId: string;
 }) {
   const startedAt = Date.now();
-  const organization = await prisma.organization.create({
-    data: {
-      name,
-      slug,
-      members: {
-        create: {
-          emailAccountId,
-          role: "owner",
-          allowOrgAdminAnalytics: env.AUTO_ENABLE_ORG_ANALYTICS,
+  // A new member's drive is made by the next sweep, not after the daily wait.
+  const [organization] = await prisma.$transaction([
+    prisma.organization.create({
+      data: {
+        name,
+        slug,
+        members: {
+          create: {
+            emailAccountId,
+            role: "owner",
+            allowOrgAdminAnalytics: env.AUTO_ENABLE_ORG_ANALYTICS,
+          },
         },
       },
-    },
-    select: { id: true, name: true, slug: true, createdAt: true },
-  });
+      select: { id: true, name: true, slug: true, createdAt: true },
+    }),
+    prisma.user.updateMany({
+      where: { emailAccounts: { some: { id: emailAccountId } } },
+      data: { driveProvisioningAttemptedAt: null },
+    }),
+  ]);
   recordAdditionalWrite("Member", "create", startedAt);
   return organization;
 }
