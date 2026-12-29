@@ -22,16 +22,16 @@ describe.skipIf(!RUN_DB_TESTS)(
   "Raven Drive choice at sign-up (real database)",
   { timeout: 30_000 },
   () => {
-    beforeEach(async () => {
-      await prisma.user.deleteMany({
-        where: { email: { in: [...emails, ...sweepEmails] } },
+    beforeEach(removeOwnRows);
+    afterAll(removeOwnRows);
+
+    async function removeOwnRows() {
+      const owned = [...emails, ...sweepEmails];
+      await prisma.member.deleteMany({
+        where: { emailAccount: { email: { in: owned } } },
       });
-    });
-    afterAll(async () => {
-      await prisma.user.deleteMany({
-        where: { email: { in: [...emails, ...sweepEmails] } },
-      });
-    });
+      await prisma.user.deleteMany({ where: { email: { in: owned } } });
+    }
 
     // Runs the real create hook, then the real adapter insert, so a field the
     // adapter would drop (undeclared in additionalFields) fails here.
@@ -90,7 +90,6 @@ describe.skipIf(!RUN_DB_TESTS)(
         fetchFn: fetchFn as never,
         logger: createScopedLogger("drive-choice-test"),
       });
-      expect(fetchFn).not.toHaveBeenCalled();
       expect(fetchFn).not.toHaveBeenCalled();
       const after = await prisma.user.findUniqueOrThrow({
         where: { id: user.id },
