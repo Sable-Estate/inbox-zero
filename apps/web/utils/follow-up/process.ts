@@ -15,6 +15,10 @@ import {
 import { parseFollowUpNotificationDeliveries } from "@/utils/follow-up/notification-deliveries";
 import { ThreadTrackerType, SystemType } from "@/generated/prisma/enums";
 import { isDraftRepliesEnabled } from "@/utils/rule/draft-replies";
+import {
+  cacheProcessedFollowUpHistoryIds,
+  getCachedProcessedFollowUpHistoryIds,
+} from "@/utils/redis/follow-up-processed";
 import type { EmailProvider, EmailLabel } from "@/utils/email/types";
 import type { ParsedMessage } from "@/utils/types";
 import type { Logger } from "@/utils/logger";
@@ -50,6 +54,8 @@ import {
   getOpenInMailboxLabel,
 } from "@/utils/url";
 import { env } from "@/env";
+import { acquireOwnedLock, clearOwnedLock } from "@/utils/redis/owned-lock";
+import { emailAccountWithAiSelect } from "@/utils/llms/types";
 
 const FOLLOW_UP_ELIGIBILITY_WINDOW_MINUTES = 15;
 const FOLLOW_UP_THREAD_SCAN_LIMIT = 50;
@@ -61,29 +67,10 @@ const FOLLOW_UP_MAX_SCANNED_THREADS = 250;
 const FOLLOW_UP_SNIPPET_SOURCE_MAX_CHARS = 3000;
 
 const followUpReminderAccountSelect = {
-  id: true,
-  email: true,
-  about: true,
-  userId: true,
-  multiRuleSelectionEnabled: true,
-  sensitiveDataPolicy: true,
-  timezone: true,
-  calendarBookingLink: true,
+  ...emailAccountWithAiSelect,
   followUpAwaitingReplyDays: true,
   followUpNeedsReplyDays: true,
   followUpAutoDraftEnabled: true,
-  user: {
-    select: {
-      aiProvider: true,
-      aiModel: true,
-      aiApiKey: true,
-    },
-  },
-  account: {
-    select: {
-      provider: true,
-    },
-  },
 } as const;
 
 type FollowUpReminderAccount = EmailAccountWithAI & {
@@ -189,7 +176,40 @@ export async function processFollowUpRemindersForEmailAccountId({
   });
 }
 
+const FOLLOW_UP_LOCK_SECONDS = 1800;
+// A run starts no new thread after this, so it ends before its lock does.
+const FOLLOW_UP_STOP_STARTING_AFTER_MS = 800_000;
+
 export async function processAccountFollowUps({
+  emailAccount,
+  logger,
+  whenRunning = "skip",
+}: {
+  emailAccount: FollowUpReminderAccount;
+  logger: Logger;
+  whenRunning?: "skip" | "throw";
+}) {
+  const key = `follow-up-reminders:running:${emailAccount.id}`;
+  const lockToken = await acquireOwnedLock({
+    key,
+    processingTtlSeconds: FOLLOW_UP_LOCK_SECONDS,
+  });
+
+  if (!lockToken) {
+    if (whenRunning === "throw")
+      throw new SafeError("A scan is already running");
+    logger.info("Skipping follow-ups, another run is already working");
+    return;
+  }
+
+  try {
+    await runAccountFollowUps({ emailAccount, logger });
+  } finally {
+    await clearOwnedLock({ key, lockToken });
+  }
+}
+
+async function runAccountFollowUps({
   emailAccount,
   logger,
 }: {
@@ -197,6 +217,7 @@ export async function processAccountFollowUps({
   logger: Logger;
 }) {
   const now = new Date();
+  const stopStartingAt = Date.now() + FOLLOW_UP_STOP_STARTING_AFTER_MS;
   const emailAccountId = emailAccount.id;
 
   logger.info("Processing follow-ups for account");
@@ -242,6 +263,7 @@ export async function processAccountFollowUps({
     providerLabels,
     notificationChannels,
     now,
+    stopStartingAt,
     logger,
   });
 
@@ -257,6 +279,7 @@ export async function processAccountFollowUps({
     providerLabels,
     notificationChannels,
     now,
+    stopStartingAt,
     logger,
   });
 
@@ -309,6 +332,7 @@ async function processFollowUpsForType({
   providerLabels,
   notificationChannels,
   now,
+  stopStartingAt,
   logger,
 }: {
   systemType: SystemType;
@@ -322,6 +346,7 @@ async function processFollowUpsForType({
   providerLabels: EmailLabel[];
   notificationChannels: FollowUpNotificationChannel[];
   now: Date;
+  stopStartingAt: number;
   logger: Logger;
 }) {
   if (thresholdDays === null) return;
@@ -377,6 +402,36 @@ async function processFollowUpsForType({
       // are only fetched when a notification needs one.
       messageFormat: "metadata",
       skipParticipantMessages: true,
+      filterThreadsBeforeHydration: async (candidates) => {
+        const candidatesWithHistory = candidates.filter(
+          (candidate): candidate is { id: string; historyId: string } =>
+            Boolean(candidate.historyId) && !scannedThreadIds.has(candidate.id),
+        );
+        const cachedHistoryIds = await getCachedProcessedFollowUpHistoryIds({
+          emailAccountId: emailAccount.id,
+          systemType,
+          threadIds: candidatesWithHistory.map((candidate) => candidate.id),
+          logger,
+        });
+
+        const idsToHydrate = new Set<string>();
+        for (const candidate of candidates) {
+          if (scannedThreadIds.has(candidate.id)) continue;
+          const cachedHistoryId = cachedHistoryIds.get(candidate.id);
+          if (
+            candidate.historyId &&
+            cachedHistoryId &&
+            cachedHistoryId === candidate.historyId
+          ) {
+            scannedThreadIds.add(candidate.id);
+            skippedAlreadyProcessedCount++;
+            skippedAlreadyProcessedThreadIds.add(candidate.id);
+            continue;
+          }
+          idsToHydrate.add(candidate.id);
+        }
+        return idsToHydrate;
+      },
     });
     const threads = page.threads.filter((thread) => {
       if (scannedThreadIds.has(thread.id)) return false;
@@ -384,6 +439,10 @@ async function processFollowUpsForType({
       return true;
     });
     pageToken = page.nextPageToken;
+    const processedHistoryEntriesToCache: Array<{
+      threadId: string;
+      historyId: string;
+    }> = [];
 
     logger.info("Found threads with label", {
       systemType,
@@ -407,6 +466,12 @@ async function processFollowUpsForType({
     });
 
     for (const thread of threads) {
+      if (Date.now() >= stopStartingAt) {
+        logger.warn(
+          "Stopping before the lock runs out, the rest follows at the next call",
+        );
+        return;
+      }
       const threadLogger = logger.with({ threadId: thread.id });
 
       try {
@@ -444,6 +509,12 @@ async function processFollowUpsForType({
         if (processedReason) {
           skippedAlreadyProcessedCount++;
           skippedAlreadyProcessedThreadIds.add(thread.id);
+          if (thread.historyId) {
+            processedHistoryEntriesToCache.push({
+              threadId: thread.id,
+              historyId: thread.historyId,
+            });
+          }
           threadLogger.info("Skipping already-processed follow-up candidate", {
             systemType,
             messageId: lastMessage.id,
@@ -683,6 +754,15 @@ async function processFollowUpsForType({
         threadLogger.error("Failed to process thread", { error });
         captureException(error);
       }
+    }
+
+    if (processedHistoryEntriesToCache.length > 0) {
+      await cacheProcessedFollowUpHistoryIds({
+        emailAccountId: emailAccount.id,
+        systemType,
+        entries: processedHistoryEntriesToCache,
+        logger,
+      });
     }
 
     if (pageToken) {

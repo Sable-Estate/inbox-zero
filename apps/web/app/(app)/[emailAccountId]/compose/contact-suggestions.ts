@@ -5,12 +5,18 @@ import type {
 } from "@inboxzero/mail-core/queries";
 import { useOptionalMailClient } from "@inboxzero/mail-react/MailEngineProvider";
 import { getActiveMailClient } from "@/utils/mail-engine/active-client";
+import useSWR from "swr";
+import { env } from "@/env";
 import type { ContactsResponse } from "@/app/api/user/contacts/route";
+import type { EngineContactsResponse } from "@/app/api/user/contacts/engine/route";
 
 type ComposeContact = ContactsResponse["contacts"][number];
 
+// The local mail's suggestions first, then the contacts of the engine, then
+// today's live search; no address twice.
 export function mergeContactSuggestions(
   local: ContactSuggestion[],
+  engine: ComposeContact[],
   api: ComposeContact[],
   selectedAddresses: Set<string>,
 ): ComposeContact[] {
@@ -18,7 +24,7 @@ export function mergeContactSuggestions(
     [...selectedAddresses].map((address) => address.toLowerCase()),
   );
   const results: ComposeContact[] = [];
-  for (const contact of [...local.slice(0, 6), ...api]) {
+  for (const contact of [...local.slice(0, 6), ...engine, ...api]) {
     const email = contact.emailAddress.toLowerCase();
     if (seen.has(email)) continue;
     seen.add(email);
@@ -71,4 +77,27 @@ export function useLocalContactSuggestions({
     };
   }, [client, requestKey]);
   return result?.requestKey === requestKey ? (result?.contacts ?? []) : [];
+}
+
+// Contacts the engine knows: people written to, then address books. They
+// arrive when they arrive; typing never waits for them.
+export function useEngineContacts({
+  emailAccountId,
+  query,
+  active,
+}: {
+  emailAccountId: string;
+  query: string;
+  active: boolean;
+}): ComposeContact[] {
+  const { data } = useSWR<EngineContactsResponse>(
+    active && query && env.NEXT_PUBLIC_CONTACTS_ENABLED
+      ? [
+          `/api/user/contacts/engine?query=${encodeURIComponent(query)}`,
+          emailAccountId,
+        ]
+      : null,
+    { dedupingInterval: 60 * 1000, keepPreviousData: false },
+  );
+  return data?.contacts ?? [];
 }

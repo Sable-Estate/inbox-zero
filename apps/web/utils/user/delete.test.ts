@@ -8,6 +8,10 @@ import { deleteTinybirdEmailData } from "@inboxzero/tinybird";
 import { publishConversationChange } from "@/utils/team-comments/events";
 import { deleteContact as deleteLoopsContact } from "@inboxzero/loops";
 import { releaseAccountRecordings } from "@/utils/meeting-recorder/delete-media";
+import {
+  readStoredLink,
+  revokeInBackground,
+} from "@/utils/crm/salesforce/link";
 import { cancelStripeSubscriptionForDeletedUser } from "@/ee/billing/stripe/account-deletion";
 
 vi.mock("@/utils/prisma");
@@ -37,11 +41,19 @@ vi.mock("@/utils/team-comments/events", () => ({
 vi.mock("@/utils/redis/research-cache", () => ({
   clearCachedResearchForUser: vi.fn(() => Promise.resolve()),
 }));
+vi.mock("@/utils/redis/mailbox-keys", () => ({
+  clearMailboxCache: vi.fn(() => Promise.resolve()),
+}));
 vi.mock("@/ee/billing/stripe/account-deletion", () => ({
   cancelStripeSubscriptionForDeletedUser: vi.fn(() => Promise.resolve()),
 }));
 vi.mock("@/utils/meeting-recorder/delete-media", () => ({
   releaseAccountRecordings: vi.fn(() => Promise.resolve()),
+}));
+
+vi.mock("@/utils/crm/salesforce/link", () => ({
+  readStoredLink: vi.fn(async () => null),
+  revokeInBackground: vi.fn(),
 }));
 
 const logger = createTestLogger();
@@ -199,6 +211,35 @@ describe("deleteUser", () => {
     expect(
       vi.mocked(publishConversationChange).mock.invocationCallOrder[0],
     ).toBeGreaterThan(prisma.$transaction.mock.invocationCallOrder[0]);
+  });
+
+  it("revokes the Salesforce link after the user is deleted", async () => {
+    prisma.account.findMany.mockResolvedValue([]);
+    prisma.executedRule.findMany.mockResolvedValue([]);
+    prisma.user.deleteMany.mockResolvedValue({ count: 1 } as any);
+    const stored = { isSandbox: false, token: "made-up-refresh" };
+    vi.mocked(readStoredLink).mockResolvedValueOnce(stored);
+
+    await deleteUser({ userId: "user-1", logger });
+
+    expect(readStoredLink).toHaveBeenCalledWith("user-1");
+    expect(revokeInBackground).toHaveBeenCalledWith(stored);
+    expect(
+      vi.mocked(revokeInBackground).mock.invocationCallOrder[0],
+    ).toBeGreaterThan(prisma.user.deleteMany.mock.invocationCallOrder[0]);
+  });
+
+  it("does not revoke when the user could not be deleted", async () => {
+    prisma.account.findMany.mockResolvedValue([]);
+    prisma.executedRule.findMany.mockResolvedValue([]);
+    prisma.user.deleteMany.mockRejectedValue(new Error("database unavailable"));
+    vi.mocked(readStoredLink).mockResolvedValueOnce({
+      isSandbox: false,
+      token: "made-up-refresh",
+    });
+
+    await expect(deleteUser({ userId: "user-1", logger })).rejects.toThrow();
+    expect(revokeInBackground).not.toHaveBeenCalled();
   });
 
   it("removes the marketing contact by email address", async () => {

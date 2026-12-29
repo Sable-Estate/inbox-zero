@@ -29,6 +29,7 @@ import type {
   SaveMemoryTool,
   SearchMemoriesTool,
 } from "@/utils/ai/assistant/chat-memory-tools";
+import type { FindInSalesforceTool } from "@/utils/ai/assistant/chat-salesforce-tool";
 import type { GetCalendarEventsTool } from "@/utils/ai/assistant/chat-calendar-tools";
 import type { ControlMailScreenTool } from "@/utils/ai/assistant/chat-mail-screen-tool";
 import type { ManageSplitInboxTool } from "@/utils/ai/assistant/chat-split-inbox-tool";
@@ -68,6 +69,7 @@ export type ChatTools = {
   replyEmail: ReplyEmailTool;
   forwardEmail: ForwardEmailTool;
   getCalendarEvents: GetCalendarEventsTool;
+  findInSalesforce: FindInSalesforceTool;
   readAttachment: ReadAttachmentTool;
   controlMailScreen: ControlMailScreenTool;
   manageSplitInbox: ManageSplitInboxTool;

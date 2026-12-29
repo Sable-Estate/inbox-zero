@@ -14,6 +14,7 @@ import {
   validateWebhookAccount,
   getWebhookEmailAccount,
 } from "@/utils/webhook/validate-webhook-account";
+import { finishMailWork, noteMailWorkFailure } from "@/utils/mail-work/store";
 import type { Logger } from "@/utils/logger";
 import { logErrorWithDedupe } from "@/utils/log-error-with-dedupe";
 import { learnFromOutlookLabelRemoval } from "@/utils/webhook/outlook/learn-label-removal";
@@ -69,6 +70,12 @@ export async function processHistoryForUser({
   const validation = await validateWebhookAccount(emailAccount, logger);
 
   if (!validation.success) {
+    if (emailAccount) {
+      await finishMailWork(
+        { emailAccountId: emailAccount.id, messageId: resourceData.id },
+        logger,
+      );
+    }
     // Validation function already logs the specific reason for failure
     return validation.response;
   }
@@ -77,6 +84,7 @@ export async function processHistoryForUser({
     emailAccount: validatedEmailAccount,
     hasAutomationRules,
     hasAiAccess: userHasAiAccess,
+    matchingOnly,
   } = validation.data;
 
   Sentry.setTag("emailAccountId", validatedEmailAccount.id);
@@ -85,13 +93,36 @@ export async function processHistoryForUser({
     email: validatedEmailAccount.email,
   });
 
+  const mailWork = {
+    emailAccountId: validatedEmailAccount.id,
+    messageId: resourceData.id,
+  };
+
   const accountProvider =
     validatedEmailAccount.account?.provider || "microsoft";
+
+  const account = validatedEmailAccount.account;
+  const expiresAtMs = account?.expires_at?.getTime() ?? null;
+  // Only forward preloaded tokens when they are outside Outlook's 10-minute
+  // refresh window so a batch-cached account never reuses a stale rotated token.
+  const hasFreshToken =
+    Boolean(account?.access_token) &&
+    expiresAtMs !== null &&
+    expiresAtMs > Date.now() + 10 * 60 * 1000;
+  const tokens =
+    hasFreshToken && account
+      ? {
+          accessToken: account.access_token,
+          refreshToken: account.refresh_token,
+          expiresAt: expiresAtMs,
+        }
+      : undefined;
 
   const provider = await createEmailProvider({
     emailAccountId: validatedEmailAccount.id,
     provider: accountProvider,
     logger,
+    ...(tokens ? { tokens } : {}),
   });
 
   try {
@@ -126,10 +157,20 @@ export async function processHistoryForUser({
         if (!isInInbox && !isInSentItems) {
           logger.info("Skipping message not in inbox or sent items", {
             labelIds: message.labelIds,
+          });
+          logger.trace("Skipped message details", {
             from: message.headers.from,
             to: message.headers.to,
             subject: message.subject,
           });
+          await finishMailWork(mailWork, logger);
+          return NextResponse.json({ ok: true });
+        }
+
+        // Without rules only sent mail matters, and it needs neither the
+        // executedRule query nor a lock for anything else.
+        if (matchingOnly && !isInSentItems) {
+          await finishMailWork(mailWork, logger);
           return NextResponse.json({ ok: true });
         }
 
@@ -139,18 +180,19 @@ export async function processHistoryForUser({
             messageId: resourceData.id,
           },
           async () => {
-            const hasExistingRule = message.threadId
-              ? await prisma.executedRule.findFirst({
-                  where: {
-                    emailAccountId: validatedEmailAccount.id,
-                    threadId: message.threadId,
-                    messageId: message.id,
-                  },
-                  select: { id: true },
-                })
-              : null;
+            const hasExistingRule =
+              !matchingOnly && message.threadId
+                ? await prisma.executedRule.findFirst({
+                    where: {
+                      emailAccountId: validatedEmailAccount.id,
+                      threadId: message.threadId,
+                      messageId: message.id,
+                    },
+                    select: { id: true },
+                  })
+                : null;
 
-            if (hasExistingRule) {
+            if (hasExistingRule && !matchingOnly) {
               after(() =>
                 runWithBackgroundLoggerFlush({
                   logger,
@@ -196,6 +238,7 @@ export async function processHistoryForUser({
                 },
                 hasAutomationRules,
                 hasAiAccess: userHasAiAccess,
+                matchingOnly,
                 rules: validatedEmailAccount.rules,
                 logger,
               },
@@ -204,11 +247,20 @@ export async function processHistoryForUser({
         );
         if (result.skipped)
           logger.info("Skipping. Message already being processed.");
+        // The run that holds the lock may have stopped, so its row stays.
+        if (!result.skipped || result.alreadyDone)
+          await finishMailWork(mailWork, logger);
 
         return NextResponse.json({ ok: true });
       },
     );
   } catch (error) {
+    await noteMailWorkFailure(mailWork, {
+      error,
+      provider: accountProvider,
+      logger,
+    });
+
     if (isInvalidGrantError(error)) {
       logger.warn("Invalid grant");
       return NextResponse.json({ ok: true });

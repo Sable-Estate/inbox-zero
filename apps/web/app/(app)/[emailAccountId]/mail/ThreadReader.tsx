@@ -19,6 +19,7 @@ import type {
   MailLayoutMode,
 } from "@/app/(app)/[emailAccountId]/mail/types";
 import { EmailThread } from "@/components/email-list/EmailThread";
+import { ThreadReplyBar } from "@/components/email-list/ThreadReplyBar";
 import type { ThreadMessage } from "@/components/email-list/types";
 import { getEmailMessageCellLabels } from "@/components/EmailMessageCellLabels";
 import { LoadingContent } from "@/components/LoadingContent";
@@ -73,8 +74,14 @@ export type ThreadReaderProps = {
   labelHref: (labelId: string) => string;
   onRemoveLabel?: (labelId: string) => void;
   onBackToInbox: () => void;
+  onSnooze: () => void;
+  onEndSnooze?: () => void;
+  onDelete?: ComponentProps<typeof ReaderToolbar>["onDelete"];
+  onMove?: ComponentProps<typeof ReaderToolbar>["onMove"];
+  position?: ComponentProps<typeof ReaderToolbar>["position"];
   onArchive: () => void;
   onMoveToInbox?: () => void;
+  onPutBack?: () => void;
   isUnread: boolean;
   onMarkRead: () => void;
   onMarkUnread: () => void;
@@ -91,7 +98,15 @@ export type ThreadReaderProps = {
    * a message that already has an AI draft.
    */
   autoOpenReplyForMessageId?: string;
+  autoOpenReplyAllForMessageId?: string;
   autoOpenForwardForMessageId?: string;
+  /** The message to show unfolded when the thread opens. */
+  openMessageId?: string;
+  /** Drive the persistent Reply/Reply all/Forward bar, same as the shortcuts. */
+  onReply?: () => void;
+  onReplyAll?: () => void;
+  onForward?: () => void;
+  showActionShortcuts?: boolean;
   showChat?: boolean;
   /** The ⋯ dropdown, i.e. `ThreadActionsMenu`, composed by the shell. */
   menu?: ReactNode;
@@ -112,16 +127,28 @@ export function ThreadReader({
   labelHref,
   onRemoveLabel,
   onBackToInbox,
+  onSnooze,
+  onEndSnooze,
+  onDelete,
+  onMove,
+  position,
   onArchive,
   onMoveToInbox,
+  onPutBack,
   isUnread,
   onMarkRead,
   onMarkUnread,
   refetch,
   onSendSuccess,
   autoOpenReplyForMessageId,
+  autoOpenReplyAllForMessageId,
   autoOpenForwardForMessageId,
+  openMessageId,
+  onReply,
+  onReplyAll,
+  onForward,
   menu,
+  showActionShortcuts = true,
   showChat = true,
   renderMessageMenu,
 }: ThreadReaderProps) {
@@ -200,9 +227,16 @@ export function ThreadReader({
       labelHref={labelHref}
       labels={labels}
       menu={menu}
+      showActionShortcuts={showActionShortcuts}
       showChat={showChat}
+      onSnooze={onSnooze}
+      onEndSnooze={onEndSnooze}
       onArchive={onArchive}
+      onDelete={onDelete}
+      onMove={onMove}
+      position={position}
       onMoveToInbox={onMoveToInbox}
+      onPutBack={onPutBack}
       onMarkRead={onMarkRead}
       onMarkUnread={onMarkUnread}
       onBackToInbox={onBackToInbox}
@@ -259,7 +293,22 @@ export function ThreadReader({
           renderMessageMenu={renderMessageMenu}
           enableMessageNavigation={enableMessageNavigation}
           autoOpenReplyForMessageId={autoOpenReplyForMessageId}
+          autoOpenReplyAllForMessageId={autoOpenReplyAllForMessageId}
           autoOpenForwardForMessageId={autoOpenForwardForMessageId}
+          openMessageId={openMessageId}
+          renderReplyBar={
+            onReply && onReplyAll && onForward
+              ? ({ canReplyAll, assistantDraft }) => (
+                  <ThreadReplyBar
+                    assistantDraft={assistantDraft}
+                    canReplyAll={canReplyAll}
+                    onForward={onForward}
+                    onReply={onReply}
+                    onReplyAll={onReplyAll}
+                  />
+                )
+              : undefined
+          }
           key={threadId}
           messages={messages}
           missingBodyIds={localAvailability?.missingBodyIds}

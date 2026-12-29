@@ -75,6 +75,7 @@ export function createMockEmailProvider(
     // Message retrieval
     getSentMessages: vi.fn().mockResolvedValue([]),
     getInboxMessages: vi.fn().mockResolvedValue([defaultMessage]),
+    getMessageIdsInFolder: vi.fn().mockResolvedValue({ messages: [] }),
     getSentMessageIds: vi.fn().mockResolvedValue({ messages: [] }),
     getSentThreadsExcluding: vi.fn().mockResolvedValue([]),
     getDrafts: vi.fn().mockResolvedValue([]),

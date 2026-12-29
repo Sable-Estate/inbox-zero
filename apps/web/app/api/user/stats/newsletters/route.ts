@@ -1,9 +1,7 @@
+import { enrichSenderStats } from "@/utils/senders/enrich";
 import { NextResponse } from "next/server";
 import { z } from "zod";
-import {
-  canonicalizeEmailAddress,
-  getNewsletterSenderDisplayName,
-} from "@/utils/email";
+import { canonicalizeEmailAddress } from "@/utils/email";
 import type { EmailProvider } from "@/utils/email/types";
 import type { Logger } from "@/utils/logger";
 import { withEmailProvider } from "@/utils/middleware";
@@ -13,9 +11,6 @@ import {
 } from "@/utils/sender-stats";
 import {
   filterNewsletters,
-  findAutoArchiveFilters,
-  findNewsletterStatus,
-  findSenderLabelFilters,
   getEmailFilters,
   getNewsletterStatuses,
 } from "@/utils/senders/filters";
@@ -74,32 +69,17 @@ async function getEmailMessages(
     getNewsletterStatuses({ emailAccountId }),
   ]);
 
-  const newsletters = senderStats.senders.map((email) => {
-    const from = canonicalizeEmailAddress(email.from);
-    return {
-      name: from,
-      fromName: getNewsletterSenderDisplayName({
-        email: from,
-        fromName: email.fromName,
-        minFromName: email.minFromName,
-        maxFromName: email.fromName,
-      }),
-      value: email.count,
-      inboxEmails: email.inboxEmails,
-      readEmails: email.readEmails,
-      lastEmailAt: email.lastEmailAt,
-      unsubscribeLink: email.unsubscribeLink,
-      autoArchived: findAutoArchiveFilters(
-        emailFilters,
-        from,
-        emailProvider,
-      )[0],
-      labelFilters: findSenderLabelFilters(emailFilters, from),
-      status: findNewsletterStatus(newsletterStatuses, from),
-    };
+  const { senders: newsletters, statusBySender } = enrichSenderStats({
+    stats: senderStats.senders,
+    emailFilters,
+    emailProvider,
+    newsletterStatuses,
   });
-  const searchedSenderStatus = options.search
-    ? findNewsletterStatus(newsletterStatuses, options.search)
+  const canonicalSearch = options.search
+    ? canonicalizeEmailAddress(options.search)
+    : "";
+  const searchedSenderStatus = canonicalSearch
+    ? statusBySender.get(canonicalSearch)
     : undefined;
 
   // Cursor pages the aggregated sender list. Status filters run after that,

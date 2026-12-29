@@ -1,6 +1,7 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import {
   cleanupWebhookAccountOnRateLimitSkip,
+  decideWebhookAccount,
   getWebhookEmailAccount,
   validateWebhookAccount,
 } from "./validate-webhook-account";
@@ -85,13 +86,18 @@ describe("validateWebhookAccount", () => {
           promptText: null,
         },
       ],
+      sentMessageOpenTrackingChoice: null,
       user: {
+        email: "owner@test.com",
         aiProvider: null,
         aiModel: null,
         aiApiKey: null,
         premium: {
           appleExpiresAt: null,
           appleRevokedAt: null,
+          appleSubscriptionStatus: null,
+          adminGrantExpiresAt: null,
+          adminGrantTier: null,
           lemonSqueezyRenewsAt: new Date(Date.now() + 86_400_000), // Tomorrow
           stripeSubscriptionStatus: "active",
           tier: PremiumTier.PRO_MONTHLY,
@@ -104,7 +110,7 @@ describe("validateWebhookAccount", () => {
       filingPrompt: overrides.filingPrompt ?? null,
       filingConfirmationSendEmail:
         overrides.filingConfirmationSendEmail ?? true,
-    };
+    } as unknown as NonNullable<ValidatedWebhookAccountData>;
   }
 
   describe("when emailAccount is null", () => {
@@ -122,6 +128,7 @@ describe("validateWebhookAccount", () => {
     it("unwatches non-premium accounts even while rate-limited", async () => {
       const emailAccount = createMockEmailAccount({
         user: {
+          email: "owner@test.com",
           aiProvider: null,
           aiModel: null,
           aiApiKey: null,
@@ -172,6 +179,7 @@ describe("validateWebhookAccount", () => {
     it("should unwatch emails and return failure", async () => {
       const emailAccount = createMockEmailAccount({
         user: {
+          email: "owner@test.com",
           aiProvider: null,
           aiModel: null,
           aiApiKey: null,
@@ -261,6 +269,48 @@ describe("validateWebhookAccount", () => {
         expect(result.data.emailAccount).toEqual(emailAccount);
       }
     });
+
+    it("lets a mailbox with read status on through for matching only", async () => {
+      const emailAccount = createMockEmailAccount({
+        rules: [],
+        sentMessageOpenTrackingChoice: true,
+      });
+      vi.mocked(isPremiumRecord).mockReturnValue(true);
+      vi.mocked(hasAiAccess).mockReturnValue(true);
+
+      const result = await validateWebhookAccount(emailAccount, logger);
+
+      expect(result.success).toBe(true);
+      if (result.success) {
+        expect(result.data.hasAutomationRules).toBe(false);
+        expect(result.data.matchingOnly).toBe(true);
+      }
+    });
+
+    it("stops a mailbox with read status off", async () => {
+      const emailAccount = createMockEmailAccount({
+        rules: [],
+        sentMessageOpenTrackingChoice: false,
+      });
+      vi.mocked(isPremiumRecord).mockReturnValue(true);
+      vi.mocked(hasAiAccess).mockReturnValue(true);
+
+      const result = await validateWebhookAccount(emailAccount, logger);
+
+      expect(result.success).toBe(false);
+    });
+
+    it("does not set matching only when there are rules", async () => {
+      const emailAccount = createMockEmailAccount({
+        sentMessageOpenTrackingChoice: true,
+      });
+      vi.mocked(isPremiumRecord).mockReturnValue(true);
+      vi.mocked(hasAiAccess).mockReturnValue(true);
+
+      const result = await validateWebhookAccount(emailAccount, logger);
+
+      expect(result.success && result.data.matchingOnly).toBe(false);
+    });
   });
 
   describe("when access_token is missing", () => {
@@ -311,6 +361,83 @@ describe("validateWebhookAccount", () => {
     });
   });
 
+  describe("an IMAP account, which has no tokens", () => {
+    const imapAccount = (disconnectedAt: Date | null = null) => ({
+      provider: "imap",
+      access_token: null,
+      refresh_token: null,
+      expires_at: null,
+      disconnectedAt,
+    });
+
+    beforeEach(() => {
+      vi.mocked(isPremiumRecord).mockReturnValue(true);
+      vi.mocked(hasAiAccess).mockReturnValue(true);
+    });
+
+    it("passes without tokens", async () => {
+      const result = await validateWebhookAccount(
+        createMockEmailAccount({ account: imapAccount() }),
+        logger,
+      );
+      expect(result.success).toBe(true);
+    });
+
+    it("is refused when disconnected", async () => {
+      const result = await validateWebhookAccount(
+        createMockEmailAccount({ account: imapAccount(new Date()) }),
+        logger,
+      );
+      expect(result.success).toBe(false);
+    });
+
+    it("is refused without a paid plan", async () => {
+      vi.mocked(isPremiumRecord).mockReturnValue(false);
+      const result = await validateWebhookAccount(
+        createMockEmailAccount({ account: imapAccount() }),
+        logger,
+      );
+      expect(result.success).toBe(false);
+    });
+
+    it("is refused without AI access", async () => {
+      vi.mocked(hasAiAccess).mockReturnValue(false);
+      const result = await validateWebhookAccount(
+        createMockEmailAccount({ account: imapAccount() }),
+        logger,
+      );
+      expect(result.success).toBe(false);
+    });
+
+    it("is refused with no rules, no filing and no read status", async () => {
+      const result = await validateWebhookAccount(
+        createMockEmailAccount({ account: imapAccount(), rules: [] }),
+        logger,
+      );
+      expect(result.success).toBe(false);
+    });
+  });
+
+  describe("a Microsoft account without tokens", () => {
+    it("is refused", async () => {
+      vi.mocked(isPremiumRecord).mockReturnValue(true);
+      vi.mocked(hasAiAccess).mockReturnValue(true);
+      const result = await validateWebhookAccount(
+        createMockEmailAccount({
+          account: {
+            provider: "microsoft",
+            access_token: null,
+            refresh_token: null,
+            expires_at: new Date(),
+            disconnectedAt: null,
+          },
+        }),
+        logger,
+      );
+      expect(result.success).toBe(false);
+    });
+  });
+
   describe("when account is null", () => {
     it("should return failure with error logged", async () => {
       const emailAccount = {
@@ -347,6 +474,7 @@ describe("validateWebhookAccount", () => {
           emailAccount,
           hasAutomationRules: true,
           hasAiAccess: true,
+          matchingOnly: false,
         });
       }
     });
@@ -423,5 +551,70 @@ describe("getWebhookEmailAccount", () => {
     expect(prisma.$queryRaw).not.toHaveBeenCalled();
     expect(prisma.emailAccount.findUnique).not.toHaveBeenCalled();
     expect(logErrorWithDedupe).not.toHaveBeenCalled();
+  });
+});
+
+describe("decideWebhookAccount", () => {
+  const input = {
+    filingEnabled: false,
+    filingPrompt: null,
+    sentMessageOpenTrackingChoice: false,
+    rules: [{}],
+    account: {
+      disconnectedAt: null,
+      access_token: "a",
+      refresh_token: "r",
+    },
+    user: {
+      email: "owner@test.com",
+      aiApiKey: null,
+      premium: {
+        tier: PremiumTier.PRO_MONTHLY,
+        stripeSubscriptionStatus: "active",
+        lemonSqueezyRenewsAt: null,
+        appleExpiresAt: null,
+        appleRevokedAt: null,
+      },
+    },
+  };
+
+  beforeEach(() => {
+    vi.mocked(isPremiumRecord).mockReturnValue(true);
+    vi.mocked(hasAiAccess).mockReturnValue(true);
+  });
+
+  it("works on a mailbox with rules, a plan and sign-in", () => {
+    expect(decideWebhookAccount(input)).toMatchObject({ ok: true });
+  });
+
+  it("gives the reason for each refusal", () => {
+    const disconnected = {
+      ...input,
+      account: { ...input.account, disconnectedAt: new Date() },
+    };
+    expect(decideWebhookAccount(disconnected)).toEqual({
+      ok: false,
+      reason: "disconnected",
+    });
+    expect(
+      decideWebhookAccount({
+        ...input,
+        account: { ...input.account, access_token: null },
+      }),
+    ).toEqual({ ok: false, reason: "no-tokens" });
+    expect(decideWebhookAccount({ ...input, rules: [] })).toEqual({
+      ok: false,
+      reason: "nothing-on",
+    });
+    vi.mocked(hasAiAccess).mockReturnValue(false);
+    expect(decideWebhookAccount(input)).toEqual({
+      ok: false,
+      reason: "no-ai-access",
+    });
+    vi.mocked(isPremiumRecord).mockReturnValue(false);
+    expect(decideWebhookAccount(input)).toEqual({
+      ok: false,
+      reason: "no-plan",
+    });
   });
 });

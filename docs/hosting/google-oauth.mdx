@@ -49,15 +49,19 @@ Go to [Google Cloud Console](https://console.cloud.google.com/) and create a new
       ```
    4. Add only the optional feature scopes your deployment will use:
 
-      **Contacts** — only when `NEXT_PUBLIC_CONTACTS_ENABLED=true`:
+      **Contacts** — asked on the consent screen unless you set
+      `NEXT_PUBLIC_CONTACTS_ENABLED=false` (and, for Other Contacts,
+      `NEXT_PUBLIC_GMAIL_OTHER_CONTACTS_ENABLED=false`):
 
       ```
-      https://www.googleapis.com/auth/contacts
+      https://www.googleapis.com/auth/contacts.readonly
+      https://www.googleapis.com/auth/contacts.other.readonly
       ```
 
-      Existing accounts can continue using core email features without this
-      scope. When they open the composer, Inbox Zero offers an optional
-      reconnect action if they want contact suggestions.
+      Both are read-only. An account that granted the older full
+      `contacts` scope keeps working with it. Accounts that refuse or never
+      saw these scopes use all core email features; contacts then come from
+      their mail.
 
       **Calendar:**
 

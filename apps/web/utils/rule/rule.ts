@@ -44,6 +44,7 @@ import {
 import { assertNoSenderOnlyOverlap } from "@/utils/rule/sender-scope-overlap";
 import { canActionBeDelayed } from "@/utils/delayed-actions";
 import { isIntegrationActionEnabledForEmailAccountId } from "@/utils/integration-action.server";
+import { writeAndCancelInactiveRuleActions } from "@/utils/scheduled-actions/cancel-inactive-rule-actions";
 
 export type RuleActionCreateData = Omit<
   Prisma.ActionCreateManyRuleInput,
@@ -136,10 +137,15 @@ async function updateRuleAndQueueHistory({
   data: Prisma.RuleUpdateInput;
   triggerType: RuleHistoryTrigger;
 }) {
-  const rule = await prisma.rule.update({
-    where: { id: ruleId, emailAccountId },
-    data,
-    include: ruleHistoryRuleInclude,
+  const [rule] = await writeAndCancelInactiveRuleActions({
+    rules: { id: ruleId, emailAccountId },
+    write: [
+      prisma.rule.update({
+        where: { id: ruleId, emailAccountId },
+        data,
+        include: ruleHistoryRuleInclude,
+      }),
+    ],
   });
 
   queueRuleHistory({ rule, triggerType });
@@ -303,34 +309,39 @@ export async function replaceRuleWithResolvedActions({
 
   validateWebhookUrlsInActions(actions);
 
-  const rule = await prisma.rule.update({
-    where: {
-      id: ruleId,
-      emailAccountId,
-      ...(expectedUpdatedAt && { updatedAt: expectedUpdatedAt }),
-    },
-    data: {
-      name: data.name,
-      systemType: data.systemType,
-      instructions: data.instructions,
-      enabled: data.enabled,
-      automate: data.automate,
-      runOnThreads: data.runOnThreads,
-      conditionalOperator: data.conditionalOperator ?? undefined,
-      categoryFilterType: data.categoryFilterType,
-      from: data.from,
-      to: data.to,
-      subject: data.subject,
-      body: data.body,
-      groupId: data.groupId,
-      actions: {
-        deleteMany: getReplaceableRuleActionsWhere(),
-        createMany: {
-          data: addNestedActionOwnershipToInputs(actions, emailAccountId),
+  const [rule] = await writeAndCancelInactiveRuleActions({
+    rules: { id: ruleId, emailAccountId },
+    write: [
+      prisma.rule.update({
+        where: {
+          id: ruleId,
+          emailAccountId,
+          ...(expectedUpdatedAt && { updatedAt: expectedUpdatedAt }),
         },
-      },
-    },
-    include: { actions: true, group: true },
+        data: {
+          name: data.name,
+          systemType: data.systemType,
+          instructions: data.instructions,
+          enabled: data.enabled,
+          automate: data.automate,
+          runOnThreads: data.runOnThreads,
+          conditionalOperator: data.conditionalOperator ?? undefined,
+          categoryFilterType: data.categoryFilterType,
+          from: data.from,
+          to: data.to,
+          subject: data.subject,
+          body: data.body,
+          groupId: data.groupId,
+          actions: {
+            deleteMany: getReplaceableRuleActionsWhere(),
+            createMany: {
+              data: addNestedActionOwnershipToInputs(actions, emailAccountId),
+            },
+          },
+        },
+        include: { actions: true, group: true },
+      }),
+    ],
   });
 
   if (existingRule?.groupId && existingRule.groupId !== rule.groupId) {
@@ -477,6 +488,7 @@ export async function upsertSystemRule({
   runOnThreads,
   enabled,
   logger,
+  signal,
 }: {
   name: string;
   instructions: string;
@@ -486,6 +498,8 @@ export async function upsertSystemRule({
   runOnThreads: boolean;
   enabled: boolean;
   logger: Logger;
+  // Checked right before the write, after the look for an existing rule.
+  signal?: AbortSignal;
 }) {
   logger.info("Upserting system rule", { name, systemType });
 
@@ -496,6 +510,7 @@ export async function upsertSystemRule({
     },
     include: { actions: true, group: true },
   });
+  signal?.throwIfAborted();
 
   const data = {
     name,
@@ -601,17 +616,25 @@ export async function updateRuleActions({
   );
   validateWebhookUrlsInActions(mappedActions);
 
-  const rule = await prisma.rule.update({
-    where: { id: ruleId, emailAccountId },
-    data: {
-      actions: {
-        deleteMany: getReplaceableRuleActionsWhere(),
-        createMany: {
-          data: addNestedActionOwnershipToInputs(mappedActions, emailAccountId),
+  const [rule] = await writeAndCancelInactiveRuleActions({
+    rules: { id: ruleId, emailAccountId },
+    write: [
+      prisma.rule.update({
+        where: { id: ruleId, emailAccountId },
+        data: {
+          actions: {
+            deleteMany: getReplaceableRuleActionsWhere(),
+            createMany: {
+              data: addNestedActionOwnershipToInputs(
+                mappedActions,
+                emailAccountId,
+              ),
+            },
+          },
         },
-      },
-    },
-    include: ruleHistoryRuleInclude,
+        include: ruleHistoryRuleInclude,
+      }),
+    ],
   });
 
   queueRuleHistory({ rule, triggerType: "actions_updated" });
@@ -628,17 +651,25 @@ export async function deleteRule({
   ruleId: string;
   groupId?: string | null;
 }) {
+  const rules = { id: ruleId, emailAccountId };
   let deletedGroup = false;
   if (groupId) {
-    const deletedGroups = await prisma.group.deleteMany({
-      where: { id: groupId, emailAccountId },
+    // Deleting the group deletes its rule too.
+    const [deletedGroups] = await writeAndCancelInactiveRuleActions({
+      rules,
+      write: [
+        prisma.group.deleteMany({ where: { id: groupId, emailAccountId } }),
+      ],
     });
 
     deletedGroup = deletedGroups.count > 0;
   }
 
   if (!deletedGroup) {
-    await prisma.rule.delete({ where: { id: ruleId, emailAccountId } });
+    await writeAndCancelInactiveRuleActions({
+      rules,
+      write: [prisma.rule.delete({ where: rules })],
+    });
   }
 
   after(() =>

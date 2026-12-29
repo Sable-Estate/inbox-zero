@@ -4,6 +4,7 @@ import { parseMessage } from "@/utils/gmail/message";
 import { GmailLabel } from "@/utils/gmail/label";
 import type { MessageWithPayload } from "@/utils/types";
 import { isGmailError } from "@/utils/error";
+import { redirectRawMessageToEmailTestSink } from "@/utils/email/test-sink";
 import {
   withGmailRetry,
   withGmailNonIdempotentWriteRetry,
@@ -13,15 +14,16 @@ const logger = createScopedLogger("gmail/draft");
 const MAX_DRAFT_LOOKUP_PAGES = 10;
 
 export async function getDraft(draftId: string, gmail: gmail_v1.Gmail) {
+  return withGmailRetry(() => readDraft(draftId, gmail));
+}
+async function readDraft(draftId: string, gmail: gmail_v1.Gmail) {
   try {
     logger.info("Fetching draft", { draftId });
-    const response = await withGmailRetry(() =>
-      gmail.users.drafts.get({
-        userId: "me",
-        id: draftId,
-        format: "full",
-      }),
-    );
+    const response = await gmail.users.drafts.get({
+      userId: "me",
+      id: draftId,
+      format: "full",
+    });
 
     logger.info("Draft API response received", {
       draftId,
@@ -54,7 +56,11 @@ export async function getDraft(draftId: string, gmail: gmail_v1.Gmail) {
       return null;
     }
 
-    return { ...message, payload: response.data.message?.payload };
+    return {
+      ...message,
+      draftVersion: message.id,
+      payload: response.data.message?.payload,
+    };
   } catch (error) {
     if (isNotFoundError(error)) {
       logger.info("Draft not found, returning null.", { draftId });
@@ -132,12 +138,30 @@ export async function sendDraft(
 ): Promise<{ messageId: string; threadId: string }> {
   logger.info("Sending draft", { draftId });
 
+  if (process.env.EMAIL_TEST_SINK?.trim()) {
+    const draft = await gmail.users.drafts.get({
+      userId: "me",
+      id: draftId,
+      format: "raw",
+    });
+    const raw = Buffer.from(
+      redirectRawMessageToEmailTestSink(
+        Buffer.from(draft.data.message?.raw || "", "base64url").toString(),
+      ),
+    ).toString("base64url");
+    // Store the redirected content first so drafts.send sends the stored draft
+    // rather than replacing it (apps/web/specs/compose-send.qnt SendDraft).
+    await gmail.users.drafts.update({
+      userId: "me",
+      id: draftId,
+      requestBody: { message: { raw } },
+    });
+  }
+
   const response = await withGmailNonIdempotentWriteRetry(() =>
     gmail.users.drafts.send({
       userId: "me",
-      requestBody: {
-        id: draftId,
-      },
+      requestBody: { id: draftId },
     }),
   );
 
@@ -156,6 +180,7 @@ export async function sendDraft(
 export async function deleteDraft(
   gmail: gmail_v1.Gmail,
   draftId: string,
+  expectedMessageId?: string,
 ): Promise<boolean> {
   // Log detailed info about the draft ID format for debugging
   logger.info("Attempting to delete draft", {
@@ -175,21 +200,17 @@ export async function deleteDraft(
   }
 
   try {
-    // Defensive check: only delete if this is still a real draft.
-    const existingDraft = await getDraft(draftId, gmail);
-    if (!existingDraft) {
-      logger.warn("Draft not found or no longer a draft, skipping deletion.", {
-        draftId,
-      });
-      return false;
-    }
-
-    const response = await withGmailRetry(() =>
-      gmail.users.drafts.delete({
-        userId: "me",
-        id: draftId,
-      }),
-    );
+    // Gmail replaces the embedded message on edit. Check it again on every delete attempt.
+    const response = await withGmailRetry(async () => {
+      const existingDraft = await readDraft(draftId, gmail);
+      if (
+        !existingDraft ||
+        (expectedMessageId && existingDraft.id !== expectedMessageId)
+      )
+        return null;
+      return gmail.users.drafts.delete({ userId: "me", id: draftId });
+    });
+    if (!response) return false;
     if (response.status !== 200 && response.status !== 204) {
       throw new Error(`Unexpected draft deletion status: ${response.status}`);
     }

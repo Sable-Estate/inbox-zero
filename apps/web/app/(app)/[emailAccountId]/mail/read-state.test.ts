@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { ListThread } from "./types";
 import {
+  getThreadFolder,
   isThreadArchived,
   isThreadInInbox,
   isThreadUnread,
@@ -87,3 +88,19 @@ function createThread(labelIdsByMessage: string[][]): ListThread {
     })),
   };
 }
+
+describe("getThreadFolder", () => {
+  const message = (labelIds: string[]) => ({ labelIds });
+
+  it("names Trash or Spam only when every message is in it", () => {
+    expect(getThreadFolder([message(["TRASH"]), message(["TRASH"])])).toBe(
+      "trash",
+    );
+    expect(getThreadFolder([message(["SPAM", "UNREAD"])])).toBe("spam");
+    expect(getThreadFolder([message(["TRASH"]), message(["INBOX"])])).toBe(
+      undefined,
+    );
+    expect(getThreadFolder([message(["INBOX"])])).toBe(undefined);
+    expect(getThreadFolder([])).toBe(undefined);
+  });
+});

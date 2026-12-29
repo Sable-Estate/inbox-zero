@@ -6,6 +6,7 @@ import {
 } from "@/utils/group/find-matching-group";
 import type { ParsedMessage, RuleWithActions } from "@/utils/types";
 import {
+  ActionType,
   ExecutedRuleStatus,
   LogicalOperator,
   SystemType,
@@ -28,6 +29,7 @@ import {
   extractNameFromEmail,
   splitRecipientList,
 } from "@/utils/email";
+import { hasVariables } from "@/utils/template";
 import { isCalendarInvite } from "@/utils/parse/calender-event";
 import { checkSenderReplyHistory } from "@/utils/reply-tracker/check-sender-reply-history";
 import {
@@ -55,6 +57,19 @@ import {
   summarizeSelectionMetadata,
 } from "@/utils/ai/choose-rule/selection-metadata-summary";
 
+import {
+  findCarriedRules,
+  getRemovedRuleIds,
+  hasPreviousConversationStatusRule,
+  isCarriableRule,
+  isUnconfirmedCopy,
+  keepLabelActionsOnly,
+} from "@/utils/ai/choose-rule/conversation-labels";
+import { CONVERSATION_TRACKING_META_RULE_ID } from "@/utils/reply-tracker/conversation-status-config";
+
+export const AI_LABELS_OFF_REASON =
+  "AI labels are off, so no AI chose a rule for this email.";
+
 const MODULE = "match-rules";
 
 const TO_REPLY_RECEIVED_THRESHOLD = 10;
@@ -80,21 +95,40 @@ type MatchingRulesResult = {
   selectionMetadata: RuleSelectionMetadata;
 };
 
-export async function findMatchingRules({
-  rules,
-  message,
-  emailAccount,
-  provider,
-  modelType,
-  logger: log,
-}: {
+type FindMatchingRulesParams = {
   rules: RuleWithActions[];
   message: ParsedMessage;
   emailAccount: EmailAccountWithAI;
   provider: EmailProvider;
   modelType: ModelType;
   logger: Logger;
-}): Promise<MatchingRulesResult> {
+};
+
+export async function findMatchingRules(
+  params: FindMatchingRulesParams,
+): Promise<MatchingRulesResult> {
+  const result = await selectMatchingRules(params);
+
+  // A rule carried along the conversation only brings its labels, unless the
+  // AI also picked it for this mail.
+  return {
+    ...result,
+    matches: result.matches.map((match) =>
+      isUnconfirmedCopy(match.matchReasons)
+        ? { ...match, rule: keepLabelActionsOnly(match.rule) }
+        : match,
+    ),
+  };
+}
+
+async function selectMatchingRules({
+  rules,
+  message,
+  emailAccount,
+  provider,
+  modelType,
+  logger: log,
+}: FindMatchingRulesParams): Promise<MatchingRulesResult> {
   const logger = log.with({ module: MODULE });
   const isThread = provider.isReplyInThread(message);
   const email = getEmailForLLM(message);
@@ -137,6 +171,16 @@ export async function findMatchingRules({
       logger,
     });
 
+  if (emailAccount.aiLabelsEnabled === false && potentialAiMatches.length) {
+    return {
+      matches,
+      reasoning: matches.length
+        ? getMatchesReasoning(matches)
+        : AI_LABELS_OFF_REASON,
+      selectionMetadata,
+    };
+  }
+
   const senderEmail = extractEmailAddress(message.headers.from);
   const classificationFeedback =
     potentialAiMatches.length && senderEmail
@@ -175,6 +219,8 @@ export async function findMatchingRules({
         matches,
         aiResult: selection,
         selectionMetadata,
+        message,
+        emailAccountId: emailAccount.id,
       });
     }
 
@@ -206,6 +252,8 @@ export async function findMatchingRules({
     matches,
     aiResult: llmResult,
     selectionMetadata,
+    message,
+    emailAccountId: emailAccount.id,
   });
 }
 
@@ -407,11 +455,50 @@ async function findPotentialMatchingRules({
       provider,
       logger,
     );
-  const filteredPotentialAiMatches = conversationStatusFilter.rules;
+  let filteredPotentialAiMatches = conversationStatusFilter.rules;
 
   const hasLearnedPatternMatch = matches.some((m) =>
     m.matchReasons.some((r) => r.type === ConditionType.LEARNED_PATTERN),
   );
+
+  if (!hasLearnedPatternMatch) {
+    const carryCandidates = await getCarryCandidates({
+      rules,
+      matches,
+      message,
+      learnedPatternsLoader,
+    });
+
+    if (carryCandidates.length) {
+      const { carried, removedRuleIds } = await findCarriedRules({
+        rules: carryCandidates,
+        message,
+        emailAccountId,
+        provider,
+        logger,
+      });
+
+      for (const rule of carried) {
+        matches.push({
+          rule,
+          matchReasons: [{ type: ConditionType.CONVERSATION }],
+        });
+      }
+
+      if (
+        carried.length &&
+        !(await needsAiAfterCarry({
+          candidates: filteredPotentialAiMatches,
+          carried,
+          removedRuleIds,
+          message,
+          emailAccountId,
+        }))
+      ) {
+        filteredPotentialAiMatches = [];
+      }
+    }
+  }
   const remainingAiRuleNames = filteredPotentialAiMatches.map(
     (rule) => rule.name,
   );
@@ -484,7 +571,16 @@ export function evaluateRuleConditions({
   message,
   logger,
 }: {
-  rule: RuleWithActions;
+  rule: Pick<
+    RuleWithActions,
+    | "conditionalOperator"
+    | "instructions"
+    | "groupId"
+    | "from"
+    | "to"
+    | "subject"
+    | "body"
+  >;
   message: ParsedMessage;
   logger: Logger;
 }): {
@@ -589,6 +685,8 @@ function getMatchReason(matchReasons?: MatchReason[]): string | undefined {
           return "Matched a system preset";
         case ConditionType.AI:
           return "Matched via AI";
+        case ConditionType.CONVERSATION:
+          return "Same conversation as before";
       }
     })
     .join(", ");
@@ -626,10 +724,12 @@ function createRuleSelectionMetadata({
   };
 }
 
-function mergeAiResultsIntoMatches({
+async function mergeAiResultsIntoMatches({
   matches,
   aiResult,
   selectionMetadata,
+  message,
+  emailAccountId,
 }: {
   matches: { rule: RuleWithActions; matchReasons?: MatchReason[] }[];
   aiResult: {
@@ -637,14 +737,76 @@ function mergeAiResultsIntoMatches({
     reason: string;
   };
   selectionMetadata: RuleSelectionMetadata;
-}): MatchingRulesResult {
-  const aiRules = filterMultipleSystemRules(aiResult.rules);
+  message: ParsedMessage;
+  emailAccountId: string;
+}): Promise<MatchingRulesResult> {
+  const pickedRules = filterMultipleSystemRules(aiResult.rules);
+  const aiRules = await dropPicksThatDoNotCount({
+    pickedRules,
+    matches,
+    threadId: message.threadId,
+    emailAccountId,
+  });
+  const lostEveryPick = pickedRules.length > 0 && aiRules.length === 0;
 
   return {
     matches: mergeMatchesWithAiResults(matches, aiRules),
-    reasoning: combineReasoning(getMatchesReasoning(matches), aiResult.reason),
+    reasoning: combineReasoning(
+      getMatchesReasoning(matches),
+      lostEveryPick ? undefined : aiResult.reason,
+    ),
     selectionMetadata,
   };
+}
+
+// Only picks that add a rule are judged; rules matched by their own conditions
+// or a learned pattern apply as they do today.
+async function dropPicksThatDoNotCount<T extends RuleWithActions>({
+  pickedRules,
+  matches,
+  threadId,
+  emailAccountId,
+}: {
+  pickedRules: T[];
+  matches: { rule: RuleWithActions; matchReasons?: MatchReason[] }[];
+  threadId: string;
+  emailAccountId: string;
+}): Promise<T[]> {
+  const matchedIds = new Set(matches.map((match) => match.rule.id));
+  const hasCarriedSystemRule = matches.some(
+    (match) =>
+      match.rule.systemType &&
+      match.matchReasons?.some((r) => r.type === ConditionType.CONVERSATION),
+  );
+
+  // One mail keeps one system rule, so a carried one closes the others
+  const open = pickedRules.filter(
+    (rule) =>
+      matchedIds.has(rule.id) || !(hasCarriedSystemRule && rule.systemType),
+  );
+
+  const labelPicks = open.filter(
+    (rule) =>
+      !matchedIds.has(rule.id) &&
+      rule.actions.some((action) => action.type === ActionType.LABEL),
+  );
+  if (!labelPicks.length) return open;
+
+  const removedRuleIds = await getRemovedRuleIds({ emailAccountId, threadId });
+
+  return open.flatMap((rule) => {
+    if (matchedIds.has(rule.id) || !removedRuleIds.has(rule.id)) return [rule];
+    if (isCarriableRule(rule)) return [];
+    return [
+      {
+        ...rule,
+        actions: rule.actions.filter(
+          (action) =>
+            action.type !== ActionType.LABEL || hasVariables(action.label),
+        ),
+      },
+    ];
+  });
 }
 
 function mergeMatchesWithAiResults(
@@ -901,6 +1063,80 @@ export function filterMultipleSystemRules<
   return [...filteredSystemRules, ...conversationRules].map((r) => r.rule);
 }
 
+async function getCarryCandidates({
+  rules,
+  matches,
+  message,
+  learnedPatternsLoader,
+}: {
+  rules: RuleWithActions[];
+  matches: { rule: RuleWithActions }[];
+  message: ParsedMessage;
+  learnedPatternsLoader: LearnedPatternsLoader;
+}) {
+  const matchedIds = new Set(matches.map((match) => match.rule.id));
+  const candidates = rules.filter(
+    (rule) => rule.enabled && !matchedIds.has(rule.id) && isCarriableRule(rule),
+  );
+
+  // The runOnThreads guard can skip a rule before its exclusions are read
+  const result: RuleWithActions[] = [];
+  for (const rule of candidates) {
+    if (rule.groupId) {
+      const groups = await learnedPatternsLoader.getGroups(rule.emailAccountId);
+      if (
+        groups?.length &&
+        matchesGroupRule(rule, groups, message).ruleExcluded
+      )
+        continue;
+    }
+    result.push(rule);
+  }
+  return result;
+}
+
+// The AI is asked only when its answer can change what runs on this mail.
+async function needsAiAfterCarry({
+  candidates,
+  carried,
+  removedRuleIds,
+  message,
+  emailAccountId,
+}: {
+  candidates: RuleWithActions[];
+  carried: RuleWithActions[];
+  removedRuleIds: Set<string>;
+  message: ParsedMessage;
+  emailAccountId: string;
+}) {
+  const carriedIds = new Set(carried.map((rule) => rule.id));
+  const systemRuleCarried = carried.some((rule) => rule.systemType);
+
+  for (const candidate of candidates) {
+    if (candidate.id === CONVERSATION_TRACKING_META_RULE_ID) {
+      const hasStatusRule = await hasPreviousConversationStatusRule({
+        emailAccountId,
+        threadId: message.threadId,
+      });
+      if (!hasStatusRule) return true;
+      continue;
+    }
+
+    if (carriedIds.has(candidate.id)) {
+      if (candidate.actions.some((action) => action.type !== ActionType.LABEL))
+        return true;
+      continue;
+    }
+
+    if (!isCarriableRule(candidate)) return true;
+    if (removedRuleIds.has(candidate.id)) continue;
+    if (systemRuleCarried && candidate.systemType) continue;
+    return true;
+  }
+
+  return false;
+}
+
 /**
  * Gets the IDs of rules that were previously executed in this thread.
  * This allows us to continue applying the same rules to a thread for consistency,
@@ -920,12 +1156,15 @@ async function getPreviouslyExecutedRuleIds({
       status: ExecutedRuleStatus.APPLIED,
       ruleId: { not: null },
     },
-    select: { ruleId: true },
-    distinct: ["ruleId"],
+    select: { ruleId: true, matchMetadata: true },
   });
 
+  // A copy of an earlier label is not a rule run of its own
   return new Set(
-    previousRules.map((r) => r.ruleId).filter((id): id is string => !!id),
+    previousRules
+      .filter((r) => !isUnconfirmedCopy(r.matchMetadata))
+      .map((r) => r.ruleId)
+      .filter((id): id is string => !!id),
   );
 }
 

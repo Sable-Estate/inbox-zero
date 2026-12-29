@@ -22,6 +22,7 @@ type TestRequestWithLogger = Request & {
 type TestAuth = {
   userId: string;
   emailOtp?: boolean;
+  sessionId?: string;
 };
 
 type TestEmailAccountAuth = {
@@ -229,6 +230,7 @@ export function getEmailAccount(
     email: overrides.email || "user@test.com",
     about: null,
     multiRuleSelectionEnabled: overrides.multiRuleSelectionEnabled ?? false,
+    aiLabelsEnabled: overrides.aiLabelsEnabled ?? true,
     sensitiveDataPolicy: overrides.sensitiveDataPolicy ?? "ALLOW",
     timezone: null,
     calendarBookingLink: null,

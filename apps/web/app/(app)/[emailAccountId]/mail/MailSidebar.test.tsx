@@ -22,6 +22,16 @@ vi.mock("next/link", () => ({
   ),
 }));
 
+vi.mock("@/components/AppNavigation", () => ({
+  AppNavigation: ({ quietNames }: { quietNames?: string[] }) => (
+    <div data-testid="app-navigation" data-quiet={quietNames?.join(",")} />
+  ),
+}));
+
+vi.mock("@/components/AppSidebarHeader", () => ({
+  AppSidebarHeader: () => null,
+}));
+
 vi.mock("@/components/ui/sidebar", () => ({
   SidebarTrigger: () => null,
 }));
@@ -80,7 +90,7 @@ describe("MailSidebar", () => {
     );
     expect(screen.queryByText("Sent")).toBeNull();
 
-    fireEvent.click(screen.getByRole("button", { name: "More" }));
+    fireEvent.click(screen.getByRole("button", { name: "More folders" }));
 
     expect(
       [
@@ -105,23 +115,28 @@ describe("MailSidebar", () => {
     ]);
   });
 
-  it("links to Discussions with its unread count only for organization members", () => {
-    const { rerender } = renderSidebar();
-    expect(screen.queryByText("Discussions")).toBeNull();
+  it("names its own group differently from the app menu's More", () => {
+    renderSidebar();
 
-    rerender(sidebar({ team: { href: "/shared", unreadCount: 3 } }));
-    const row = screen.getByText("Discussions").closest("a");
-    expect(row?.getAttribute("href")).toBe("/shared");
-    expect(row?.textContent).toContain("3");
+    expect(screen.queryByRole("button", { name: "More" })).toBeNull();
+    expect(screen.getByRole("button", { name: "More folders" })).toBeDefined();
   });
 
-  it("opens settings from the sidebar", () => {
-    const onOpenSettings = vi.fn();
-    renderSidebar({ onOpenSettings });
+  it("leaves Emails out of the chosen rows, because Inbox is the chosen one", () => {
+    renderSidebar();
 
-    fireEvent.click(screen.getByRole("button", { name: "Settings" }));
+    expect(screen.getByTestId("app-navigation").dataset.quiet).toBe("Emails");
+    expect(
+      screen.getByText("Inbox").closest("a")?.getAttribute("aria-current"),
+    ).toBe("page");
+  });
 
-    expect(onOpenSettings).toHaveBeenCalledOnce();
+  it("keeps Discussions and Settings out of the mailbox rows", () => {
+    renderSidebar({ team: { href: "/shared", unreadCount: 3 } });
+
+    expect(screen.queryByText("Discussions")).toBeNull();
+    expect(screen.queryByText("Settings")).toBeNull();
+    expect(screen.getByTestId("app-navigation")).toBeDefined();
   });
 
   it("opens the More group when one of its views is showing", () => {
@@ -203,7 +218,7 @@ describe("MailSidebar", () => {
   it("leaves the extra views out of the combined inbox", () => {
     renderSidebar({ unified: true });
 
-    expect(screen.queryByRole("button", { name: "More" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "More folders" })).toBeNull();
     expect(screen.getByText("All inboxes")).toBeDefined();
   });
 });

@@ -1,5 +1,6 @@
 "use client";
 
+import { touchTarget } from "@/components/email-list/touch-target";
 import { Trans, useLingui } from "@lingui/react/macro";
 import { useAttachmentPreview } from "./AttachmentPreview";
 import { getAttachmentFileType } from "./attachment-file-type";
@@ -162,7 +163,10 @@ export function EmailAttachments({ message }: { message: ThreadMessage }) {
       {attachments.length > 1 ? (
         <button
           type="button"
-          className="mt-2 inline-flex items-center gap-1.5 rounded-md py-1 text-muted-foreground text-sm transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:pointer-events-none disabled:opacity-50"
+          className={cn(
+            "mt-2 inline-flex items-center gap-1.5 rounded-md py-1 text-muted-foreground text-sm transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:pointer-events-none disabled:opacity-50",
+            touchTarget,
+          )}
           disabled={!emailAccountId || !!downloading}
           onClick={() => download(attachments, "all")}
         >
@@ -226,6 +230,7 @@ function AttachmentTile({
           type="button"
           className={cn(
             "absolute right-2 bottom-2 size-7 bg-background/90 shadow-sm backdrop-blur transition-opacity",
+            touchTarget,
             revealClassName,
           )}
           aria-label={t`Download ${filename}`}
@@ -309,7 +314,7 @@ function AttachmentImageThumbnail({
           src={previewUrl}
         />
       ) : failed ? (
-        <ImageIcon className="size-7 text-muted-foreground/60" />
+        <ImageIcon className="size-7 text-muted-foreground" />
       ) : (
         <div className="size-full animate-pulse bg-muted" />
       )}

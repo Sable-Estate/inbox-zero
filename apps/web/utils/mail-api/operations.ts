@@ -1,3 +1,4 @@
+import { mailCoreProvider } from "@/utils/mail-api/mail-core-provider";
 import { createHash } from "node:crypto";
 import chunk from "lodash/chunk";
 import type {
@@ -32,6 +33,7 @@ import {
 } from "@/utils/scheduled-email/service";
 import type { ScheduledEmail, SnoozedThread } from "@/generated/prisma/client";
 import { createScopedLogger } from "@/utils/logger";
+import { releaseStaleCopyOperation } from "@/utils/email/send-operation-stage";
 import {
   activatePreparedSnoozedThread,
   cancelSnoozedThreadByClientMutationId,
@@ -162,14 +164,30 @@ async function executeMetadataPerTarget(
 ): Promise<ExecutionResult> {
   const targets: TargetOutcome[] = [];
   const observations: ProviderChange[] = [];
+  const spamThreadIds = new Set<string>();
   for (const target of operation.intent.targets) {
     try {
-      await applyChange(provider, operation.intent.change, [target.messageId]);
+      await applyChange(
+        provider,
+        operation.intent.change,
+        [target.messageId],
+        spamThreadIds,
+      );
       try {
         const message = await provider.getMessage(target.messageId);
-        const patch = parsedMessagePatch(accountId, provider.name, message);
+        const patch = parsedMessagePatch(
+          accountId,
+          mailCoreProvider(provider),
+          message,
+        );
         if (patch) observations.push(patch);
-        if (!metadataChangeSatisfied(message, operation.intent.change)) {
+        if (
+          !metadataChangeSatisfied(
+            message,
+            operation.intent.change,
+            provider.name,
+          )
+        ) {
           targets.push({
             key: target,
             outcome: "uncertain",
@@ -282,7 +300,7 @@ async function observeMessageAfterDiscard(
   try {
     const message = await provider.getMessage(target.messageId);
     return (
-      parsedMessagePatch(accountId, provider.name, message) ??
+      parsedMessagePatch(accountId, mailCoreProvider(provider), message) ??
       discardedDraftObservation(target)
     );
   } catch {
@@ -317,9 +335,19 @@ async function observeAppliedMetadata(
     for (const target of batch) {
       const message = messagesById.get(target.messageId);
       if (message) {
-        const patch = parsedMessagePatch(accountId, provider.name, message);
+        const patch = parsedMessagePatch(
+          accountId,
+          mailCoreProvider(provider),
+          message,
+        );
         if (patch) observations.push(patch);
-        if (!metadataChangeSatisfied(message, operation.intent.change)) {
+        if (
+          !metadataChangeSatisfied(
+            message,
+            operation.intent.change,
+            provider.name,
+          )
+        ) {
           targets.push({
             key: target,
             outcome: "uncertain",
@@ -366,11 +394,16 @@ async function inspectMetadataOperation(
   for (const target of operation.intent.targets) {
     try {
       const message = await provider.getMessage(target.messageId);
-      const patch = parsedMessagePatch(accountId, provider.name, message);
+      const patch = parsedMessagePatch(
+        accountId,
+        mailCoreProvider(provider),
+        message,
+      );
       if (patch) observations.push(patch);
       const satisfied = metadataChangeSatisfied(
         message,
         operation.intent.change,
+        provider.name,
       );
       targets.push({
         key: target,
@@ -460,12 +493,15 @@ async function applyChange(
     read?: boolean;
     starred?: boolean;
     spam?: boolean;
+    toInbox?: boolean;
     folderId?: string;
     membership?: "label" | "category";
     id?: string;
     present?: boolean;
   },
   messageIds: string[],
+  // Shared across one-by-one calls so a conversation is marked once.
+  spamThreadIds = new Set<string>(),
 ) {
   switch (change.kind) {
     case "archive":
@@ -487,16 +523,21 @@ async function applyChange(
       await provider.trashMessages(messageIds);
       return;
     case "restore_from_trash":
-      await provider.untrashMessages(messageIds);
+      await provider.untrashMessages(messageIds, {
+        toInbox: change.toInbox !== false,
+        folderId: change.folderId,
+      });
       return;
     case "set_spam": {
       for (const messageId of messageIds) {
         const message = await provider.getMessage(messageId);
+        if (spamThreadIds.has(message.threadId)) continue;
         if (change.spam) {
           await provider.markSpam(message.threadId);
         } else {
           await provider.markNotSpam(message.threadId);
         }
+        spamThreadIds.add(message.threadId);
       }
       return;
     }
@@ -810,7 +851,7 @@ async function executeSnoozeWithLease(
       if (archivedMessage) {
         const patch = parsedMessagePatch(
           accountId,
-          provider.name,
+          mailCoreProvider(provider),
           archivedMessage,
         );
         if (patch) observations.push(patch);
@@ -887,7 +928,12 @@ async function executeSend(
   return mapSendOutcome(
     operation.key.operationId,
     outcome,
-    await observeSentMessage(provider, accountId, sentMessageIdFrom(outcome)),
+    // A letter sent from another mailbox is in that mailbox, not this one.
+    await observeSentMessage(
+      provider,
+      accountId,
+      operation.intent.sendFrom ? null : sentMessageIdFrom(outcome),
+    ),
   );
 }
 
@@ -962,13 +1008,20 @@ async function holdEngineSend(
   if (!input.success) {
     return { status: "rejected", code: "invalid", targets: [] };
   }
-  const row = await holdEmailForUndo({
-    emailAccountId: accountId,
-    input: input.data,
-    sendAt: new Date(intent.sendAtMs),
-    logger,
-  });
-  return { status: "held", row };
+  try {
+    const row = await holdEmailForUndo({
+      emailAccountId: accountId,
+      input: input.data,
+      sendAt: new Date(intent.sendAtMs),
+      logger,
+    });
+    return { status: "held", row };
+  } catch (error) {
+    // The other mailbox is not the person's, or needs signing in again.
+    if (error instanceof SafeError && intent.sendFrom)
+      return { status: "rejected", code: error.message, targets: [] };
+    throw error;
+  }
 }
 
 async function heldSendResult(
@@ -1034,6 +1087,20 @@ async function inspectSendOperation(
   if (!found) {
     return { status: "uncertain" as const, receiptId: mutationId };
   }
+  // A send that stopped before it sent is released: nothing left, so the
+  // engine may send it again.
+  if (
+    await releaseStaleCopyOperation({
+      emailAccountId: accountId,
+      operation: found,
+      logger,
+    })
+  )
+    return {
+      status: "not_dispatched" as const,
+      reason: "unavailable" as const,
+      retryAfterMs: 1000,
+    };
   if (found.status === EmailSendOperationStatus.SENT) {
     return {
       status: "confirmed" as const,
@@ -1041,7 +1108,9 @@ async function inspectSendOperation(
       ...(await observeSentMessage(
         provider,
         accountId,
-        sentMessageIdFromResult(found.result),
+        operation.intent.kind === "send" && operation.intent.sendFrom
+          ? null
+          : sentMessageIdFromResult(found.result),
       )),
       targets: [],
     };
@@ -1098,6 +1167,7 @@ function sendRequest(intent: SendIntent) {
       : [intent.frozenDraftId],
     email: {
       ...(intent.from ? { from: intent.from } : {}),
+      ...(intent.sendFrom ? { sendFrom: intent.sendFrom } : {}),
       to: intent.to.join(", "),
       cc: intent.cc.join(", ") || undefined,
       bcc: intent.bcc.join(", ") || undefined,
@@ -1139,6 +1209,7 @@ function isHexChar(value: string) {
 function metadataChangeSatisfied(
   message: ParsedMessage,
   change: MetadataChange,
+  providerName: string,
 ): boolean {
   const metadata = parsedMessageMetadata(message);
   switch (change.kind) {
@@ -1152,8 +1223,30 @@ function metadataChangeSatisfied(
       return metadata.starred === change.starred;
     case "trash":
       return metadata.roles.includes("trash");
-    case "restore_from_trash":
-      return !metadata.roles.includes("trash");
+    case "restore_from_trash": {
+      const { roles } = metadata;
+      if (change.folderId) {
+        return (
+          !roles.includes("trash") && metadata.folderId === change.folderId
+        );
+      }
+      if (roles.includes("trash")) {
+        // Outlook leaves a received mail in Deleted Items when its folder is
+        // not known; a draft or sent mail always has its own folder to go to.
+        return (
+          change.toInbox === false &&
+          providerName === "microsoft" &&
+          !roles.includes("draft") &&
+          !roles.includes("sent")
+        );
+      }
+      return (
+        change.toInbox === false ||
+        roles.includes("inbox") ||
+        roles.includes("sent") ||
+        roles.includes("draft")
+      );
+    }
     case "set_spam":
       return change.spam
         ? metadata.roles.includes("spam")
@@ -1382,7 +1475,7 @@ async function reconcileSnooze(
           observations: archivedMessages.flatMap((message) => {
             const patch = parsedMessagePatch(
               emailAccountId,
-              provider.name,
+              mailCoreProvider(provider),
               message,
             );
             return patch ? [patch] : [];
@@ -1971,7 +2064,11 @@ async function observeSentMessage(
   if (!messageId) return { observations: [], bodies: [] };
   try {
     const message = await provider.getMessage(messageId);
-    const patch = parsedMessagePatch(accountId, provider.name, message);
+    const patch = parsedMessagePatch(
+      accountId,
+      mailCoreProvider(provider),
+      message,
+    );
     if (!patch) return { observations: [], bodies: [] };
     const body = parsedMessageBodyObservation(accountId, message);
     return { observations: [patch], bodies: body ? [body] : [] };

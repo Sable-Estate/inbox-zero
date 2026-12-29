@@ -45,13 +45,15 @@ function looksLikeTar(buffer: Buffer) {
 function octal(buffer: Buffer, start: number, length: number) {
   const text = buffer
     .toString("latin1", start, start + length)
-    .replace(/\0.*$/s, "")
+    .replace(/\0[\s\S]*$/, "")
     .trim();
   return text ? Number.parseInt(text, 8) : 0;
 }
 
 function cString(buffer: Buffer, start: number, length: number) {
-  return buffer.toString("utf8", start, start + length).replace(/\0.*$/s, "");
+  return buffer
+    .toString("utf8", start, start + length)
+    .replace(/\0[\s\S]*$/, "");
 }
 
 function paxPath(data: Buffer) {
@@ -59,7 +61,7 @@ function paxPath(data: Buffer) {
     const match = /^\d+ path=(.*)$/.exec(line);
     if (match) return match[1];
   }
-  return undefined;
+  return;
 }
 
 function listTar(buffer: Buffer): ArchiveEntry[] {

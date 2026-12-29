@@ -181,6 +181,15 @@ export class DraftNotFoundError extends SafeError {
   }
 }
 
+export class MicrosoftAuthExpiredError extends SafeError {
+  constructor() {
+    super(
+      "Your Microsoft authorization has expired. Please sign out and log in again to reconnect your account.",
+    );
+    this.name = "MicrosoftAuthExpiredError";
+  }
+}
+
 export class EmailProviderRateLimitError extends Error {
   constructor() {
     super(EMAIL_PROVIDER_RATE_LIMIT_MESSAGE);

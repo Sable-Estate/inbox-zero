@@ -12,15 +12,15 @@ import {
   MessagesSquareIcon,
   PlugIcon,
   SendIcon,
-  SparklesIcon,
   UserIcon,
   UsersIcon,
-  WebhookIcon,
 } from "lucide-react";
-import { ApiKeysSection } from "@/app/(app)/[emailAccountId]/settings/ApiKeysSection";
 import { McpSection } from "@/app/(app)/[emailAccountId]/settings/McpSection";
+import { MailboxAppearanceSetting } from "@/app/(app)/settings/MailboxAppearanceSetting";
 import { EmailOtpSection } from "@/app/(app)/settings/EmailOtpSection";
+import { RavenDriveSection } from "@/app/(app)/settings/RavenDriveSection";
 import { AppearanceSection } from "@/app/(app)/settings/AppearanceSection";
+import { DeveloperSettings } from "@/app/(app)/settings/DeveloperSettings";
 import { LanguageSection } from "@/app/(app)/settings/LanguageSection";
 import { TeamSection } from "@/app/(app)/settings/TeamSection";
 import { BillingSection } from "@/app/(app)/[emailAccountId]/settings/BillingSection";
@@ -29,17 +29,15 @@ import { SentMessageOpenTrackingSetting } from "@/app/(app)/[emailAccountId]/set
 import { SentWithSignatureSection } from "@/app/(app)/[emailAccountId]/settings/SentWithSignatureSection";
 import { useSlackNotifications } from "@/app/(app)/[emailAccountId]/settings/ConnectedAppsSection";
 import { DeleteSection } from "@/app/(app)/[emailAccountId]/settings/DeleteSection";
-import { ModelSection } from "@/app/(app)/[emailAccountId]/settings/ModelSection";
-import { DecisionModelSection } from "@/app/(app)/[emailAccountId]/settings/DecisionModelSection";
 import { OrgAnalyticsConsentSection } from "@/app/(app)/[emailAccountId]/settings/OrgAnalyticsConsentSection";
 import { ResetAnalyticsSection } from "@/app/(app)/[emailAccountId]/settings/ResetAnalyticsSection";
 import { ResetLabelColorsSection } from "@/app/(app)/[emailAccountId]/settings/ResetLabelColorsSection";
-import { WebhookSection } from "@/app/(app)/[emailAccountId]/settings/WebhookSection";
 import { CopyRulesSection } from "@/app/(app)/[emailAccountId]/settings/CopyRulesSection";
 import { RuleImportExportSetting } from "@/app/(app)/[emailAccountId]/assistant/settings/RuleImportExportSetting";
 import { ToggleAllRulesSection } from "@/app/(app)/[emailAccountId]/settings/ToggleAllRulesSection";
 import type { GetEmailAccountsResponse } from "@/app/api/user/email-accounts/route";
 import { LoadingContent } from "@/components/LoadingContent";
+import { OpenSourceNoticesSection } from "@/app/(app)/settings/OpenSourceNoticesSection";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
@@ -158,30 +156,29 @@ export function SettingsContent() {
         </SettingsGroup>
       )}
 
-      {!env.NEXT_PUBLIC_AI_MODEL_SETTINGS_DISABLED && (
-        <SettingsGroup
-          icon={<SparklesIcon className="size-5" />}
-          title={t`AI Model`}
-        >
-          <ItemCard className="p-4">
-            <ModelSection />
-          </ItemCard>
-          {user?.isDecisionModelAvailable && (
-            <ItemCard>
-              <DecisionModelSection />
-            </ItemCard>
-          )}
-        </SettingsGroup>
-      )}
-
       <SettingsGroup icon={<UserIcon className="size-5" />} title={t`Account`}>
         <ItemCard>
           <McpSection />
           <EmailOtpSection hasMultipleAccounts={emailAccounts.length > 1} />
+          <RavenDriveSection />
           <ItemSeparator />
           <AppearanceSection />
           <ItemSeparator />
           <LanguageSection />
+          <Item size="sm">
+            <ItemContent>
+              <ItemTitle>
+                <Trans>Devices and connected apps</Trans>
+              </ItemTitle>
+            </ItemContent>
+            <ItemActions>
+              <Button asChild size="sm" variant="outline">
+                <Link href="/settings/devices">
+                  <Trans>Open</Trans>
+                </Link>
+              </Button>
+            </ItemActions>
+          </Item>
           <Item size="sm">
             <ItemContent>
               <ItemTitle>
@@ -198,26 +195,13 @@ export function SettingsContent() {
           </Item>
         </ItemCard>
         <ItemCard>
+          <OpenSourceNoticesSection />
+
           <DeleteSection />
         </ItemCard>
       </SettingsGroup>
 
-      {(env.NEXT_PUBLIC_WEBHOOK_ACTION_ENABLED !== false ||
-        env.NEXT_PUBLIC_EXTERNAL_API_ENABLED) && (
-        <SettingsGroup
-          icon={<WebhookIcon className="size-5" />}
-          title={t`Developer`}
-        >
-          <ItemCard>
-            {env.NEXT_PUBLIC_WEBHOOK_ACTION_ENABLED !== false && (
-              <WebhookSection />
-            )}
-            {env.NEXT_PUBLIC_WEBHOOK_ACTION_ENABLED !== false &&
-              env.NEXT_PUBLIC_EXTERNAL_API_ENABLED && <ItemSeparator />}
-            {env.NEXT_PUBLIC_EXTERNAL_API_ENABLED && <ApiKeysSection />}
-          </ItemCard>
-        </SettingsGroup>
-      )}
+      <DeveloperSettings />
     </div>
   );
 }
@@ -304,6 +288,12 @@ function EmailAccountSettingsCard({
 
       {expanded && (
         <>
+          <MailboxAppearanceSetting
+            email={emailAccount.email}
+            emailAccountId={emailAccount.id}
+            mailboxColor={emailAccount.mailboxColor}
+            mailboxName={emailAccount.mailboxName}
+          />
           <SentMessageOpenTrackingSetting emailAccountId={emailAccount.id} />
           <SentWithSignatureSection emailAccountId={emailAccount.id} />
           <OrgAnalyticsConsentSection emailAccountId={emailAccount.id} />

@@ -4,6 +4,7 @@ import PostalMime from "postal-mime";
 import type { ParsedMessage } from "@/utils/types";
 import { parseMessage } from "@/utils/gmail/message";
 import { formatEmailDate } from "@/utils/email/reply-quote";
+import { SafeError } from "@/utils/error";
 
 import {
   buildReplyMessageText,
@@ -379,3 +380,144 @@ describe("stripHtmlTagsForPlainText", () => {
     );
   });
 });
+
+describe("send order", () => {
+  it("replyToEmail finishes the html before the send request", async () => {
+    const order: string[] = [];
+    const send = vi.fn(async () => {
+      order.push("messages.send");
+      return { data: { id: "sent-1" } };
+    });
+    const gmail = {
+      users: { messages: { send } },
+    } as unknown as gmail_v1.Gmail;
+
+    await replyToEmail(
+      gmail,
+      {
+        threadId: "thread-1",
+        headers: {
+          from: "sender@example.com",
+          to: "owner@example.com",
+          subject: "Question",
+          date: "2026-01-01",
+          "message-id": "<original@example>",
+        },
+        textPlain: "Original",
+        textHtml: "<p>Original</p>",
+      },
+      "Thanks",
+      "owner@example.com",
+      {
+        finishHtml: async (html) => {
+          order.push("finishHtml");
+          return html;
+        },
+      },
+    );
+
+    expect(order).toEqual(["finishHtml", "messages.send"]);
+  });
+
+  it("forwardEmail downloads attachments, then finishes the html, then sends", async () => {
+    const order: string[] = [];
+    const attachmentGet = vi.fn(async () => {
+      order.push("attachments.get");
+      return { data: { data: Buffer.from("file").toString("base64url") } };
+    });
+    const send = vi.fn(async () => {
+      order.push("messages.send");
+      return { data: { id: "forwarded" } };
+    });
+    const gmail = {
+      users: { messages: { send, attachments: { get: attachmentGet } } },
+    } as unknown as gmail_v1.Gmail;
+
+    await forwardEmail(gmail, messageWithAttachment(), {
+      to: "recipient@example.com",
+      finishHtml: async (html) => {
+        order.push("finishHtml");
+        return html;
+      },
+    });
+
+    expect(order).toEqual(["attachments.get", "finishHtml", "messages.send"]);
+  });
+
+  it("forwardEmail does not finish the html or send when an attachment download fails", async () => {
+    const attachmentGet = vi
+      .fn()
+      .mockRejectedValue(
+        Object.assign(new Error("Attachment not found"), { code: 404 }),
+      );
+    const send = vi.fn();
+    const finish = vi.fn(async (html: string) => html);
+    const gmail = {
+      users: { messages: { send, attachments: { get: attachmentGet } } },
+    } as unknown as gmail_v1.Gmail;
+
+    await expect(
+      forwardEmail(gmail, messageWithAttachment(), {
+        to: "recipient@example.com",
+        finishHtml: finish,
+      }),
+    ).rejects.toThrow("Attachment not found");
+    expect(finish).not.toHaveBeenCalled();
+    expect(send).not.toHaveBeenCalled();
+  });
+
+  it("forwardEmail rejects a blank recipient with a SafeError that does not echo it", async () => {
+    const send = vi.fn();
+    const gmail = {
+      users: { messages: { send } },
+    } as unknown as gmail_v1.Gmail;
+    const blank = "   \t ";
+
+    const error = await forwardEmail(gmail, messageWithAttachment(), {
+      to: blank,
+    }).catch((caught) => caught);
+
+    expect(error).toBeInstanceOf(SafeError);
+    expect(error.message).toBe(
+      "Recipient address is required for forwarding email",
+    );
+    expect(error.message).not.toContain(blank);
+    expect(send).not.toHaveBeenCalled();
+  });
+});
+
+function messageWithAttachment() {
+  return parseMessage({
+    id: "original",
+    threadId: "original-thread",
+    payload: {
+      mimeType: "multipart/mixed",
+      headers: [
+        { name: "From", value: "sender@example.com" },
+        { name: "To", value: "owner@example.com" },
+        { name: "Subject", value: "Report" },
+        { name: "Date", value: "2026-01-01" },
+        { name: "Message-ID", value: "<original@example>" },
+      ],
+      parts: [
+        {
+          partId: "0",
+          mimeType: "text/html",
+          body: { data: Buffer.from("<p>See file</p>").toString("base64url") },
+        },
+        {
+          partId: "1",
+          mimeType: "application/pdf",
+          filename: "report.pdf",
+          headers: [
+            {
+              name: "Content-Disposition",
+              value: 'attachment; filename="report.pdf"',
+            },
+          ],
+          body: { attachmentId: "provider-file", size: 4 },
+        },
+      ],
+    },
+  });
+}

@@ -218,7 +218,7 @@ export function HtmlEmail({
           aria-label={
             showReplies ? t`Hide quoted content` : t`Show quoted content`
           }
-          className="mt-1 inline-flex h-5 items-center rounded-full bg-muted px-2 text-muted-foreground transition-colors hover:bg-muted/80 hover:text-foreground"
+          className="relative mt-1 inline-flex h-5 items-center rounded-full bg-muted px-2 text-muted-foreground transition-colors hover:bg-muted/80 hover:text-foreground max-sm:after:absolute max-sm:after:-inset-3 max-sm:after:content-['']"
           onClick={() => setShowReplies(!showReplies)}
         >
           <EllipsisIcon className="size-4" />

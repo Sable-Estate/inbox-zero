@@ -1,3 +1,4 @@
+import { enrichSenderStats } from "@/utils/senders/enrich";
 import { NextResponse } from "next/server";
 import { subMonths } from "date-fns/subMonths";
 import { sendInboxHealthEmail } from "@inboxzero/transactional-email";
@@ -10,15 +11,9 @@ import type { Logger } from "@/utils/logger";
 import { createUnsubscribeToken } from "@/utils/unsubscribe";
 import { getSenderEmailStats } from "@/utils/sender-stats";
 import {
-  findAutoArchiveFilters,
-  findNewsletterStatus,
   getEmailFilters,
   getNewsletterStatuses,
 } from "@/utils/senders/filters";
-import {
-  canonicalizeEmailAddress,
-  getNewsletterSenderDisplayName,
-} from "@/utils/email";
 import { createEmailProvider } from "@/utils/email/provider";
 import { classifyEmailAccountProviderIssue } from "@/utils/email/provider-health";
 import {
@@ -174,28 +169,12 @@ async function sendEmail({
     getEmailFilters(emailProvider, logger),
   ]);
 
-  const senders = senderStats.senders.map((stats) => {
-    const email = canonicalizeEmailAddress(stats.from);
-    return {
-      name: email,
-      unsubscribeLink: stats.unsubscribeLink,
-      fromName: getNewsletterSenderDisplayName({
-        email,
-        fromName: stats.fromName,
-        minFromName: stats.minFromName,
-        maxFromName: stats.fromName,
-      }),
-      value: stats.count,
-      readEmails: stats.readEmails,
-      autoArchived: findAutoArchiveFilters(
-        emailFilters,
-        email,
-        emailProvider,
-      )[0],
-      status: findNewsletterStatus(newsletterStatuses, email),
-    };
+  const { senders } = enrichSenderStats({
+    stats: senderStats.senders,
+    emailFilters,
+    emailProvider,
+    newsletterStatuses,
   });
-
   const emailData = getInboxHealthEmailData(senders);
 
   if (!emailData) {
@@ -213,18 +192,46 @@ async function sendEmail({
 
   const token = await createUnsubscribeToken({ emailAccountId });
 
-  await sendInboxHealthEmail({
-    from: env.RESEND_FROM_EMAIL,
-    to: emailAccount.email,
-    emailProps: {
-      baseUrl: env.NEXT_PUBLIC_BASE_URL,
-      emailAccountId,
-      unsubscribeToken: token,
-      ...emailData,
-    },
-  });
+  // Two runs at the same moment both passed the check above; only the one that
+  // moves the date away from the value read at the start may send. A forced
+  // send is the person's own request and is not claimed.
+  const claimedAt = new Date();
+  if (!force) {
+    const claim = await prisma.emailAccount.updateMany({
+      where: {
+        id: emailAccountId,
+        lastInboxHealthEmailAt: emailAccount.lastInboxHealthEmailAt,
+      },
+      data: { lastInboxHealthEmailAt: claimedAt },
+    });
+    if (claim.count === 0) {
+      logger.info("Another run is sending the inbox health email");
+      return { success: true, skipped: "already sending" };
+    }
+  }
 
-  await startNextInboxHealthWindow(emailAccountId);
+  try {
+    await sendInboxHealthEmail({
+      from: env.RESEND_FROM_EMAIL,
+      to: emailAccount.email,
+      emailProps: {
+        baseUrl: env.NEXT_PUBLIC_BASE_URL,
+        emailAccountId,
+        unsubscribeToken: token,
+        ...emailData,
+      },
+    });
+  } catch (error) {
+    if (!force) {
+      await prisma.emailAccount.updateMany({
+        where: { id: emailAccountId, lastInboxHealthEmailAt: claimedAt },
+        data: { lastInboxHealthEmailAt: emailAccount.lastInboxHealthEmailAt },
+      });
+    }
+    throw error;
+  }
+
+  if (force) await startNextInboxHealthWindow(emailAccountId);
 
   return { success: true };
 }

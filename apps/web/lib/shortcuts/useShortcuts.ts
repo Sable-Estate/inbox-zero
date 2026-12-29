@@ -30,9 +30,6 @@ const HOTKEYS_DELIMITER = "|";
 
 const SPLIT_CYCLE_IDS = ["nextSplit", "previousSplit"];
 
-/** Marks the mail list and the split tabs, where Tab cycles splits. */
-const SPLIT_CYCLE_ZONE = "[data-split-cycle-zone]";
-
 type ShortcutTarget =
   | { type: "entry"; entry: ShortcutEntry }
   | { type: "prefix"; key: string };
@@ -158,7 +155,8 @@ function useShortcutBucket(
     delimiter: HOTKEYS_DELIMITER,
     eventListenerOptions: bucket.capture ? { capture: true } : undefined,
     sequenceTimeoutMs: SEQUENCE_TIMEOUT_MS,
-    ignoreEventWhen: (event: KeyboardEvent) => event.defaultPrevented,
+    ignoreEventWhen: (event: KeyboardEvent) =>
+      event.defaultPrevented || isTagChipPress(event),
     preventDefault,
   });
 }
@@ -231,20 +229,17 @@ function resolveTarget(
   ) {
     return;
   }
-  // Tab keeps moving focus between controls (composer, toolbar, sidebar);
-  // it only cycles splits from the list, the tabs, or with nothing focused.
-  if (
-    target?.type === "entry" &&
-    SPLIT_CYCLE_IDS.includes(target.entry.id) &&
-    event.target instanceof Element &&
-    event.target !== document.body &&
-    !event.target.closest(SPLIT_CYCLE_ZONE)
-  ) {
-    return;
-  }
   return target;
 }
 
 function isSequence(hotkeysEvent: HotkeysEvent): boolean {
   return hotkeysEvent.hotkey.includes(SEQUENCE_SPLIT_KEY);
+}
+
+// Enter or Space on the button of a tag chip acts on the chip, not on the row
+// that holds it.
+function isTagChipPress(event: KeyboardEvent) {
+  if (event.key !== "Enter" && event.key !== " ") return false;
+  const target = event.target as HTMLElement | null;
+  return !!target?.closest?.("[data-tag-chip] button");
 }

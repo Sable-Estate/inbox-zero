@@ -238,7 +238,7 @@ function buildDriveRedirectUrl(emailAccountId: string): URL {
   );
 }
 
-async function upsertDriveConnection(params: {
+export async function upsertDriveConnection(params: {
   provider: "google" | "microsoft";
   email: string;
   emailAccountId: string;
@@ -246,20 +246,41 @@ async function upsertDriveConnection(params: {
   refreshToken: string;
   expiresAt: Date | null;
 }) {
+  const where = {
+    emailAccountId_provider: {
+      emailAccountId: params.emailAccountId,
+      provider: params.provider,
+    },
+  };
+  const update = {
+    email: params.email,
+    accessToken: params.accessToken,
+    refreshToken: params.refreshToken,
+    expiresAt: params.expiresAt,
+    isConnected: true,
+  };
+  const existing = await prisma.driveConnection.findUnique({
+    where,
+    select: { id: true, email: true },
+  });
+  if (existing && existing.email.toLowerCase() !== params.email.toLowerCase()) {
+    const [, , connection] = await prisma.$transaction([
+      prisma.storageFile.deleteMany({
+        where: { driveConnectionId: existing.id },
+      }),
+      prisma.storageSyncState.deleteMany({
+        where: { driveConnectionId: existing.id },
+      }),
+      prisma.driveConnection.update({
+        where: { id: existing.id },
+        data: update,
+      }),
+    ]);
+    return connection;
+  }
   return await prisma.driveConnection.upsert({
-    where: {
-      emailAccountId_provider: {
-        emailAccountId: params.emailAccountId,
-        provider: params.provider,
-      },
-    },
-    update: {
-      email: params.email,
-      accessToken: params.accessToken,
-      refreshToken: params.refreshToken,
-      expiresAt: params.expiresAt,
-      isConnected: true,
-    },
+    where,
+    update,
     create: {
       provider: params.provider,
       email: params.email,

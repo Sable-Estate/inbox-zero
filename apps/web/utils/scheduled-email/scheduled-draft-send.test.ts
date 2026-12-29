@@ -10,6 +10,10 @@ import type { ScheduledEmail } from "@/generated/prisma/client";
 
 vi.mock("server-only", () => ({}));
 vi.mock("@/utils/prisma");
+vi.mock("@/utils/redis", async () => {
+  const { createMemoryRedis } = await import("@/utils/__mocks__/memory-redis");
+  return { redis: createMemoryRedis() };
+});
 vi.mock("@/utils/upstash", () => ({ publishToQstashAt: vi.fn() }));
 vi.mock("@/utils/mail", () => ({ ensureEmailSendingEnabled: vi.fn() }));
 vi.mock("@/utils/email/provider", () => ({ createEmailProvider: vi.fn() }));
@@ -66,12 +70,16 @@ describe.each([
     }) => ({ id: "sched-1", ...data })) as never);
 
     const sendAt = new Date(Date.now() + 60 * 60_000);
-    await sendDraftForMcp({
+    const request = {
       userId: "u1",
       draftId: "draft-1",
-      confirmRecipients: "a@example.com",
       sendAt: sendAt.toISOString(),
       logger,
+    };
+    const preview = await sendDraftForMcp(request);
+    await sendDraftForMcp({
+      ...request,
+      confirmationId: (preview as { confirmationId: string }).confirmationId,
     });
     expect(provider.sendDraft).not.toHaveBeenCalled();
 

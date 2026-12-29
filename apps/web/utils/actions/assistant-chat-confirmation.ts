@@ -3,10 +3,21 @@ import "server-only";
 import { randomUUID } from "node:crypto";
 import type { z } from "zod";
 import type { Prisma } from "@/generated/prisma/client";
+import { saveChatMemory } from "@/utils/ai/assistant/save-chat-memory";
 import { SafeError } from "@/utils/error";
 import { createEmailProvider } from "@/utils/email/provider";
 import { getFormattedSenderAddress } from "@/utils/email/get-formatted-sender-address";
 import { forwardMessage } from "@/utils/email/forward-message";
+import { sendHtmlEmailWithOpenTracking } from "@/utils/email/sent-message-open/sent-message-open.server";
+import { sendWithOpenTracking } from "@/utils/email/sent-message-open/tracked-send.server";
+import {
+  claimSendOnce,
+  findEmailSendOperation,
+  hashSendPayload,
+  type SendOnceResult,
+  sendClaimed,
+} from "@/utils/email/send-once";
+import type { EmailSendOperation } from "@/generated/prisma/client";
 import type { Logger } from "@/utils/logger";
 import prisma from "@/utils/prisma";
 import { sleep } from "@/utils/sleep";
@@ -82,6 +93,35 @@ const ASSISTANT_EMAIL_ACTION_METADATA: Record<
   },
 };
 
+export class AssistantEmailSendInProgressError extends SafeError {
+  constructor() {
+    super(
+      "This email is already being sent. Check your Sent folder in a moment.",
+    );
+  }
+}
+
+export class AssistantEmailSendUncertainError extends SafeError {
+  constructor() {
+    super(
+      "This email may already have been sent. Check your Sent folder, and ask for a new draft if you want to send it again.",
+    );
+  }
+}
+
+export class AssistantEmailSentWithOtherTextError extends SafeError {
+  constructor() {
+    super("This draft was already sent with different text.");
+  }
+}
+
+/**
+ * Sends a confirmed assistant draft once. The send is recorded in
+ * EmailSendOperation under the chat message and tool call, and that record
+ * decides before the processing mark in the chat message is looked at: a
+ * repeat, a stopped attempt or a lost answer never sends the draft again, and
+ * an attempt whose outcome is unknown says so instead of retrying.
+ */
 export async function confirmAssistantEmailActionForAccount({
   chatId,
   chatMessageId,
@@ -89,7 +129,7 @@ export async function confirmAssistantEmailActionForAccount({
   actionType,
   contentOverride,
   waitForPersistence,
-  persistenceWaitMs,
+  persistenceWaitMs = PENDING_ACTION_PERSIST_WAIT_MS,
   emailAccountId,
   provider,
   logger,
@@ -108,70 +148,248 @@ export async function confirmAssistantEmailActionForAccount({
   const { toolType, schema } = ASSISTANT_EMAIL_ACTION_METADATA[actionType];
   const findPart = (parts: unknown) =>
     findPendingToolPart({ parts, toolCallId, toolType, schema });
+  logger = logger.with({ toolCallId, actionType });
+  const findMessage = () =>
+    findChatMessageForPendingAction({
+      chatId,
+      chatMessageId,
+      emailAccountId,
+      logger,
+      matchParts: (parts) => !!findPart(parts),
+      logPrefix: "Assistant email confirmation",
+      waitForPersistenceMs: waitForPersistence ? persistenceWaitMs : undefined,
+    });
+  const confirmedAnswer = (
+    confirmationResult: AssistantEmailConfirmationResult,
+  ) => ({
+    success: true,
+    confirmationState: "confirmed" as const,
+    actionType,
+    confirmationResult,
+  });
 
-  const reservation = await reservePendingAssistantPart({
-    chatId,
-    chatMessageId,
-    emailAccountId,
-    logger: logger.with({ toolCallId, actionType }),
+  const { chatMessage, lookup } = await findPendingPart({
+    findMessage,
     findPart,
-    getConfirmed: getConfirmationResult,
-    validateLookup: (lookup) => {
-      if (lookup.output.emailAccountId !== emailAccountId) {
-        throw new SafeError(
-          "The sending mailbox for this draft could not be verified. Prepare the draft again in the account you want to send from.",
-        );
-      }
-    },
+    logger,
     logPrefix: "Assistant email confirmation",
-    waitForPersistence,
-    persistenceWaitMs,
-    inProgressError: CONFIRMATION_IN_PROGRESS_ERROR,
     notFoundError: "Pending assistant action not found",
   });
+  const { output } = lookup;
 
-  if (reservation.status === "confirmed") {
-    return {
-      success: true,
-      confirmationState: "confirmed" as const,
-      actionType,
-      confirmationResult: reservation.value,
-    };
+  const confirmed = getConfirmationResult(lookup);
+  if (confirmed) {
+    if (
+      contentOverride &&
+      !isSameDraftContent(actionType, output.pendingAction, contentOverride)
+    )
+      throw new AssistantEmailSentWithOtherTextError();
+    return confirmedAnswer(confirmed);
   }
 
-  const emailProvider = await createEmailProvider({
+  if (output.emailAccountId !== emailAccountId) {
+    throw new SafeError(
+      "The sending mailbox for this draft could not be verified. Prepare the draft again in the account you want to send from.",
+    );
+  }
+
+  const mutationId = `assistant:${chatMessage.id}:${toolCallId}`;
+  const payloadHash = hashSendPayload({
+    actionType,
+    draft: getDraftForHash(output, contentOverride),
+  });
+  const persistConfirmed = async ({
+    confirmationResult,
+    sentContent,
+  }: {
+    confirmationResult: AssistantEmailConfirmationResult;
+    sentContent?: string;
+  }) => {
+    try {
+      await persistConfirmedAssistantPart({
+        chatMessageId: chatMessage.id,
+        emailAccountId,
+        logger: logger.with({ chatMessageId: chatMessage.id }),
+        findPart,
+        isConfirmed: (current) => !!getConfirmationResult(current),
+        buildParts: ({ parts, partIndex }) =>
+          updateAssistantPartOutput({
+            parts,
+            partIndex,
+            outputPatch: {
+              success: true,
+              confirmationState: "confirmed",
+              confirmationResult,
+            },
+            pendingActionPatch: sentContent
+              ? getPendingActionContentPatch(actionType, sentContent)
+              : undefined,
+          }),
+      });
+    } catch (error) {
+      // The email is out; the next confirmation repairs the chat message.
+      logger.error("Failed to persist confirmed assistant email action", {
+        error,
+      });
+    }
+  };
+
+  const operation = await findEmailSendOperation(emailAccountId, mutationId);
+  if (!operation && output.confirmationState === "processing") {
+    // A mark without a record: nothing tells whether that attempt sent.
+    if (isFreshProcessingMark(output.confirmationProcessingAt))
+      throw new AssistantEmailSendInProgressError();
+    throw new AssistantEmailSendUncertainError();
+  }
+
+  const claim = await claimSendOnce({
     emailAccountId,
-    provider,
+    mutationId,
+    payloadHash,
+    found: operation,
     logger,
   });
-
-  let confirmationResult: AssistantEmailConfirmationResult;
-  try {
-    confirmationResult = await executeAssistantEmailAction({
-      output: reservation.lookup.output,
-      emailProvider,
-      emailAccountId,
-      contentOverride,
+  if (claim.status === "sent") {
+    const sameText = claim.operation.payloadHash === payloadHash;
+    await persistConfirmed({
+      confirmationResult: rebuildConfirmationResult({
+        output,
+        actionType,
+        operation: claim.operation,
+      }),
+      sentContent: sameText
+        ? contentOverride
+        : output.confirmationProcessingContent,
     });
-  } catch (error) {
-    await clearPendingPartProcessing({
-      chatMessageId: reservation.chatMessageId,
-      processingAt: reservation.processingAt,
+    if (!sameText) throw new AssistantEmailSentWithOtherTextError();
+    return confirmedAnswer(
+      rebuildConfirmationResult({
+        output,
+        actionType,
+        operation: claim.operation,
+      }),
+    );
+  }
+  if (claim.status === "uncertain")
+    throw new AssistantEmailSendUncertainError();
+  if (claim.status !== "claimed") throw new AssistantEmailSendInProgressError();
+  const { attempt } = claim;
+
+  const processingAt = new Date().toISOString();
+  const marked = await prisma.chatMessage
+    .updateMany({
+      where: {
+        id: chatMessage.id,
+        chatId: chatMessage.chatId,
+        updatedAt: chatMessage.updatedAt,
+      },
+      data: {
+        parts: updateAssistantPartOutput({
+          parts: lookup.parts,
+          partIndex: lookup.index,
+          outputPatch: {
+            confirmationState: "processing",
+            confirmationProcessingAt: processingAt,
+            ...(contentOverride
+              ? { confirmationProcessingContent: contentOverride }
+              : {}),
+          },
+        }) as Prisma.InputJsonValue,
+      },
+    })
+    .then(
+      ({ count }) => count === 1,
+      (error) => {
+        logger.warn("Failed to mark the assistant email as processing", {
+          error,
+        });
+        return false;
+      },
+    );
+  if (!marked) {
+    // A taken-over row stays in stage "copy" for a later confirmation.
+    if (claim.created)
+      await attempt.release().catch((error) => {
+        logger.error("Failed to release the email send record", { error });
+      });
+    const latest = await findMessage();
+    const latestLookup = latest ? findPart(latest.parts) : null;
+    const latestConfirmed = latestLookup
+      ? getConfirmationResult(latestLookup)
+      : null;
+    if (latestConfirmed) return confirmedAnswer(latestConfirmed);
+    throw new AssistantEmailSendInProgressError();
+  }
+
+  // Nothing left: the mark is cleared, then the record released. A mark that
+  // stays keeps the record in stage "copy", so a later confirmation takes it over.
+  const failNotSent = async (error: unknown): Promise<never> => {
+    const cleared = await clearPendingPartProcessing({
+      chatMessageId: chatMessage.id,
+      processingAt,
       emailAccountId,
       findPart,
     }).catch((processingError) => {
       logger.error("Failed to clear processing state for email action", {
         error: processingError,
-        actionType,
       });
+      return false;
     });
-
-    logger.error("Failed to confirm assistant email action", {
-      error,
-      actionType,
-    });
+    await (cleared ? attempt.release() : attempt.resetToCopy()).catch(
+      (releaseError) => {
+        logger.error("Failed to release the email send record", {
+          error: releaseError,
+        });
+      },
+    );
+    logger.error("Failed to confirm assistant email action", { error });
     throw new SafeError(getAssistantEmailActionErrorMessage(actionType, error));
+  };
+
+  let emailProvider: Awaited<ReturnType<typeof createEmailProvider>>;
+  try {
+    emailProvider = await createEmailProvider({
+      emailAccountId,
+      provider,
+      logger,
+    });
+  } catch (error) {
+    return failNotSent(error);
   }
+
+  let executed: AssistantEmailConfirmationResult | undefined;
+  const outcome = await sendClaimed({
+    operationId: claim.operationId,
+    attempt,
+    provider,
+    logger,
+    send: async (hooks) => {
+      executed = await executeAssistantEmailAction({
+        output,
+        emailProvider,
+        emailAccountId,
+        contentOverride,
+        logger,
+        hooks,
+      });
+      return {
+        messageId: executed.messageId ?? "",
+        threadId: executed.threadId ?? "",
+      };
+    },
+  });
+  if (outcome.status === "not_sent") return failNotSent(outcome.error);
+  if (outcome.status === "uncertain")
+    throw new AssistantEmailSendUncertainError();
+  if (outcome.status === "lost") throw new AssistantEmailSendInProgressError();
+
+  const confirmationResult: AssistantEmailConfirmationResult = executed ?? {
+    ...describeDraft(output),
+    actionType,
+    messageId: outcome.result.messageId || null,
+    threadId: outcome.result.threadId || null,
+    confirmedAt: new Date().toISOString(),
+  };
 
   if (provider === "microsoft" && confirmationResult.messageId) {
     let linkTimeout: ReturnType<typeof setTimeout> | undefined;
@@ -194,47 +412,8 @@ export async function confirmAssistantEmailActionForAccount({
     }
   }
 
-  try {
-    await persistConfirmedAssistantPart({
-      chatMessageId: reservation.chatMessageId,
-      emailAccountId,
-      logger: logger.with({
-        chatMessageId: reservation.chatMessageId,
-        toolCallId,
-        actionType,
-      }),
-      findPart,
-      isConfirmed: (lookup) => !!getConfirmationResult(lookup),
-      buildParts: ({ parts, partIndex }) =>
-        updateAssistantPartOutput({
-          parts,
-          partIndex,
-          outputPatch: {
-            success: true,
-            confirmationState: "confirmed",
-            confirmationResult,
-          },
-          pendingActionPatch: contentOverride
-            ? getPendingActionContentPatch(actionType, contentOverride)
-            : undefined,
-        }),
-    });
-  } catch (error) {
-    logger.error("Failed to persist confirmed assistant email action", {
-      error,
-      actionType,
-    });
-    throw new SafeError(
-      "Email was sent but confirmation state could not be saved. Please refresh and try again.",
-    );
-  }
-
-  return {
-    success: true,
-    confirmationState: "confirmed" as const,
-    actionType,
-    confirmationResult,
-  };
+  await persistConfirmed({ confirmationResult, sentContent: contentOverride });
+  return confirmedAnswer(confirmationResult);
 }
 
 export async function confirmAssistantCreateRuleForAccount({
@@ -432,22 +611,11 @@ export async function confirmAssistantSaveMemoryForAccount({
   }
 
   const content = reservation.lookup.output.content;
-  const existing = await prisma.chatMemory.findFirst({
-    where: { emailAccountId, content },
-    select: { id: true },
-  });
-
-  try {
-    if (!existing) {
-      await prisma.chatMemory.create({
-        data: {
-          content,
-          chatId,
-          emailAccountId,
-        },
-      });
-    }
-  } catch (error) {
+  const saveResult = await saveChatMemory({
+    emailAccountId,
+    chatId,
+    content,
+  }).catch(async (error) => {
     await clearPendingPartProcessing({
       chatMessageId: reservation.chatMessageId,
       processingAt: reservation.processingAt,
@@ -458,14 +626,14 @@ export async function confirmAssistantSaveMemoryForAccount({
         error: processingError,
       });
     });
-    logger.error("Failed to confirm assistant save memory", { error, content });
+    logger.error("Failed to confirm assistant save memory", { error });
     throw new SafeError("Failed to save memory");
-  }
+  });
 
   const confirmationResult = {
     content,
     confirmedAt: new Date().toISOString(),
-    ...(existing ? { deduplicated: true } : {}),
+    ...saveResult,
   };
 
   try {
@@ -888,11 +1056,15 @@ async function executeAssistantEmailAction({
   emailProvider,
   emailAccountId,
   contentOverride,
+  logger,
+  hooks,
 }: {
   output: AssistantPendingEmailToolOutput;
   emailProvider: Awaited<ReturnType<typeof createEmailProvider>>;
   emailAccountId: string;
   contentOverride?: string;
+  logger: Logger;
+  hooks: SendHooks;
 }): Promise<AssistantEmailConfirmationResult> {
   const confirmedAt = new Date().toISOString();
 
@@ -904,6 +1076,8 @@ async function executeAssistantEmailAction({
         emailAccountId,
         confirmedAt,
         contentOverride,
+        logger,
+        hooks,
       });
     case "reply_email":
       return confirmPendingReplyEmailAction({
@@ -912,6 +1086,8 @@ async function executeAssistantEmailAction({
         emailAccountId,
         confirmedAt,
         contentOverride,
+        logger,
+        hooks,
       });
     case "forward_email":
       return confirmPendingForwardEmailAction({
@@ -920,6 +1096,8 @@ async function executeAssistantEmailAction({
         emailAccountId,
         confirmedAt,
         contentOverride,
+        logger,
+        hooks,
       });
   }
 }
@@ -930,12 +1108,16 @@ async function confirmPendingSendEmailAction({
   emailAccountId,
   confirmedAt,
   contentOverride,
+  logger,
+  hooks,
 }: {
   output: PendingSendEmailToolOutput;
   emailProvider: Awaited<ReturnType<typeof createEmailProvider>>;
   emailAccountId: string;
   confirmedAt: string;
   contentOverride?: string;
+  logger: Logger;
+  hooks: SendHooks;
 }) {
   const from =
     output.pendingAction.from ||
@@ -946,24 +1128,35 @@ async function confirmPendingSendEmailAction({
     : output.pendingAction.messageHtml;
   const sentAfter = new Date();
 
-  const result = await emailProvider.sendEmailWithHtml({
-    to: output.pendingAction.to,
-    cc: output.pendingAction.cc || undefined,
-    bcc: output.pendingAction.bcc || undefined,
-    subject: output.pendingAction.subject,
-    messageHtml,
-    ...(from ? { from } : {}),
-  });
-  const messageId = await resolveSentMessageId({
+  const result = await sendHtmlEmailWithOpenTracking({
+    emailAccountId,
+    email: {
+      to: output.pendingAction.to,
+      cc: output.pendingAction.cc || undefined,
+      bcc: output.pendingAction.bcc || undefined,
+      subject: output.pendingAction.subject,
+      messageHtml,
+      ...(from ? { from } : {}),
+    },
     emailProvider,
-    messageId: result.messageId,
-    threadId: result.threadId,
-    sentAfter,
+    logger,
+    beforeSend: hooks.beforeSend,
+    onAccepted: (sent) =>
+      hooks.onAccepted({
+        messageId: sent.messageId ?? "",
+        threadId: sent.threadId ?? "",
+      }),
+    resolveMessageId: (sent) =>
+      resolveSentMessageId({
+        emailProvider,
+        messageId: sent.messageId,
+        threadId: sent.threadId,
+        sentAfter,
+      }),
   });
-
   return {
     actionType: output.actionType,
-    messageId,
+    messageId: result.messageId || null,
     threadId: result.threadId || null,
     to: output.pendingAction.to,
     subject: output.pendingAction.subject,
@@ -977,12 +1170,16 @@ async function confirmPendingReplyEmailAction({
   emailAccountId,
   confirmedAt,
   contentOverride,
+  logger,
+  hooks,
 }: {
   output: PendingReplyEmailToolOutput;
   emailProvider: Awaited<ReturnType<typeof createEmailProvider>>;
   emailAccountId: string;
   confirmedAt: string;
   contentOverride?: string;
+  logger: Logger;
+  hooks: SendHooks;
 }) {
   const sourceMessage = await emailProvider.getMessage(
     output.pendingAction.messageId,
@@ -994,21 +1191,33 @@ async function confirmPendingReplyEmailAction({
   const from = await getFormattedSenderAddress({ emailAccountId });
   const replyOptions = from ? { from } : undefined;
   const sentAfter = new Date();
-  await emailProvider.replyToEmail(
-    message,
-    escapeHtml(contentOverride || output.pendingAction.content),
-    replyOptions,
-  );
-
-  const messageId = await resolveSentMessageId({
-    emailProvider,
+  const sent = await sendWithOpenTracking({
+    emailAccountId,
     threadId: message.threadId,
-    sentAfter,
+    logger,
+    beforeSend: hooks.beforeSend,
+    onAccepted: (sent) =>
+      hooks.onAccepted({
+        messageId: sent?.messageId ?? "",
+        threadId: message.threadId ?? "",
+      }),
+    resolveMessageId: () =>
+      resolveSentMessageId({
+        emailProvider,
+        threadId: message.threadId,
+        sentAfter,
+      }),
+    send: (finishHtml) =>
+      emailProvider.replyToEmail(
+        message,
+        escapeHtml(contentOverride || output.pendingAction.content),
+        { ...replyOptions, finishHtml },
+      ),
   });
 
   return {
     actionType: output.actionType,
-    messageId,
+    messageId: sent.messageId || null,
     threadId: message.threadId || null,
     to: message.headers["reply-to"] || message.headers.from || null,
     subject: message.subject || message.headers.subject || null,
@@ -1022,12 +1231,16 @@ async function confirmPendingForwardEmailAction({
   emailAccountId,
   confirmedAt,
   contentOverride,
+  logger,
+  hooks,
 }: {
   output: PendingForwardEmailToolOutput;
   emailProvider: Awaited<ReturnType<typeof createEmailProvider>>;
   emailAccountId: string;
   confirmedAt: string;
   contentOverride?: string;
+  logger: Logger;
+  hooks: SendHooks;
 }) {
   const sourceMessage = await emailProvider.getMessage(
     output.pendingAction.messageId,
@@ -1037,7 +1250,7 @@ async function confirmPendingForwardEmailAction({
     output.reference?.threadId,
   );
   const sentAfter = new Date();
-  await forwardMessage({
+  const sent = await forwardMessage({
     emailProvider,
     emailAccountId,
     message,
@@ -1045,17 +1258,24 @@ async function confirmPendingForwardEmailAction({
     cc: output.pendingAction.cc,
     bcc: output.pendingAction.bcc,
     content: contentOverride || output.pendingAction.content,
-  });
-
-  const messageId = await resolveSentMessageId({
-    emailProvider,
-    threadId: message.threadId,
-    sentAfter,
+    logger,
+    beforeSend: hooks.beforeSend,
+    onAccepted: (sent) =>
+      hooks.onAccepted({
+        messageId: sent?.messageId ?? "",
+        threadId: message.threadId ?? "",
+      }),
+    resolveMessageId: () =>
+      resolveSentMessageId({
+        emailProvider,
+        threadId: message.threadId,
+        sentAfter,
+      }),
   });
 
   return {
     actionType: output.actionType,
-    messageId,
+    messageId: sent.messageId || null,
     threadId: message.threadId || null,
     to: output.pendingAction.to,
     subject: message.subject || message.headers.subject || null,
@@ -1394,21 +1614,13 @@ async function reservePendingAssistantPart<
       waitForPersistenceMs: waitForPersistence ? persistenceWaitMs : undefined,
     });
 
-  const chatMessage = await findMessage();
-  if (!chatMessage) {
-    logger.warn(`${logPrefix} failed: chat message not found`, {
-      chatMessageId,
-    });
-    throw new SafeError("Chat message not found");
-  }
-
-  const lookup = findPart(chatMessage.parts);
-  if (!lookup) {
-    logger.warn(`${logPrefix} failed: pending action not found`, {
-      chatMessageId: chatMessage.id,
-    });
-    throw new SafeError(notFoundError);
-  }
+  const { chatMessage, lookup } = await findPendingPart({
+    findMessage,
+    findPart,
+    logger,
+    logPrefix,
+    notFoundError,
+  });
 
   const confirmed = getConfirmed(lookup);
   if (confirmed !== null) {
@@ -1473,7 +1685,10 @@ async function reservePendingAssistantPart<
   throw new SafeError(inProgressError);
 }
 
-/** Returns a failed confirmation to pending, unless another request has since taken over its lease. */
+/**
+ * Returns a failed confirmation to pending, unless another request has since
+ * taken over its lease. Says whether it changed the message.
+ */
 async function clearPendingPartProcessing({
   chatMessageId,
   processingAt,
@@ -1505,14 +1720,14 @@ async function clearPendingPartProcessing({
     },
   });
 
-  if (!chatMessage) return;
+  if (!chatMessage) return false;
 
   const lookup = findPart(chatMessage.parts);
   if (
     lookup?.output.confirmationState !== "processing" ||
     lookup.output.confirmationProcessingAt !== processingAt
   ) {
-    return;
+    return false;
   }
 
   const pendingParts = updateAssistantPartOutput({
@@ -1521,7 +1736,7 @@ async function clearPendingPartProcessing({
     outputPatch: { confirmationState: "pending" },
   });
 
-  await prisma.chatMessage.updateMany({
+  const { count } = await prisma.chatMessage.updateMany({
     where: {
       id: chatMessage.id,
       chatId: chatMessage.chatId,
@@ -1529,6 +1744,7 @@ async function clearPendingPartProcessing({
     },
     data: { parts: pendingParts as Prisma.InputJsonValue },
   });
+  return count === 1;
 }
 
 async function resolveSentMessageId({
@@ -1816,7 +2032,11 @@ async function findRuleForPendingAssistantCreateRule({
 }
 
 function getOutputWithoutProcessingMetadata(output: Record<string, unknown>) {
-  const { confirmationProcessingAt: _, ...rest } = output;
+  const {
+    confirmationProcessingAt: _,
+    confirmationProcessingContent: __,
+    ...rest
+  } = output;
   return rest;
 }
 
@@ -1844,4 +2064,109 @@ function getPendingActionContentPatch(
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null;
+}
+
+type SendHooks = {
+  beforeSend: () => Promise<void>;
+  onAccepted: (result: SendOnceResult) => Promise<void>;
+};
+
+async function findPendingPart<TLookup>({
+  findMessage,
+  findPart,
+  logger,
+  logPrefix,
+  notFoundError,
+}: {
+  findMessage: () => ReturnType<typeof findChatMessageForPendingAction>;
+  findPart: (parts: unknown) => TLookup | null;
+  logger: Logger;
+  logPrefix: string;
+  notFoundError: string;
+}) {
+  const chatMessage = await findMessage();
+  if (!chatMessage) {
+    logger.warn(`${logPrefix} failed: chat message not found`);
+    throw new SafeError("Chat message not found");
+  }
+
+  const lookup = findPart(chatMessage.parts);
+  if (!lookup) {
+    logger.warn(`${logPrefix} failed: pending action not found`, {
+      chatMessageId: chatMessage.id,
+    });
+    throw new SafeError(notFoundError);
+  }
+  return { chatMessage, lookup };
+}
+
+function isFreshProcessingMark(processingAt?: string | null) {
+  const processingTime = processingAt ? Date.parse(processingAt) : Number.NaN;
+  return (
+    !Number.isNaN(processingTime) &&
+    Date.now() - processingTime < ASSISTANT_CONFIRMATION_PROCESSING_LEASE_MS
+  );
+}
+
+// The draft as it would be sent: the stored action with the person's edit.
+// The sender name and the source message are read at send time and left out.
+function getDraftForHash(
+  output: AssistantPendingEmailToolOutput,
+  contentOverride?: string,
+) {
+  const edit = contentOverride
+    ? getPendingActionContentPatch(output.actionType, contentOverride)
+    : {};
+  if (output.actionType === "send_email") {
+    const { from: _, ...draft } = output.pendingAction;
+    return { ...draft, ...edit };
+  }
+  return { ...output.pendingAction, ...edit };
+}
+
+function isSameDraftContent(
+  actionType: AssistantPendingEmailActionType,
+  pendingAction: Record<string, unknown>,
+  contentOverride: string,
+) {
+  return Object.entries(
+    getPendingActionContentPatch(actionType, contentOverride),
+  ).every(([key, value]) => pendingAction[key] === value);
+}
+
+function describeDraft(output: AssistantPendingEmailToolOutput) {
+  const { pendingAction } = output;
+  const reference =
+    output.actionType === "send_email" ? undefined : output.reference;
+  return {
+    to:
+      ("to" in pendingAction ? pendingAction.to : null) ??
+      reference?.from ??
+      null,
+    subject:
+      ("subject" in pendingAction ? pendingAction.subject : null) ??
+      reference?.subject ??
+      null,
+  };
+}
+
+function rebuildConfirmationResult({
+  output,
+  actionType,
+  operation,
+}: {
+  output: AssistantPendingEmailToolOutput;
+  actionType: AssistantPendingEmailActionType;
+  operation: EmailSendOperation;
+}): AssistantEmailConfirmationResult {
+  const result = isRecord(operation.result) ? operation.result : {};
+  const read = (key: string) =>
+    typeof result[key] === "string" && result[key] ? result[key] : null;
+  return {
+    actionType,
+    messageId: read("messageId"),
+    threadId: read("threadId"),
+    ...describeDraft(output),
+    confirmedAt: operation.updatedAt.toISOString(),
+  };
 }

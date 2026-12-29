@@ -8,6 +8,7 @@ import {
   type UIMessage,
 } from "ai";
 import { withEmailAccount } from "@/utils/middleware";
+import { saveExtractedChatMemories } from "@/utils/ai/assistant/save-chat-memory";
 import { FIRST_TIME_EVENTS, trackFirstTimeEvent } from "@/utils/posthog";
 import { getEmailAccountWithAi } from "@/utils/user/get";
 import {
@@ -51,6 +52,7 @@ import {
   saveLastSeenRulesRevision,
 } from "@/utils/ai/assistant/chat-seen-rules-revision";
 import { getToolFailureWarning } from "@/utils/ai/assistant/chat-response-guard";
+import { withoutStoredCrmAnswers } from "@/utils/crm/stored-answers";
 import { flushLoggerSafely } from "@/utils/logger-flush";
 import {
   claimActiveStream,
@@ -230,13 +232,20 @@ export const POST = withEmailAccount("chat", async (request) => {
       ...(hiddenInlineActionMessage ? [hiddenInlineActionMessage] : []),
     ];
 
-    const conversationModelMessages = await convertChatHistoryToModelMessages(
-      conversationUiMessages,
-    );
-
-    let modelMessages = hiddenInlineActionMessage
-      ? await convertChatHistoryToModelMessages(uiMessages)
-      : conversationModelMessages;
+    let modelMessages = await convertChatHistoryToModelMessages(uiMessages);
+    // Generated screen notes and inline actions are not user-authored evidence.
+    const hasMailViewNotes =
+      mailViewChange !== undefined ||
+      messagesForModel.some(
+        (m) => m.role === "user" && getStoredMailView(m.metadata) !== undefined,
+      );
+    const conversationModelMessages =
+      hasMailViewNotes || hiddenInlineActionMessage
+        ? await convertChatHistoryToModelMessages([
+            ...convertToUIMessages({ ...chat, messages: messagesForModel }),
+            message,
+          ])
+        : modelMessages;
 
     if (latestCompaction) {
       modelMessages = [
@@ -271,50 +280,36 @@ export const POST = withEmailAccount("chat", async (request) => {
             newMessageCreatedAt: savedUserMessage.createdAt,
           });
 
-          const [, memories] = await Promise.all([
-            prisma.$transaction([
-              prisma.chatCompaction.create({
-                data: {
-                  chatId: chat.id,
-                  summary,
-                  messageCount: compactedCount,
-                  compactedBeforeCreatedAt,
-                },
-              }),
-              prisma.chat.update({
-                where: { id: chat.id },
-                data: { compactionCount: { increment: 1 } },
-              }),
-            ]),
-            extractMemories({
-              messages: conversationModelMessages,
-              user,
-            }).catch((err) => {
-              request.logger.error("Failed to extract memories", {
-                error: err,
-              });
-              return [];
+          // Advance the persisted boundary only after memory verification and
+          // storage succeed. The next turn can retry after a transient failure.
+          const memories = await extractMemories({
+            messages: conversationModelMessages,
+            user,
+          });
+          await saveExtractedChatMemories({
+            emailAccountId,
+            chatId: chat.id,
+            memories,
+          });
+          await prisma.$transaction([
+            prisma.chat.update({
+              where: { id: chat.id, deletedAt: null },
+              data: { compactionCount: { increment: 1 } },
+            }),
+            prisma.chatCompaction.create({
+              data: {
+                chatId: chat.id,
+                summary,
+                messageCount: compactedCount,
+                compactedBeforeCreatedAt,
+              },
             }),
           ]);
-
-          if (memories.length > 0) {
-            await prisma.chatMemory.createMany({
-              data: memories.map((m) => ({
-                content: m.content,
-                chatId: chat.id,
-                emailAccountId,
-              })),
-              skipDuplicates: true,
-            });
-          }
         }
       } catch (compactionError) {
-        request.logger.error(
-          "Chat compaction failed, continuing with full history",
-          {
-            error: compactionError,
-          },
-        );
+        request.logger.error("Failed to compact or persist chat history", {
+          error: compactionError,
+        });
       }
     }
 
@@ -575,7 +570,14 @@ async function getChatWithCompactions(chatId: string) {
 }
 
 async function saveChatMessage(message: Prisma.ChatMessageCreateInput) {
-  return prisma.chatMessage.create({ data: message });
+  return prisma.chatMessage.create({
+    data: {
+      ...message,
+      parts: withoutStoredCrmAnswers(
+        message.parts as UIMessage["parts"],
+      ) as Prisma.InputJsonValue,
+    },
+  });
 }
 
 async function saveChatMessages(

@@ -1,23 +1,35 @@
+import { resolveTeamSpaceConfig } from "@/utils/mcp/team-spaces";
+import { provisionDriveForUser } from "@/utils/mcp/drive-provisioning";
+import {
+  assertRavenDriveEnabled,
+  DRIVE_SETUP_MESSAGE,
+  getRavenDriveStatus,
+} from "@/utils/mcp/drive-access";
 import { z } from "zod";
-import { createEmailProvider } from "@/utils/email/provider";
+import { EMAIL_ATTACHMENT_LIMITS } from "@inboxzero/email-editor/core";
+import { createMcpEmailProvider } from "@/utils/mcp/mailbox-budget";
+import { createSentFileLink } from "@/utils/email/sent-file-link/sent-file-link.server";
 import { resolveMcpEmailAccount } from "@/utils/mcp/account-selection";
 import { mcpAccountSelectorShape } from "@/utils/mcp/email-tools";
 import {
   attachToDraftInputShape,
   countSources,
   loadAttachmentSource,
+  openUrlPartSource,
   sourceFileName,
   sourceMimeType,
 } from "@/utils/mcp/attach-draft";
 import {
   PDS_MAX_FILE_BYTES,
   createPdsShareLink,
-  ensureUserSpace,
   getPdsConfig,
+  pdsCall,
   uploadToPds,
   type PdsConfig,
 } from "@/utils/mcp/pds";
 import type { Logger } from "@/utils/logger";
+import prisma from "@/utils/prisma";
+import { recordDriveShare } from "@/utils/mcp/share-recovery";
 
 const { fromMessageId, attachmentId, url, contentBase64, filename, mimeType } =
   attachToDraftInputShape;
@@ -59,31 +71,46 @@ export function canUseSharedDriveKey(
 }
 
 /**
- * The drive settings for one mailbox, and only that person's space. Listed
- * mailboxes use the shared key (their own space); everyone else gets their own
- * personal space, found or created at the standard quota, by email.
+ * Resolve an existing personal space. Provisioning is deliberately left to its
+ * single job so using a drive tool never creates an account or space.
  */
 export async function resolveUserDriveConfig({
   config,
+  userId,
   email,
   fetchFn,
 }: {
   config: PdsConfig;
+  userId: string;
   email: string;
   fetchFn?: typeof fetch;
+  createSpace?: boolean;
 }): Promise<PdsConfig> {
+  await assertRavenDriveEnabled(userId);
+  const person = await prisma.user.findUnique({
+    where: { id: userId },
+    select: { pdsUserId: true },
+  });
   if (config.apiKey && canUseSharedDriveKey(email))
     return { ...config, accessKeyId: undefined, accessKeySecret: undefined };
   if (!config.accessKeyId || !config.accessKeySecret)
     throw new Error(
-      "Your own drive space is not set up yet, so files cannot be saved to the drive for this mailbox.",
+      "Your own Raven Drive space is not set up yet, so files cannot be saved to Raven Drive for this mailbox.",
     );
-  const space = await ensureUserSpace({ config, email, fetchFn });
+  if (!person?.pdsUserId) throw new Error(DRIVE_SETUP_MESSAGE);
+  const drives = await pdsCall<{ items?: { drive_id: string }[] }>(
+    config,
+    "/v2/drive/list",
+    { owner: person.pdsUserId, owner_type: "user", limit: 10 },
+    fetchFn ?? fetch,
+  );
+  const driveId = drives.items?.[0]?.drive_id;
+  if (!driveId) throw new Error(DRIVE_SETUP_MESSAGE);
   return {
     ...config,
     apiKey: undefined,
-    driveId: space.driveId,
-    userId: space.userId,
+    driveId,
+    userId: person.pdsUserId,
   };
 }
 
@@ -95,6 +122,15 @@ export const saveToDriveInputShape = {
   contentBase64,
   filename,
   mimeType,
+  spaceId: z
+    .string()
+    .trim()
+    .min(1)
+    .max(128)
+    .optional()
+    .describe(
+      "Team space ID from list_drive_spaces. Leave out to save to your own drive space.",
+    ),
   folderId: z
     .string()
     .trim()
@@ -107,7 +143,9 @@ export const saveToDriveInputShape = {
   createLink: z
     .boolean()
     .optional()
-    .describe("Also create a share link (default true)."),
+    .describe(
+      "Also create an expiring share link. Defaults to false at any size; pass true when a file too large to attach will be sent in an email.",
+    ),
   expiresInDays: z
     .number()
     .int()
@@ -135,8 +173,9 @@ export async function saveToDriveForMcp({
   contentBase64,
   filename,
   mimeType,
+  spaceId,
   folderId,
-  createLink = true,
+  createLink,
   expiresInDays,
   linkPassword,
   emailAccountId,
@@ -151,6 +190,7 @@ export async function saveToDriveForMcp({
   contentBase64?: string;
   filename?: string;
   mimeType?: string;
+  spaceId?: string;
   folderId?: string;
   createLink?: boolean;
   expiresInDays?: number;
@@ -163,7 +203,7 @@ export async function saveToDriveForMcp({
   const config = getPdsConfig();
   if (!config)
     throw new Error(
-      "The drive is not set up on this server (PDS_DOMAIN_ID plus PDS_API_KEY or the AccessKey settings are missing).",
+      "Raven Drive is not set up on this server (PDS_DOMAIN_ID plus PDS_API_KEY or the AccessKey settings are missing).",
     );
 
   if (
@@ -179,48 +219,157 @@ export async function saveToDriveForMcp({
     emailAccountId,
     emailAddress,
   });
-  const driveConfig = await resolveUserDriveConfig({
-    config,
-    email: emailAccount.email,
-    fetchFn,
-  });
-  const provider = await createEmailProvider({
-    emailAccountId: emailAccount.id,
-    provider: emailAccount.provider,
-    logger,
-  });
+  await assertRavenDriveEnabled(userId);
+  const teamConfig = spaceId
+    ? await resolveTeamSpaceConfig({
+        userId,
+        emailAccountId: emailAccount.id,
+        spaceId,
+      })
+    : null;
+  if (spaceId && !teamConfig)
+    throw new Error(
+      "That space is not one of your team spaces. Use list_drive_spaces to see the spaces you can use.",
+    );
+  const driveConfig =
+    teamConfig ??
+    (await resolveReadyDriveConfig({
+      config,
+      userId,
+      email: emailAccount.email,
+      fetchFn,
+      logger,
+    }));
+  // A link is read and uploaded one part at a time (outcome 7: it never sits
+  // whole in memory); an email attachment or inline content is small enough
+  // that the mail provider's own buffer is used as is.
+  let resolvedName: string;
+  let resolvedMimeType: string;
+  let resolvedSize: number;
+  let content: Buffer | Awaited<ReturnType<typeof openUrlPartSource>>;
 
-  const source = await loadAttachmentSource({
-    provider,
-    fromMessageId,
-    attachmentId,
-    url,
-    contentBase64,
-    filename,
-    maxBytes: PDS_MAX_FILE_BYTES,
-  });
+  if (url) {
+    const streamed = await openUrlPartSource(url, PDS_MAX_FILE_BYTES);
+    content = streamed;
+    resolvedName = sourceFileName(streamed, filename);
+    resolvedMimeType = sourceMimeType(streamed, mimeType);
+    resolvedSize = streamed.size;
+  } else {
+    const provider = await createMcpEmailProvider({
+      emailAccountId: emailAccount.id,
+      provider: emailAccount.provider,
+      logger,
+    });
+    const source = await loadAttachmentSource({
+      provider,
+      fromMessageId,
+      attachmentId,
+      contentBase64,
+      filename,
+      maxBytes: PDS_MAX_FILE_BYTES,
+    });
+    content = source.content;
+    resolvedName = sourceFileName(source, filename);
+    resolvedMimeType = sourceMimeType(source, mimeType);
+    resolvedSize = source.content.length;
+  }
 
   const file = await uploadToPds({
     config: driveConfig,
-    name: sourceFileName(source, filename),
-    content: source.content,
-    mimeType: sourceMimeType(source, mimeType),
+    name: resolvedName,
+    content,
+    mimeType: resolvedMimeType,
     parentFileId: folderId,
+    personKey: userId,
     fetchFn,
+    logger,
   });
 
-  const link = createLink
-    ? await createPdsShareLink({
+  const needsLink = createLink === true;
+  // outcome 3: a link failure must not fail the save — the file is already
+  // there. A repeat call only reattempts the link, since outcome 2's dedup
+  // returns the same file instead of uploading it again.
+  let link: Awaited<ReturnType<typeof createPdsShareLink>> | undefined;
+  let linkError: string | undefined;
+  if (needsLink) {
+    try {
+      if (spaceId && !driveConfig.userId)
+        throw new Error("Sharing needs your Raven Drive user to be set up.");
+      const providerLink = await createPdsShareLink({
         config: driveConfig,
         fileId: file.fileId,
         driveId: file.driveId,
         expiresInDays: getShareExpiry(expiresInDays),
         password: linkPassword,
         fetchFn,
-      })
-    : undefined;
+      });
+      await recordDriveShare({
+        config: driveConfig,
+        driveId: file.driveId,
+        itemId: file.fileId,
+        shareId: providerLink.shareId,
+        expiresAt: providerLink.expiresAt,
+        userId,
+        fetchFn: fetchFn ?? fetch,
+        logger,
+      });
+      link = {
+        ...providerLink,
+        url: await createSentFileLink({
+          userId,
+          emailAccountId: emailAccount.id,
+          shareId: providerLink.shareId,
+          providerUrl: providerLink.url,
+          logger,
+        }),
+      };
+    } catch (err) {
+      logger.warn("Could not create a share link for a saved file", {
+        errorName: err instanceof Error ? err.name : typeof err,
+        status:
+          err instanceof Error
+            ? (err as { status?: number }).status
+            : undefined,
+      });
+      linkError =
+        "The file was saved, but the share link could not be created. Call save_to_drive again with the same details to create just the link.";
+    }
+  }
+
+  const note =
+    !needsLink && resolvedSize > EMAIL_ATTACHMENT_LIMITS.maxFileBytes
+      ? "The file was saved, but it is too large to attach to an email. Call save_to_drive again with the same details and createLink true to get a share link."
+      : undefined;
 
   logger.info("Saved file to drive", { size: file.size, linked: !!link });
 
-  return { emailAccount, file, link };
+  return { emailAccount, file, link, linkError, note };
+}
+
+async function resolveReadyDriveConfig({
+  config,
+  userId,
+  email,
+  fetchFn,
+  logger,
+}: {
+  config: PdsConfig;
+  userId: string;
+  email: string;
+  fetchFn?: typeof fetch;
+  logger: Logger;
+}) {
+  if (
+    (await getRavenDriveStatus(userId)) === "ready" ||
+    (config.apiKey && canUseSharedDriveKey(email))
+  )
+    return resolveUserDriveConfig({ config, userId, email, fetchFn });
+
+  await provisionDriveForUser({ userId, fetchFn, logger });
+  for (let attempt = 0; attempt < 20; attempt += 1) {
+    if ((await getRavenDriveStatus(userId)) === "ready")
+      return resolveUserDriveConfig({ config, userId, email, fetchFn });
+    await new Promise((resolve) => setTimeout(resolve, 1000));
+  }
+  throw new Error(DRIVE_SETUP_MESSAGE);
 }

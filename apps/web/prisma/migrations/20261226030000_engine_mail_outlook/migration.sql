@@ -1,0 +1,9 @@
+-- AlterTable
+ALTER TABLE "EngineMailReader" ADD COLUMN "checkCursor" TEXT,
+ADD COLUMN "checkNumber" INTEGER NOT NULL DEFAULT 0,
+ADD COLUMN "checkNextAt" TIMESTAMP(3);
+
+-- AlterTable
+ALTER TABLE "EngineMailItem" ADD COLUMN "checkSeen" INTEGER,
+ADD COLUMN "tries" INTEGER NOT NULL DEFAULT 0,
+ADD COLUMN "nextTryAt" TIMESTAMP(3);

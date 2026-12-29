@@ -17,6 +17,8 @@ export type MailThreadRowProps = {
   date: ReactNode;
   labels?: ReactNode[];
   accountAvatar?: ReactNode;
+  /** Shown in place of the date while the row is pointed at or has keyboard focus; hidden on touch screens. */
+  hoverActions?: ReactNode;
   actions?: ReactNode;
   isUnread: boolean;
   isStarred: boolean;
@@ -51,6 +53,7 @@ export function MailThreadRow({
   date,
   labels = [],
   accountAvatar,
+  hoverActions,
   actions,
   isUnread,
   isStarred,
@@ -115,7 +118,6 @@ export function MailThreadRow({
   );
   const headline = (
     <>
-      {accountAvatar}
       {labels}
       <span
         className={cx(
@@ -208,6 +210,9 @@ export function MailThreadRow({
               <span className="line-clamp-2 text-muted-foreground text-sm">
                 {snippet}
               </span>
+              {accountAvatar ? (
+                <div className="flex justify-end">{accountAvatar}</div>
+              ) : null}
             </div>
           ) : (
             <div className="flex min-w-0 flex-1 items-center gap-2.5">
@@ -215,9 +220,28 @@ export function MailThreadRow({
               <span className="min-w-0 flex-1 truncate text-muted-foreground text-sm">
                 {snippet}
               </span>
+              {accountAvatar}
             </div>
           )}
-          <div className="min-w-16 shrink-0 text-right">{date}</div>
+          <div className="min-w-16 shrink-0 text-right">
+            {hoverActions ? (
+              <>
+                <div className="[@media(hover:hover)]:group-focus-within:hidden [@media(hover:hover)]:group-hover:hidden">
+                  {date}
+                </div>
+                <div
+                  className="hidden justify-end gap-0.5 [@media(hover:hover)]:group-focus-within:flex [@media(hover:hover)]:group-hover:flex"
+                  data-mail-row-actions
+                  onClick={(event) => event.stopPropagation()}
+                  onKeyDown={(event) => event.stopPropagation()}
+                >
+                  {hoverActions}
+                </div>
+              </>
+            ) : (
+              date
+            )}
+          </div>
         </>
       ) : (
         <div className="flex min-w-0 flex-1 flex-col gap-0.5">

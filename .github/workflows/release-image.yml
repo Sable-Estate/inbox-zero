@@ -1,0 +1,56 @@
+name: Release image
+
+# Builds the production image and runs it, with its own start command, on a
+# database that holds the schema of the live branch plus made-up rows. It uses
+# no secrets and publishes nothing.
+
+on:
+  push:
+    branches: ["r67bsrh/release-*"]
+  pull_request:
+    branches: ["feat/mcp-send-draft"]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  # The live branch at the time of the release. A sha, because the live branch
+  # itself has the unique company sign-in domain index once the release is out.
+  LIVE_SHA: 46076555a0dceeb93dc9e58f9c3e6b4d86a21a4e
+  IMAGE: release-image:test
+
+jobs:
+  image:
+    name: Build and run the image
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    services:
+      postgres:
+        image: postgres:15@sha256:868b5ee219026c0f34c99d696d4494ccb3705cf1a18bed1e0b9de64d9c011ccd
+        env:
+          POSTGRES_PASSWORD: postgres
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    steps:
+      - name: Checkout with the full history
+        uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4
+        with:
+          fetch-depth: 0
+
+      - name: Build the production image
+        run: docker build -f docker/Dockerfile.prod -t "$IMAGE" .
+
+      - name: Upgrade, start and refuse
+        env:
+          PG_SERVER: postgresql://postgres:postgres@127.0.0.1:5432
+          PORT: "3000"
+        run: bash scripts/release-image/check-image.sh

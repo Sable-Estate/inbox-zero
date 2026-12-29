@@ -18,7 +18,7 @@ on:
       - "scripts/pnpm-install-without-desktop.sh"
       - ".github/workflows/build-check.yml"
   pull_request:
-    branches: [main]
+    branches: [main, feat/mcp-send-draft]
     paths:
       - "apps/web/**"
       - "packages/**"
@@ -38,7 +38,7 @@ concurrency:
 jobs:
   build:
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    timeout-minutes: 30
 
     env:
       NODE_OPTIONS: "--max_old_space_size=16384"

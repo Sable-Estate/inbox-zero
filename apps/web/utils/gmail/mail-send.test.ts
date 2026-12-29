@@ -1,5 +1,5 @@
 import type { gmail_v1 } from "@googleapis/gmail";
-import { assert, describe, expect, it, vi } from "vitest";
+import { afterEach, assert, describe, expect, it, vi } from "vitest";
 import { createScopedLogger } from "@/utils/logger";
 import { SafeError } from "@/utils/error";
 import { forwardEmail, sendEmailWithHtml } from "./mail";
@@ -22,6 +22,10 @@ const email = {
 };
 
 describe("sending a Gmail draft from the reader", () => {
+  afterEach(() => {
+    delete process.env.EMAIL_TEST_SINK;
+  });
+
   it("forwards a small embedded MIME attachment using its actual part ID and bytes", async () => {
     const { gmail, messages } = createGmail();
     const bytes = Buffer.from("embedded report bytes");
@@ -112,6 +116,48 @@ describe("sending a Gmail draft from the reader", () => {
     const [request] = call;
     const raw = request.requestBody.message.raw;
     expect(Buffer.from(raw, "base64url").toString()).toContain("Edited reply");
+    expect(drafts.update).not.toHaveBeenCalled();
+    expect(messages.send).not.toHaveBeenCalled();
+  });
+
+  it("stores the redirected reply in the draft, then sends only its id", async () => {
+    process.env.EMAIL_TEST_SINK = "catch-all@example.test";
+    const { gmail, drafts, messages } = createGmail();
+
+    await sendEmailWithHtml(gmail, email);
+
+    expect(drafts.update).toHaveBeenCalledWith({
+      userId: "me",
+      id: "r-123",
+      requestBody: {
+        message: { threadId: "thread-1", raw: expect.any(String) },
+      },
+    });
+    const stored = Buffer.from(
+      drafts.update.mock.calls[0][0].requestBody.message.raw,
+      "base64url",
+    ).toString();
+    expect(stored).toContain("To: catch-all@example.test");
+    expect(drafts.send).toHaveBeenCalledWith({
+      userId: "me",
+      requestBody: { id: "r-123" },
+    });
+    expect(drafts.update.mock.invocationCallOrder[0]).toBeLessThan(
+      drafts.send.mock.invocationCallOrder[0],
+    );
+    expect(messages.send).not.toHaveBeenCalled();
+  });
+
+  it("sends nothing when storing the redirected reply fails", async () => {
+    process.env.EMAIL_TEST_SINK = "catch-all@example.test";
+    const { gmail, drafts, messages } = createGmail();
+    drafts.update.mockRejectedValue(new Error("Update failed"));
+
+    await expect(sendEmailWithHtml(gmail, email)).rejects.toThrow(
+      "Update failed",
+    );
+
+    expect(drafts.send).not.toHaveBeenCalled();
     expect(messages.send).not.toHaveBeenCalled();
   });
 
@@ -312,6 +358,7 @@ function createGmail() {
     list: vi.fn().mockResolvedValue({
       data: { drafts: [{ id: "r-123", message: { id: "draft-message" } }] },
     }),
+    update: vi.fn().mockResolvedValue({ data: {} }),
     send: vi
       .fn<
         (params: {
@@ -330,3 +377,27 @@ function createGmail() {
     drafts,
   };
 }
+
+describe("sending a Gmail reply from another mailbox", () => {
+  it("sends the threading headers and no thread id or message id of the first mailbox", async () => {
+    const { gmail, messages } = createGmail();
+    messages.send.mockResolvedValue({ data: { id: "sent", threadId: "t2" } });
+
+    await sendEmailWithHtml(gmail, {
+      to: "recipient@example.com",
+      subject: "Re: Question",
+      messageHtml: "<p>Reply</p>",
+      replyToEmail: {
+        headerMessageId: "<orig@example.com>",
+        references: "<root@example.com>",
+      },
+    });
+
+    expect(messages.get).not.toHaveBeenCalled();
+    const request = messages.send.mock.calls.at(-1)?.[0].requestBody;
+    expect(request.threadId).toBeUndefined();
+    const mime = Buffer.from(request.raw, "base64url").toString();
+    expect(mime).toMatch(/^In-Reply-To: <orig@example.com>/im);
+    expect(mime).toMatch(/^References: .*<orig@example.com>/im);
+  });
+});

@@ -37,3 +37,8 @@ describe("getReplyToEmailPayload", () => {
     expect(getReplyToEmailPayload(replyingToEmail)).toBeUndefined();
   });
 });
+
+it("keeps a payload that was already stripped for another mailbox", () => {
+  const stripped = { headerMessageId: "<a@b>", references: "<r@b>" };
+  expect(getReplyToEmailPayload(stripped)).toEqual(stripped);
+});

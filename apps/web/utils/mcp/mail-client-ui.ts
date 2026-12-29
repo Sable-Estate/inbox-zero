@@ -1,4 +1,5 @@
 import type { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
+import { NO_SEND_PERMISSION_MESSAGE } from "@/utils/mcp/send-confirmation";
 import { RESOURCE_MIME_TYPE } from "@modelcontextprotocol/ext-apps/server";
 import { z } from "zod";
 import { editorSchema } from "@/utils/mcp/mail-client-contract";
@@ -17,15 +18,21 @@ import {
 import { env } from "@/env";
 import { isMcpSendAvailable } from "@/utils/mcp/config";
 import type { Logger } from "@/utils/logger";
+import { CONTENT_OF_OTHERS_NOTICE } from "@/utils/mcp/content-notice";
+import { readableData } from "@/utils/ai/content-sanitizer";
 import {
   getMailClientResourceUri,
+  mailClientSupportsTwoCallSend,
   readMailClientHtml,
 } from "@/utils/mcp/mail-client-bundle";
+import { BRAND_NAME } from "@/utils/branding";
+import { fitToLimit, MAX_ANSWER_CHARS } from "@/utils/mcp/viewer-size";
 
 export function registerMailClient(
   server: McpServer,
   session: { userId: string; scopes: string[] },
   logger: Logger,
+  options: { domain?: string } = {},
 ) {
   const resourceUri = getMailClientResourceUri();
   if (
@@ -51,6 +58,7 @@ export function registerMailClient(
               ui: {
                 prefersBorder: false,
                 csp: { connectDomains: [], resourceDomains: [] },
+                ...(options.domain && { domain: options.domain }),
               },
             },
           },
@@ -61,9 +69,8 @@ export function registerMailClient(
   server.registerTool(
     "open_mail",
     {
-      title: "Open Inbox Zero",
-      description:
-        "Open the mail client to browse, read, compose, and organize linked mailboxes. Link an Inbox Zero account first. Does not change mail.",
+      title: `Open ${BRAND_NAME}`,
+      description: `Open the mail client to browse, read, compose, and organize linked mailboxes. Link an ${BRAND_NAME} account first. Does not change mail.`,
       inputSchema: {
         emailAccountId: z
           .string()
@@ -79,7 +86,7 @@ export function registerMailClient(
           ),
       },
       annotations: {
-        title: "Open Inbox Zero",
+        title: `Open ${BRAND_NAME}`,
         readOnlyHint: true,
         destructiveHint: false,
         openWorldHint: false,
@@ -96,33 +103,34 @@ export function registerMailClient(
           userId: session.userId,
           emailAccountId: args.emailAccountId,
         });
-      return result(args, session.scopes);
+      return result({ ...args, place: "emails" }, session.scopes);
     },
   );
 
   register({
     name: "browse_mail",
     title: "Browse mailbox",
-    description:
-      "List paginated mailbox threads and sidebar navigation. Browse a system view or a provider label/folder ID returned in navigation. Search uses the mailbox provider's syntax. Account ID comes from list_email_accounts.",
+    description: `List paginated mailbox threads and sidebar navigation. Browse a system view or a provider label/folder ID returned in navigation. Search uses the mailbox provider's syntax. Account ID comes from list_email_accounts. ${CONTENT_OF_OTHERS_NOTICE}`,
     schema: browseMailSchema,
     scope: "mcp:read",
     handler: browseMailForMcp,
     appOnly: true,
     destructiveHint: false,
     resource: false,
+    othersContent: true,
   });
   register({
     name: "read_mail",
     title: "Read mail in client",
-    description:
-      "Read a complete thread for the mail interface, including mailbox draft references. Use browse_mail to obtain its thread ID.",
+    description: `Read a complete thread for the mail interface, including mailbox draft references. Use browse_mail to obtain its thread ID. The html field is for display; the readable text is in the text part. ${CONTENT_OF_OTHERS_NOTICE}`,
     schema: readMailSchema,
+    outputSchema: readMailOutputSchema,
     scope: "mcp:read",
     handler: readMailForMcp,
     appOnly: true,
     destructiveHint: false,
     resource: false,
+    othersContent: true,
   });
   register({
     name: "save_mail_draft",
@@ -136,12 +144,12 @@ export function registerMailClient(
     destructiveHint: false,
     resource: true,
   });
-  if (isMcpSendAvailable()) {
+  if (isMcpSendAvailable() && mailClientSupportsTwoCallSend()) {
     register({
       name: "send_mail",
       title: "Send mail",
       description:
-        "Send email using the connected application’s mcp:send capability. The mail client UI asks the user to confirm recipients and content before invoking this tool; callers must obtain that confirmation. Body is plain text. Reuse mutationId, queuedAt, and the exact payload on retries to avoid duplicate sends. An uncertain result must be reconciled in Sent before another send. Requires mcp:send permission.",
+        "Send email using the connected application’s mcp:send capability. Two calls: the first sends nothing and returns a preview and a confirmationId; show the preview to the user, and only after they agree call again with the same content and that confirmationId. Body is plain text. Reuse mutationId and the exact payload on retries to avoid duplicate sends. An uncertain result must be reconciled in Sent before another send. Requires mcp:send permission.",
       schema: sendMailSchema,
       scope: "mcp:send",
       handler: sendMailForMcp,
@@ -168,16 +176,19 @@ export function registerMailClient(
     title,
     description,
     schema,
+    outputSchema,
     scope,
     handler,
     appOnly,
     destructiveHint,
     resource,
+    othersContent = false,
   }: {
     name: string;
     title: string;
     description: string;
     schema: T;
+    outputSchema?: z.ZodObject;
     scope: string;
     handler: (
       userId: string,
@@ -187,6 +198,8 @@ export function registerMailClient(
     appOnly: boolean;
     destructiveHint: boolean;
     resource: boolean;
+    /** The answer holds text other people wrote. */
+    othersContent?: boolean;
   }) {
     server.registerTool(
       name,
@@ -194,6 +207,7 @@ export function registerMailClient(
         title,
         description,
         inputSchema: schema.shape,
+        ...(outputSchema && { outputSchema: outputSchema.shape }),
         annotations: {
           title,
           readOnlyHint: scope === "mcp:read",
@@ -213,6 +227,7 @@ export function registerMailClient(
           return result(
             await handler(session.userId, schema.parse(args), logger),
             session.scopes,
+            othersContent,
           );
         } catch (error) {
           logger.warn("MCP tool failed", {
@@ -226,20 +241,55 @@ export function registerMailClient(
   }
 }
 
-function result(data: Record<string, unknown>, scopes: string[]) {
-  const payload = {
-    ...data,
-    permissions: getMailPermissions(scopes),
-  };
+const readMailOutputSchema = z.object({
+  emailAccount: z.unknown(),
+  threadId: z.string(),
+  messages: z.array(
+    z.looseObject({
+      html: z
+        .string()
+        .nullable()
+        .describe("For display; the readable text is in body."),
+    }),
+  ),
+  permissions: z.unknown(),
+});
+
+function result(
+  data: Record<string, unknown>,
+  scopes: string[],
+  othersContent = false,
+) {
+  // The screen reads the full payload; the text an AI reads has no html.
+  const readableOf = (value: Record<string, unknown>) =>
+    readableData(value, { dropKeys: ["html"], htmlKeys: ["description"] });
+  // Data and text together stay under the limit; a cut is said in the answer.
+  const { value, truncated } = fitToLimit(
+    { ...data, permissions: getMailPermissions(scopes) },
+    MAX_ANSWER_CHARS,
+    (candidate) =>
+      JSON.stringify(candidate).length +
+      JSON.stringify(readableOf(candidate)).length,
+  );
+  const payload = truncated ? { ...value, truncated: true } : value;
   return {
-    content: [{ type: "text" as const, text: JSON.stringify(payload) }],
+    content: [
+      { type: "text" as const, text: JSON.stringify(readableOf(payload)) },
+      ...(othersContent
+        ? [{ type: "text" as const, text: CONTENT_OF_OTHERS_NOTICE }]
+        : []),
+    ],
     structuredContent: payload,
   };
 }
 
 function assertScope(scopes: string[], required: string) {
-  if (!scopes.includes(required))
-    throw new Error(`Missing required permission: ${required}`);
+  if (scopes.includes(required)) return;
+  throw new Error(
+    required === "mcp:send"
+      ? NO_SEND_PERMISSION_MESSAGE
+      : `Missing required permission: ${required}`,
+  );
 }
 
 export function getMailPermissions(scopes: string[]) {

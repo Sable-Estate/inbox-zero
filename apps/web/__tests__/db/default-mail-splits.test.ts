@@ -1,3 +1,4 @@
+import { Pool } from "pg";
 import { afterAll, beforeEach, describe, expect, test } from "vitest";
 import { MailSplitFilterKind } from "@/generated/prisma/enums";
 import prisma from "@/utils/prisma";
@@ -75,6 +76,86 @@ describe.skipIf(!RUN_DB_TESTS)(
         "c@x.com",
       ]);
       expect(results.reduce((sum, result) => sum + result.added, 0)).toBe(3);
+    });
+
+    test("an addition reads the split and its conditions as they were at one moment", async () => {
+      const created = await createMailSplit({
+        emailAccountId,
+        name: "News",
+        matchAll: true,
+        filters: [{ kind: MailSplitFilterKind.LABEL, value: "Label_News" }],
+      });
+      if (created?.status !== "created") throw new Error("not created");
+      // Another addition lands while this one is still reading.
+      const pool = new Pool({ connectionString: process.env.DATABASE_URL });
+      const other = await pool.connect();
+      try {
+        await other.query("BEGIN");
+        await other.query(
+          'LOCK TABLE "MailSplitFilter" IN ACCESS EXCLUSIVE MODE',
+        );
+        const adding = addSendersToMailSplit({
+          emailAccountId,
+          id: created.id,
+          senders: ["a@x.com"],
+        });
+        await new Promise((resolve) => setTimeout(resolve, 300));
+        await other.query(
+          'UPDATE "MailSplit" SET "matchAll" = false WHERE "id" = $1',
+          [created.id],
+        );
+        await other.query(
+          `INSERT INTO "MailSplitFilter" ("id", "kind", "value", "order", "mailSplitId")
+           VALUES ('other-add', 'FROM', 'z@x.com', 1, $1)`,
+          [created.id],
+        );
+        await other.query("COMMIT");
+        expect(await adding).toEqual({ added: 1 });
+      } finally {
+        other.release();
+        await pool.end();
+      }
+      const filters = await prisma.mailSplitFilter.findMany({
+        where: { mailSplitId: created.id },
+      });
+      expect(filters.map((filter) => filter.value).sort()).toEqual([
+        "Label_News",
+        "a@x.com",
+        "z@x.com",
+      ]);
+    });
+
+    test("two additions at once both work, 50 times over", async () => {
+      for (let round = 0; round < 50; round++) {
+        const created = await createMailSplit({
+          emailAccountId,
+          name: `Round ${round}`,
+          matchAll: true,
+          filters: [{ kind: MailSplitFilterKind.LABEL, value: "Label_News" }],
+        });
+        if (created?.status !== "created") throw new Error("not created");
+        const results = await Promise.all(
+          ["a", "b", "c", "d"].map((name) =>
+            addSendersToMailSplit({
+              emailAccountId,
+              id: created.id,
+              senders: [`${name}@x.com`],
+            }),
+          ),
+        );
+        expect(results.map((result) => result.added)).toEqual([1, 1, 1, 1]);
+        const filters = await prisma.mailSplitFilter.findMany({
+          where: { mailSplitId: created.id },
+        });
+        expect(filters.map((filter) => filter.value).sort()).toEqual([
+          "Label_News",
+          "a@x.com",
+          "b@x.com",
+          "c@x.com",
+          "d@x.com",
+        ]);
+        await prisma.mailSplit.delete({ where: { id: created.id } });
+      }
     });
 
     test("stores, deletes, and restores inbox and unread splits as rows", async () => {

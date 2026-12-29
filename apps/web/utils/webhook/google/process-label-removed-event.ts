@@ -1,6 +1,7 @@
 import type { gmail_v1 } from "@googleapis/gmail";
 import {
   ActionType,
+  ClassificationFeedbackEventType,
   ExecutedActionStatus,
   ExecutedRuleStatus,
   GroupItemSource,
@@ -67,6 +68,15 @@ export async function handleLabelRemovedEvent(
     });
   }
 
+  // A label the user added and took off no longer marks this mail as a source
+  // for carrying it along the conversation. This is not a removal signal.
+  await deleteLabelAddedFeedback({
+    labelIds: removedLabelIds,
+    messageId,
+    emailAccountId,
+    logger,
+  });
+
   // Fetch sender once for both spam undo and label-removal learning
   const sender = await fetchSenderFromMessage(messageId, provider, logger);
   if (!sender) return;
@@ -96,6 +106,38 @@ export async function handleLabelRemovedEvent(
         removedLabelIds,
       });
     }
+  }
+}
+
+async function deleteLabelAddedFeedback({
+  labelIds,
+  messageId,
+  emailAccountId,
+  logger,
+}: {
+  labelIds: string[];
+  messageId: string;
+  emailAccountId: string;
+  logger: Logger;
+}) {
+  if (!labelIds.length) return;
+
+  try {
+    await prisma.classificationFeedback.deleteMany({
+      where: {
+        emailAccountId,
+        messageId,
+        eventType: ClassificationFeedbackEventType.LABEL_ADDED,
+        rule: {
+          emailAccountId,
+          actions: {
+            some: { type: ActionType.LABEL, labelId: { in: labelIds } },
+          },
+        },
+      },
+    });
+  } catch (error) {
+    logger.error("Error deleting label-added feedback", { error });
   }
 }
 

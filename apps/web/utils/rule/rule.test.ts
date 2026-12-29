@@ -24,6 +24,9 @@ const {
 }));
 
 vi.mock("@/utils/prisma");
+vi.mock("@/utils/scheduled-actions/cancel-inactive-rule-actions", () => ({
+  writeAndCancelInactiveRuleActions: vi.fn(({ write }) => Promise.all(write)),
+}));
 vi.mock("@/utils/risk", () => ({
   getActionRiskLevel: vi.fn(),
 }));

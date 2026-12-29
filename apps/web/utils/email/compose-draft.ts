@@ -133,14 +133,52 @@ export async function sendComposeDraft({
   draftId,
   provider,
   email,
+  beforeSend,
 }: {
   draftId: string;
   provider: EmailProvider;
   email: SendEmailBody;
+  /** Runs after the draft is up to date, directly before it is sent. */
+  beforeSend?: () => Promise<void>;
 }) {
   ensureEmailSendingEnabled();
+  if (email.confirmedAttachments)
+    await assertConfirmedAttachments({
+      draftId,
+      provider,
+      confirmed: email.confirmedAttachments,
+    });
   await provider.updateDraft(draftId, composeDraftTextUpdate(email));
+  await beforeSend?.();
   return provider.sendDraft(draftId);
+}
+
+export async function assertConfirmedAttachments({
+  draftId,
+  provider,
+  confirmed,
+}: {
+  draftId: string;
+  provider: EmailProvider;
+  confirmed: string[];
+}) {
+  const current = draftAttachmentKeys(
+    (await provider.getDraftAttachments(draftId))?.attachments ?? [],
+  );
+  if (current.join("\n") !== [...new Set(confirmed)].sort().join("\n"))
+    throw new SafeError(ATTACHMENTS_CHANGED_MESSAGE);
+}
+
+export const ATTACHMENTS_CHANGED_MESSAGE =
+  "The draft's attachments changed after you confirmed. Nothing was sent; confirm again.";
+
+/** One entry per attachment, sorted, so the same set in another order compares equal. */
+export function draftAttachmentKeys(
+  attachments: { id?: string; filename: string; size?: number }[],
+) {
+  return [
+    ...new Set(attachments.map((a) => `${a.id}|${a.filename}|${a.size}`)),
+  ].sort();
 }
 
 // Attachments are added to and removed from the mailbox draft as the user
@@ -195,7 +233,7 @@ async function recordSessionDraft(
 }
 
 // Provider calls fail now and then; a replaced draft is worth a few tries.
-async function discardWithRetry({
+export async function discardWithRetry({
   draftId,
   provider,
 }: {

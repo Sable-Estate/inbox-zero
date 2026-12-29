@@ -253,7 +253,11 @@ describe("MCP OAuth flow", () => {
       expect.objectContaining({
         where: expect.objectContaining({
           clientId: flow.clientId,
-          user: { mcpServerEnabled: true, mcpTokenVersion: 0 },
+          user: {
+            mcpServerEnabled: true,
+            scimAccessDisabled: false,
+            mcpTokenVersion: 0,
+          },
         }),
       }),
     );

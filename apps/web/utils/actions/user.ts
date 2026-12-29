@@ -6,7 +6,8 @@ import { Prisma } from "@/generated/prisma/client";
 import prisma from "@/utils/prisma";
 import { withThreadPageBufferDeletion } from "@/utils/redis/thread-page-buffer";
 import { deleteUser } from "@/utils/user/delete";
-import { stopWatchingEmailAccount } from "@/utils/email/watch-manager";
+import { releaseMailbox } from "@/utils/user/release-mailbox";
+import { clearMailboxCache } from "@/utils/redis/mailbox-keys";
 import { actionClient, actionClientUser } from "@/utils/actions/safe-action";
 import { captureException, SafeError } from "@/utils/error";
 import { updateAccountSeats } from "@/utils/premium/seats";
@@ -24,6 +25,8 @@ import {
 } from "@/utils/actions/user.validation";
 import { clearLastEmailAccountCookie } from "@/utils/cookies.server";
 import { deleteTinybirdEmailData } from "@inboxzero/tinybird";
+import { deleteContact as deleteLoopsContact } from "@inboxzero/loops";
+import { deleteContact as deleteResendContact } from "@inboxzero/transactional-email";
 import { aliasPosthogUser } from "@/utils/posthog";
 import {
   cleanupAIDraftsForAccount,
@@ -191,7 +194,7 @@ export const deleteEmailAccountAction = actionClientUser
         const newPrimaryAccount = otherEmailAccounts[0];
         const oldEmail = emailAccount.user.email;
 
-        await stopWatchingEmailAccount({
+        await releaseMailboxForAction({
           emailAccountId,
           provider: emailAccount.account.provider,
           subscriptionId: emailAccount.watchEmailsSubscriptionId,
@@ -237,7 +240,7 @@ export const deleteEmailAccountAction = actionClientUser
           });
         });
       } else {
-        await stopWatchingEmailAccount({
+        await releaseMailboxForAction({
           emailAccountId,
           provider: emailAccount.account.provider,
           subscriptionId: emailAccount.watchEmailsSubscriptionId,
@@ -266,11 +269,31 @@ export const deleteEmailAccountAction = actionClientUser
       }
 
       after(() =>
+        clearMailboxCache({
+          userId,
+          emailAccountId,
+          email: emailAccount.email,
+        }),
+      );
+      after(() =>
         deleteTinybirdEmailData([emailAccount.email]).catch((error) => {
           logger.error("Error deleting Tinybird data", { error });
           captureException(error);
         }),
       );
+      after(async () => {
+        const results = await Promise.allSettled([
+          deleteLoopsContact(emailAccount.email),
+          deleteResendContact({ email: emailAccount.email }),
+        ]);
+        for (const result of results) {
+          if (result.status === "rejected") {
+            logger.error("Error removing mailbox from mailing lists", {
+              error: result.reason,
+            });
+          }
+        }
+      });
 
       await notifyConversations();
 
@@ -285,6 +308,22 @@ export const deleteEmailAccountAction = actionClientUser
       });
     },
   );
+
+async function releaseMailboxForAction(
+  input: Parameters<typeof releaseMailbox>[0],
+) {
+  try {
+    await releaseMailbox(input);
+  } catch (error) {
+    input.logger.error("Failed to release meeting recordings during removal", {
+      error,
+      emailAccountId: input.emailAccountId,
+    });
+    throw new SafeError(
+      "We couldn't stop the meeting recorder. Please try again.",
+    );
+  }
+}
 
 async function runDeleteEmailAccountTransaction(
   userId: string,

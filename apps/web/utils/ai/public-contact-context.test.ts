@@ -371,6 +371,7 @@ function getEmailAccount(): EmailAccountWithAI {
     email: "owner@inboxzero.com",
     about: "Confidential acquisition plans",
     multiRuleSelectionEnabled: false,
+    aiLabelsEnabled: true,
     sensitiveDataPolicy: null,
     timezone: "America/New_York",
     calendarBookingLink: null,

@@ -11,14 +11,14 @@ function zip(files: Record<string, string>) {
     const data = deflateRawSync(Buffer.from(text));
     const nameBuf = Buffer.from(name);
     const local = Buffer.alloc(30);
-    local.writeUInt32LE(0x04034b50, 0);
+    local.writeUInt32LE(0x04_03_4b_50, 0);
     local.writeUInt16LE(8, 8);
     local.writeUInt32LE(data.length, 18);
     local.writeUInt32LE(Buffer.byteLength(text), 22);
     local.writeUInt16LE(nameBuf.length, 26);
     parts.push(local, nameBuf, data);
     const entry = Buffer.alloc(46);
-    entry.writeUInt32LE(0x02014b50, 0);
+    entry.writeUInt32LE(0x02_01_4b_50, 0);
     entry.writeUInt16LE(8, 10);
     entry.writeUInt32LE(data.length, 20);
     entry.writeUInt32LE(Buffer.byteLength(text), 24);
@@ -29,7 +29,7 @@ function zip(files: Record<string, string>) {
   }
   const dir = Buffer.concat(central);
   const end = Buffer.alloc(22);
-  end.writeUInt32LE(0x06054b50, 0);
+  end.writeUInt32LE(0x06_05_4b_50, 0);
   end.writeUInt16LE(Object.keys(files).length, 10);
   end.writeUInt32LE(dir.length, 12);
   end.writeUInt32LE(offset, 16);

@@ -1,4 +1,6 @@
 import { UNCHANGED_BODIES } from "@/__tests__/unchanged-bodies";
+import { load } from "cheerio";
+import { sanitizeAiHtml } from "@/utils/email/sanitize-ai-html";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { asSchema } from "ai";
 import type { ParsedMessage } from "@/utils/types";
@@ -12,6 +14,7 @@ import {
   getAccountOverviewTool,
   getSenderCategorizationStatusTool,
   manageInboxTool,
+  readEmailTool,
   replyEmailTool,
   searchInboxTool,
   sendEmailTool,
@@ -81,6 +84,122 @@ describe("chat inbox tools", () => {
     vi.clearAllMocks();
   });
 
+  it("shows later sent replies when reading an older inbox message", async () => {
+    const incoming = {
+      ...getMockMessage({ from: "sender@example.com" }),
+      id: "request",
+      threadId: "conversation",
+      internalDate: "1700000000000",
+    };
+    const sent = {
+      ...incoming,
+      id: "reply",
+      internalDate: "1700000010000",
+      textPlain: "Booked for Tuesday.",
+      textHtml: "",
+    };
+    const moved = {
+      ...sent,
+      id: "moved",
+      headers: { ...sent.headers, from: TEST_EMAIL },
+    };
+    const alias = {
+      ...sent,
+      id: "alias",
+      headers: { ...sent.headers, from: "User <alias@example.com>" },
+    };
+    const received = { ...moved, id: "received", labelIds: ["INBOX"] };
+    const getThread = vi.fn().mockResolvedValue({
+      messages: [incoming, sent, moved, alias, received],
+    });
+    vi.mocked(createEmailProvider).mockResolvedValue({
+      getMessage: async () => incoming,
+      getSendAsAddresses: async () => [{ email: "alias@example.com" }],
+      getThread,
+      isSentMessage: (message: ParsedMessage) => message.id === "reply",
+    } as never);
+    const tool = readEmailTool({
+      email: TEST_EMAIL,
+      emailAccountId: "account",
+      provider: "google",
+      logger,
+    });
+    const result = await tool.execute!(
+      { messageId: "request" },
+      { toolCallId: "read", messages: [], context: undefined as never },
+    );
+    expect(getThread).toHaveBeenCalledWith(
+      "conversation",
+      expect.objectContaining({ complete: true }),
+    );
+    expect(result).toMatchObject({
+      messageId: "request",
+      thread: {
+        messages: [
+          { messageId: "request", sent: false },
+          { messageId: "reply", sent: true, content: "Booked for Tuesday." },
+          { messageId: "moved", sent: null },
+          { messageId: "alias", sent: null },
+          { messageId: "received", sent: null },
+        ],
+      },
+    });
+  });
+
+  it.each([
+    ["google", "to"],
+    ["google", "cc"],
+    ["google", "bcc"],
+    ["microsoft", "cc"],
+  ])("keeps %s %s recipient evidence separate from authorship when aliases are unavailable", async (provider, header) => {
+    const incoming = getMockMessage({
+      id: "incoming",
+      from: "sender@example.com",
+      to: "other@example.com",
+    });
+    incoming.headers = {
+      ...incoming.headers,
+      [header]: `other@example.com, "User, Test" <${TEST_EMAIL.toUpperCase()}>`,
+    };
+    const message = getMockMessage({ from: "alias@example.com" });
+    vi.mocked(createEmailProvider).mockResolvedValue({
+      name: provider,
+      getMessage: async () => message,
+      getThread: async () => ({
+        messages: [incoming, message, { ...message, id: "sent" }],
+      }),
+      getSendAsAddresses:
+        provider === "microsoft"
+          ? async () => []
+          : vi.fn().mockRejectedValue(new Error("unavailable")),
+      isSentMessage: (item: ParsedMessage) => item.id === "sent",
+    } as never);
+    const tool = readEmailTool({
+      email: TEST_EMAIL,
+      emailAccountId: "account",
+      provider,
+      logger,
+    });
+    const result = await tool.execute!(
+      { messageId: message.id },
+      { toolCallId: "read", messages: [], context: undefined as never },
+    );
+    expect(result).toMatchObject({
+      thread: {
+        verificationRequired: expect.any(String),
+        messages: [
+          {
+            sent: null,
+            accountListedAsRecipient: true,
+            to: incoming.headers.to,
+          },
+          { sent: null, accountListedAsRecipient: false },
+          { sent: true },
+        ],
+      },
+    });
+  });
+
   it("adds formatted from header when sending an email", async () => {
     prisma.emailAccount.findUnique.mockResolvedValue({
       name: "Test User",
@@ -133,7 +252,7 @@ describe("chat inbox tools", () => {
       to: "recipient@example.com",
       subject: "Hello",
       messageHtml:
-        '<p>Hi <img src="https://pictures.example/a.png" alt="a cat"> <image src="https://pictures.example/b.png" alt="a dog"></p>',
+        '<p>Hi <img src="https://pictures.example/a.png" alt="a cat"> <image src="https://pictures.example/b.png" alt="a dog"><script>x()</script></p>',
     });
 
     expect(send.pendingAction.messageHtml).toBe("<p>Hi a cat a dog</p>");
@@ -141,7 +260,7 @@ describe("chat inbox tools", () => {
 
   it.each(
     UNCHANGED_BODIES.map((body) => [body.name, body.html]),
-  )("prepares an email with %s letter for letter", async (_name, html) => {
+  )("prepares an email with %s as its cleaned text", async (name, html) => {
     prisma.emailAccount.findUnique.mockResolvedValue({
       name: "Test User",
       email: TEST_EMAIL,
@@ -156,7 +275,12 @@ describe("chat inbox tools", () => {
       }).execute as any
     )({ to: "recipient@example.com", subject: "Hello", messageHtml: html });
 
-    expect(send.pendingAction.messageHtml).toBe(html);
+    const { messageHtml } = send.pendingAction;
+    if (BODIES_WITH_ONLY_KEPT_MARKUP.has(name)) {
+      expect(describeParsed(messageHtml)).toEqual(describeParsed(html));
+    } else {
+      expect(messageHtml).toBe(sanitizeAiHtml(html));
+    }
   });
 
   it("rejects sendEmail input when recipient has no email address", async () => {
@@ -2640,3 +2764,33 @@ describe("chat inbox tools - sender categories", () => {
     vi.useRealTimers();
   });
 });
+
+// Bodies that only use tags and attributes the cleaner keeps.
+const BODIES_WITH_ONLY_KEPT_MARKUP = new Set([
+  "mailto link",
+  "link with a long address",
+  "unordered list",
+  "right to left",
+  "entities",
+  "unclosed tags",
+  "emoji",
+  "headings",
+  "blockquote",
+  "code block",
+  "table with header and footer",
+  "inline formatting",
+  "line breaks",
+  "plain text",
+]);
+
+function describeParsed(html: string): unknown[] {
+  const describe = (nodes: any[]): unknown[] =>
+    nodes.map((node: any) => {
+      if (node.type === "text") return node.data;
+      if (node.type !== "tag") return null;
+      const attributes = { ...node.attribs };
+      if (attributes.href) attributes.href = new URL(attributes.href).href;
+      return [node.name, attributes, describe(node.children ?? [])];
+    });
+  return describe(load(html, undefined, false).root().get(0)?.children ?? []);
+}

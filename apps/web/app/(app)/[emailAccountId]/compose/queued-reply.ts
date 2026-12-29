@@ -9,6 +9,7 @@ import { sendEmailToDraftContent } from "@/utils/mail-engine/draft-content";
 import type { ComposeAttachmentReference } from "@/utils/mail-engine/reply-drafts";
 import { admissionRejectionCopy } from "@/utils/mail-engine/admission-notice";
 import { getUndoSendHoldUntil } from "./undo-send";
+import { unmarkThreadAnswered } from "@/store/answered-threads";
 
 export const READER_EMAIL_SETTLEMENT_TIMEOUT_MS = 15_000;
 
@@ -18,6 +19,8 @@ export type ReaderEmailOutcome =
       status: "queued";
       reason: "offline" | "pending" | "blocked_auth";
       threadId: string;
+      /** The outbox command, which may differ from the compose's own id after an undone send. */
+      operationId: string;
     }
   | {
       status: "held";
@@ -109,6 +112,19 @@ async function queueReaderEmailOnce(
     draftId,
     content,
   });
+  // A tab running older code owns the engine and its schema drops `sendFrom`.
+  // Sending then would leave from the wrong mailbox.
+  if (email.sendFrom) {
+    const saved = await client.readDraft({
+      accountId: emailAccountId,
+      draftId,
+    });
+    if (
+      saved.status !== "found" ||
+      saved.content.sendFrom?.emailAccountId !== email.sendFrom.emailAccountId
+    )
+      throw new Error("Reload your other tabs, then send again.");
+  }
   const nowMs = Date.now();
   const undoHoldUntil = holdForUndo
     ? getUndoSendHoldUntil(online, nowMs)
@@ -151,6 +167,7 @@ async function queueReaderEmailOnce(
       status: "queued",
       reason: "offline",
       threadId,
+      operationId: commandId,
     };
   }
 
@@ -178,6 +195,55 @@ export function waitForReaderEmailSettlement(options: {
       options.settlementTimeoutMs ?? READER_EMAIL_SETTLEMENT_TIMEOUT_MS,
     threadId: options.threadId,
   });
+}
+
+const QUEUED_WATCH_STEP_MS = 60_000;
+const QUEUED_WATCH_STEPS = 60;
+
+/**
+ * Follows a send that is still queued (offline, waiting for sign-in) until the
+ * mailbox settles it, for about an hour at most.
+ */
+export async function waitForQueuedSendToEnd(options: {
+  client: MailClient;
+  accountId: string;
+  operationId: string;
+  threadId: string;
+}): Promise<ReaderEmailOutcome> {
+  let outcome: ReaderEmailOutcome = {
+    status: "queued",
+    reason: "pending",
+    threadId: options.threadId,
+    operationId: options.operationId,
+  };
+  for (let step = 0; step < QUEUED_WATCH_STEPS; step += 1) {
+    outcome = await waitForSettlement({
+      ...options,
+      settlementTimeoutMs: QUEUED_WATCH_STEP_MS,
+    });
+    if (outcome.status !== "queued") return outcome;
+    // A send waiting for sign-in reports at once, so the next look waits.
+    if (outcome.reason === "blocked_auth")
+      await new Promise((resolve) => setTimeout(resolve, QUEUED_WATCH_STEP_MS));
+  }
+  return outcome;
+}
+
+/**
+ * Follows a queued answer to its end. Any end but "sent" (failed, uncertain,
+ * or still waiting when the watch is over) takes the answered mark away, so
+ * the next read of the mailbox decides.
+ */
+export async function unmarkWhenQueuedSendDoesNotSend(
+  options: Parameters<typeof waitForQueuedSendToEnd>[0],
+) {
+  const outcome = await waitForQueuedSendToEnd(options).catch(() => undefined);
+  if (outcome?.status !== "sent")
+    unmarkThreadAnswered(
+      options.accountId,
+      options.threadId,
+      options.operationId,
+    );
 }
 
 class ConflictingSendError extends Error {
@@ -278,12 +344,18 @@ async function waitForSettlement({
     };
     const inspect = () => {
       if (settled) return;
-      const outcome = operationOutcome(handle, threadId);
+      const outcome = operationOutcome(handle, threadId, operationId);
       if (outcome) finish(outcome);
     };
     const unsubscribe = handle.subscribe(inspect);
     const timeout = setTimeout(
-      () => finish({ status: "queued", reason: "pending", threadId }),
+      () =>
+        finish({
+          status: "queued",
+          reason: "pending",
+          threadId,
+          operationId,
+        }),
       settlementTimeoutMs,
     );
     inspect();
@@ -293,6 +365,7 @@ async function waitForSettlement({
 function operationOutcome(
   handle: QueryHandle<OperationState>,
   threadId: string,
+  operationId: string,
 ): ReaderEmailOutcome | undefined {
   const operation = handle.getSnapshot().data;
   if (!operation) return;
@@ -314,7 +387,12 @@ function operationOutcome(
     return { status: "uncertain", ownsNotification: true, threadId };
   }
   if (operation.status === "blocked_auth") {
-    return { status: "queued", reason: "blocked_auth", threadId };
+    return {
+      status: "queued",
+      reason: "blocked_auth",
+      threadId,
+      operationId,
+    };
   }
   if (operation.status === "cancelled" || operation.status === "superseded") {
     return { status: "cancelled" };

@@ -24,6 +24,7 @@ import {
   isDesktopSentryEnabled,
   sendDesktopDiagnostics,
 } from "./sentry";
+import { PRODUCT_NAME } from "./product-name";
 
 const RECORDING_MS = 30_000;
 const MAIL_ENGINE_TIMEOUT_MS = 10_000;
@@ -82,7 +83,7 @@ export async function recordDesktopDiagnostics(input: {
 }
 
 export function diagnosticsFolderName(date: Date) {
-  return `Inbox-Zero-Diagnostics-${date.toISOString().slice(0, 19).replaceAll(":", "-")}`;
+  return `${PRODUCT_NAME.replaceAll(" ", "-")}-Diagnostics-${date.toISOString().slice(0, 19).replaceAll(":", "-")}`;
 }
 
 /**
@@ -181,8 +182,7 @@ async function recordDiagnostics({
     defaultId: 0,
     cancelId: 1,
     message: "Record Diagnostics",
-    detail:
-      "Inbox Zero will record 30 seconds of performance data while you reproduce the problem. It includes timings and app state, not email content.",
+    detail: `${PRODUCT_NAME} will record 30 seconds of performance data while you reproduce the problem. It includes timings and app state, not email content.`,
   });
   if (response !== 0) return;
 
@@ -249,18 +249,18 @@ async function recordDiagnostics({
     await showMessage({
       type: "info",
       message: "Diagnostics saved",
-      detail: `Saved to ${folder}. Send these files to Inbox Zero support.`,
+      detail: `Saved to ${folder}. Send these files to ${PRODUCT_NAME} support.`,
     });
     return;
   }
 
   const send = await showMessage({
     type: "info",
-    buttons: ["Send to Inbox Zero", "Done"],
+    buttons: [`Send to ${PRODUCT_NAME}`, "Done"],
     defaultId: 0,
     cancelId: 1,
     message: "Diagnostics saved",
-    detail: `Saved to ${folder}. Send them to Inbox Zero so we can look into the problem.`,
+    detail: `Saved to ${folder}. Send them to ${PRODUCT_NAME} so we can look into the problem.`,
   });
   if (send.response !== 0) return;
 
@@ -272,7 +272,7 @@ async function recordDiagnostics({
     await showMessage({
       type: "warning",
       message: "Could not send diagnostics",
-      detail: `Send the files in ${folder} to Inbox Zero support instead.`,
+      detail: `Send the files in ${folder} to ${PRODUCT_NAME} support instead.`,
     });
     return;
   }

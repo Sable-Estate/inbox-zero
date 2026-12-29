@@ -1,4 +1,8 @@
+import { BRAND_URL } from "@/utils/branding";
+import { SOURCE_REPOSITORY_URL } from "@/utils/source-repository";
 import { env } from "@/env";
+import type { McpToolSwitches } from "@/utils/mcp/permission-label";
+import { isChatReadEnabled } from "@/utils/messaging/chat-read/config";
 
 export const MCP_SCOPES = [
   "mcp:read",
@@ -6,8 +10,8 @@ export const MCP_SCOPES = [
   "mcp:send",
   "offline_access",
 ] as const;
-export const MCP_DOCS_URL = "https://docs.getinboxzero.com/api-reference/mcp";
-export const MCP_GUIDE_URL = "https://docs.getinboxzero.com/essentials/mcp";
+export const MCP_DOCS_URL = `${BRAND_URL}/mcp`;
+export const MCP_GUIDE_URL = SOURCE_REPOSITORY_URL;
 
 export function getMcpScopes() {
   return MCP_SCOPES.filter(
@@ -23,6 +27,14 @@ export function isMcpSendAvailable() {
       env.NEXT_PUBLIC_MAIL_APP_ENABLED &&
       env.MCP_MAILBOX_TOOLS_ENABLED,
   );
+}
+
+export function getMcpToolSwitches(): McpToolSwitches {
+  return {
+    mailboxTools: env.MCP_MAILBOX_TOOLS_ENABLED,
+    chatTools: isChatReadEnabled(),
+    driveChangeTools: isMcpSendAvailable(),
+  };
 }
 
 export function isMcpServerAvailable() {

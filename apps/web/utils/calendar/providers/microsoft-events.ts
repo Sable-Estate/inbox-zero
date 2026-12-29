@@ -32,6 +32,7 @@ const MICROSOFT_TEAMS_PROVIDER = "teamsForBusiness";
 
 export interface MicrosoftCalendarConnectionParams {
   accessToken: string | null;
+  connectionId?: string | null;
   emailAccountId: string;
   expiresAt: number | null;
   refreshToken: string | null;
@@ -58,6 +59,7 @@ type MicrosoftEvent = {
   onlineMeetingProvider?: string;
   isCancelled?: boolean;
   isAllDay?: boolean;
+  originalStartTimeZone?: string;
   singleValueExtendedProperties?: Array<{ id: string; value: string }>;
   responseStatus?: { response?: string };
 };
@@ -87,6 +89,7 @@ export class MicrosoftCalendarEventProvider implements CalendarEventProvider {
       refreshToken: this.connection.refreshToken,
       expiresAt: this.connection.expiresAt,
       emailAccountId: this.connection.emailAccountId,
+      connectionId: this.connection.connectionId,
       logger: this.logger,
     });
   }
@@ -394,7 +397,12 @@ export class MicrosoftCalendarEventProvider implements CalendarEventProvider {
         ),
       startTime: new Date(event.start?.dateTime || Date.now()),
       endTime: new Date(event.end?.dateTime || Date.now()),
-      ...(event.isAllDay ? { isAllDay: true } : {}),
+      ...(event.isAllDay
+        ? {
+            isAllDay: true,
+            originalTimeZone: event.originalStartTimeZone || undefined,
+          }
+        : {}),
       organizerEmail: event.organizer?.emailAddress?.address || undefined,
       isOrganizer: event.isOrganizer,
       userDeclined: event.responseStatus?.response

@@ -1,6 +1,5 @@
 import {
   ExecutedActionStatus,
-  ExecutedRuleStatus,
   ScheduledActionStatus,
 } from "@/generated/prisma/enums";
 import type { ScheduledAction } from "@/generated/prisma/client";
@@ -22,6 +21,15 @@ import {
   persistExecutedActionOutcome,
 } from "@/utils/ai/executed-action-outcome";
 import { isSendingActionType } from "@/utils/ai/sending-action";
+import { checkAndCompleteExecutedRule } from "@/utils/scheduled-actions/rule-run-status";
+import {
+  cancelScheduledActionIfRuleInactive,
+  cancelScheduledActionWithReason,
+} from "@/utils/scheduled-actions/cancel-inactive-rule-actions";
+import {
+  isOrganizationRuleActionTypeAllowed,
+  ORGANIZATION_RULE_BLOCKED_ACTION_MESSAGE,
+} from "@/utils/organizations/rule-action-types";
 
 const MODULE = "scheduled-actions-executor";
 
@@ -43,6 +51,16 @@ export async function executeScheduledAction(
   log.info("Executing scheduled action");
 
   try {
+    const blockedReason = await getBlockedActionReason(scheduledAction);
+    if (blockedReason) {
+      await cancelScheduledActionWithReason(scheduledAction.id, blockedReason);
+      log.info("Cancelled delayed action", { reason: blockedReason });
+      return { success: true, cancelled: true as const };
+    }
+    if (await cancelIfRuleInactive(scheduledAction, log)) {
+      return { success: true, cancelled: true as const };
+    }
+
     const emailAccount = await getEmailAccountWithAiAndTokens({
       emailAccountId: scheduledAction.emailAccountId,
     });
@@ -60,6 +78,12 @@ export async function executeScheduledAction(
       );
       await checkAndCompleteExecutedRule(scheduledAction.executedRuleId, log);
       return { success: true, reason: "Email no longer exists" };
+    }
+
+    // Reading the email takes a moment; a rule changed meanwhile still counts.
+    // A change landing after this check and before the send is not caught.
+    if (await cancelIfRuleInactive(scheduledAction, log)) {
+      return { success: true, cancelled: true as const };
     }
 
     const actionItem: ActionItem = {
@@ -111,6 +135,20 @@ export async function executeScheduledAction(
     await checkAndCompleteExecutedRule(scheduledAction.executedRuleId, log);
     return { success: false, error };
   }
+}
+
+async function getBlockedActionReason(scheduledAction: ScheduledAction) {
+  if (isOrganizationRuleActionTypeAllowed(scheduledAction.actionType))
+    return null;
+  const executedRule = await prisma.executedRule.findUnique({
+    where: { id: scheduledAction.executedRuleId },
+    select: { fromOrganizationRule: true },
+  });
+  if (executedRule?.fromOrganizationRule)
+    return ORGANIZATION_RULE_BLOCKED_ACTION_MESSAGE;
+  if (executedRule?.fromOrganizationRule === null)
+    return "Delayed action skipped because its rule origin is unknown";
+  return null;
 }
 
 /**
@@ -343,53 +381,13 @@ async function markActionFailed(
   });
 }
 
-/**
- * Check if all scheduled actions for an ExecutedRule are complete
- * and update the ExecutedRule status accordingly
- */
-export async function checkAndCompleteExecutedRule(
-  executedRuleId: string,
+async function cancelIfRuleInactive(
+  scheduledAction: ScheduledAction,
   log: Logger,
 ) {
-  const pendingActions = await prisma.scheduledAction.count({
-    where: {
-      executedRuleId,
-      status: {
-        in: [ScheduledActionStatus.PENDING, ScheduledActionStatus.EXECUTING],
-      },
-    },
-  });
-
-  if (pendingActions === 0) {
-    const failedActions = await prisma.scheduledAction.count({
-      where: {
-        executedRuleId,
-        status: ScheduledActionStatus.FAILED,
-      },
-    });
-
-    if (failedActions > 0) {
-      await prisma.executedRule.update({
-        where: { id: executedRuleId },
-        data: {
-          status: ExecutedRuleStatus.ERROR,
-          reason: "One or more scheduled actions failed",
-        },
-      });
-
-      log.info("ExecutedRule errored - some scheduled actions failed", {
-        executedRuleId,
-        failedActions,
-      });
-    } else {
-      await prisma.executedRule.update({
-        where: { id: executedRuleId },
-        data: { status: ExecutedRuleStatus.APPLIED },
-      });
-
-      log.info("Completed ExecutedRule - all scheduled actions finished", {
-        executedRuleId,
-      });
-    }
-  }
+  const cancelled = await cancelScheduledActionIfRuleInactive(
+    scheduledAction.id,
+  );
+  if (cancelled) log.info("Cancelled delayed action of an inactive rule");
+  return cancelled;
 }

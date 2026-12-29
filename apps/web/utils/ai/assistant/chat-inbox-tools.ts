@@ -1,3 +1,4 @@
+import { tryGetSendAsEmails, matchesUserAddress } from "@/utils/email/send-as";
 import { type InferUITool, tool } from "ai";
 import { z } from "zod";
 import type { Logger } from "@/utils/logger";
@@ -7,6 +8,7 @@ import { createEmailProvider } from "@/utils/email/provider";
 import { isGoogleProvider } from "@/utils/email/provider-types";
 import {
   extractEmailAddress,
+  extractEmailAddresses,
   extractUniqueEmailAddresses,
   isValidEmail,
   splitRecipientList,
@@ -16,6 +18,10 @@ import { SystemType } from "@/generated/prisma/enums";
 import type { EmailProvider } from "@/utils/email/types";
 import type { ParsedMessage } from "@/utils/types";
 import { getEmailForLLM } from "@/utils/get-email-from-message";
+import {
+  readableDescription,
+  readablePreview,
+} from "@/utils/ai/content-sanitizer";
 import { getFormattedSenderAddress } from "@/utils/email/get-formatted-sender-address";
 import { runWithBoundedConcurrency } from "@/utils/async";
 import { findNestedLabelMatches } from "@/utils/label/find-nested-label-matches";
@@ -62,8 +68,9 @@ import {
 import { validateUserAndAiAccess } from "@/utils/user/validate";
 import { SafeError } from "@/utils/error";
 import { notifyMailboxChanged } from "@/utils/mailbox-push";
+import { BRAND_NAME } from "@/utils/branding";
 import { picturesAsAltText } from "@/utils/email/pictures-as-alt-text";
-import { removeLoadingHtml } from "@/utils/email/remove-loading-html";
+import { sanitizeAiHtml } from "@/utils/email/sanitize-ai-html";
 
 const SEARCH_INBOX_MAX_RESULTS = 20;
 const SEARCH_INBOX_PAGE_TOKEN_PREFIX = "search:";
@@ -785,10 +792,9 @@ export const readEmailTool = ({
   logger: Logger;
 }) =>
   tool({
-    description:
-      "Read the full content of an email by message ID, up to 4000 characters with HTML converted to plain text. Use this whenever the user asks for the full text, body, or details of a specific email: locate the email with searchInbox first, then call this with the messageId from the search results. Search results only include short snippets, not the full content.",
+    description: `Read a message (up to 4000 characters) and recent thread excerpts including sent replies, excluding drafts. Use a messageId from searchInbox for details or before claiming a reply is outstanding. For reply status, look for an answer after the request. If none is confirmed, search sent mail yourself (${isGoogleProvider(provider) ? "Gmail: in:sent" : "Outlook: set folderName to the mailbox’s Sent Items folder"}, not just a recipient filter). Report one outcome: answered if a later message resolves the request, apparently open if both checks succeeded with no answer, or unverified if a check failed or was incomplete. Never infer an obligation from a failed search. If a later message resolves the request, do not suggest or offer another reply. sent:null means the author is unverified. Explain that a copied answer may come from the user's alias.`,
     inputSchema: readEmailInputSchema,
-    execute: async ({ messageId }) => {
+    execute: async ({ messageId }, { abortSignal }) => {
       trackToolCall({ tool: "read_email", email, logger });
 
       try {
@@ -804,6 +810,13 @@ export const readEmailTool = ({
         return {
           messageId: message.id,
           threadId: message.threadId,
+          thread: await readThreadContext({
+            email,
+            emailProvider,
+            message,
+            logger,
+            abortSignal,
+          }),
           externalUrl: message.externalUrl,
           from: emailForLLM.from,
           to: emailForLLM.to,
@@ -811,7 +824,9 @@ export const readEmailTool = ({
           replyTo: emailForLLM.replyTo,
           subject: emailForLLM.subject,
           content: emailForLLM.content,
-          date: emailForLLM.date?.toISOString() ?? message.date,
+          date: message.internalDate
+            ? emailForLLM.date?.toISOString()
+            : message.date,
           attachments: emailForLLM.attachments,
         };
       } catch (error) {
@@ -1164,8 +1179,8 @@ const buildManageInboxTool = ({
         if (responseSurface === "messaging") {
           return {
             error: isTrash
-              ? "Nothing was trashed. Trashing needs a confirmation that is only available in the Inbox Zero web app."
-              : "No drafts were deleted. Deleting drafts needs a confirmation that is only available in the Inbox Zero web app.",
+              ? `Nothing was trashed. Trashing needs a confirmation that is only available in the ${BRAND_NAME} web app.`
+              : `No drafts were deleted. Deleting drafts needs a confirmation that is only available in the ${BRAND_NAME} web app.`,
           };
         }
         const threadIds = parsedInput.threadIds!;
@@ -1537,7 +1552,7 @@ function createPendingSendEmailOutput(
       cc: input.cc || null,
       bcc: input.bcc || null,
       subject: input.subject,
-      messageHtml: removeLoadingHtml(input.messageHtml),
+      messageHtml: sanitizeAiHtml(input.messageHtml),
       from,
     },
   };
@@ -1682,6 +1697,9 @@ function formatSearchInboxResult({
     hasMore: Boolean(searchResult.nextPageToken),
     summary: summarizeSearchResults(items),
     messages: items,
+    ...(searchResult.notice && {
+      note: "Message bodies were not searched; only subjects and names.",
+    }),
     ...(noMatches && {
       [taxonomyNamesKey === "categoryNames"
         ? "availableCategoryNames"
@@ -1721,7 +1739,7 @@ function mapMessageForSearchResult(
     subject: message.subject,
     from: message.headers.from,
     to: message.headers.to,
-    snippet: message.snippet,
+    snippet: readablePreview(message),
     date: message.date,
     [taxonomyNamesKey]: labelNames,
     category,
@@ -2189,11 +2207,7 @@ async function extractAttachmentText(
   }
 
   if (mimeType === "text/html") {
-    const { htmlToText } = await import("html-to-text");
-    const text = htmlToText(buffer.toString("utf-8"), {
-      wordwrap: false,
-      selectors: [{ selector: "img", format: "skip" }],
-    });
+    const text = readableDescription(buffer.toString("utf-8"));
     const truncated = text.length > MAX_ATTACHMENT_TEXT_LENGTH;
     return {
       text: truncated
@@ -2223,3 +2237,74 @@ const THREAD_ACTION_TOTAL_KEYS: Partial<Record<ManageInboxAction, string>> = {
   label_threads: "threads_labeled",
   remove_label_threads: "threads_unlabeled",
 };
+
+async function readThreadContext({
+  email,
+  emailProvider,
+  message,
+  logger,
+  abortSignal,
+}: {
+  email: string;
+  emailProvider: EmailProvider;
+  message: ParsedMessage;
+  logger: Logger;
+  abortSignal?: AbortSignal;
+}) {
+  try {
+    const { messages } = await emailProvider.getThread(message.threadId, {
+      complete: true,
+      signal: abortSignal,
+    });
+    if (!messages.length) return { unavailable: true };
+    const recent = messages.slice(-20);
+    const aliases = await tryGetSendAsEmails({
+      provider: emailProvider,
+      userEmail: email,
+      logger,
+    });
+    const userEmails = [email, ...(aliases ?? [])];
+    return {
+      omittedEarlierMessages: messages.length - recent.length,
+      ...(aliases === null && {
+        verificationRequired:
+          "Aliases unavailable. Unverified messages may be from the user's aliases, including self-copies.",
+      }),
+      messages: recent.map((item) => {
+        const excerpt = getEmailForLLM(item, { maxLength: 1000 });
+        let sent: boolean | null = emailProvider.isSentMessage(item);
+        const matchesSender = matchesUserAddress(item, userEmails);
+        if (!sent && (matchesSender || aliases === null)) sent = null;
+        return {
+          messageId: item.id,
+          sent,
+          ...(sent === null &&
+            aliases === null && {
+              accountListedAsRecipient: [
+                item.headers.to,
+                item.headers.cc,
+                item.headers.bcc,
+              ].some((header) =>
+                extractEmailAddresses(header ?? "").some(
+                  (recipient) =>
+                    recipient.toLowerCase() === email.toLowerCase(),
+                ),
+              ),
+            }),
+          ...(sent === null &&
+            matchesSender && {
+              verificationRequired:
+                "The From address matches the user or an alias but does not prove the user sent this message.",
+            }),
+          from: excerpt.from,
+          ...(sent === null && { to: excerpt.to?.slice(0, 300) }),
+          date: item.internalDate ? excerpt.date?.toISOString() : item.date,
+          content: item.id === message.id ? undefined : excerpt.content,
+        };
+      }),
+    };
+  } catch (error) {
+    logger.warn("Could not load conversation for email", { error });
+    return { unavailable: true };
+  }
+}

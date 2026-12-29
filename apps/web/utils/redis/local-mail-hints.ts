@@ -6,8 +6,16 @@ export function localMailHintChannel(emailAccountId: string) {
   return `local-mail:${emailAccountId}`;
 }
 
+export function localMailInterestKey(emailAccountId: string) {
+  return `local-mail-interest:${emailAccountId}`;
+}
+
+export function localMailHintCooldownKey(emailAccountId: string) {
+  return `local-mail-hint-cooldown:${emailAccountId}`;
+}
+
 export async function refreshLocalMailInterest(emailAccountId: string) {
-  await redis.set(`local-mail-interest:${emailAccountId}`, "1", { ex: 75 });
+  await redis.set(localMailInterestKey(emailAccountId), "1", { ex: 75 });
 }
 
 export async function publishLocalMailHint(
@@ -15,9 +23,9 @@ export async function publishLocalMailHint(
   logger: Logger,
 ) {
   try {
-    if (!(await redis.exists(`local-mail-interest:${emailAccountId}`))) return;
+    if (!(await redis.exists(localMailInterestKey(emailAccountId)))) return;
     const acquired = await redis.set(
-      `local-mail-hint-cooldown:${emailAccountId}`,
+      localMailHintCooldownKey(emailAccountId),
       "1",
       {
         nx: true,

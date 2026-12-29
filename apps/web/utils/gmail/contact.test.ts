@@ -621,6 +621,35 @@ describe("listContactPhotos", () => {
 
     expect(otherContactsListMock).not.toHaveBeenCalled();
   });
+
+  it("the service not enabled is no missing permission: no Reconnect", async () => {
+    const off = Object.assign(
+      new Error(
+        "Google People API has not been used in project 1 before or it is disabled.",
+      ),
+      {
+        status: 403,
+        response: {
+          status: 403,
+          data: {
+            error: {
+              code: 403,
+              status: "PERMISSION_DENIED",
+              details: [{ reason: "SERVICE_DISABLED" }],
+            },
+          },
+        },
+      },
+    );
+    const client = {
+      people: { searchContacts: vi.fn().mockRejectedValue(off) },
+      otherContacts: { search: vi.fn().mockRejectedValue(off) },
+    } as never;
+
+    await expect(
+      searchContacts(client, "ma", createTestLogger()),
+    ).resolves.toEqual([]);
+  });
 });
 
 function createPhotoClient({

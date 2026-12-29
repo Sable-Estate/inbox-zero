@@ -45,6 +45,9 @@ export const LlmUseCase = {
   Summarise: "summarise",
   TranslateEmail: "translate-email",
   UnsubscribePageState: "unsubscribe-page-state",
+  WorkflowChoose: "workflow-choose",
+  WorkflowWrite: "workflow-write",
+  WorkflowDraft: "workflow-draft",
   WritingStyleAnalysis: "writing-style-analysis",
 } as const;
 
@@ -93,6 +96,9 @@ export const LLM_USE_CASE_MODEL_TYPES = {
   [LlmUseCase.Summarise]: "default",
   [LlmUseCase.TranslateEmail]: "economy",
   [LlmUseCase.UnsubscribePageState]: "economy",
+  [LlmUseCase.WorkflowChoose]: "economy",
+  [LlmUseCase.WorkflowWrite]: "draft",
+  [LlmUseCase.WorkflowDraft]: "default",
   [LlmUseCase.WritingStyleAnalysis]: "default",
 } as const satisfies Record<LlmUseCase, ModelType>;
 

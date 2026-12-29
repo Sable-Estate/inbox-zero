@@ -121,10 +121,7 @@ export async function determineConversationStatus({
   // Status rules are matched together through one meta rule, so each status
   // rule's own static conditions and sender exclusions are enforced here,
   // once the status is known.
-  if (
-    failsStaticConditions(rule, message) ||
-    (await isSenderExcludedFromRule(rule, message))
-  ) {
+  if (await messageFailsStatusRuleConditions(rule, message)) {
     logger.info(
       "Message does not meet the determined status rule's conditions",
       {
@@ -149,12 +146,16 @@ export async function updateThreadTrackers({
   messageId,
   sentAt,
   status,
+  keepAwaiting,
 }: {
   emailAccountId: string;
   threadId: string;
   messageId: string;
   sentAt: Date;
-  status: SystemType;
+  // null resolves the thread's trackers without starting a new one
+  status: SystemType | null;
+  // Open AWAITING entries stay open: an automatic answer is not a reply
+  keepAwaiting?: boolean;
 }) {
   // Resolve all existing trackers for this thread
   await withPrismaRetry(
@@ -164,6 +165,7 @@ export async function updateThreadTrackers({
           emailAccountId,
           threadId,
           resolved: false,
+          ...(keepAwaiting && { type: { not: ThreadTrackerType.AWAITING } }),
         },
         data: {
           resolved: true,
@@ -172,7 +174,7 @@ export async function updateThreadTrackers({
     { logger },
   );
 
-  const getTrackerType = (status: SystemType) => {
+  const getTrackerType = (status: SystemType | null) => {
     if (status === SystemType.TO_REPLY) return ThreadTrackerType.NEEDS_REPLY;
     if (status === SystemType.AWAITING_REPLY) return ThreadTrackerType.AWAITING;
 
@@ -203,8 +205,31 @@ export async function updateThreadTrackers({
   }
 }
 
+export type StatusRuleConditions = Pick<
+  RuleWithActions,
+  | "groupId"
+  | "from"
+  | "to"
+  | "subject"
+  | "body"
+  | "instructions"
+  | "conditionalOperator"
+>;
+
+// Checks a status rule's own static conditions and learned-pattern
+// exclusions. Its AI instructions are left to the status classifier.
+export async function messageFailsStatusRuleConditions(
+  rule: StatusRuleConditions,
+  message: ParsedMessage,
+) {
+  return (
+    failsStaticConditions(rule, message) ||
+    (await isSenderExcludedFromRule(rule, message))
+  );
+}
+
 async function isSenderExcludedFromRule(
-  rule: RuleWithActions,
+  rule: StatusRuleConditions,
   message: ParsedMessage,
 ) {
   if (!rule.groupId) return false;
@@ -223,7 +248,10 @@ async function isSenderExcludedFromRule(
   return !!findExcludingGroupItem(message.headers, groupItems);
 }
 
-function failsStaticConditions(rule: RuleWithActions, message: ParsedMessage) {
+function failsStaticConditions(
+  rule: StatusRuleConditions,
+  message: ParsedMessage,
+) {
   if (!getConditionTypes(rule).STATIC) return false;
 
   const { matched, potentialAiMatch } = evaluateRuleConditions({

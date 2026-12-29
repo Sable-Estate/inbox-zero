@@ -1,6 +1,7 @@
 export type SendWarning =
   | { type: "missing-attachment" }
-  | { type: "unfilled-placeholder"; placeholder: string };
+  | { type: "unfilled-placeholder"; placeholder: string }
+  | { type: "no-subject" };
 
 // A warning, not a block: a word list is good enough to catch the common
 // forgot-the-file case. Add a language by adding its words here.
@@ -22,11 +23,17 @@ const PLACEHOLDER = /\[[^[\]\n]{1,60}\]/;
 export function getSendWarnings({
   text,
   hasAttachments,
+  subject,
 }: {
   text: string;
   hasAttachments: boolean;
+  subject: string;
 }): SendWarning[] {
   const warnings: SendWarning[] = [];
+
+  if (!subject.trim()) {
+    warnings.push({ type: "no-subject" });
+  }
 
   if (!hasAttachments && ATTACHMENT_MENTION.test(text)) {
     warnings.push({ type: "missing-attachment" });

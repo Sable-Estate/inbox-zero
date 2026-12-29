@@ -1,8 +1,18 @@
+import { after } from "next/server";
+import { clearAccountDisconnectedErrorIfResolved } from "@/utils/error-messages";
+import { clearMailboxCache } from "@/utils/redis/mailbox-keys";
+import { isSameMicrosoftProviderAccount } from "@/utils/oauth/microsoft-provider-account";
 import { env } from "@/env";
 import { auth } from "@/utils/auth";
 import { hash } from "@/utils/hash";
 import prisma from "@/utils/prisma";
-import { OUTLOOK_LINKING_STATE_COOKIE_NAME } from "@/utils/outlook/constants";
+import { ensureEmailAccountsWatched } from "@/utils/email/watch-manager";
+import {
+  OUTLOOK_CONSENT_ERROR_COOKIE_NAME,
+  OUTLOOK_CONSENT_ERROR_MAX_AGE_SECONDS,
+  OUTLOOK_LINKING_STATE_COOKIE_NAME,
+} from "@/utils/outlook/constants";
+import { oauthStateCookieOptions } from "@/utils/oauth/state";
 import { withError } from "@/utils/middleware";
 import { captureException, SafeError } from "@/utils/error";
 import { validateOAuthCallback } from "@/utils/oauth/callback-validation";
@@ -185,7 +195,7 @@ export const GET = withError("outlook/linking/callback", async (request) => {
     try {
       const result = await fetchMicrosoftUserProfile(tokens.access_token);
       profile = result.profile;
-      providerEmail = result.email;
+      providerEmail = result.email.trim().toLowerCase();
 
       const { oid } = decodeMicrosoftIdTokenClaims(tokens.id_token);
       if (!oid) {
@@ -222,7 +232,13 @@ export const GET = withError("outlook/linking/callback", async (request) => {
     for (const legacyId of legacyProviderAccountIds) {
       if (existingAccount) break;
       existingAccount = await findMicrosoftAccountByProviderAccountId(legacyId);
-      shouldMigrateProviderAccountId = !!existingAccount;
+      shouldMigrateProviderAccountId =
+        !!existingAccount &&
+        isSameMicrosoftProviderAccount({
+          currentProviderAccountId: legacyId,
+          nextProviderAccountId: providerAccountId,
+          legacyProviderAccountIds,
+        });
     }
 
     if (
@@ -278,7 +294,12 @@ export const GET = withError("outlook/linking/callback", async (request) => {
       await updateMicrosoftAccountTokens(
         linkingResult.existingAccountId,
         tokens,
-        { providerAccountId },
+        {
+          providerAccountId,
+          userId: targetUserId,
+          logger,
+          resetSync: { email: providerEmail },
+        },
       );
 
       return completeMicrosoftTokenUpdate({
@@ -332,6 +353,7 @@ export const GET = withError("outlook/linking/callback", async (request) => {
             expires_at: expiresAt,
             scope: tokens.scope,
             token_type: tokens.token_type,
+            id_token: tokens.id_token,
             emailAccount: {
               create: {
                 email: providerEmail,
@@ -352,6 +374,16 @@ export const GET = withError("outlook/linking/callback", async (request) => {
           targetUserId,
           accountId: newAccount.id,
         });
+
+        after(() =>
+          ensureEmailAccountsWatched({ userIds: [targetUserId], logger }).catch(
+            (error) => {
+              logger.error("Failed to watch the new Microsoft mailbox", {
+                error,
+              });
+            },
+          ),
+        );
         logger.info("OAuth linking callback completed", {
           accountId: newAccount.id,
           outcome: "account_created_and_linked",
@@ -380,7 +412,10 @@ export const GET = withError("outlook/linking/callback", async (request) => {
               },
             );
 
-            await updateMicrosoftAccountTokens(accountNow.id, tokens);
+            await updateMicrosoftAccountTokens(accountNow.id, tokens, {
+              userId: targetUserId,
+              logger,
+            });
             logger.info("OAuth linking callback completed", {
               accountId: accountNow.id,
               outcome: "tokens_updated",
@@ -412,7 +447,13 @@ export const GET = withError("outlook/linking/callback", async (request) => {
       await updateMicrosoftAccountTokens(
         linkingResult.existingAccountId,
         tokens,
-        shouldMigrateProviderAccountId ? { providerAccountId } : undefined,
+        {
+          userId: targetUserId,
+          logger,
+          providerAccountId: shouldMigrateProviderAccountId
+            ? providerAccountId
+            : undefined,
+        },
       );
 
       logger.info("Successfully updated tokens for Microsoft account", {
@@ -446,6 +487,8 @@ export const GET = withError("outlook/linking/callback", async (request) => {
     });
 
     await updateMicrosoftAccountTokens(linkingResult.sourceAccountId, tokens, {
+      userId: targetUserId,
+      logger,
       providerAccountId,
     });
 
@@ -487,6 +530,7 @@ interface MicrosoftTokens {
   access_token: string;
   expires_at?: number;
   expires_in?: string | number;
+  id_token?: string | null;
   refresh_token?: string | null;
   scope?: string | null;
   token_type?: string | null;
@@ -606,15 +650,20 @@ function findMicrosoftAccountByProviderAccountId(providerAccountId: string) {
   });
 }
 
-async function updateMicrosoftAccountTokens(
+export async function updateMicrosoftAccountTokens(
   accountId: string,
   tokens: MicrosoftTokens,
-  options?: { providerAccountId?: string },
+  options: {
+    providerAccountId?: string;
+    userId: string;
+    logger: Logger;
+    resetSync?: { email: string };
+  },
 ) {
-  await prisma.account.update({
+  const accountUpdate = prisma.account.update({
     where: { id: accountId },
     data: {
-      ...(options?.providerAccountId && {
+      ...(options.providerAccountId && {
         providerAccountId: options.providerAccountId,
       }),
       access_token: tokens.access_token,
@@ -625,18 +674,50 @@ async function updateMicrosoftAccountTokens(
       expires_at: parseMicrosoftExpiresAt(tokens),
       scope: tokens.scope,
       token_type: tokens.token_type,
+      ...(tokens.id_token != null && { id_token: tokens.id_token }),
       disconnectedAt: null,
     },
   });
 
+  if (options.resetSync) {
+    const [, mailbox] = await prisma.$transaction([
+      accountUpdate,
+      prisma.emailAccount.update({
+        where: { accountId },
+        data: {
+          lastSyncedHistoryId: null,
+          watchEmailsExpirationDate: null,
+          watchEmailsSubscriptionId: null,
+        },
+        select: { id: true },
+      }),
+    ]);
+    after(() =>
+      clearMailboxCache({
+        userId: options.userId,
+        emailAccountId: mailbox.id,
+        email: options.resetSync!.email,
+      }),
+    );
+  } else {
+    await accountUpdate;
+  }
+
+  await clearAccountDisconnectedErrorIfResolved({
+    userId: options.userId,
+    logger: options.logger,
+  });
+
   // Force subscription renewal on next watch cycle after reconnect.
   // This avoids reusing stale subscription state that can survive token issues.
-  await prisma.emailAccount.updateMany({
-    where: { accountId },
-    data: {
-      watchEmailsExpirationDate: new Date(0),
-    },
-  });
+  if (!options.resetSync) {
+    await prisma.emailAccount.updateMany({
+      where: { accountId },
+      data: {
+        watchEmailsExpirationDate: new Date(0),
+      },
+    });
+  }
 }
 
 function handleMicrosoftOAuthAuthorizeError(params: {
@@ -662,25 +743,29 @@ function handleMicrosoftOAuthAuthorizeError(params: {
     ),
   });
 
-  if (mappedError) {
-    return createAccountLinkingRedirect({
-      query: {
-        error: mappedError.errorCode,
-        error_description: mappedError.userMessage,
-      },
-      stateCookieName: OUTLOOK_LINKING_STATE_COOKIE_NAME,
-    });
-  }
+  const response = mappedError
+    ? createAccountLinkingRedirect({
+        query: {
+          error: mappedError.errorCode,
+          error_description: mappedError.userMessage,
+        },
+        stateCookieName: OUTLOOK_LINKING_STATE_COOKIE_NAME,
+      })
+    : createAccountLinkingRedirect({
+        query: {
+          error: "link_failed",
+          error_description: getSafeMicrosoftOAuthErrorDescription(
+            params.errorDescription,
+          ),
+        },
+        stateCookieName: OUTLOOK_LINKING_STATE_COOKIE_NAME,
+      });
 
-  return createAccountLinkingRedirect({
-    query: {
-      error: "link_failed",
-      error_description: getSafeMicrosoftOAuthErrorDescription(
-        params.errorDescription,
-      ),
-    },
-    stateCookieName: OUTLOOK_LINKING_STATE_COOKIE_NAME,
+  response.cookies.set(OUTLOOK_CONSENT_ERROR_COOKIE_NAME, "1", {
+    ...oauthStateCookieOptions,
+    maxAge: OUTLOOK_CONSENT_ERROR_MAX_AGE_SECONDS,
   });
+  return response;
 }
 
 function validateMicrosoftOAuthErrorState(params: {

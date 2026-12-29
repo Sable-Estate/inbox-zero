@@ -13,6 +13,10 @@ import {
   syncOrganizationRuleToMembers,
   syncOrganizationRulesForNewMember,
 } from "./rules";
+import {
+  ORGANIZATION_RULE_ACTION_TYPES,
+  ORGANIZATION_RULE_BLOCKED_ACTION_MESSAGE,
+} from "./rule-action-types";
 
 const { mockEnv } = vi.hoisted(() => ({
   mockEnv: {
@@ -40,7 +44,11 @@ vi.mock("@/env", () => ({
   },
 }));
 
+import { writeAndCancelInactiveRuleActions } from "@/utils/scheduled-actions/cancel-inactive-rule-actions";
 vi.mock("@/utils/prisma");
+vi.mock("@/utils/scheduled-actions/cancel-inactive-rule-actions", () => ({
+  writeAndCancelInactiveRuleActions: vi.fn(({ write }) => Promise.all(write)),
+}));
 
 const logger = createTestLogger();
 
@@ -179,18 +187,64 @@ describe("assertOrganizationRuleActionsSupported", () => {
     ).toThrow();
   });
 
-  it("rejects outbound actions when email sending is disabled", () => {
-    mockEnv.emailSendEnabled = false;
-
+  it("refuses reply, forward, send and webhook actions, even on a rule that already has one", () => {
     for (const type of [
       ActionType.REPLY,
       ActionType.FORWARD,
       ActionType.SEND_EMAIL,
+      ActionType.CALL_WEBHOOK,
     ]) {
       expect(() =>
         assertOrganizationRuleActionsSupported([{ type }]),
       ).toThrow();
+      expect(() =>
+        assertOrganizationRuleActionsSupported(
+          [{ id: "organization-action-1", type }],
+          [{ id: "organization-action-1", type }],
+        ),
+      ).toThrow();
     }
+  });
+
+  it.each(
+    Object.values(ActionType),
+  )("accepts %s on save exactly when the allow list names it", (type) => {
+    const allowed = (
+      ORGANIZATION_RULE_ACTION_TYPES as readonly ActionType[]
+    ).includes(type);
+    if (allowed) {
+      expect(() =>
+        assertOrganizationRuleActionsSupported([{ type }]),
+      ).not.toThrow();
+    } else {
+      expect(() =>
+        assertOrganizationRuleActionsSupported([{ type }]),
+      ).toThrow();
+    }
+  });
+
+  it("keeps the messaging-channel message for both channel types", () => {
+    for (const type of [
+      ActionType.NOTIFY_MESSAGING_CHANNEL,
+      ActionType.DRAFT_MESSAGING_CHANNEL,
+    ]) {
+      expect(() => assertOrganizationRuleActionsSupported([{ type }])).toThrow(
+        "Messaging channel actions can't be used in organization rules because each member needs their own channel.",
+      );
+    }
+  });
+
+  it.each([
+    ActionType.REPLY,
+    ActionType.FORWARD,
+    ActionType.SEND_EMAIL,
+    ActionType.CALL_WEBHOOK,
+    ActionType.NOTIFY_SENDER,
+    ActionType.INTEGRATION,
+  ])("refuses %s with the plain team-rule message", (type) => {
+    expect(() => assertOrganizationRuleActionsSupported([{ type }])).toThrow(
+      ORGANIZATION_RULE_BLOCKED_ACTION_MESSAGE,
+    );
   });
 });
 
@@ -204,7 +258,7 @@ describe("syncOrganizationRuleToMembers", () => {
   });
 
   it("creates one member copy per member with org link and member opt-in", async () => {
-    prisma.rule.findFirst.mockResolvedValue(null as never);
+    prisma.rule.findMany.mockResolvedValueOnce([]);
     prisma.rule.create.mockResolvedValue({} as never);
 
     await syncOrganizationRuleToMembers({
@@ -212,6 +266,7 @@ describe("syncOrganizationRuleToMembers", () => {
       logger,
     });
 
+    expect(prisma.rule.findMany).toHaveBeenCalledTimes(1);
     expect(prisma.rule.create).toHaveBeenCalledTimes(2);
 
     const createData = prisma.rule.create.mock.calls[0]?.[0]?.data as Record<
@@ -227,8 +282,95 @@ describe("syncOrganizationRuleToMembers", () => {
     });
   });
 
+  it("does not copy a reply, forward, send or webhook action to members", async () => {
+    prisma.organizationRule.findUnique.mockResolvedValue(
+      orgRule({
+        actions: [
+          orgAction(),
+          orgAction({
+            id: "org-action-2",
+            type: ActionType.FORWARD,
+            to: "forward@example.com",
+          }),
+        ],
+      }) as never,
+    );
+    prisma.rule.findMany.mockResolvedValueOnce([]);
+    prisma.rule.create.mockResolvedValue({} as never);
+
+    await syncOrganizationRuleToMembers({
+      organizationRuleId: "org-rule-1",
+      logger,
+    });
+
+    const createData = prisma.rule.create.mock.calls[0]?.[0]?.data as {
+      actions: { createMany: { data: Record<string, unknown>[] } };
+    };
+    expect(createData.actions.createMany.data.map((a) => a.type)).toEqual([
+      ActionType.LABEL,
+    ]);
+  });
+
+  it.each(
+    Object.values(ActionType),
+  )("copies %s to members exactly when the allow list names it", async (type) => {
+    prisma.organizationRule.findUnique.mockResolvedValue(
+      orgRule({
+        actions: [orgAction({ type, label: "Team", folderName: "Archive" })],
+      }) as never,
+    );
+    prisma.rule.findMany.mockResolvedValueOnce([]);
+    prisma.rule.create.mockResolvedValue({} as never);
+
+    await syncOrganizationRuleToMembers({
+      organizationRuleId: "org-rule-1",
+      logger,
+    });
+
+    const createData = prisma.rule.create.mock.calls[0]?.[0]?.data as {
+      actions: { createMany: { data: Record<string, unknown>[] } };
+    };
+    const allowed = (
+      ORGANIZATION_RULE_ACTION_TYPES as readonly ActionType[]
+    ).includes(type);
+    expect(createData.actions.createMany.data.map((a) => a.type)).toEqual(
+      allowed ? [type] : [],
+    );
+  });
+
+  it("logs the skipped action types once per rule when copying", async () => {
+    const info = vi.spyOn(logger, "info");
+    prisma.organizationRule.findUnique.mockResolvedValue(
+      orgRule({
+        actions: [
+          orgAction(),
+          orgAction({ id: "org-action-2", type: ActionType.NOTIFY_SENDER }),
+          orgAction({ id: "org-action-3", type: ActionType.INTEGRATION }),
+        ],
+      }) as never,
+    );
+    prisma.rule.findMany.mockResolvedValueOnce([]);
+    prisma.rule.create.mockResolvedValue({} as never);
+
+    await syncOrganizationRuleToMembers({
+      organizationRuleId: "org-rule-1",
+      logger,
+    });
+
+    const skipLogs = info.mock.calls.filter(
+      ([message]) =>
+        message === "Skipping team rule actions that are not allowed",
+    );
+    expect(skipLogs).toHaveLength(1);
+    expect(skipLogs[0]?.[1]).toMatchObject({
+      organizationRuleId: "org-rule-1",
+      actionTypes: [ActionType.NOTIFY_SENDER, ActionType.INTEGRATION],
+    });
+    info.mockRestore();
+  });
+
   it("copies only portable action fields, never provider-specific ids", async () => {
-    prisma.rule.findFirst.mockResolvedValue(null as never);
+    prisma.rule.findMany.mockResolvedValueOnce([]);
     prisma.rule.create.mockResolvedValue({} as never);
 
     await syncOrganizationRuleToMembers({
@@ -253,10 +395,13 @@ describe("syncOrganizationRuleToMembers", () => {
     prisma.member.findMany.mockResolvedValue([
       { emailAccountId: "ea-1" },
     ] as never);
-    prisma.rule.findFirst.mockResolvedValue({
-      id: "member-rule-1",
-      organizationRuleMemberEnabled: false,
-    } as never);
+    prisma.rule.findMany.mockResolvedValueOnce([
+      {
+        emailAccountId: "ea-1",
+        id: "member-rule-1",
+        organizationRuleMemberEnabled: false,
+      },
+    ] as never);
     prisma.rule.update.mockResolvedValue({} as never);
 
     await syncOrganizationRuleToMembers({
@@ -270,11 +415,54 @@ describe("syncOrganizationRuleToMembers", () => {
       data: Record<string, unknown>;
     };
     expect(updateArgs.where).toEqual({
+      organizationRuleMemberEnabled: false,
+      organizationRuleId: "org-rule-1",
       id: "member-rule-1",
       emailAccountId: "ea-1",
     });
-    expect(updateArgs.data.organizationRuleMemberEnabled).toBe(false);
+    expect(updateArgs.data).not.toHaveProperty("organizationRuleMemberEnabled");
     expect(updateArgs.data.enabled).toBe(false);
+  });
+
+  it("recomputes enabled if a member opts out after the batch read", async () => {
+    prisma.member.findMany.mockResolvedValue([
+      { emailAccountId: "ea-1" },
+    ] as never);
+    const copy = {
+      id: "member-rule-1",
+      emailAccountId: "ea-1",
+      organizationRuleMemberEnabled: true,
+    };
+    prisma.rule.findMany.mockResolvedValueOnce([copy] as never);
+    prisma.rule.update
+      .mockRejectedValueOnce(
+        new Prisma.PrismaClientKnownRequestError("changed", {
+          code: "P2025",
+          clientVersion: "test",
+        }),
+      )
+      .mockResolvedValueOnce({} as never);
+    prisma.rule.updateMany.mockResolvedValueOnce({ count: 1 });
+    await syncOrganizationRuleToMembers({
+      organizationRuleId: "org-rule-1",
+      logger,
+    });
+    const transactions = vi.mocked(writeAndCancelInactiveRuleActions).mock
+      .calls;
+    const operations = transactions.at(-1)?.[0].write;
+    if (!operations) throw new Error("Expected an array transaction");
+    expect(operations).toHaveLength(2);
+    expect(operations[0]).toBe(prisma.rule.update.mock.results[1]?.value);
+    expect(operations[1]).toBe(prisma.rule.updateMany.mock.results[0]?.value);
+    expect(prisma.rule.updateMany).toHaveBeenCalledWith({
+      where: {
+        id: copy.id,
+        emailAccountId: copy.emailAccountId,
+        organizationRuleId: "org-rule-1",
+        organizationRuleMemberEnabled: false,
+      },
+      data: { enabled: false },
+    });
   });
 
   it("disables the copy when the org rule is disabled", async () => {
@@ -284,7 +472,7 @@ describe("syncOrganizationRuleToMembers", () => {
     prisma.member.findMany.mockResolvedValue([
       { emailAccountId: "ea-1" },
     ] as never);
-    prisma.rule.findFirst.mockResolvedValue(null as never);
+    prisma.rule.findMany.mockResolvedValueOnce([]);
     prisma.rule.create.mockResolvedValue({} as never);
 
     await syncOrganizationRuleToMembers({
@@ -304,7 +492,7 @@ describe("syncOrganizationRuleToMembers", () => {
     prisma.member.findMany.mockResolvedValue([
       { emailAccountId: "ea-1" },
     ] as never);
-    prisma.rule.findFirst.mockResolvedValue(null as never);
+    prisma.rule.findMany.mockResolvedValueOnce([]);
 
     const nameConflict = new Prisma.PrismaClientKnownRequestError("dup", {
       code: "P2002",
@@ -337,7 +525,7 @@ describe("syncOrganizationRulesForNewMember", () => {
       orgRule({ id: "org-rule-1", name: "Invoices" }),
       orgRule({ id: "org-rule-2", name: "Newsletters" }),
     ] as never);
-    prisma.rule.findFirst.mockResolvedValue(null as never);
+    prisma.rule.findMany.mockResolvedValueOnce([]);
     prisma.rule.create.mockResolvedValue({} as never);
 
     await syncOrganizationRulesForNewMember({
@@ -346,6 +534,7 @@ describe("syncOrganizationRulesForNewMember", () => {
       logger,
     });
 
+    expect(prisma.rule.findMany).toHaveBeenCalledTimes(1);
     expect(prisma.rule.create).toHaveBeenCalledTimes(2);
     const ruleIds = prisma.rule.create.mock.calls.map(
       (call) => (call[0]?.data as Record<string, unknown>).organizationRuleId,

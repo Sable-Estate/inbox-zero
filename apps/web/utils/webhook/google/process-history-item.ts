@@ -5,9 +5,17 @@ import { createEmailProvider } from "@/utils/email/provider";
 import { handleLabelRemovedEvent } from "@/utils/webhook/google/process-label-removed-event";
 import { handleLabelAddedEvent } from "@/utils/webhook/google/process-label-added-event";
 import { processHistoryItem as processHistoryItemShared } from "@/utils/webhook/process-history-item";
-import { withMessageProcessingLock } from "@/utils/redis/message-processing";
+import {
+  markMessageMovedIn,
+  withMessageProcessingLock,
+} from "@/utils/redis/message-processing";
 import { GmailLabel } from "@/utils/gmail/label";
 import type { Logger } from "@/utils/logger";
+import { isMessageNotFoundError } from "@/utils/email/is-message-not-found-error";
+import type { ParsedMessage } from "@/utils/types";
+
+/** `lock-held`: another run has the message, and may have stopped with it. */
+type HistoryItemOutcome = "handled" | "lock-held";
 
 export async function processHistoryItem(
   historyItem: {
@@ -20,11 +28,12 @@ export async function processHistoryItem(
   },
   options: ProcessHistoryOptions,
   logger: Logger,
-) {
+): Promise<HistoryItemOutcome> {
   const {
     emailAccount,
     hasAutomationRules,
     hasAiAccess,
+    matchingOnly,
     rules,
     spamLearnedThreadIds,
   } = options;
@@ -33,31 +42,36 @@ export async function processHistoryItem(
   const threadId = item.message?.threadId;
   const emailAccountId = emailAccount.id;
 
-  if (!messageId || !threadId) return;
+  if (!messageId || !threadId) return "handled";
 
   logger.info("Gmail history item received", {
     eventType: type,
     labelIds: item.message?.labelIds,
   });
 
-  const provider = await createEmailProvider({
-    emailAccountId,
-    provider: "google",
-    logger,
-  });
+  const provider =
+    options.provider ??
+    (await createEmailProvider({
+      emailAccountId,
+      provider: "google",
+      logger,
+    }));
 
-  const lockAndProcessShared = async () => {
+  const lockAndProcessShared = async (
+    message?: ParsedMessage,
+  ): Promise<HistoryItemOutcome> => {
     const result = await withMessageProcessingLock(
       { userEmail: emailAccount.email, messageId },
       () =>
         processHistoryItemShared(
-          { messageId, threadId },
+          { messageId, threadId, message },
           {
             provider,
             isNewMessage: type === HistoryEventType.MESSAGE_ADDED,
             emailAccount,
             hasAutomationRules,
             hasAiAccess,
+            matchingOnly,
             rules,
             logger,
           },
@@ -65,7 +79,35 @@ export async function processHistoryItem(
     );
     if (result.skipped)
       logger.info("Skipping. Message already being processed.");
+    return result.skipped && !result.alreadyDone ? "lock-held" : "handled";
   };
+
+  // Learning from label changes is a rule step.
+  if (matchingOnly && type === HistoryEventType.MESSAGE_ADDED) {
+    const labelIds = item.message?.labelIds;
+    if (labelIds?.includes(GmailLabel.SENT)) return lockAndProcessShared();
+    if (labelIds) return "handled";
+
+    let message: ParsedMessage;
+    try {
+      message = await provider.getMessage(messageId);
+    } catch (error) {
+      if (isMessageNotFoundError(error)) return "handled";
+      throw error;
+    }
+    return provider.isSentMessage(message)
+      ? lockAndProcessShared(message)
+      : "handled";
+  }
+
+  if (matchingOnly && type !== HistoryEventType.MESSAGE_ADDED) {
+    const isSentLabel =
+      type === HistoryEventType.LABEL_ADDED &&
+      (item as gmail_v1.Schema$HistoryLabelAdded).labelIds?.includes(
+        GmailLabel.SENT,
+      );
+    return isSentLabel ? lockAndProcessShared() : "handled";
+  }
 
   // Handle Google-specific label events
   if (type === HistoryEventType.LABEL_REMOVED) {
@@ -75,7 +117,7 @@ export async function processHistoryItem(
     }
 
     logger.info("Processing label removed event for learning");
-    return handleLabelRemovedEvent(
+    await handleLabelRemovedEvent(
       labelRemovedItem,
       {
         emailAccount,
@@ -84,6 +126,7 @@ export async function processHistoryItem(
       },
       logger,
     );
+    return "handled";
   } else if (type === HistoryEventType.LABEL_ADDED) {
     const labelAddedItem = item as gmail_v1.Schema$HistoryLabelAdded;
 
@@ -91,8 +134,15 @@ export async function processHistoryItem(
       return lockAndProcessShared();
     }
 
+    if (messageId && labelAddedItem.labelIds?.includes(GmailLabel.INBOX)) {
+      await markMessageMovedIn({
+        userEmail: emailAccount.email,
+        messageId,
+      });
+    }
+
     logger.info("Processing label added event for learning");
-    return handleLabelAddedEvent(
+    await handleLabelAddedEvent(
       labelAddedItem,
       {
         emailAccount,
@@ -101,6 +151,7 @@ export async function processHistoryItem(
       },
       logger,
     );
+    return "handled";
   }
 
   return lockAndProcessShared();

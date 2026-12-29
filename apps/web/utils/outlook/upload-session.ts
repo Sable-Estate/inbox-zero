@@ -30,6 +30,7 @@ export async function uploadResumableChunks({
   logger,
   action,
   statusAction,
+  onProgress,
 }: {
   uploadUrl: string;
   content: Buffer;
@@ -37,6 +38,7 @@ export async function uploadResumableChunks({
   logger: Logger;
   action: string;
   statusAction: string;
+  onProgress?: () => Promise<void>;
 }): Promise<UploadResult> {
   let start = 0;
   try {
@@ -63,6 +65,7 @@ export async function uploadResumableChunks({
       }
 
       start = result.nextStart;
+      await onProgress?.();
     }
 
     throw new Error(

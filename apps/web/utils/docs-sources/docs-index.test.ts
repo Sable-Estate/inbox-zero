@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { fastestCpuTimesMs } from "@/__tests__/helpers/cpu-time";
 import {
   type DocsIndexEntry,
   parseLlmsTxt,
@@ -9,12 +10,17 @@ import {
 const sources = ["https://example.com/docs"];
 
 describe("parseLlmsTxt", () => {
-  it("parses a long hostile line in linear time", () => {
-    const started = performance.now();
-    parseLlmsTxt("[".repeat(200_000), "https://example.com/llms.txt", [
-      "https://example.com",
+  it("parses a long hostile line about as fast as one scan of it", () => {
+    const text = "[".repeat(200_000);
+    const [parseTime, scanTime] = fastestCpuTimesMs([
+      () =>
+        parseLlmsTxt(text, "https://example.com/llms.txt", [
+          "https://example.com",
+        ]),
+      () => text.split("\n").map((line) => line.includes("](")),
     ]);
-    expect(performance.now() - started).toBeLessThan(500);
+    // A link pattern tried again from every "[" costs hundreds of scans.
+    expect(parseTime).toBeLessThan(100 * scanTime);
   });
 
   it("extracts in-scope links with titles and descriptions", () => {

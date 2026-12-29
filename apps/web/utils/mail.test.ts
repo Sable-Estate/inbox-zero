@@ -1,4 +1,5 @@
 import { describe, it, expect } from "vitest";
+import { expectLinearGrowth } from "@/__tests__/helpers/cpu-time";
 import {
   getEmailClient,
   emailToContent,
@@ -447,13 +448,13 @@ describe("stripForwardedContent", () => {
   it.each([
     ["spaces and non-breaking spaces", " \u00a0"],
     ["Unicode line separators", "\u2028\u2029"],
-  ])("handles a long run of %s without a marker quickly", (_name, unit) => {
+  ])("handles a long run of %s without a marker in linear time", (_name, unit) => {
     const text = unit.repeat(100_000);
-    const startedAt = performance.now();
-    const result = stripForwardedContent(text);
-    const elapsedMs = performance.now() - startedAt;
+    expect(stripForwardedContent(text)).toBe(text);
 
-    expect(result).toBe(text);
-    expect(elapsedMs).toBeLessThan(250);
+    expectLinearGrowth((scale) => {
+      const run = unit.repeat(6250 * scale);
+      return () => stripForwardedContent(run);
+    });
   });
 });

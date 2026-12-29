@@ -71,6 +71,10 @@ spec:
           env:
             - name: INTERNAL_API_URL
               value: {{ include "inbox-zero.internalApiUrl" . | quote }}
+            {{- if .Values.cron.enabled }}
+            - name: REGULAR_CALLS_ENABLED
+              value: "false"
+            {{- end }}
             {{- if .Values.worker.queues }}
             - name: WORKER_QUEUES
               value: {{ .Values.worker.queues | quote }}

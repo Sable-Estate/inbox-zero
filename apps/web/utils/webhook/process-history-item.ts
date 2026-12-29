@@ -11,11 +11,13 @@ import { getFilableAttachments } from "@/utils/drive/filing-engine";
 import { processAttachmentsForFiling } from "@/utils/drive/process-filing-attachments";
 import { handleOutboundMessage } from "@/utils/reply-tracker/handle-outbound";
 import { cleanupThreadAIDrafts } from "@/utils/reply-tracker/draft-tracking";
+import { isAutomaticAnswer } from "@/utils/reply-tracker/automatic-message";
 import { clearFollowUpLabel } from "@/utils/follow-up/labels";
 import { NewsletterStatus } from "@/generated/prisma/enums";
 import type { EmailAccount } from "@/generated/prisma/client";
 import { canonicalizeEmailAddress, extractNameFromEmail } from "@/utils/email";
 import { isIgnoredSender } from "@/utils/filter-ignored-senders";
+import { isMessageNotFoundError } from "@/utils/email/is-message-not-found-error";
 import type { EmailProvider } from "@/utils/email/types";
 import type { ParsedMessage, RuleWithActions } from "@/utils/types";
 import type { EmailAccountForDrafting } from "@/utils/ai/choose-rule/choose-args";
@@ -28,9 +30,14 @@ import {
   SafeError,
 } from "@/utils/error";
 import { logErrorWithDedupe } from "@/utils/log-error-with-dedupe";
+import {
+  AnsweredStateNotClearedError,
+  clearAnsweredState,
+} from "@/utils/reply-tracker/clear-answered-state";
 import { sendToReplyPushNotification } from "@/utils/to-reply-push";
 import { sendOtpPushNotification } from "@/utils/otp-push";
 import { internalDateToDate } from "@/utils/date";
+import { matchSentMessageOpen } from "@/utils/email/sent-message-open/sent-message-open-match.server";
 
 const MAX_WEBHOOK_MESSAGE_AGE_MS = 24 * 60 * 60 * 1000;
 
@@ -40,6 +47,11 @@ export type SharedProcessHistoryOptions = {
   rules: RuleWithActions[];
   hasAutomationRules: boolean;
   hasAiAccess: boolean;
+  /**
+   * The mailbox has no rules, so no step but the read-status match may run.
+   * Set by validateWebhookAccount; every caller passes it on unchanged.
+   */
+  matchingOnly: boolean;
   emailAccount: EmailAccountForDrafting &
     Pick<
       EmailAccount,
@@ -71,6 +83,7 @@ export async function processHistoryItem(
     hasAiAccess,
     rules,
     logger,
+    matchingOnly,
   } = options;
 
   const emailAccountId = emailAccount.id;
@@ -81,6 +94,16 @@ export async function processHistoryItem(
 
     // Use pre-fetched message if provided, otherwise fetch it
     const parsedMessage = message ?? (await provider.getMessage(messageId));
+
+    if (matchingOnly) {
+      if (provider.isSentMessage(parsedMessage)) {
+        await matchSentOpen(
+          { emailAccountId, message: parsedMessage },
+          { logger, failLoudly: true },
+        );
+      }
+      return;
+    }
 
     if (isIgnoredSender(parsedMessage.headers.from)) {
       logger.info("Skipping. Ignored sender.");
@@ -134,6 +157,11 @@ export async function processHistoryItem(
     });
 
     if (isOutbound) {
+      await matchSentOpen(
+        { emailAccountId, message: parsedMessage },
+        { logger, failLoudly: false },
+      );
+
       if (
         isFilebotNotificationMessage({
           userEmail,
@@ -185,6 +213,20 @@ export async function processHistoryItem(
       return;
     }
 
+    // First, so that a failure throws before anything else runs: the retry
+    // then does every step once. The follow-up clear below also waits for the
+    // retry, so that it does not resolve the tracker this clear still needs.
+    if (hasAiAccess && emailAccount.aiLabelsEnabled === false) {
+      const cleared = await clearAnsweredState({
+        emailAccountId,
+        message: parsedMessage,
+        trackerType: "AWAITING",
+        provider,
+        logger,
+      });
+      if (cleared === "failed") throw new AnsweredStateNotClearedError();
+    }
+
     try {
       await sendOtpPushNotification({
         emailAccountId,
@@ -203,7 +245,11 @@ export async function processHistoryItem(
 
     // categorize a sender if we haven't already
     // this is used for category filters in ai rules
-    if (emailAccount.autoCategorizeSenders && email) {
+    if (
+      emailAccount.aiLabelsEnabled !== false &&
+      emailAccount.autoCategorizeSenders &&
+      email
+    ) {
       const sender = email;
       const senderName = extractNameFromEmail(parsedMessage.headers.from);
       const displayName =
@@ -301,13 +347,15 @@ export async function processHistoryItem(
     // Remove follow-up label if present (they replied, so follow-up no longer needed)
     // This handles the case where we were awaiting a reply from them
     try {
-      await clearFollowUpLabel({
-        emailAccountId,
-        threadId: actualThreadId,
-        triggerMessageId: parsedMessage.id,
-        provider,
-        logger,
-      });
+      // An out-of-office reply is not their answer: the reminder stays.
+      if (!isAutomaticAnswer(parsedMessage))
+        await clearFollowUpLabel({
+          emailAccountId,
+          threadId: actualThreadId,
+          triggerMessageId: parsedMessage.id,
+          provider,
+          logger,
+        });
     } catch (error) {
       logger.error("Error removing follow-up label on inbound", { error });
       captureException(error, { emailAccountId });
@@ -340,24 +388,9 @@ export async function processHistoryItem(
       );
     }
   } catch (error: unknown) {
-    // Handle provider-specific "not found" errors
-    if (error instanceof Error) {
-      const isGoogleNotFound =
-        error.message === "Requested entity was not found.";
-
-      // Outlook can return ErrorItemNotFound code or "not found in the store" message
-      const err = error as { code?: string };
-      const isOutlookNotFound =
-        err?.code === "ErrorItemNotFound" ||
-        err?.code === "itemNotFound" ||
-        error.message.includes("ItemNotFound") ||
-        error.message.includes("not found in the store") ||
-        error.message.includes("ResourceNotFound");
-
-      if (isGoogleNotFound || isOutlookNotFound) {
-        logger.info("Message not found");
-        return;
-      }
+    if (isMessageNotFoundError(error)) {
+      logger.info("Message not found");
+      return;
     }
 
     if (error instanceof SafeError) {
@@ -379,5 +412,26 @@ export async function processHistoryItem(
       },
     });
     throw error;
+  }
+}
+
+// Tried twice. With rules, a failed match is no reason to skip the work a sent
+// message already gets. Without rules the match is all there is, so the failure
+// goes to the caller, whose retry of the message picks it up again.
+async function matchSentOpen(
+  params: Parameters<typeof matchSentMessageOpen>[0],
+  { logger, failLoudly }: { logger: Logger; failLoudly: boolean },
+) {
+  for (let attempt = 1; attempt <= 2; attempt++) {
+    try {
+      await matchSentMessageOpen(params);
+      return;
+    } catch (error) {
+      if (attempt < 2) continue;
+      if (failLoudly) throw error;
+      logger.warn("Read-status match failed", {
+        errorName: error instanceof Error ? error.name : typeof error,
+      });
+    }
   }
 }

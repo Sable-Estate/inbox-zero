@@ -3,13 +3,24 @@ import {
   editorSchema,
   mailFolderSchema,
 } from "@/utils/mcp/mail-client-contract";
-import { createEmailProvider } from "@/utils/email/provider";
-import { executeDurableEmailSend } from "@/utils/email/durable-email-send";
+import { createMcpEmailProvider } from "@/utils/mcp/mailbox-budget";
+import { draftAttachmentKeys } from "@/utils/email/compose-draft";
+import {
+  confirmOrPreview,
+  describeHeldSend,
+  firstLines,
+  holdAiSend,
+} from "@/utils/mcp/send-confirmation";
 import { parsedMessageMetadata } from "@/utils/mail-api/observations";
-import { extractEmailAddress, splitRecipientList } from "@/utils/email";
+import { validateRecipients } from "@/utils/mcp/recipients";
 import { resolveMcpEmailAccount } from "@/utils/mcp/account-selection";
 import { textToHtmlParagraphs } from "@/utils/string";
-import { emailToContent, ensureEmailSendingEnabled } from "@/utils/mail";
+import { ensureEmailSendingEnabled } from "@/utils/mail";
+import {
+  emailToContentForAI,
+  readablePreview,
+} from "@/utils/ai/content-sanitizer";
+import { readableText } from "@/utils/ai/readable-text";
 import type { Logger } from "@/utils/logger";
 import type { ParsedMessage } from "@/utils/types";
 
@@ -30,7 +41,7 @@ export const changeMailSchema = readMailSchema.extend({
 });
 export const sendMailSchema = editorSchema.extend({
   mutationId: z.string().uuid(),
-  queuedAt: z.number().int().nonnegative(),
+  confirmationId: z.string().optional(),
 });
 const navigationCache = new Map<
   string,
@@ -108,6 +119,9 @@ export async function browseMailForMcp(
     })),
     nextPageToken: page.nextPageToken ?? null,
     navigation,
+    ...("notice" in page && page.notice
+      ? { note: "Message bodies were not searched; only subjects and names." }
+      : {}),
   };
 }
 
@@ -200,35 +214,77 @@ export async function sendMailForMcp(
   const reply = args.replyToMessageId
     ? await provider.getMessage(args.replyToMessageId)
     : null;
-  const outcome = await executeDurableEmailSend({
-    emailAccountId: emailAccount.id,
-    provider: emailAccount.provider,
-    logger,
-    getEmailProvider: async () => provider,
-    input: {
-      mutationId: args.mutationId,
-      queuedAt: args.queuedAt,
-      threadId: reply?.threadId ?? null,
-      messageIds: reply ? [reply.id] : [],
-      email: {
-        to: args.to,
-        cc: args.cc,
-        subject: args.subject,
-        messageHtml: textToHtmlParagraphs(args.body),
-        ...(args.draftId && { providerDraftId: args.draftId }),
-        ...(reply && {
-          replyToEmail: {
-            threadId: reply.threadId,
-            messageId: reply.id,
-            headerMessageId: reply.headers["message-id"],
-            references: reply.headers.references,
-          },
-        }),
-      },
+  const draftAttachments = args.draftId
+    ? ((await provider.getDraftAttachments(args.draftId))?.attachments ?? [])
+    : [];
+  const request = {
+    userId,
+    confirmationId: args.confirmationId,
+    binding: [
+      "send_mail",
+      emailAccount.id,
+      args.to,
+      args.cc,
+      args.subject,
+      args.body,
+      args.replyToMessageId,
+      args.draftId,
+      draftAttachmentKeys(draftAttachments),
+    ],
+    mutationId: args.mutationId,
+    describe: (id: string) =>
+      describeHeldSend({
+        emailAccountId: emailAccount.id,
+        provider: emailAccount.provider,
+        mutationId: id,
+        logger,
+      }),
+    preview: {
+      from: emailAccount.email,
+      to: args.to,
+      cc: args.cc,
+      subject: args.subject,
+      firstLines: firstLines(args.body),
+      attachments: draftAttachments.map((a) => a.filename),
+      sendTime: "now (after a 10 second undo window)",
     },
-  });
+    send: (mutationId: string) =>
+      holdAiSend({
+        emailAccountId: emailAccount.id,
+        provider: emailAccount.provider,
+        mutationId,
+        threadId: reply?.threadId ?? null,
+        messageIds: reply ? [reply.id] : [],
+        logger,
+        email: {
+          to: args.to,
+          cc: args.cc,
+          subject: args.subject,
+          messageHtml: textToHtmlParagraphs(args.body),
+          ...(args.draftId && {
+            providerDraftId: args.draftId,
+            confirmedAttachments: draftAttachmentKeys(draftAttachments),
+          }),
+          ...(reply && {
+            replyToEmail: {
+              threadId: reply.threadId,
+              messageId: reply.id,
+              headerMessageId: reply.headers["message-id"],
+              references: reply.headers.references,
+            },
+          }),
+        },
+      }),
+  };
+  const outcome = await confirmOrPreview(request);
   navigationCache.delete(JSON.stringify([userId, emailAccount.id]));
-  return { emailAccount, ...outcome };
+  if (!outcome.sent) return { emailAccount, ...outcome };
+  return {
+    emailAccount,
+    sent: true,
+    repeat: outcome.repeat,
+    ...outcome.result,
+  };
 }
 
 export async function changeMailForMcp(
@@ -257,7 +313,7 @@ export async function changeMailForMcp(
 
 async function mailbox(userId: string, emailAccountId: string, logger: Logger) {
   const emailAccount = await resolveMcpEmailAccount({ userId, emailAccountId });
-  const provider = await createEmailProvider({
+  const provider = await createMcpEmailProvider({
     emailAccountId: emailAccount.id,
     provider: emailAccount.provider,
     logger,
@@ -273,16 +329,16 @@ function serializeMail(
   return {
     id: message.id,
     threadId: message.threadId,
-    subject: message.subject,
-    from: message.headers.from ?? "",
-    to: message.headers.to ?? "",
-    cc: message.headers.cc ?? "",
-    replyTo: message.headers["reply-to"] ?? "",
+    subject: readableText(message.subject),
+    from: readableText(message.headers.from ?? ""),
+    to: readableText(message.headers.to ?? ""),
+    cc: readableText(message.headers.cc ?? ""),
+    replyTo: readableText(message.headers["reply-to"] ?? ""),
     date: message.date,
-    snippet: message.snippet,
+    snippet: readablePreview(message),
     html: includeBody ? message.textHtml || null : null,
     body: includeBody
-      ? emailToContent(message, {
+      ? emailToContentForAI(message, {
           maxLength: Number.MAX_SAFE_INTEGER,
           includeLinkUrls: true,
           includeImageAltText: true,
@@ -290,25 +346,39 @@ function serializeMail(
       : "",
     unread,
     draftId: null as string | null,
+    ...(includeBody && {
+      attachments: [
+        ...(message.attachments ?? []).map((attachment) => ({
+          ...describeAttachment(attachment),
+          inline: false,
+        })),
+        ...(message.inline ?? []).map((attachment) => ({
+          ...describeAttachment(attachment),
+          inline: true,
+        })),
+      ],
+    }),
   };
 }
 
-function validateRecipients(to: string, cc?: string) {
-  for (const value of [to, cc].filter(Boolean)) {
-    const recipients = splitRecipientList(value!);
-    const addresses = recipients.map(extractEmailAddress);
-    if (
-      !addresses.length ||
-      addresses.some((address) => !z.email().safeParse(address).success)
-    )
-      throw new Error("Enter valid recipient email addresses.");
-  }
+function describeAttachment(attachment: {
+  attachmentId: string;
+  filename: string;
+  mimeType: string;
+  size: number;
+}) {
+  return {
+    attachmentId: attachment.attachmentId,
+    filename: readableText(attachment.filename),
+    mimeType: attachment.mimeType,
+    size: attachment.size,
+  };
 }
 
 function getMailNavigation(
   userId: string,
   emailAccountId: string,
-  provider: Awaited<ReturnType<typeof createEmailProvider>>,
+  provider: Awaited<ReturnType<typeof createMcpEmailProvider>>,
   logger: Logger,
 ) {
   const key = JSON.stringify([userId, emailAccountId]);
@@ -335,7 +405,7 @@ function getMailNavigation(
 }
 
 async function fetchMailNavigation(
-  provider: Awaited<ReturnType<typeof createEmailProvider>>,
+  provider: Awaited<ReturnType<typeof createMcpEmailProvider>>,
   logger: Logger,
 ) {
   const [labelsResult, countsResult] = await Promise.allSettled([

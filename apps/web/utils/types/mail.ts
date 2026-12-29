@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { sendFromSchema } from "@inboxzero/mail-core/drafts";
 import type { Attachment as MailAttachment } from "nodemailer/lib/mailer";
 import {
   EMAIL_ATTACHMENT_LIMITS,
@@ -26,6 +27,11 @@ export const sendEmailBody = z
   .object({
     providerDraftId: z.string().min(1).optional(),
     /**
+     * The attachments the user confirmed on the draft. When set, the draft is
+     * sent only if it still holds exactly this set.
+     */
+    confirmedAttachments: z.array(z.string()).optional(),
+    /**
      * The compose session whose mailbox draft this send replaces. Once the
      * send is delivered the server removes that draft, including one a save
      * still in flight creates afterwards. Only durable sends honor it; a plain
@@ -34,7 +40,9 @@ export const sendEmailBody = z
     replacesDraftOfSession: z.string().min(1).max(128).optional(),
     replyToEmail: z
       .object({
-        threadId: z.string(),
+        // Absent when sending from a mailbox other than the one that holds the
+        // conversation: its thread id means nothing there.
+        threadId: z.string().optional(),
         // Absent on a forward, which threads on the thread id alone.
         headerMessageId: z.string().optional(),
         references: z.string().optional(),
@@ -44,6 +52,13 @@ export const sendEmailBody = z
         forwardedMessageId: z.string().optional(),
       })
       .optional(),
+    /**
+     * Sends the letter from another mailbox of the same user. The draft,
+     * session and send record stay with the mailbox that holds the email; only
+     * the server's send step uses this one. Absent for the mailbox that
+     * received the email. Only durable sends honor it.
+     */
+    sendFrom: sendFromSchema.optional(),
     to: z.string(),
     from: z.string().optional(),
     cc: z.string().optional(),

@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { expectLinearGrowth } from "@/__tests__/helpers/cpu-time";
 import { picturesAsAltText } from "./pictures-as-alt-text";
 
 const UNITS = [
@@ -27,31 +28,29 @@ const UNITS = [
   "[a]: u\n",
   '![a](u "',
 ];
-const SHORT = 20_000;
-const LONG = 1_000_000;
+const LENGTHS = [30_000, 249_000, 1_000_000];
 
 describe("picturesAsAltText time", () => {
-  const cases = UNITS.flatMap((unit) => [
-    [unit, "one line", unit],
-    [unit, "line breaks", `${unit}\n`],
-  ]) as [string, string, string][];
+  const cases = UNITS.flatMap((unit) =>
+    LENGTHS.flatMap((length) => [
+      [unit, length, "one line", unit],
+      [unit, length, "line breaks", `${unit}\n`],
+    ]),
+  ) as [string, number, string, string][];
 
   it.each(
     cases,
-  )("reads %j on %s in time that grows with the length", (_unit, _kind, piece) => {
-    const short = textOf(piece, SHORT);
-    const long = textOf(piece, LONG);
+  )("reads %j to %i characters on %s fast", (_unit, length, _kind, piece) => {
+    const text = (size: number) =>
+      piece.repeat(Math.ceil(size / piece.length)).slice(0, size);
 
-    picturesAsAltText(short);
-    const shortTime = measure(short);
-    const longTime = measure(long);
-
-    // Linear time is 50 times; four times that leaves room for noise.
-    const ratio = longTime / Math.max(shortTime, 1);
-    expect(ratio).toBeLessThan((LONG / SHORT) * 4);
+    expectLinearGrowth((scale) => {
+      const input = text((length / 16) * scale);
+      return () => picturesAsAltText(input);
+    });
   });
 
-  it("replaces 50 pictures in a 50,000 character answer", () => {
+  it("still replaces 50 pictures in a 50,000 character answer", () => {
     const paragraph = `${"Some words here. ".repeat(40)}![cat](https://pictures.example/a.png) end.\n\n`;
     const input = paragraph.repeat(50);
     const output = picturesAsAltText(input.padEnd(50_000, "x"));
@@ -76,13 +75,3 @@ describe("picturesAsAltText time", () => {
     expect(picturesAsAltText(input)).toBe(`a\n\n${">".repeat(2000)}`);
   });
 });
-
-function textOf(piece: string, length: number) {
-  return piece.repeat(Math.ceil(length / piece.length)).slice(0, length);
-}
-
-function measure(input: string) {
-  const start = performance.now();
-  picturesAsAltText(input);
-  return performance.now() - start;
-}

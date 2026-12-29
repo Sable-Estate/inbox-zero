@@ -24,9 +24,11 @@ import {
   type ValidatedWebhookAccountData,
 } from "@/utils/webhook/validate-webhook-account";
 import {
+  type EmailProviderRateLimitState,
   getEmailProviderRateLimitState,
   withRateLimitRecording,
 } from "@/utils/email/rate-limit";
+import { createEmailProvider } from "@/utils/email/provider";
 import prisma from "@/utils/prisma";
 import { getBulkRemovedLabelIds } from "@/utils/rule/record-label-removal-learning";
 import {
@@ -34,6 +36,16 @@ import {
   getGmailHistoryCatchUp,
   markGmailHistoryCatchUp,
 } from "@/utils/redis/gmail-history-catch-up";
+import {
+  FAILURE_WAIT_MS,
+  getErrorName,
+  LOCK_HELD_WAIT_MS,
+  saveMailWork,
+} from "@/utils/mail-work/store";
+import {
+  getEarliestMailCheckDate,
+  requestMailCheck,
+} from "@/utils/mail-work/request";
 import type { Logger } from "@/utils/logger";
 import type { gmail_v1 } from "@googleapis/gmail";
 
@@ -79,6 +91,7 @@ export async function processHistoryForUser(
     emailAccount: validatedEmailAccount,
     hasAutomationRules,
     hasAiAccess: userHasAiAccess,
+    matchingOnly,
   } = validation.data;
 
   // biome-ignore lint/style/noParameterAssign: allowed for logging
@@ -103,9 +116,7 @@ export async function processHistoryForUser(
   const accountProvider = validatedEmailAccount.account.provider || "google";
 
   try {
-    let activeRateLimit: Awaited<
-      ReturnType<typeof getEmailProviderRateLimitState>
-    > = null;
+    let activeRateLimit: EmailProviderRateLimitState | null = null;
     try {
       activeRateLimit = await getEmailProviderRateLimitState({
         emailAccountId: validatedEmailAccount.id,
@@ -171,12 +182,27 @@ export async function processHistoryForUser(
           logger,
         });
 
+        // The mail in between is found by date instead. A position has no date,
+        // so all of the last day is looked through. Without a position this is
+        // the first notice of a new mailbox, and nothing was missed. If the
+        // request can't be saved, this throws and the position stays.
+        if (
+          validatedEmailAccount.lastSyncedHistoryId &&
+          (historyResult.status === "expired" ||
+            historyResult.skippedHistoryIds > 0)
+        ) {
+          await requestMailCheck({
+            emailAccountId: validatedEmailAccount.id,
+            from: getEarliestMailCheckDate(),
+          });
+        }
+
         if (historyResult.status === "expired") {
-          await updateLastSyncedHistoryId({
+          const cursorAdvanced = await updateLastSyncedHistoryId({
             emailAccountId: validatedEmailAccount.id,
             lastSyncedHistoryId: historyId,
           });
-          if (catchUpToken) {
+          if (catchUpToken && cursorAdvanced) {
             await clearGmailHistoryCatchUp({
               emailAccountId: validatedEmailAccount.id,
               token: catchUpToken,
@@ -198,14 +224,24 @@ export async function processHistoryForUser(
             historyItemCount: historyResult.historyItemCount,
           });
 
+          const provider = await createEmailProvider({
+            emailAccountId: validatedEmailAccount.id,
+            provider: accountProvider,
+            logger,
+            gmailClient: gmail,
+            rateLimitState: activeRateLimit,
+          });
+
           const completed = await processHistory(
             {
               history: historyEntries,
               spamLearnedThreadIds: new Set<string>(),
               gmail,
+              provider,
               accessToken: accountAccessToken,
               hasAutomationRules,
               hasAiAccess: userHasAiAccess,
+              matchingOnly,
               rules: validatedEmailAccount.rules,
               emailAccount: {
                 ...validatedEmailAccount,
@@ -285,7 +321,7 @@ async function processHistory(
   options: ProcessHistoryOptions,
   logger: Logger,
 ): Promise<boolean> {
-  const { history, emailAccount } = options;
+  const { history, emailAccount, matchingOnly } = options;
   const { email: userEmail, id: emailAccountId } = emailAccount;
 
   if (!history?.length) return true;
@@ -295,6 +331,8 @@ async function processHistory(
   const bulkRemovedLabelIds = getBulkRemovedLabelIds(
     history.flatMap((h) => h.labelsRemoved || []),
   );
+
+  let lastWrittenHistoryId: string | null | undefined;
 
   for (const h of history) {
     const historyMessages = [
@@ -308,7 +346,10 @@ async function processHistory(
     const allEvents = [
       ...(h.messagesAdded || [])
         .filter((m) => {
-          const isRelevant = isInboxOrSentMessage(m);
+          // Without rules a message that came without labels is read once to
+          // see whether it is a sent one.
+          const isRelevant =
+            isInboxOrSentMessage(m) || (matchingOnly && !m.message?.labelIds);
           if (!isRelevant) {
             logger.info("Skipping message not in inbox or sent", {
               messageId: m.message?.id,
@@ -340,8 +381,10 @@ async function processHistory(
         threadId: event.item.message?.threadId,
       });
 
+      let unfinished: { waitMs: number; lastErrorName?: string } | null = null;
       try {
-        await processHistoryItem(event, options, log);
+        const outcome = await processHistoryItem(event, options, log);
+        if (outcome === "lock-held") unfinished = { waitMs: LOCK_HELD_WAIT_MS };
       } catch (error) {
         // Stop before the cursor passes mail Gmail refused to serve, so the
         // catch-up after the rate limit picks it up again.
@@ -369,6 +412,36 @@ async function processHistory(
         } else {
           logger.error("Error processing history item", { error });
         }
+        // A failure to learn from a label change is not mail left to process.
+        if (isNewMailEvent(event)) {
+          unfinished = {
+            waitMs: FAILURE_WAIT_MS,
+            lastErrorName: getErrorName(error),
+          };
+        }
+      }
+
+      const messageId = event.item.message?.id;
+      if (!unfinished || !messageId) continue;
+      const { waitMs, lastErrorName } = unfinished;
+      try {
+        await saveMailWork(
+          [
+            {
+              emailAccountId,
+              messageId,
+              threadId: event.item.message?.threadId,
+              lastErrorName,
+            },
+          ],
+          waitMs,
+        );
+      } catch (error) {
+        // Stop before the cursor passes it, so the next webhook finds it again.
+        log.error("Stopping history processing: message could not be saved", {
+          errorName: getErrorName(error),
+        });
+        return false;
       }
     }
 
@@ -377,16 +450,31 @@ async function processHistory(
       emailAccountId,
       lastSyncedHistoryId: h.id,
     });
+    lastWrittenHistoryId = h.id;
   }
 
   const lastSyncedHistoryId = history[history.length - 1].id;
 
-  await updateLastSyncedHistoryId({
-    emailAccountId,
-    lastSyncedHistoryId,
-  });
+  if (lastSyncedHistoryId && lastSyncedHistoryId !== lastWrittenHistoryId) {
+    await updateLastSyncedHistoryId({
+      emailAccountId,
+      lastSyncedHistoryId,
+    });
+  }
 
   return true;
+}
+
+function isNewMailEvent({
+  type,
+  item,
+}: Parameters<typeof processHistoryItem>[0]) {
+  if (type === HistoryEventType.MESSAGE_ADDED) return true;
+  return (
+    type === HistoryEventType.LABEL_ADDED &&
+    "labelIds" in item &&
+    !!item.labelIds?.includes(GmailLabel.SENT)
+  );
 }
 
 /**
@@ -400,13 +488,13 @@ async function updateLastSyncedHistoryId({
 }: {
   emailAccountId: string;
   lastSyncedHistoryId?: string | null;
-}) {
-  if (!lastSyncedHistoryId) return;
+}): Promise<boolean> {
+  if (!lastSyncedHistoryId) return false;
 
   // Use conditional update: only set if new value > current value (or current is null)
   // This prevents race conditions where slower webhook processors with older
   // history IDs could overwrite progress from faster processors with newer IDs
-  await prisma.$executeRaw`
+  const updatedRows = await prisma.$executeRaw`
     UPDATE "EmailAccount"
     SET "lastSyncedHistoryId" = ${lastSyncedHistoryId}, "updatedAt" = NOW()
     WHERE id = ${emailAccountId}
@@ -415,6 +503,7 @@ async function updateLastSyncedHistoryId({
       OR CAST("lastSyncedHistoryId" AS NUMERIC) < CAST(${lastSyncedHistoryId} AS NUMERIC)
     )
   `;
+  return updatedRows > 0;
 }
 
 const isInboxOrSentMessage = (message: {

@@ -1,5 +1,9 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import { mergeAccount } from "./merge-account";
+import {
+  readStoredLink,
+  revokeInBackground,
+} from "@/utils/crm/salesforce/link";
 import prisma from "@/utils/__mocks__/prisma";
 import { getMockUserSelect, createTestLogger } from "@/__tests__/helpers";
 import { getEmailAccount } from "@/utils/redis/account-validation";
@@ -7,7 +11,15 @@ import { redis } from "@/utils/redis";
 import { getPremiumTransferOperations } from "@/utils/user/merge-premium";
 
 vi.mock("@/utils/prisma");
+vi.mock("@/utils/crm/salesforce/link", () => ({
+  readStoredLink: vi.fn(async () => null),
+  revokeInBackground: vi.fn(),
+}));
 vi.mock("@/utils/user/merge-premium");
+vi.mock("@/utils/projects/merge", () => ({
+  prepareProjectsForMerge: async () => [],
+  assertPartialReassignSafe: async () => undefined,
+}));
 vi.mock("server-only", () => ({}));
 vi.mock("@/utils/redis", () => ({
   redis: {
@@ -145,6 +157,53 @@ describe("mergeAccount", () => {
       expect(prisma.user.delete).not.toHaveBeenCalled();
     });
 
+    it("removes the moved mailbox warning from the surviving source user", async () => {
+      const warning = {
+        message: "Reconnect moved@example.com",
+        timestamp: "now",
+      };
+      const other = {
+        message: "Reconnect other@example.com",
+        timestamp: "now",
+      };
+      prisma.emailAccount.findMany
+        .mockResolvedValueOnce([
+          { id: "moved", email: "moved@example.com", accountId: "account-id" },
+          {
+            id: "other",
+            email: "other@example.com",
+            accountId: "other-account",
+          },
+        ] as never)
+        .mockResolvedValueOnce([
+          {
+            id: "other",
+            email: "other@example.com",
+            account: { disconnectedAt: new Date() },
+          },
+        ] as never);
+      const errorMessages = {
+        "Account disconnected:moved": warning,
+        "Account disconnected:other": other,
+      };
+      prisma.user.findUnique
+        .mockResolvedValueOnce({ email: "other@example.com" } as never)
+        .mockResolvedValueOnce({ errorMessages } as never);
+      prisma.user.updateMany.mockResolvedValueOnce({ count: 1 });
+      prisma.$transaction.mockImplementation((ops) => Promise.resolve(ops));
+      await mergeAccount({
+        sourceAccountId: "account-id",
+        sourceUserId: "source",
+        targetUserId: "target",
+        name: null,
+        email: "moved@example.com",
+        logger,
+      });
+      expect(prisma.user.updateMany).toHaveBeenCalledWith({
+        where: { id: "source", errorMessages: { equals: errorMessages } },
+        data: { errorMessages: { "Account disconnected:other": other } },
+      });
+    });
     it("revokes cached access for the source user after a partial reassignment", async () => {
       const sourceUserId = "source-user-id";
       const targetUserId = "target-user-id";
@@ -212,10 +271,13 @@ describe("mergeAccount", () => {
 
       prisma.account.update.mockResolvedValue({} as any);
       prisma.emailAccount.update.mockResolvedValue({} as any);
+      prisma.savedOutput.updateMany.mockResolvedValue({ count: 0 } as any);
       prisma.user.delete.mockResolvedValue({} as any);
       prisma.$transaction.mockImplementation((ops) => Promise.resolve(ops));
 
       vi.mocked(getPremiumTransferOperations).mockResolvedValue([]);
+      const stored = { isSandbox: false, token: "made-up-refresh" };
+      vi.mocked(readStoredLink).mockResolvedValueOnce(stored);
 
       const result = await mergeAccount({
         sourceAccountId: accountId,
@@ -227,6 +289,12 @@ describe("mergeAccount", () => {
       });
 
       expect(result).toBe("full_merge");
+      expect(readStoredLink).toHaveBeenCalledWith(sourceUserId);
+      expect(revokeInBackground).toHaveBeenCalledWith(stored);
+      expect(prisma.savedOutput.updateMany).toHaveBeenCalledWith({
+        where: { userId: sourceUserId },
+        data: { userId: targetUserId },
+      });
       expect(getPremiumTransferOperations).toHaveBeenCalledWith({
         sourceUserId,
         targetUserId,

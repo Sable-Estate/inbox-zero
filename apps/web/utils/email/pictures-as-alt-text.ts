@@ -68,7 +68,7 @@ export function picturesAsAltText(input: string): string {
 }
 
 // One pass over the lines: finds code and definitions, and pairs every
-// bracket and parenthesis, so each closing one is found once.
+// bracket and parenthesis, so no later step has to search for a closing one.
 function readStructure(source: string): Scan {
   const length = source.length;
   const scan: Scan = {
@@ -87,6 +87,13 @@ function readStructure(source: string): Scan {
 
   const brackets: number[] = [];
   let fence: Fence | null = null;
+  // Whether the line before is a line of a paragraph, which a definition
+  // can't follow directly.
+  let paragraph = false;
+  let previousQuotes = 0;
+  let inList = false;
+  // The column where the text of the last list item starts.
+  let itemColumn = 0;
   let nextBacktick = -2;
 
   for (let lineStart = 0; lineStart < length; ) {
@@ -105,6 +112,7 @@ function readStructure(source: string): Scan {
       fence = null;
     }
     if (fence) {
+      paragraph = false;
       scan.mask.fill(1, lineStart, lineEnd);
       if (closesFence(source, lineStart, lineEnd, fence)) fence = null;
       lineStart = nextLine;
@@ -113,6 +121,8 @@ function readStructure(source: string): Scan {
 
     if (isBlank(source, lineStart, lineEnd)) {
       brackets.length = 0;
+      paragraph = false;
+      previousQuotes = 0;
       lineStart = nextLine;
       continue;
     }
@@ -122,14 +132,22 @@ function readStructure(source: string): Scan {
     const opening = readFenceStart(source, content, lineEnd, containers);
     if (opening) {
       fence = opening;
+      paragraph = false;
       brackets.length = 0;
       scan.mask.fill(1, lineStart, lineEnd);
       lineStart = nextLine;
       continue;
     }
 
-    const definition = readDefinition(source, content, lineEnd);
+    const blankInContainers = isBlank(source, content, lineEnd);
+    const startsBlock =
+      !paragraph || containers.quotes > previousQuotes || containers.lists > 0;
+    previousQuotes = containers.quotes;
+    const definition = startsBlock
+      ? readDefinition(source, content, lineEnd)
+      : null;
     if (definition) {
+      paragraph = false;
       brackets.length = 0;
       scan.mask.fill(1, lineStart, lineEnd);
       scan.defined.add(definition.label);
@@ -142,6 +160,19 @@ function readStructure(source: string): Scan {
       continue;
     }
 
+    const indent = indentWidth(source, content);
+    if (containers.lists > 0) {
+      inList = true;
+      itemColumn = content - containers.quoteEnd;
+    } else if (indent === 0) inList = false;
+    // Inside a list item an indented line continues the item, and is code only
+    // four or more columns past the item's own text.
+    const indentedCode: boolean =
+      !paragraph && indent >= (inList ? itemColumn + 4 : 4);
+    paragraph =
+      !blankInContainers &&
+      !indentedCode &&
+      !isHeadingOrRule(source, content, lineEnd);
     if (nextBacktick !== -1 && nextBacktick < lineStart) {
       nextBacktick = source.indexOf("`", lineStart);
     }
@@ -152,6 +183,17 @@ function readStructure(source: string): Scan {
     lineStart = nextLine;
   }
   return scan;
+}
+
+function indentWidth(source: string, from: number) {
+  let width = 0;
+  for (let at = from; at < source.length; at++) {
+    const code = source.charCodeAt(at);
+    if (code === SPACE) width++;
+    else if (code === TAB) width += 4 - (width % 4);
+    else break;
+  }
+  return width;
 }
 
 function pairLine(scan: Scan, start: number, end: number, brackets: number[]) {
@@ -263,19 +305,21 @@ function readContainers(source: string, start: number, end: number) {
   let marked = false;
   let quotes = 0;
   let lists = 0;
+  let quoteEnd = start;
 
   for (;;) {
     let next = at;
     while (next < end && source.charCodeAt(next) === SPACE) next++;
     const code = source.charCodeAt(next);
     if (next >= end || (!marked && next - at > 3)) {
-      return { at, quotes, lists };
+      return { at, quotes, lists, quoteEnd };
     }
 
     if (code === GREATER_THAN) {
       quotes++;
       next++;
       if (source.charCodeAt(next) === SPACE) next++;
+      if (lists === 0) quoteEnd = next;
     } else if (
       (code === 45 || code === 42 || code === 43) &&
       isSeparator(source, next + 1, end)
@@ -297,7 +341,12 @@ function readContainers(source: string, start: number, end: number) {
         next = digitsEnd + 1;
         while (next < end && source.charCodeAt(next) === SPACE) next++;
       } else {
-        return { at: marked ? at : Math.min(at + 3, next), quotes, lists };
+        return {
+          at: marked ? at : Math.min(at + 3, next),
+          quotes,
+          lists,
+          quoteEnd,
+        };
       }
     }
     marked = true;
@@ -432,6 +481,26 @@ function readDefinition(source: string, content: number, end: number) {
     if (close >= end || !isBlank(source, close + 1, end)) return null;
   }
   return { label };
+}
+
+function isHeadingOrRule(source: string, content: number, end: number) {
+  let at = content;
+  while (at < end && at - content < 3 && source.charCodeAt(at) === SPACE) at++;
+  const code = source.charCodeAt(at);
+
+  if (code === 35) {
+    let hashes = at;
+    while (hashes < end && source.charCodeAt(hashes) === 35) hashes++;
+    return hashes - at <= 6 && isSeparator(source, hashes, end);
+  }
+  if (code !== 45 && code !== 42 && code !== 95 && code !== 61) return false;
+  let marks = 0;
+  for (; at < end; at++) {
+    const current = source.charCodeAt(at);
+    if (current === code) marks++;
+    else if (!isHorizontalSpace(current)) return false;
+  }
+  return marks >= 3 || (code === 61 && marks >= 1);
 }
 
 function isHorizontalSpace(code: number) {
@@ -733,7 +802,10 @@ function render(
 
   const rest = source.slice(position, to);
   if (trimAfterDefinition && lastDefinitionEnd === position && !rest.trim()) {
-    return result.trimEnd();
+    // The line breaks that led to the definition go, the blanks that end the
+    // line before stay.
+    const text = result.trimEnd();
+    return text + /^[ \t]*/.exec(result.slice(text.length))?.[0];
   }
   return result + rest;
 }

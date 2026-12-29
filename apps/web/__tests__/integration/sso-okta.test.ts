@@ -157,6 +157,16 @@ describe.skipIf(!RUN_INTEGRATION_TESTS)(
         return null;
       });
 
+      prisma.ssoProvider.findMany.mockImplementation(async (args) => {
+        const where = args?.where as
+          | { domain?: { equals?: string } }
+          | undefined;
+
+        return where?.domain?.equals === "example.com"
+          ? ([{ providerId: PROVIDER_ID }] as never)
+          : ([] as never);
+      });
+
       prisma.verificationToken.create.mockImplementation(
         async ({ data }) => data as never,
       );
@@ -199,6 +209,67 @@ describe.skipIf(!RUN_INTEGRATION_TESTS)(
       expect(oktaResponse.status).toBe(200);
       expect(oktaHtml).toContain("Sign in with Okta");
       expect(oktaHtml).toContain(USER_EMAIL);
+    });
+
+    test("starts SSO from the email domain alone, discovering endpoints at sign-in", async () => {
+      // The exact row registerSSOProviderAction writes for an OIDC provider:
+      // no endpoint URLs, so the plugin must discover them from the issuer.
+      prisma.ssoProvider.findFirst.mockImplementation(async (args) => {
+        const where = args?.where as
+          | { providerId?: { equals?: string } | string }
+          | undefined;
+        const providerId =
+          typeof where?.providerId === "string"
+            ? where.providerId
+            : where?.providerId?.equals;
+
+        if (providerId !== PROVIDER_ID) return null;
+
+        return {
+          id: "sso_provider_1",
+          issuer: oidcConfig.issuer,
+          oidcConfig: JSON.stringify({
+            issuer: oidcConfig.issuer,
+            clientId: CLIENT_ID,
+            clientSecret: CLIENT_SECRET,
+            pkce: true,
+            scopes: ["openid", "email", "profile"],
+          }),
+          samlConfig: null,
+          providerId: PROVIDER_ID,
+          organizationId: ORGANIZATION_ID,
+          domain: "example.com",
+        } as never;
+      });
+
+      const request = new NextRequest(
+        `http://localhost/api/sso/signin?${new URLSearchParams({
+          email: USER_EMAIL,
+        })}`,
+      );
+
+      const response = await GET(request, { params: Promise.resolve({}) });
+      const body = await response.json();
+
+      expect(response.status).toBe(200);
+      expect(body.providerId).toBe(PROVIDER_ID);
+
+      const redirectUrl = new URL(body.redirectUrl);
+      expect(redirectUrl.origin).toBe(TEST_ORIGIN);
+      expect(redirectUrl.pathname).toBe("/oauth2/default/v1/authorize");
+      expect(redirectUrl.searchParams.get("client_id")).toBe(CLIENT_ID);
+      expect(redirectUrl.searchParams.get("redirect_uri")).toBe(CALLBACK_URL);
+      expect(redirectUrl.searchParams.get("response_type")).toBe("code");
+      expect(redirectUrl.searchParams.get("login_hint")).toBe(USER_EMAIL);
+      expect(redirectUrl.searchParams.get("scope")?.split(" ")).toEqual([
+        "openid",
+        "email",
+        "profile",
+      ]);
+
+      const oktaResponse = await fetch(body.redirectUrl);
+      expect(oktaResponse.status).toBe(200);
+      expect(await oktaResponse.text()).toContain(USER_EMAIL);
     });
   },
 );

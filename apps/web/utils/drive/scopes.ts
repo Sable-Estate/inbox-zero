@@ -28,3 +28,11 @@ export const GOOGLE_DRIVE_FULL_SCOPES = [
   "https://www.googleapis.com/auth/userinfo.email",
   "https://www.googleapis.com/auth/drive", // Full access to all files and folders
 ] as const;
+
+// Lists every file's details (name, folder, dates, link) but never reads contents.
+// Restricted scope: fine while the Google app is Internal to our own company.
+export const GOOGLE_DRIVE_METADATA_SCOPES = [
+  "https://www.googleapis.com/auth/userinfo.profile",
+  "https://www.googleapis.com/auth/userinfo.email",
+  "https://www.googleapis.com/auth/drive.metadata.readonly",
+] as const;

@@ -1,6 +1,11 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { ActionType } from "@/generated/prisma/enums";
-import { getAvailableOrganizationRuleActionTypes } from "./rule-action-types";
+import {
+  getAvailableOrganizationRuleActionTypes,
+  isOrganizationRuleActionTypeAllowed,
+  isOrganizationRuleActionTypeAvailable,
+  ORGANIZATION_RULE_ACTION_TYPES,
+} from "./rule-action-types";
 
 const { mockEnv } = vi.hoisted(() => ({
   mockEnv: {
@@ -52,23 +57,50 @@ describe("getAvailableOrganizationRuleActionTypes", () => {
     ).toContain(ActionType.DRAFT_EMAIL);
   });
 
-  it("excludes outbound actions when email sending is disabled", () => {
-    mockEnv.emailSendEnabled = false;
-
-    const actionTypes = getAvailableOrganizationRuleActionTypes();
-
-    expect(actionTypes).not.toContain(ActionType.REPLY);
-    expect(actionTypes).not.toContain(ActionType.FORWARD);
-    expect(actionTypes).not.toContain(ActionType.SEND_EMAIL);
+  it("never offers reply, forward, send or webhook actions, even for a persisted one", () => {
+    for (const type of [
+      ActionType.REPLY,
+      ActionType.FORWARD,
+      ActionType.SEND_EMAIL,
+      ActionType.CALL_WEBHOOK,
+    ]) {
+      expect(getAvailableOrganizationRuleActionTypes()).not.toContain(type);
+      expect(getAvailableOrganizationRuleActionTypes(type)).not.toContain(type);
+    }
   });
 
   it("excludes other deployment-disabled actions", () => {
-    mockEnv.webhookActionEnabled = false;
     mockEnv.deleteEmailActionEnabled = false;
 
-    const actionTypes = getAvailableOrganizationRuleActionTypes();
+    expect(getAvailableOrganizationRuleActionTypes()).not.toContain(
+      ActionType.DELETE,
+    );
+  });
+});
 
-    expect(actionTypes).not.toContain(ActionType.CALL_WEBHOOK);
-    expect(actionTypes).not.toContain(ActionType.DELETE);
+describe("isOrganizationRuleActionTypeAllowed", () => {
+  it.each(
+    Object.values(ActionType),
+  )("allows %s exactly when the allow list names it", (type) => {
+    expect(isOrganizationRuleActionTypeAllowed(type)).toBe(
+      (ORGANIZATION_RULE_ACTION_TYPES as readonly ActionType[]).includes(type),
+    );
+  });
+});
+
+describe("isOrganizationRuleActionTypeAvailable", () => {
+  beforeEach(() => {
+    mockEnv.autoDraftDisabled = false;
+    mockEnv.emailSendEnabled = true;
+    mockEnv.webhookActionEnabled = true;
+    mockEnv.deleteEmailActionEnabled = true;
+  });
+
+  it.each(
+    Object.values(ActionType),
+  )("answers for %s with the allow list first, deployment switches on", (type) => {
+    expect(isOrganizationRuleActionTypeAvailable(type)).toBe(
+      (ORGANIZATION_RULE_ACTION_TYPES as readonly ActionType[]).includes(type),
+    );
   });
 });

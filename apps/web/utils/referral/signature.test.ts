@@ -1,9 +1,11 @@
 import { describe, expect, it } from "vitest";
 import {
   hasReferralSignature,
+  renderReferralSignatureHtml,
   stripReferralSignature,
   stripBrandingSignatures,
 } from "@/utils/referral/signature";
+import { BRAND_NAME, LEGACY_BRAND_NAME } from "@/utils/branding";
 
 describe("referral signatures", () => {
   it("removes drafted branding without altering reply links or personal signatures", () => {
@@ -16,6 +18,30 @@ describe("referral signatures", () => {
     // Repeated detection must not depend on the global regex lastIndex.
     expect(hasReferralSignature(html)).toBe(true);
     expect(hasReferralSignature(stripReferralSignature(html))).toBe(false);
+  });
+
+  it("writes the footer with the product name as text", () => {
+    expect(renderReferralSignatureHtml("https://example.com/?ref=test")).toBe(
+      `Drafted by <a href="https://example.com/?ref=test">${BRAND_NAME}</a>.`,
+    );
+  });
+
+  it.each([
+    ["the current name", BRAND_NAME],
+    ["the name a draft was written under", LEGACY_BRAND_NAME],
+  ])("recognises a reply signed with %s", (_label, name) => {
+    const text = `Thanks for the update.\n\nDrafted by ${name} [https://example.com/?ref=test].`;
+    const html = `<div>Thanks for the update.<br><br>Drafted by <a href="https://example.com/?ref=test">${name}</a>.</div>`;
+
+    expect(hasReferralSignature(text)).toBe(true);
+    expect(stripReferralSignature(text)).toBe("Thanks for the update.");
+    expect(hasReferralSignature(html)).toBe(true);
+    expect(stripReferralSignature(html)).toBe(
+      "<div>Thanks for the update.</div>",
+    );
+    expect(stripBrandingSignatures(`Thanks!\n\nSent with ${name}`)).toBe(
+      "Thanks!",
+    );
   });
 });
 

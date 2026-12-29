@@ -1,4 +1,5 @@
 import { ZodError } from "zod";
+import { ImapConnectionError } from "@/utils/imap/errors";
 import { type NextRequest, NextResponse, after } from "next/server";
 import { randomUUID } from "node:crypto";
 import * as Sentry from "@sentry/nextjs";
@@ -23,6 +24,7 @@ import { auth } from "@/utils/auth";
 import { getEmailAccount } from "@/utils/redis/account-validation";
 import { getCallerEmailAccount } from "@/utils/organizations/access";
 import {
+  getEmailProviderRateLimitState,
   getProviderRateLimitRetryAfterSeconds,
   recordRateLimitFromApiError,
 } from "@/utils/email/rate-limit";
@@ -38,6 +40,12 @@ import prisma from "@/utils/prisma";
 import { createEmailProvider } from "@/utils/email/provider";
 import type { EmailProvider } from "@/utils/email/types";
 import { startRequestTimer } from "@/utils/request-timing";
+import {
+  SIGNED_OUT_ELSEWHERE_COOKIE,
+  SIGNED_OUT_ELSEWHERE_COOKIE_OPTIONS,
+  SIGNED_OUT_ELSEWHERE_HEADER,
+} from "@/utils/config";
+import { findSignedOutSessionHash } from "@/utils/devices/signed-out-elsewhere";
 import {
   type AuditActorType,
   runWithAuditContext,
@@ -61,7 +69,7 @@ export interface RequestWithLogger extends NextRequest {
 
 // Extended request type with validated account info
 export interface RequestWithAuth extends RequestWithLogger {
-  auth: { userId: string; emailOtp?: boolean };
+  auth: { userId: string; emailOtp?: boolean; sessionId?: string };
 }
 
 export interface RequestWithEmailAccount extends RequestWithLogger {
@@ -355,16 +363,35 @@ async function authMiddleware(
           : "session_without_user",
     });
 
-    return NextResponse.json(
+    // An open tab of a device that was signed out from the Devices page must
+    // wipe its local mail, which a session that only ran out must not.
+    const signedOutHash = await findSignedOutSessionHash(
+      req.cookies.getAll(),
+    ).catch(() => null);
+    const unauthorized = NextResponse.json(
       { error: "Unauthorized", isKnownError: true },
-      { status: 401 },
+      {
+        status: 401,
+        ...(signedOutHash && {
+          headers: { [SIGNED_OUT_ELSEWHERE_HEADER]: "1" },
+        }),
+      },
     );
+    if (signedOutHash) {
+      unauthorized.cookies.set(
+        SIGNED_OUT_ELSEWHERE_COOKIE,
+        signedOutHash,
+        SIGNED_OUT_ELSEWHERE_COOKIE_OPTIONS,
+      );
+    }
+    return unauthorized;
   }
 
   const authReq = req as RequestWithAuth;
   authReq.auth = {
     userId: session.user.id,
     ...(session.session?.emailOtp ? { emailOtp: true } : {}),
+    ...(session.session?.id ? { sessionId: session.session.id } : {}),
   };
 
   authReq.logger = baseLogger.with({ userId: session.user.id });
@@ -444,7 +471,10 @@ async function emailAccountMiddleware(
                 },
               },
             },
-            select: { allowOrgAdminAnalytics: true },
+            select: {
+              allowOrgAdminAnalytics: true,
+              emailAccount: { select: { email: true } },
+            },
           }),
       });
 
@@ -461,17 +491,9 @@ async function emailAccountMiddleware(
         );
       }
 
-      const targetEmailAccount = await runTimedMiddlewareStep({
-        logger: emailAccountLogger,
-        step: "resolve-org-admin-target-account",
-        operation: () =>
-          prisma.emailAccount.findUnique({
-            where: { id: emailAccountId },
-            select: { email: true },
-          }),
-      });
+      const targetEmail = targetMember.emailAccount?.email;
 
-      if (targetEmailAccount) {
+      if (targetEmail) {
         setAuditContext({
           actorType: "admin",
           emailAccountId,
@@ -482,11 +504,11 @@ async function emailAccountMiddleware(
         emailAccountReq.auth = {
           userId,
           emailAccountId,
-          email: targetEmailAccount.email,
+          email: targetEmail,
         };
         emailAccountReq.logger = emailAccountLogger.with({
           isOrgAdmin: true,
-          email: targetEmailAccount.email,
+          email: targetEmail,
         });
         return emailAccountReq;
       }
@@ -525,31 +547,74 @@ async function emailAccountMiddleware(
 async function emailProviderMiddleware(
   req: NextRequest,
 ): Promise<RequestWithEmailProvider | Response> {
-  // First run email account middleware
-  const emailAccountReq = await emailAccountMiddleware(req);
-  if (emailAccountReq instanceof Response) return emailAccountReq;
+  const authReq = await authMiddleware(req);
+  if (authReq instanceof Response) return authReq;
 
-  const { userId, emailAccountId } = emailAccountReq.auth;
+  const userId = authReq.auth.userId;
+  const emailAccountId = req.headers.get(EMAIL_ACCOUNT_HEADER);
+
+  if (!emailAccountId) {
+    return NextResponse.json(
+      { error: EMAIL_ACCOUNT_ID_REQUIRED_ERROR, isKnownError: true },
+      { status: 403 },
+    );
+  }
+
+  const middlewareLogger = authReq.logger.with({ emailAccountId });
   const middlewareStartTime = Date.now();
+  let emailAccountLogger = middlewareLogger;
 
   try {
-    const emailAccount = await runTimedMiddlewareStep({
-      logger: emailAccountReq.logger,
+    // Validate account ownership, load narrow account + OAuth tokens, and check
+    // Redis rate-limit state in a single parallel round-trip instead of 4
+    // sequential hops.
+    const [email, emailAccount, rateLimitState] = await runTimedMiddlewareStep({
+      logger: middlewareLogger,
       step: "load-email-account-provider",
       operation: () =>
-        prisma.emailAccount.findUnique({
-          where: {
-            id: emailAccountId,
-            userId, // ensure it belongs to the user
-          },
-          include: {
-            account: {
-              select: {
-                provider: true,
+        Promise.all([
+          getEmailAccount({ userId, emailAccountId }),
+          prisma.emailAccount.findUnique({
+            where: {
+              id: emailAccountId,
+              userId, // ensure it belongs to the user
+            },
+            select: {
+              id: true,
+              account: {
+                select: {
+                  provider: true,
+                  access_token: true,
+                  refresh_token: true,
+                  expires_at: true,
+                  scope: true,
+                },
               },
             },
-          },
-        }),
+          }),
+          getEmailProviderRateLimitState({
+            emailAccountId,
+            logger: middlewareLogger,
+          }),
+        ]),
+    });
+
+    emailAccountLogger = middlewareLogger.with({ email });
+
+    if (!email) {
+      emailAccountLogger.error("Invalid email account ID");
+      return NextResponse.json(
+        { error: "Invalid account ID", isKnownError: true },
+        { status: 403 },
+      );
+    }
+
+    Sentry.setTag("emailAccountId", emailAccountId);
+    Sentry.setUser({ id: userId, email });
+    setAuditContext({
+      actorType: "email_account",
+      emailAccountId,
+      userId,
     });
 
     if (!emailAccount) {
@@ -559,25 +624,44 @@ async function emailProviderMiddleware(
       );
     }
 
+    const providerReq = authReq as RequestWithEmailProvider;
+    providerReq.auth = { userId, emailAccountId, email };
+    providerReq.logger = emailAccountLogger;
+
+    const hasTokens =
+      emailAccount.account.access_token !== undefined ||
+      emailAccount.account.refresh_token !== undefined;
+    const tokens = hasTokens
+      ? {
+          accessToken: emailAccount.account.access_token,
+          refreshToken: emailAccount.account.refresh_token,
+          expiresAt: emailAccount.account.expires_at?.getTime() ?? null,
+          scope: emailAccount.account.scope,
+        }
+      : undefined;
+
     const provider = await runTimedMiddlewareStep({
-      logger: emailAccountReq.logger,
+      logger: emailAccountLogger,
       step: "create-email-provider",
       operation: () =>
         createEmailProvider({
           emailAccountId: emailAccount.id,
           provider: emailAccount.account.provider,
-          logger: emailAccountReq.logger,
+          logger: emailAccountLogger,
+          ...(tokens ? { tokens } : {}),
+          ...(rateLimitState !== undefined ? { rateLimitState } : {}),
         }),
     });
 
-    const providerReq = emailAccountReq as RequestWithEmailProvider;
-    providerReq.auth = emailAccountReq.auth;
     providerReq.emailProvider = provider;
-    providerReq.logger = emailAccountReq.logger;
 
     return providerReq;
   } catch (error) {
-    if (isInvalidGrantError(error)) {
+    if (
+      isInvalidGrantError(error) ||
+      (error instanceof ImapConnectionError &&
+        (error.kind === "password_refused" || error.kind === "imap_disabled"))
+    ) {
       throw new SafeError("No refresh token");
     }
 
@@ -587,7 +671,7 @@ async function emailProviderMiddleware(
       throw error;
     }
 
-    emailAccountReq.logger.error("Failed to create email provider", {
+    emailAccountLogger.error("Failed to create email provider", {
       error,
       emailAccountId,
       userId,
@@ -599,7 +683,7 @@ async function emailProviderMiddleware(
     );
   } finally {
     logSlowMiddlewareTotal({
-      logger: emailAccountReq.logger,
+      logger: emailAccountLogger,
       middleware: "email-provider",
       startedAt: middlewareStartTime,
     });

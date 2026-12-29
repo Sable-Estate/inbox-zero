@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { metadataChangeSchema } from "./commands";
+import { sendFromSchema } from "./drafts";
 import {
   accountSessionSchema,
   messageKeySchema,
@@ -58,6 +59,7 @@ export const preparedOperationSchema = z.object({
       frozenDraftId: z.string().min(1),
       frozenDraftRevision: z.number().int().nonnegative(),
       from: z.string().max(4096).optional(),
+      sendFrom: sendFromSchema.optional(),
       to: z.array(z.string().max(4096)).max(100),
       cc: z.array(z.string().max(4096)).max(100),
       bcc: z.array(z.string().max(4096)).max(100),

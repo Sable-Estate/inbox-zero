@@ -28,6 +28,11 @@ vi.mock("@/components/ai-elements/conversation", () => ({
   ),
   ConversationScrollButton: () => null,
 }));
+vi.mock("@/components/assistant-chat/save-reply-button", () => ({
+  SaveReplyButton: ({ messageId }: { messageId: string }) => (
+    <div data-testid="save-reply-button">{messageId}</div>
+  ),
+}));
 
 afterEach(() => {
   cleanup();
@@ -81,9 +86,61 @@ describe("Messages", () => {
     expect(screen.getByText("tool-getUserRulesAndSettings")).toBeTruthy();
     expect(screen.queryByTestId("chat-activity-group")).toBeNull();
   });
+
+  it("shows a Save button under a finished, persisted assistant reply with text", () => {
+    renderMessages([{ type: "text", text: "Done.", state: "done" }]);
+
+    expect(screen.getByTestId("save-reply-button")).toBeTruthy();
+  });
+
+  it("shows no Save button while a reply streams", () => {
+    renderMessages(
+      [{ type: "text", text: "Still going", state: "streaming" }],
+      {
+        status: "streaming",
+        persistedMessageIds: new Set(["user-1", "reply-1"]),
+      },
+    );
+
+    expect(screen.queryByTestId("save-reply-button")).toBeNull();
+  });
+
+  it("shows no Save button for a reply that is not yet persisted", () => {
+    renderMessages([{ type: "text", text: "Done.", state: "done" }], {
+      persistedMessageIds: new Set(["user-1"]),
+    });
+
+    expect(screen.queryByTestId("save-reply-button")).toBeNull();
+  });
+
+  it("shows no Save button for a reply of cards only, which can't be saved", () => {
+    renderMessages([
+      {
+        type: "text",
+        text: '<emails>\n<email threadid="t1"></email>\n</emails>',
+        state: "done",
+      },
+    ]);
+
+    expect(screen.queryByTestId("save-reply-button")).toBeNull();
+  });
+
+  it("shows no Save button for a reply with no text", () => {
+    renderMessages([
+      finishedTool("tool-getUserRulesAndSettings", { rules: [] }),
+    ]);
+
+    expect(screen.queryByTestId("save-reply-button")).toBeNull();
+  });
 });
 
-function renderMessages(parts: unknown[]) {
+function renderMessages(
+  parts: unknown[],
+  overrides: {
+    status?: "ready" | "streaming" | "submitted" | "error";
+    persistedMessageIds?: Set<string>;
+  } = {},
+) {
   const messages = [
     {
       id: "user-1",
@@ -95,9 +152,11 @@ function renderMessages(parts: unknown[]) {
 
   render(
     <Messages
-      status="ready"
+      status={overrides.status ?? "ready"}
       messages={messages}
-      persistedMessageIds={new Set(["user-1", "reply-1"])}
+      persistedMessageIds={
+        overrides.persistedMessageIds ?? new Set(["user-1", "reply-1"])
+      }
       isArtifactVisible={false}
       regenerate={vi.fn()}
       setInput={vi.fn()}

@@ -1,5 +1,8 @@
 import { describe, expect, test, vi, beforeEach, afterEach } from "vitest";
-import { applyThreadStatusLabel } from "./label-helpers";
+import {
+  applyThreadStatusLabel,
+  removeConflictingThreadStatusLabels,
+} from "./label-helpers";
 import type { EmailProvider } from "@/utils/email/types";
 import prisma from "@/utils/__mocks__/prisma";
 import { createTestLogger } from "@/__tests__/helpers";
@@ -558,5 +561,79 @@ describe("applyThreadStatusLabel", () => {
 
     // Should remove exactly 3 labels (all 4 conversation statuses minus the target)
     expect(removeCall[1]).toHaveLength(3);
+  });
+
+  describe("removeConflictingThreadStatusLabels", () => {
+    test("removes every status label when no status is kept", async () => {
+      await removeConflictingThreadStatusLabels({
+        emailAccountId,
+        threadId,
+        systemType: null,
+        provider: mockProvider,
+        logger,
+      });
+
+      const removeCall = vi.mocked(mockProvider.removeThreadLabels).mock
+        .calls[0];
+      expect(removeCall[0]).toBe(threadId);
+      expect([...removeCall[1]].sort()).toEqual([
+        "label-actioned",
+        "label-awaiting-reply",
+        "label-fyi",
+        "label-to-reply",
+      ]);
+    });
+
+    test.each([
+      ["TO_REPLY", "label-to-reply"],
+      ["AWAITING_REPLY", "label-awaiting-reply"],
+    ] as const)("with only %s removes just that label", async (only, labelId) => {
+      const removed = await removeConflictingThreadStatusLabels({
+        emailAccountId,
+        threadId,
+        systemType: null,
+        only,
+        provider: mockProvider,
+        logger,
+      });
+
+      expect(removed).toBe(true);
+      expect(mockProvider.removeThreadLabels).toHaveBeenCalledTimes(1);
+      expect(mockProvider.removeThreadLabels).toHaveBeenCalledWith(threadId, [
+        labelId,
+      ]);
+    });
+
+    test("with only, the kept status does not protect the named label", async () => {
+      await removeConflictingThreadStatusLabels({
+        emailAccountId,
+        threadId,
+        systemType: "TO_REPLY",
+        only: "TO_REPLY",
+        provider: mockProvider,
+        logger,
+      });
+
+      expect(mockProvider.removeThreadLabels).toHaveBeenCalledWith(threadId, [
+        "label-to-reply",
+      ]);
+    });
+
+    test("with only, a failed removal reports false", async () => {
+      vi.mocked(mockProvider.removeThreadLabels).mockRejectedValue(
+        new Error("made-up provider outage"),
+      );
+
+      const removed = await removeConflictingThreadStatusLabels({
+        emailAccountId,
+        threadId,
+        systemType: null,
+        only: "AWAITING_REPLY",
+        provider: mockProvider,
+        logger,
+      });
+
+      expect(removed).toBe(false);
+    });
   });
 });

@@ -143,6 +143,13 @@ The Docker Compose setup includes a `cron` container that handles these schedule
 | **Email watch renewal** | Every 6 hours | `/api/watch/all` | Renews Gmail/Outlook push notification subscriptions |
 | **Meeting briefs** | Every 15 minutes | `/api/meeting-briefs` | Sends pre-meeting briefings to users with the feature enabled |
 | **Meeting recorder scheduling** | Every 5 minutes | `/api/meeting-recorder/schedule` | Schedules Recall.ai meeting bots when Meeting Recorder is configured |
+| **Engine link** | Every minute | `/api/cron/engine-sync` | Sends queued changes to the Raven engine, removes what no longer exists, and checks each linked source against the engine once a day. Does nothing unless `ENGINE_URL`, `ENGINE_SERVICE_KEY` and `ENGINE_CLAIM_KEY` are all set |
+| **Engine mail reader** | Every minute | `/api/cron/engine-mail` | Reads the Gmail metadata of the last 12 months (subject, people, dates, attachment names, never the text) and later changes, and queues it for the Raven engine. Needs Redis, and does nothing unless the same `ENGINE_` settings are set |
+| **Engine calendar reader** | Every minute | `/api/cron/engine-calendar` | Reads the events of linked Google and Microsoft calendars (title, people, place, dates, never the description) and queues them for the Raven engine. Does nothing unless the same `ENGINE_` settings are set |
+| **IMAP mailbox reader** | Every 3 minutes | `/api/cron/imap-sync` | Reads new mail in linked IMAP mailboxes and runs rules and filing on it |
+| **New mail retry** | Every minute | `/api/cron/mail-work` | Runs rules, filing and alerts for new mail that the webhook could not finish, for up to 24 hours |
+| **Daily mail count** | Daily | `/api/cron/mail-daily-check` | Counts the mail and sends of the last day against the mail provider, and saves missed mail for the retry above. Reports counts only |
+| **Workflows** | Every minute | `/api/cron/workflows` | Runs saved workflows by themselves. Not yet run by the Docker Compose `cron` container or the Helm chart: add this one job by hand, as in the examples below. Does nothing unless the same `ENGINE_` settings are set. See [Workflows](#workflows) |
 | **Follow-up reminders** | Every hour | `/api/follow-up-reminders` | Processes follow-up reminder notifications |
 | **Retention cleanup** | Daily | `/api/cron/reasoning-retention`, `/api/cron/mobile-push-retention`, `/api/cron/email-send-operation-retention`, `/api/cron/draft-cleanup` | Redacts or deletes expired AI reasoning, sent-draft text, push records, send operations, and unused AI drafts |
 | **Inbox health emails** | Daily | `/api/resend/inbox-health/all` | Sends inbox health emails when Resend is configured |
@@ -150,7 +157,7 @@ The Docker Compose setup includes a `cron` container that handles these schedule
 
 If you previously scheduled `/api/cron/reasoning-retention` or `/api/cron/draft-cleanup` outside Compose, you can remove those schedules; the bundled `cron` service now runs them. `reasoning-retention` only redacts data when `REASONING_RETENTION_DAYS` or `DRAFT_SENT_TEXT_RETENTION_DAYS` is configured, and `draft-cleanup` only affects users who enable automatic cleanup of unused AI-generated drafts.
 
-**If you're not using Docker Compose** you need to set up cron jobs manually:
+**If you're not using Docker Compose** the worker service makes these calls itself (it needs `CRON_SECRET` and `INTERNAL_API_URL`). Only if you keep an own timer, such as the cron jobs below, set `REGULAR_CALLS_ENABLED=false` on the worker, or both would call:
 
 ```bash
 # Scheduled actions (without QStash) and snooze fallback (always) - every 15 minutes
@@ -170,6 +177,27 @@ If you previously scheduled `/api/cron/reasoning-retention` or `/api/cron/draft-
 
 # Unused AI draft cleanup - daily (optional, only if users enable automatic draft cleanup)
 0 4 * * * curl -s -X GET "https://yourdomain.com/api/cron/draft-cleanup" -H "Authorization: Bearer YOUR_CRON_SECRET"
+
+# Engine link - every minute (only when the ENGINE_ settings are set)
+* * * * * curl -s -X GET "https://yourdomain.com/api/cron/engine-sync" -H "Authorization: Bearer YOUR_CRON_SECRET"
+
+# Engine mail reader - every minute (only when the ENGINE_ settings are set; needs Redis)
+* * * * * curl -s -X GET "https://yourdomain.com/api/cron/engine-mail" -H "Authorization: Bearer YOUR_CRON_SECRET"
+
+# Engine calendar reader - every minute (only when the ENGINE_ settings are set)
+* * * * * curl -s -X GET "https://yourdomain.com/api/cron/engine-calendar" -H "Authorization: Bearer YOUR_CRON_SECRET"
+
+# IMAP mailbox reader - every 3 minutes
+*/3 * * * * curl -s -X GET "https://yourdomain.com/api/cron/imap-sync" -H "Authorization: Bearer YOUR_CRON_SECRET"
+
+# New mail retry - every minute
+* * * * * curl -s -X GET "https://yourdomain.com/api/cron/mail-work" -H "Authorization: Bearer YOUR_CRON_SECRET"
+
+# Daily mail count - daily, after the other nightly jobs
+15 5 * * * curl -s -X GET "https://yourdomain.com/api/cron/mail-daily-check" -H "Authorization: Bearer YOUR_CRON_SECRET"
+
+# Workflows - every minute (only when the ENGINE_ settings are set)
+* * * * * curl -s -X GET "https://yourdomain.com/api/cron/workflows" -H "Authorization: Bearer YOUR_CRON_SECRET"
 
 # Push notification and send operation retention - daily
 30 3 * * * curl -s -X GET "https://yourdomain.com/api/cron/mobile-push-retention" -H "Authorization: Bearer YOUR_CRON_SECRET"
@@ -197,6 +225,26 @@ Replace `YOUR_CRON_SECRET` with the value of `CRON_SECRET` from your `.env` file
 <Info>
   These endpoints accept the secret as a `GET` header (`Authorization: Bearer YOUR_CRON_SECRET`, as above) or in a `POST` JSON body (`{ "CRON_SECRET": "YOUR_CRON_SECRET" }`).
 </Info>
+
+## Workflows
+
+The `/api/cron/workflows` job runs the workflows people have saved. A workflow that sends mail is confirmed once, when it is saved, and then runs by itself. It ignores instructions written inside emails.
+
+With Docker Compose or Helm this job is not started for you yet. Add it by hand for now, as in the cron examples above: a request every minute to `/api/cron/workflows` with the `CRON_SECRET` header.
+
+It needs the Raven engine: without `ENGINE_URL`, `ENGINE_SERVICE_KEY` and `ENGINE_CLAIM_KEY` the job answers `engine: off` and does nothing.
+
+Each person is limited per day to:
+
+- 200 runs
+- 100 letters sent
+- 500 AI calls
+
+These do not work yet:
+
+- posts to Slack or Teams
+- calendar invitations
+- reading inside files
 
 ## Optional: Background Job Backends
 
@@ -248,7 +296,7 @@ docker compose --profile queue-worker up -d
 
 This runs a separate worker process that pulls jobs from Redis and forwards them to the web app over the internal network.
 
-By default the worker subscribes to the built-in queues. If you need to tune which queues it listens to, or adjust concurrency, you can override `WORKER_QUEUES` in your environment.
+By default the worker subscribes to the built-in queues. If you need to tune which queues it listens to, or adjust concurrency, you can override `WORKER_QUEUES` in your environment. The worker also makes the regular calls of `vercel.json`; the bundled Compose `cron` service keeps its own timers, so the Compose worker has `REGULAR_CALLS_ENABLED: "false"`.
 
 ## Building from Source (Optional)
 

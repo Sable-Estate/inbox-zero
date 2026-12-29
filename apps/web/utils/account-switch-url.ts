@@ -17,6 +17,11 @@ export function getAccountSwitchUrl({
   return `/${segments.join("/")}${query}`;
 }
 
+// A mailbox id is a cuid; any other first part of an address is a mistyped page.
+export function looksLikeEmailAccountId(value: string) {
+  return /^c[0-9a-z]{20,30}$/.test(value);
+}
+
 export function unownedAccountRedirectUrl({
   pathname,
   routeAccountId,
@@ -31,6 +36,7 @@ export function unownedAccountRedirectUrl({
   tab: string | null;
 }) {
   if (ownedRouteId || !routeAccountId || !fallbackAccountId) return null;
+  if (!looksLikeEmailAccountId(routeAccountId)) return null;
   const next = getAccountSwitchUrl({
     pathname,
     currentAccountId: routeAccountId,
