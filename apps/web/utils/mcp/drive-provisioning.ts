@@ -285,7 +285,12 @@ async function findExistingDrive({
     const driveEmail = driveEmailFor(email);
     const search = await pdsCall<{
       items?: { user_id: string; email?: string }[];
-    }>(adminConfig, "/v2/user/search", { email: driveEmail, limit: 10 }, fetchFn);
+    }>(
+      adminConfig,
+      "/v2/user/search",
+      { email: driveEmail, limit: 10 },
+      fetchFn,
+    );
     const match = (search.items ?? []).find(
       (user) => user.email?.trim().toLowerCase() === driveEmail,
     );

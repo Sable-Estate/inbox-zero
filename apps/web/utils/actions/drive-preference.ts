@@ -52,7 +52,8 @@ async function provisionAfterTurningOn({
   for (let attempt = 0; attempt < 20; attempt += 1) {
     const status = await getRavenDriveStatus(userId);
     if (status !== "setting-up") {
-      if (status === "not-linked") await provisionDriveForUser({ userId, logger });
+      if (status === "not-linked")
+        await provisionDriveForUser({ userId, logger });
       return;
     }
     await new Promise((resolve) => setTimeout(resolve, 1000));

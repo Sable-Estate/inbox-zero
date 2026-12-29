@@ -66,9 +66,9 @@ export const GET = withAuth(
                 : availability.reason === "not_linked"
                   ? { error: DRIVE_NOT_LINKED_MESSAGE, status: 503 }
                   : {
-                    error: "Raven Drive is not set up on this server.",
-                    status: 503,
-                  };
+                      error: "Raven Drive is not set up on this server.",
+                      status: 503,
+                    };
         return NextResponse.json(
           { error: unavailable.error },
           { status: unavailable.status, headers: NO_STORE_HEADERS },

@@ -61,7 +61,10 @@ export async function resolveDriveRouteScope(
           ? { error: DRIVE_SETUP_MESSAGE, status: 503 }
           : availability.reason === "not_linked"
             ? { error: DRIVE_NOT_LINKED_MESSAGE, status: 503 }
-            : { error: "Raven Drive is not set up on this server.", status: 503 };
+            : {
+                error: "Raven Drive is not set up on this server.",
+                status: 503,
+              };
   return {
     response: NextResponse.json(
       { error: unavailable.error },

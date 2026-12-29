@@ -101,10 +101,18 @@ export async function mergeAccount({
           targetRetry,
         ]);
       } else {
-        await prisma.$transaction([accountUpdate, emailAccountUpdate, targetRetry]);
+        await prisma.$transaction([
+          accountUpdate,
+          emailAccountUpdate,
+          targetRetry,
+        ]);
       }
     } else {
-      await prisma.$transaction([accountUpdate, emailAccountUpdate, targetRetry]);
+      await prisma.$transaction([
+        accountUpdate,
+        emailAccountUpdate,
+        targetRetry,
+      ]);
     }
     await invalidateAccountValidation({
       userId: sourceUserId,

@@ -1,4 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import type { Logger } from "@/utils/logger";
 import prisma from "@/utils/prisma";
 import {
   checkDriveAccountMatch,
@@ -22,7 +23,7 @@ const logger = {
   warn: vi.fn(),
   error: vi.fn(),
   with: vi.fn(),
-} as never;
+} as unknown as Logger;
 
 function person(overrides = {}) {
   return {

@@ -86,7 +86,7 @@ describe.skipIf(!RUN_DB_TESTS)(
       });
 
       const fetchFn = vi.fn();
-      const results = await provisionMissingDrives({
+      await provisionMissingDrives({
         fetchFn: fetchFn as never,
         logger: createScopedLogger("drive-choice-test"),
       });
