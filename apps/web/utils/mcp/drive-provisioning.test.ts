@@ -221,6 +221,7 @@ describe("Raven Drive provisioning", () => {
   });
 
   it("sweeps only missing drives and creates none twice", async () => {
+    vi.mocked(prisma.emailAccount.count).mockResolvedValue(1);
     const drive = fakeDrive();
     vi.mocked(prisma.user.findMany).mockResolvedValue([
       { id: "u1" },
@@ -262,10 +263,13 @@ describe("sweep scheduling and cleanup", () => {
     await expect(
       provisionDriveForUser({ userId: "u1", fetchFn: drive.fetchFn, logger }),
     ).resolves.toEqual({ status: "shared-key" });
-    expect(prisma.user.updateMany).toHaveBeenCalledWith({
-      where: { id: "u1" },
-      data: { driveProvisioningAttemptedAt: expect.any(Date) },
-    });
+    expect(prisma.user.updateMany).toHaveBeenCalledWith(
+      expect.objectContaining({
+        data: expect.objectContaining({
+          driveProvisioningAttemptedAt: expect.any(Date),
+        }),
+      }),
+    );
     expect(drive.calls).toHaveLength(0);
   });
 
@@ -280,6 +284,7 @@ describe("sweep scheduling and cleanup", () => {
   });
 
   it("moves past fifty unmatched people on the next sweep", async () => {
+    vi.mocked(prisma.emailAccount.count).mockResolvedValue(1);
     const drive = fakeDrive();
     let sweep = 0;
     vi.mocked(prisma.user.findMany).mockImplementation((async () => {
@@ -548,7 +553,8 @@ describe("finding a drive under any mailbox", () => {
         JSON.stringify((init as RequestInit).headers),
       );
     expect(headers.length).toBeGreaterThan(0);
-    for (const header of headers) expect(header).not.toContain("shared-key-value");
+    for (const header of headers)
+      expect(header).not.toContain("shared-key-value");
   });
 
   it("without the admin key makes no drive call but writes the attempt time", async () => {

@@ -281,6 +281,7 @@ describe("GET /api/user/raven-drive/files", () => {
     // Not linked (no pdsUserId)
     prisma.user.findUnique.mockResolvedValue({
       pdsUserId: null,
+      _count: { emailAccounts: 1 },
       ravenDriveEnabled: true,
       driveLinkEndedAt: null,
       scimAccessDisabled: false,
@@ -308,6 +309,7 @@ describe("GET /api/user/raven-drive/files", () => {
     vi.stubEnv("PDS_API_KEY_OWNER_EMAILS", "alice@example.com");
     prisma.user.findUnique.mockResolvedValue({
       pdsUserId: null,
+      _count: { emailAccounts: 1 },
       ravenDriveEnabled: true,
       driveLinkEndedAt: null,
       scimAccessDisabled: false,

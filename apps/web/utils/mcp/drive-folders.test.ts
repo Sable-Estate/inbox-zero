@@ -236,6 +236,7 @@ describe("own-space drive folders", () => {
   it("returns an empty setting-up list when the person has no drive account", async () => {
     vi.mocked(prisma.user.findUnique).mockResolvedValue({
       pdsUserId: null,
+      _count: { emailAccounts: 1 },
       ravenDriveEnabled: true,
     } as never);
     const fetchFn = vi.fn(async () =>
@@ -267,6 +268,7 @@ describe("drive availability", () => {
   it("makes no drive calls for any entry when off", async () => {
     vi.mocked(prisma.user.findUnique).mockResolvedValue({
       pdsUserId: null,
+      _count: { emailAccounts: 1 },
       ravenDriveEnabled: false,
     } as never);
     const { calls, fetchFn } = drive();
@@ -305,6 +307,7 @@ describe("drive availability", () => {
   it("lists and reads a team space while the personal space is setting up", async () => {
     vi.mocked(prisma.user.findUnique).mockResolvedValue({
       pdsUserId: null,
+      _count: { emailAccounts: 1 },
       ravenDriveEnabled: true,
     } as never);
     vi.mocked(prisma.orgTeamMember.findMany).mockResolvedValue([
@@ -372,6 +375,7 @@ describe("drive availability", () => {
     vi.stubEnv("PDS_API_KEY", "shared");
     vi.mocked(prisma.user.findUnique).mockResolvedValue({
       pdsUserId: null,
+      _count: { emailAccounts: 1 },
       ravenDriveEnabled: true,
     } as never);
     vi.mocked(prisma.orgTeamMember.findMany).mockResolvedValue([]);

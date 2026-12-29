@@ -51,7 +51,7 @@ describe("raven drive preference route", () => {
     // no organization
     ["unavailable", row({ emailAccounts: [] })],
     // failed or no match: attempted, nothing running, no drive
-    ["unavailable", row({ driveProvisioningAttemptedAt: new Date() })],
+    ["not-linked", row({ driveProvisioningAttemptedAt: new Date() })],
   ])("reports %s", async (status, user) => {
     vi.mocked(prisma.user.findUnique).mockResolvedValue(user as never);
     await expect(read()).resolves.toEqual({ configured: true, status });

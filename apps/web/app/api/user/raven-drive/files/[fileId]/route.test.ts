@@ -371,6 +371,7 @@ describe("GET /api/user/raven-drive/files/[fileId]", () => {
 
     prisma.user.findUnique.mockResolvedValue({
       pdsUserId: null,
+      _count: { emailAccounts: 1 },
       ravenDriveEnabled: true,
       driveLinkEndedAt: null,
       scimAccessDisabled: false,

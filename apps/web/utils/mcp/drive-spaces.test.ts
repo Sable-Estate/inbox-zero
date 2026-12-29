@@ -57,6 +57,7 @@ describe("team spaces", () => {
   it("lists nothing and makes no create calls before a drive is provisioned", async () => {
     vi.mocked(prisma.user.findUnique).mockResolvedValue({
       pdsUserId: null,
+      _count: { emailAccounts: 1 },
       ravenDriveEnabled: true,
     } as never);
     const { calls, fetchFn } = drive();
@@ -77,6 +78,7 @@ describe("team spaces", () => {
   it("an opted-out person gets empty lists and can opt in later", async () => {
     vi.mocked(prisma.user.findUnique).mockResolvedValue({
       pdsUserId: null,
+      _count: { emailAccounts: 1 },
       ravenDriveEnabled: false,
     } as never);
     const { calls, fetchFn } = drive();

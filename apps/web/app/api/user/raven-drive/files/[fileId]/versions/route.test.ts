@@ -177,6 +177,7 @@ describe("raven drive version routes", () => {
     expect(off.status).toBe(403);
     prisma.user.findUnique.mockResolvedValue({
       pdsUserId: null,
+      _count: { emailAccounts: 1 },
       ravenDriveEnabled: true,
       driveLinkEndedAt: null,
       scimAccessDisabled: false,

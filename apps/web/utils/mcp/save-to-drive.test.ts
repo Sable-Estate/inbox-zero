@@ -488,34 +488,36 @@ describe("save drive availability", () => {
 
   it("tries once more when another process's claim ends without a drive", async () => {
     vi.useFakeTimers();
-    prisma.user.findUnique.mockResolvedValue({
+    const row = (overrides = {}) => ({
       pdsUserId: null,
       ravenDriveEnabled: true,
-      driveProvisioningAt: new Date(),
+      driveProvisioningAt: null,
       driveProvisioningAttemptedAt: new Date(),
       _count: { emailAccounts: 1 },
-    } as never);
+      ...overrides,
+    });
+    prisma.user.findUnique.mockResolvedValue(row() as never);
     vi.mocked(provisionDriveForUser)
-      .mockResolvedValueOnce({ status: "already-provisioning" })
       .mockImplementationOnce(async () => {
-        prisma.user.findUnique.mockResolvedValue({
-          pdsUserId: "pu1",
-          ravenDriveEnabled: true,
-        } as never);
+        // The sweep holds the claim, and lets go of it a moment later.
+        prisma.user.findUnique.mockResolvedValue(
+          row({ driveProvisioningAt: new Date() }) as never,
+        );
+        setTimeout(
+          () => prisma.user.findUnique.mockResolvedValue(row() as never),
+          1500,
+        );
+        return { status: "already-provisioning" };
+      })
+      .mockImplementationOnce(async () => {
+        prisma.user.findUnique.mockResolvedValue(
+          row({ pdsUserId: "pu1" }) as never,
+        );
         return { status: "ready", userId: "pu1", driveId: "d1" };
       });
-    // The other claim ends after the first check.
-    prisma.user.findUnique
-      .mockResolvedValueOnce({ pdsUserId: null, ravenDriveEnabled: true } as never)
-      .mockResolvedValueOnce({
-        pdsUserId: null,
-        ravenDriveEnabled: true,
-        driveProvisioningAttemptedAt: new Date(),
-        _count: { emailAccounts: 1 },
-      } as never);
     mockSource(10);
     const saving = save({});
-    await vi.advanceTimersByTimeAsync(3000);
+    await vi.advanceTimersByTimeAsync(5000);
     await saving;
     expect(provisionDriveForUser).toHaveBeenCalledTimes(2);
     expect(uploadToPds).toHaveBeenCalledTimes(1);
