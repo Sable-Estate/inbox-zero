@@ -573,6 +573,24 @@ describe("Raven Drive screen", () => {
     expect(mocks.fetch).toHaveBeenCalledTimes(1);
   });
 
+  it.each([
+    ["setting_up", /being set up/, true],
+    ["not_linked", /No Raven Drive is linked yet/, false],
+  ] as const)("shows the %s text and polls only while setting up", async (availability, text, polls) => {
+    const timeout = vi.spyOn(globalThis, "setTimeout");
+    mocks.fetch.mockImplementation(
+      async () =>
+        new Response(JSON.stringify({ ...spaces, spaces: [], availability }), {
+          status: 200,
+        }),
+    );
+    renderScreen();
+    expect(await screen.findByText(text)).not.toBeNull();
+    const scheduled = timeout.mock.calls.some(([, delay]) => delay === 5000);
+    timeout.mockRestore();
+    expect(scheduled).toBe(polls);
+  });
+
   describe("document editor", () => {
     const withDoc = (editor: boolean) =>
       mocks.fetch.mockImplementation(async (url: string) => {

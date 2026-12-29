@@ -101,6 +101,7 @@ let net: {
   files: { files: StorageFileItem[]; nextCursor?: string; sources: string[] };
   message: unknown;
   connections: unknown;
+  spaces: unknown;
 };
 
 function file(
@@ -150,6 +151,7 @@ beforeEach(() => {
   net = {
     files: { files: [file("row-a", "f1")], sources: ["google"] },
     message: null,
+    spaces: {},
     connections: {
       connections: [],
       available: { dropbox: true, box: false },
@@ -164,6 +166,8 @@ beforeEach(() => {
       return Response.json({ message: net.message });
     if (target.includes("/api/user/storage/connections"))
       return Response.json(net.connections);
+    if (target.includes("/api/user/raven-drive/spaces"))
+      return Response.json(net.spaces);
     return Response.json({});
   });
   vi.stubGlobal("fetch", mocks.fetch);
@@ -262,6 +266,31 @@ describe("FilesScreen list", () => {
     const note = await screen.findByRole("status");
     expect(note.textContent).toContain("Google Drive couldn't be updated.");
     expect(note.textContent).not.toContain("Google Drive, Google Drive");
+  });
+
+  it.each([
+    ["setting_up", true],
+    ["not_linked", true],
+    ["unavailable", false],
+  ])("the drive menu has a Raven Drive entry for %s: %s", async (availability, shown) => {
+    net.spaces = { availability, spaces: [] };
+    renderScreen();
+    await screen.findByText("f1.pdf");
+    await waitFor(() =>
+      expect(
+        mocks.fetch.mock.calls.some(([url]) =>
+          String(url).includes("/api/user/raven-drive/spaces"),
+        ),
+      ).toBe(true),
+    );
+    await act(async () => {});
+    fireEvent.keyDown(screen.getByRole("button", { name: "All files" }), {
+      key: "ArrowDown",
+    });
+    await screen.findByRole("menuitem", { name: "All files" });
+    expect(
+      Boolean(screen.queryByRole("menuitem", { name: "Raven Drive" })),
+    ).toBe(shown);
   });
 
   it("does not ask to connect a drive when the Raven Drive filter has nothing", async () => {

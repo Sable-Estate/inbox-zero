@@ -98,6 +98,14 @@ describe("settings: Raven Drive", () => {
     expect(state.mutate).toHaveBeenCalled();
   });
 
+  it("not linked says so and does not poll", () => {
+    state.data = { ...ready, status: "not-linked" };
+    render(<RavenDriveSection />);
+    expect(screen.getByText(/No drive is linked yet/)).toBeTruthy();
+    expect(screen.queryByText("Raven Drive is being set up")).toBeNull();
+    expect(state.options.refreshInterval(state.data)).toBe(0);
+  });
+
   it("link ended shows who to ask, with no switch", () => {
     state.data = { ...ready, status: "link-ended" };
     render(<RavenDriveSection />);
