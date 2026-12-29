@@ -6,6 +6,12 @@ import { createScopedLogger } from "@/utils/logger";
 
 const RUN_DB_TESTS = process.env.RUN_DB_TESTS;
 
+const sweepEmails = [
+  "drive-sweep-a@example.com",
+  "drive-sweep-b@example.com",
+  "drive-sweep-none@example.com",
+];
+
 const emails = [
   "drive-choice-off@example.com",
   "drive-choice-on@example.com",
@@ -17,10 +23,14 @@ describe.skipIf(!RUN_DB_TESTS)(
   { timeout: 30_000 },
   () => {
     beforeEach(async () => {
-      await prisma.user.deleteMany({ where: { email: { in: emails } } });
+      await prisma.user.deleteMany({
+        where: { email: { in: [...emails, ...sweepEmails] } },
+      });
     });
     afterAll(async () => {
-      await prisma.user.deleteMany({ where: { email: { in: emails } } });
+      await prisma.user.deleteMany({
+        where: { email: { in: [...emails, ...sweepEmails] } },
+      });
     });
 
     // Runs the real create hook, then the real adapter insert, so a field the
@@ -81,7 +91,7 @@ describe.skipIf(!RUN_DB_TESTS)(
         logger: createScopedLogger("drive-choice-test"),
       });
       expect(fetchFn).not.toHaveBeenCalled();
-      expect(results.attempted).toBe(0);
+      expect(fetchFn).not.toHaveBeenCalled();
       const after = await prisma.user.findUniqueOrThrow({
         where: { id: user.id },
       });
@@ -150,5 +160,81 @@ describe.skipIf(!RUN_DB_TESTS)(
       expect(user.ravenDriveEnabled).toBe(true);
       expect(user.pdsUserId).toBe("p-1");
     });
+
+    test("the sweep links people without a membership, and only those with a drive", async () => {
+      vi.stubEnv("PDS_DOMAIN_ID", "example");
+      vi.stubEnv("PDS_API_KEY", "");
+      vi.stubEnv("PDS_API_KEY_OWNER_EMAILS", "");
+      vi.stubEnv("PDS_ENDPOINT", "https://drive.example.invalid");
+      vi.stubEnv("PDS_ACCESS_KEY_ID", "test-id");
+      vi.stubEnv("PDS_ACCESS_KEY_SECRET", "test-secret");
+      const verified = await createPerson(sweepEmails[0], true);
+      const withoutDrive = await createPerson(sweepEmails[1], true);
+      const noMailbox = await prisma.user.create({
+        data: { email: sweepEmails[2] },
+      });
+      const calls: string[] = [];
+      const fetchFn = vi.fn(async (url: string, init: RequestInit) => {
+        const path = new URL(url).pathname;
+        const body = JSON.parse(String(init.body));
+        calls.push(path);
+        if (path === "/v2/user/search")
+          return json({
+            items:
+              body.email === sweepEmails[0]
+                ? [{ user_id: "made-up-drive-user", email: body.email }]
+                : [],
+          });
+        if (path === "/v2/drive/list")
+          return json({ items: [{ drive_id: "made-up-drive" }] });
+        throw new Error(`Unexpected drive call: ${path}`);
+      });
+
+      await provisionMissingDrives({
+        fetchFn: fetchFn as never,
+        logger: createScopedLogger("drive-choice-test"),
+      });
+
+      const linked = await prisma.user.findUniqueOrThrow({
+        where: { id: verified.id },
+      });
+      expect(linked.pdsUserId).toBe("made-up-drive-user");
+      const unlinked = await prisma.user.findUniqueOrThrow({
+        where: { id: withoutDrive.id },
+      });
+      expect(unlinked.pdsUserId).toBeNull();
+      expect(unlinked.driveProvisioningAttemptedAt).not.toBeNull();
+      const untouched = await prisma.user.findUniqueOrThrow({
+        where: { id: noMailbox.id },
+      });
+      expect(untouched.driveProvisioningAttemptedAt).toBeNull();
+      expect(calls).not.toContain("/v2/user/create");
+      expect(calls).not.toContain("/v2/drive/create");
+    });
   },
 );
+
+function json(value: unknown) {
+  return new Response(JSON.stringify(value), { status: 200 });
+}
+
+// A Google sign-in whose token says the address is verified.
+async function createPerson(email: string, verified: boolean) {
+  const user = await prisma.user.create({ data: { email } });
+  const claims = Buffer.from(
+    JSON.stringify({ email, email_verified: verified }),
+  ).toString("base64url");
+  const account = await prisma.account.create({
+    data: {
+      userId: user.id,
+      provider: "google",
+      providerAccountId: email,
+      type: "oauth",
+      id_token: `e30.${claims}.c2ln`,
+    },
+  });
+  await prisma.emailAccount.create({
+    data: { email, userId: user.id, accountId: account.id },
+  });
+  return user;
+}

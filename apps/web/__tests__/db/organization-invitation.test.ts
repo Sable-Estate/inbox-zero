@@ -50,6 +50,18 @@ describe.skipIf(!process.env.RUN_DB_TESTS)(
     });
     afterAll(cleanup);
 
+    it("clears the drive attempt time of the person who accepts", async () => {
+      await prisma.user.update({
+        where: { id: userId },
+        data: { driveProvisioningAttemptedAt: new Date() },
+      });
+      await acceptOrganizationInvitation(input);
+      const person = await prisma.user.findUniqueOrThrow({
+        where: { id: userId },
+      });
+      expect(person.driveProvisioningAttemptedAt).toBeNull();
+    });
+
     it("allows only one concurrent acceptance", async () => {
       const results = await Promise.allSettled([
         acceptOrganizationInvitation(input),
