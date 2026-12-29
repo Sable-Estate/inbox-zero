@@ -376,6 +376,36 @@ describe("RavenDrivePickerDialog", () => {
     expect(onDriveUnavailable).toHaveBeenCalledTimes(1);
   });
 
+  it.each([
+    [
+      "No Raven Drive is linked yet. Turn Raven Drive off and on in Settings to set it up. If that doesn't help, ask your administrator.",
+      "No Raven Drive is linked yet",
+    ],
+    [
+      "Raven Drive is being set up. Try again in a minute.",
+      "Raven Drive is being set up",
+    ],
+  ])("shows the text for the server message %#", async (message, shown) => {
+    fetchMock.mockResolvedValueOnce(
+      Response.json({ error: message }, { status: 503 }),
+    );
+
+    render(
+      <RavenDrivePickerDialog
+        emailAccountId="acc-1"
+        onAttach={vi.fn()}
+        onOpenChange={vi.fn()}
+        open
+      />,
+    );
+
+    const alert = await screen.findByRole("alert");
+    expect(alert.textContent).toContain(shown);
+    if (shown.includes("linked")) {
+      expect(alert.textContent).not.toContain("being set up");
+    }
+  });
+
   it("marks files matched by isFileAttached as already attached for reopened drafts", async () => {
     fetchMock.mockResolvedValueOnce(
       jsonPage({

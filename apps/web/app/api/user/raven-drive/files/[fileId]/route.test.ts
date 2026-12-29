@@ -2,6 +2,7 @@ import { NextRequest } from "next/server";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { EMAIL_ACCOUNT_HEADER } from "@/utils/config";
 import prisma from "@/utils/__mocks__/prisma";
+import { DRIVE_NOT_LINKED_MESSAGE } from "@/utils/mcp/drive-access";
 import { GET } from "./route";
 
 const authMock = vi.hoisted(() => vi.fn());
@@ -374,9 +375,14 @@ describe("GET /api/user/raven-drive/files/[fileId]", () => {
       _count: { emailAccounts: 1 },
       ravenDriveEnabled: true,
       driveLinkEndedAt: null,
+      driveProvisioningAttemptedAt: new Date(),
       scimAccessDisabled: false,
     } as never);
-    expect((await downloadRequest("file-1")).status).toBe(503);
+    const notLinked = await downloadRequest("file-1");
+    expect(notLinked.status).toBe(503);
+    expect(await notLinked.json()).toEqual({
+      error: DRIVE_NOT_LINKED_MESSAGE,
+    });
 
     vi.stubEnv("PDS_DOMAIN_ID", "");
     prisma.user.findUnique.mockResolvedValue({
