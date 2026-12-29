@@ -41,6 +41,14 @@ const SenderContextPanel = dynamic(
   { ssr: false },
 );
 
+const ThreadParticipantsPanel = dynamic(
+  () =>
+    import("@/app/(app)/[emailAccountId]/mail/ThreadParticipantsPanel").then(
+      (module) => module.ThreadParticipantsPanel,
+    ),
+  { ssr: false },
+);
+
 /**
  * Below this the reader would be squeezed too far by a pane beside it, so the
  * sender profile slides over the reader instead.
@@ -158,6 +166,12 @@ export function ThreadReader({
     senderEmail: string;
     senderName: string;
   } | null>(null);
+  // The thread it was opened for, so another thread starts with it closed.
+  const [participantsThreadId, setParticipantsThreadId] = useState<
+    string | null
+  >(null);
+  const participantsOpen =
+    threadId !== null && participantsThreadId === threadId;
   const [readerRef, readerWidth] = useElementWidth();
   const { emailAccountId } = useAccount();
   const hiddenDraftMessageIds = useHiddenDraftMessageIds(emailAccountId);
@@ -224,6 +238,17 @@ export function ThreadReader({
       )}
       isUnread={isUnread}
       messageExpansion={messageExpansion}
+      participantsPanel={
+        threadId
+          ? {
+              isOpen: participantsOpen,
+              onToggle: () => {
+                setSenderContext(null);
+                setParticipantsThreadId(participantsOpen ? null : threadId);
+              },
+            }
+          : undefined
+      }
       labelHref={labelHref}
       labels={labels}
       menu={menu}
@@ -272,7 +297,20 @@ export function ThreadReader({
         </Button>
       )}
       sidePanel={
-        senderContext ? (
+        participantsOpen && threadId ? (
+          <ThreadParticipantsPanel
+            hasMore={localAvailability?.hasMore ?? false}
+            key={threadId}
+            messages={messages}
+            missingBodyIds={localAvailability?.missingBodyIds}
+            onClose={() => setParticipantsThreadId(null)}
+            variant={
+              readerWidth >= INLINE_SENDER_CONTEXT_MIN_WIDTH
+                ? "inline"
+                : "sheet"
+            }
+          />
+        ) : senderContext ? (
           <SenderContextPanel
             messageId={senderContext.messageId}
             onClose={() => setSenderContext(null)}
@@ -317,6 +355,7 @@ export function ThreadReader({
           onMarkDone={onArchive}
           onOpenSenderContext={(message) => {
             const senderEmail = extractEmailAddress(message.headers.from);
+            setParticipantsThreadId(null);
             setSenderContext({
               messageId: message.id,
               senderEmail,

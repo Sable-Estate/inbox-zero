@@ -127,3 +127,23 @@ describe("ReaderToolbar touch areas", () => {
     expect(names).not.toContain("Chat about this email");
   });
 });
+
+describe("ReaderToolbar people panel", () => {
+  it("has a button that toggles the panel of everyone on the thread", () => {
+    const onToggle = vi.fn();
+    render(bar({ participantsPanel: { isOpen: true, onToggle } }));
+    const button = screen.getByRole("button", {
+      name: "Everyone on this thread",
+    });
+    expect(button.getAttribute("aria-pressed")).toBe("true");
+    fireEvent.click(button);
+    expect(onToggle).toHaveBeenCalledTimes(1);
+  });
+
+  it("has no such button unless the reader offers the panel", () => {
+    render(bar());
+    expect(
+      screen.queryByRole("button", { name: "Everyone on this thread" }),
+    ).toBeNull();
+  });
+});

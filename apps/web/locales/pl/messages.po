@@ -3612,6 +3612,10 @@ msgstr "DW"
 msgid "CC (optional)"
 msgstr "DW (opcjonalnie)"
 
+#: app/(app)/[emailAccountId]/mail/ThreadParticipantsPanel.tsx
+msgid "Cc only"
+msgstr "Tylko w kopii"
+
 #. placeholder {0}: escapeHtml(cc)
 #: app/(app)/[emailAccountId]/mail/print-messages.ts
 msgid "Cc: {0}"
@@ -3990,6 +3994,10 @@ msgstr "Zamknij e-mail"
 #: app/(app)/[emailAccountId]/mail/MailSetupPanel.tsx
 msgid "Close mail setup"
 msgstr "Zamknij konfigurację poczty"
+
+#: app/(app)/[emailAccountId]/mail/ThreadParticipantsPanel.tsx
+msgid "Close people panel"
+msgstr "Zamknij panel osób"
 
 #: app/(app)/[emailAccountId]/mail/SenderContextPanel.tsx
 msgid "Close sender profile"
@@ -6886,6 +6894,11 @@ msgstr "wszyscy w rozmowie"
 msgid "Everyone in the project will see what you add."
 msgstr "Wszyscy w projekcie zobaczą to, co dodasz."
 
+#: app/(app)/[emailAccountId]/mail/ReaderToolbar.tsx
+#: app/(app)/[emailAccountId]/mail/ThreadParticipantsPanel.tsx
+msgid "Everyone on this thread"
+msgstr "Wszyscy w tym wątku"
+
 #: app/(app)/[emailAccountId]/contacts/ContactPage.tsx
 #: app/(app)/[emailAccountId]/projects/ProjectPage.tsx
 msgid "Everything"
@@ -7465,6 +7478,7 @@ msgid "Filed {filedCount, plural, one {# attachment} other {# attachments}}:"
 msgstr "Zarchiwizowano {filedCount, plural, one {# załącznik} few {# załączniki} many {# załączników} other {# załącznika}}:"
 
 #: app/(app)/[emailAccountId]/contacts/ContactPage.tsx
+#: app/(app)/[emailAccountId]/mail/ThreadParticipantsPanel.tsx
 #: app/(app)/[emailAccountId]/projects/ProjectPage.tsx
 #: app/(app)/[emailAccountId]/search/SearchScreen.tsx
 #: app/(app)/[emailAccountId]/storage/FilesScreen.tsx
@@ -10316,6 +10330,7 @@ msgstr "Aplikacje MCP ({0})"
 
 #: app/(app)/[emailAccountId]/compose/ComposeHeaderFields.tsx
 #: app/(app)/[emailAccountId]/mail/InboxBundleRow.tsx
+#: app/(app)/[emailAccountId]/mail/ThreadParticipantsPanel.tsx
 #: app/(app)/[emailAccountId]/mail/ThreadRow.tsx
 #: components/email-list/EmailMessage.tsx
 msgid "me"
@@ -11157,6 +11172,10 @@ msgstr "Nie ma tu jeszcze plików."
 msgid "No files match."
 msgstr "Brak pasujących plików."
 
+#: app/(app)/[emailAccountId]/mail/ThreadParticipantsPanel.tsx
+msgid "No files on this thread."
+msgstr "Brak plików w tym wątku."
+
 #: app/(app)/[emailAccountId]/storage/FilesScreen.tsx
 msgid "No files yet. Connect a drive, then look for new files."
 msgstr "Nie ma jeszcze plików. Połącz dysk, a potem poszukaj nowych plików."
@@ -11796,6 +11815,10 @@ msgstr "Jesteś offline. Wyświetlamy ostatni znany status."
 msgid "Older email is still being indexed."
 msgstr "Starsze wiadomości są jeszcze indeksowane."
 
+#: app/(app)/[emailAccountId]/mail/ThreadParticipantsPanel.tsx
+msgid "Older messages are not loaded yet and may add more people."
+msgstr "Starsze wiadomości nie zostały jeszcze wczytane i mogą dodać więcej osób."
+
 #: app/(app)/[emailAccountId]/mail/NewSplitDialog.tsx
 msgid "Older than"
 msgstr "Starsze niż"
@@ -12011,6 +12034,7 @@ msgid "Open in Teams"
 msgstr "Otwórz w Teams"
 
 #: app/(app)/[emailAccountId]/contacts/ContactPage.tsx
+#: app/(app)/[emailAccountId]/mail/ThreadParticipantsPanel.tsx
 msgid "Open items"
 msgstr "Otwarte sprawy"
 
@@ -12042,6 +12066,10 @@ msgstr "Tylko otwarcie"
 #: app/(app)/[emailAccountId]/mail/use-unsubscribe-sender.ts
 msgid "Open page"
 msgstr "Otwórz stronę"
+
+#: app/(app)/[emailAccountId]/mail/ThreadParticipantsPanel.tsx
+msgid "Open person"
+msgstr "Otwórz osobę"
 
 #: app/(app)/[emailAccountId]/meetings/MeetingDetail.tsx
 msgid "Open questions"
@@ -12150,6 +12178,10 @@ msgstr "Inna kategoria"
 #: app/(app)/[emailAccountId]/today/TodayPage.tsx
 msgid "Other emails can wait. See them"
 msgstr "Inne e-maile mogą poczekać. Zobacz je"
+
+#: app/(app)/[emailAccountId]/mail/ThreadParticipantsPanel.tsx
+msgid "Other threads"
+msgstr "Inne wątki"
 
 #: app/(app)/[emailAccountId]/cold-email-blocker/TestRules.tsx
 msgid "Our AI determined this is not a cold email!"
@@ -12312,6 +12344,7 @@ msgstr "Oczekujące zaproszenia ({0})"
 msgid "Pending..."
 msgstr "Oczekiwanie..."
 
+#: app/(app)/[emailAccountId]/mail/ThreadParticipantsPanel.tsx
 #: app/(app)/[emailAccountId]/projects/ProjectPage.tsx
 msgid "People"
 msgstr "Osoby"
@@ -12327,6 +12360,10 @@ msgstr "Osoby w e-mailach"
 #: components/app-navigation.ts
 msgid "People, across all your mailboxes"
 msgstr "Osoby ze wszystkich Twoich skrzynek"
+
+#: app/(app)/[emailAccountId]/mail/ThreadParticipantsPanel.tsx
+msgid "People, files and a way to write to them"
+msgstr "Osoby, pliki i sposób, by do nich napisać"
 
 #: app/(app)/[emailAccountId]/settings/ResetAnalyticsSection.tsx
 msgid "Permanently delete all analytics"
@@ -14047,8 +14084,13 @@ msgid "Search or make a tag"
 msgstr "Szukaj lub utwórz tag"
 
 #: app/(app)/[emailAccountId]/contacts/ContactList.tsx
+#: app/(app)/[emailAccountId]/mail/ThreadParticipantsPanel.tsx
 msgid "Search people"
 msgstr "Szukaj osób"
+
+#: app/(app)/[emailAccountId]/mail/ThreadParticipantsPanel.tsx
+msgid "Search people on this thread"
+msgstr "Szukaj osób w tym wątku"
 
 #: components/assistant-chat/tools.tsx
 msgid "Search results were unavailable for that request."
@@ -14137,6 +14179,10 @@ msgstr "Wybierz {0}"
 #: app/(app)/[emailAccountId]/cold-email-blocker/ColdEmailList.tsx
 msgid "Select {fromEmail}"
 msgstr "Wybierz {fromEmail}"
+
+#: app/(app)/[emailAccountId]/mail/ThreadParticipantsPanel.tsx
+msgid "Select {label}"
+msgstr "Wybierz: {label}"
 
 #: app/(app)/[emailAccountId]/bulk-unsubscribe/BulkUnsubscribeDesktop.tsx
 #: app/(app)/[emailAccountId]/onboarding/UnsubscribeSuggestionRow.tsx
@@ -15181,6 +15227,10 @@ msgstr "Inżynier oprogramowania"
 #: components/email-list/SentMessageOpenStatus.tsx
 msgid "Some mail apps don't report it"
 msgstr "Niektóre aplikacje pocztowe tego nie zgłaszają"
+
+#: app/(app)/[emailAccountId]/mail/ThreadParticipantsPanel.tsx
+msgid "Some messages are still loading, so this list may be incomplete."
+msgstr "Niektóre wiadomości są jeszcze wczytywane, więc ta lista może być niepełna."
 
 #: components/tags/use-tag-text.ts
 msgid "Some of them may have been changed"
@@ -16531,6 +16581,7 @@ msgstr "Tytuł"
 #: app/(app)/[emailAccountId]/compose/ComposeContactRecipientField.tsx
 #: app/(app)/[emailAccountId]/compose/ComposeHeaderFields.tsx
 #: app/(app)/[emailAccountId]/mail/MailSearchFilters.tsx
+#: app/(app)/[emailAccountId]/mail/ThreadParticipantsPanel.tsx
 #: app/(app)/[emailAccountId]/projects/ItemReader.tsx
 #: app/(app)/[emailAccountId]/workflows/WorkflowEditor.tsx
 #: app/(app)/organization/[organizationId]/rules/OrgActionSteps.tsx
@@ -18096,6 +18147,14 @@ msgstr "Pisz reguły"
 msgid "Write settings"
 msgstr "Zapisuj ustawienia"
 
+#: app/(app)/[emailAccountId]/mail/ThreadParticipantsPanel.tsx
+msgid "Write to people on this thread"
+msgstr "Napisz do osób z tego wątku"
+
+#: app/(app)/[emailAccountId]/mail/ThreadParticipantsPanel.tsx
+msgid "Write to them"
+msgstr "Napisz do nich"
+
 #: app/(app)/[emailAccountId]/assistant/settings/WritingStyleSetting.tsx
 msgid "Writing style"
 msgstr "Styl pisania"
@@ -18111,6 +18170,10 @@ msgstr "Nieprawidłowe"
 #: app/(app)/accounts/page.tsx
 msgid "Wrong account signed in"
 msgstr "Zalogowano na niewłaściwe konto"
+
+#: app/(app)/[emailAccountId]/mail/ThreadParticipantsPanel.tsx
+msgid "Wrote"
+msgstr "Pisał(a)"
 
 #: app/(app)/[emailAccountId]/stats/Stats.tsx
 msgid "Year"

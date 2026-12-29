@@ -3612,6 +3612,10 @@ msgstr "抄送"
 msgid "CC (optional)"
 msgstr "抄送（可选）"
 
+#: app/(app)/[emailAccountId]/mail/ThreadParticipantsPanel.tsx
+msgid "Cc only"
+msgstr "仅抄送"
+
 #. placeholder {0}: escapeHtml(cc)
 #: app/(app)/[emailAccountId]/mail/print-messages.ts
 msgid "Cc: {0}"
@@ -3990,6 +3994,10 @@ msgstr "关闭邮件"
 #: app/(app)/[emailAccountId]/mail/MailSetupPanel.tsx
 msgid "Close mail setup"
 msgstr "关闭邮件设置"
+
+#: app/(app)/[emailAccountId]/mail/ThreadParticipantsPanel.tsx
+msgid "Close people panel"
+msgstr "关闭人员面板"
 
 #: app/(app)/[emailAccountId]/mail/SenderContextPanel.tsx
 msgid "Close sender profile"
@@ -6886,6 +6894,11 @@ msgstr "对话中的所有人"
 msgid "Everyone in the project will see what you add."
 msgstr "项目中的每个人都会看到你添加的内容。"
 
+#: app/(app)/[emailAccountId]/mail/ReaderToolbar.tsx
+#: app/(app)/[emailAccountId]/mail/ThreadParticipantsPanel.tsx
+msgid "Everyone on this thread"
+msgstr "此会话中的所有人"
+
 #: app/(app)/[emailAccountId]/contacts/ContactPage.tsx
 #: app/(app)/[emailAccountId]/projects/ProjectPage.tsx
 msgid "Everything"
@@ -7465,6 +7478,7 @@ msgid "Filed {filedCount, plural, one {# attachment} other {# attachments}}:"
 msgstr "已归档 {filedCount, plural, other {# 个附件}}："
 
 #: app/(app)/[emailAccountId]/contacts/ContactPage.tsx
+#: app/(app)/[emailAccountId]/mail/ThreadParticipantsPanel.tsx
 #: app/(app)/[emailAccountId]/projects/ProjectPage.tsx
 #: app/(app)/[emailAccountId]/search/SearchScreen.tsx
 #: app/(app)/[emailAccountId]/storage/FilesScreen.tsx
@@ -10316,6 +10330,7 @@ msgstr "MCP 应用（{0}）"
 
 #: app/(app)/[emailAccountId]/compose/ComposeHeaderFields.tsx
 #: app/(app)/[emailAccountId]/mail/InboxBundleRow.tsx
+#: app/(app)/[emailAccountId]/mail/ThreadParticipantsPanel.tsx
 #: app/(app)/[emailAccountId]/mail/ThreadRow.tsx
 #: components/email-list/EmailMessage.tsx
 msgid "me"
@@ -11157,6 +11172,10 @@ msgstr "这里还没有文件。"
 msgid "No files match."
 msgstr "没有匹配的文件。"
 
+#: app/(app)/[emailAccountId]/mail/ThreadParticipantsPanel.tsx
+msgid "No files on this thread."
+msgstr "此会话没有文件。"
+
 #: app/(app)/[emailAccountId]/storage/FilesScreen.tsx
 msgid "No files yet. Connect a drive, then look for new files."
 msgstr "还没有文件。连接网盘，然后查找新文件。"
@@ -11796,6 +11815,10 @@ msgstr "当前离线。显示的是最近一次已知状态。"
 msgid "Older email is still being indexed."
 msgstr "较早的邮件仍在索引中。"
 
+#: app/(app)/[emailAccountId]/mail/ThreadParticipantsPanel.tsx
+msgid "Older messages are not loaded yet and may add more people."
+msgstr "较早的邮件尚未加载，可能还有更多人员。"
+
 #: app/(app)/[emailAccountId]/mail/NewSplitDialog.tsx
 msgid "Older than"
 msgstr "早于"
@@ -12011,6 +12034,7 @@ msgid "Open in Teams"
 msgstr "在 Teams 中打开"
 
 #: app/(app)/[emailAccountId]/contacts/ContactPage.tsx
+#: app/(app)/[emailAccountId]/mail/ThreadParticipantsPanel.tsx
 msgid "Open items"
 msgstr "待办事项"
 
@@ -12042,6 +12066,10 @@ msgstr "仅打开"
 #: app/(app)/[emailAccountId]/mail/use-unsubscribe-sender.ts
 msgid "Open page"
 msgstr "打开页面"
+
+#: app/(app)/[emailAccountId]/mail/ThreadParticipantsPanel.tsx
+msgid "Open person"
+msgstr "打开联系人"
 
 #: app/(app)/[emailAccountId]/meetings/MeetingDetail.tsx
 msgid "Open questions"
@@ -12150,6 +12178,10 @@ msgstr "其他类别"
 #: app/(app)/[emailAccountId]/today/TodayPage.tsx
 msgid "Other emails can wait. See them"
 msgstr "其他邮件可以稍后处理。查看"
+
+#: app/(app)/[emailAccountId]/mail/ThreadParticipantsPanel.tsx
+msgid "Other threads"
+msgstr "其他会话"
 
 #: app/(app)/[emailAccountId]/cold-email-blocker/TestRules.tsx
 msgid "Our AI determined this is not a cold email!"
@@ -12312,6 +12344,7 @@ msgstr "待处理的邀请（{0}）"
 msgid "Pending..."
 msgstr "待处理..."
 
+#: app/(app)/[emailAccountId]/mail/ThreadParticipantsPanel.tsx
 #: app/(app)/[emailAccountId]/projects/ProjectPage.tsx
 msgid "People"
 msgstr "人员"
@@ -12327,6 +12360,10 @@ msgstr "邮件中的人员"
 #: components/app-navigation.ts
 msgid "People, across all your mailboxes"
 msgstr "来自你所有邮箱的人员"
+
+#: app/(app)/[emailAccountId]/mail/ThreadParticipantsPanel.tsx
+msgid "People, files and a way to write to them"
+msgstr "人员、文件以及给他们写信的方式"
 
 #: app/(app)/[emailAccountId]/settings/ResetAnalyticsSection.tsx
 msgid "Permanently delete all analytics"
@@ -14047,8 +14084,13 @@ msgid "Search or make a tag"
 msgstr "搜索或创建标签"
 
 #: app/(app)/[emailAccountId]/contacts/ContactList.tsx
+#: app/(app)/[emailAccountId]/mail/ThreadParticipantsPanel.tsx
 msgid "Search people"
 msgstr "搜索人员"
+
+#: app/(app)/[emailAccountId]/mail/ThreadParticipantsPanel.tsx
+msgid "Search people on this thread"
+msgstr "搜索此会话中的人员"
 
 #: components/assistant-chat/tools.tsx
 msgid "Search results were unavailable for that request."
@@ -14137,6 +14179,10 @@ msgstr "选择 {0}"
 #: app/(app)/[emailAccountId]/cold-email-blocker/ColdEmailList.tsx
 msgid "Select {fromEmail}"
 msgstr "选择 {fromEmail}"
+
+#: app/(app)/[emailAccountId]/mail/ThreadParticipantsPanel.tsx
+msgid "Select {label}"
+msgstr "选择 {label}"
 
 #: app/(app)/[emailAccountId]/bulk-unsubscribe/BulkUnsubscribeDesktop.tsx
 #: app/(app)/[emailAccountId]/onboarding/UnsubscribeSuggestionRow.tsx
@@ -15181,6 +15227,10 @@ msgstr "软件工程师"
 #: components/email-list/SentMessageOpenStatus.tsx
 msgid "Some mail apps don't report it"
 msgstr "部分邮件应用不会报告"
+
+#: app/(app)/[emailAccountId]/mail/ThreadParticipantsPanel.tsx
+msgid "Some messages are still loading, so this list may be incomplete."
+msgstr "部分邮件仍在加载，因此此列表可能不完整。"
 
 #: components/tags/use-tag-text.ts
 msgid "Some of them may have been changed"
@@ -16531,6 +16581,7 @@ msgstr "标题"
 #: app/(app)/[emailAccountId]/compose/ComposeContactRecipientField.tsx
 #: app/(app)/[emailAccountId]/compose/ComposeHeaderFields.tsx
 #: app/(app)/[emailAccountId]/mail/MailSearchFilters.tsx
+#: app/(app)/[emailAccountId]/mail/ThreadParticipantsPanel.tsx
 #: app/(app)/[emailAccountId]/projects/ItemReader.tsx
 #: app/(app)/[emailAccountId]/workflows/WorkflowEditor.tsx
 #: app/(app)/organization/[organizationId]/rules/OrgActionSteps.tsx
@@ -18096,6 +18147,14 @@ msgstr "撰写规则"
 msgid "Write settings"
 msgstr "撰写设置"
 
+#: app/(app)/[emailAccountId]/mail/ThreadParticipantsPanel.tsx
+msgid "Write to people on this thread"
+msgstr "给此会话中的人员写信"
+
+#: app/(app)/[emailAccountId]/mail/ThreadParticipantsPanel.tsx
+msgid "Write to them"
+msgstr "给他们写信"
+
 #: app/(app)/[emailAccountId]/assistant/settings/WritingStyleSetting.tsx
 msgid "Writing style"
 msgstr "写作风格"
@@ -18111,6 +18170,10 @@ msgstr "错误"
 #: app/(app)/accounts/page.tsx
 msgid "Wrong account signed in"
 msgstr "登录了错误的账号"
+
+#: app/(app)/[emailAccountId]/mail/ThreadParticipantsPanel.tsx
+msgid "Wrote"
+msgstr "已发件"
 
 #: app/(app)/[emailAccountId]/stats/Stats.tsx
 msgid "Year"

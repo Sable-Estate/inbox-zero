@@ -24,6 +24,8 @@ import useSWR from "swr";
 import type { GetEmailAccountsResponse } from "@/app/api/user/email-accounts/route";
 import type { GetSignatureResponse } from "@/app/api/user/signature/route";
 import type { GetSendAsResponse } from "@/app/api/user/send-as/route";
+import { splitRecipientList } from "@/utils/email";
+import { mergeAndDedupeRecipients } from "@/utils/email/reply-all";
 import { formatSendAsAddress, type SendAsAddress } from "@/utils/email/send-as";
 import { ButtonLoader } from "@/components/Loading";
 import { LoadingContent } from "@/components/LoadingContent";
@@ -160,6 +162,9 @@ type ComposeEmailFormProps = {
   /** Text to quote into the body; cleared through `onQuoteInserted`. */
   quote?: string;
   onQuoteInserted?: () => void;
+  /** Addresses to append to To; cleared through `onRecipientsAdded`. */
+  addRecipients?: string[];
+  onRecipientsAdded?: () => void;
 };
 
 export type ComposeFormValues = Omit<
@@ -356,6 +361,8 @@ function ComposeEmailFormContent({
   onPopOut,
   quote,
   onQuoteInserted,
+  addRecipients,
+  onRecipientsAdded,
   localDraftIdentity,
   initialAttachments,
   initialProviderDraftId,
@@ -601,6 +608,26 @@ function ComposeEmailFormContent({
     if (!quote || !editorReady) return;
     if (editorRef.current?.insertQuote(quote)) onQuoteInserted?.();
   }, [quote, editorReady, onQuoteInserted]);
+
+  // Appended, not a default, so it also reaches a form that is already open or
+  // that restored a saved draft.
+  useEffect(() => {
+    if (!addRecipients?.length || !editorReady) return;
+    const to = mergeAndDedupeRecipients(
+      splitRecipientList(getValues("to") ?? ""),
+      addRecipients.join(", "),
+    ).join(", ");
+    setValue("to", to);
+    captureDraft();
+    onRecipientsAdded?.();
+  }, [
+    addRecipients,
+    editorReady,
+    getValues,
+    setValue,
+    captureDraft,
+    onRecipientsAdded,
+  ]);
 
   useEffect(() => {
     isMountedRef.current = true;

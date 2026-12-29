@@ -58,6 +58,11 @@ export type PoppedOutReply = {
 
 type Context = {
   onOpen: () => void;
+  /**
+   * Opens a new message with these addresses added to To, from the account
+   * the thread belongs to when no message is already being written.
+   */
+  openComposeTo: (addresses: string[], fromAccountId: string) => void;
   isOpen: boolean;
   popOutReply: (reply: PoppedOutReply) => void;
   poppedOutDraftSessionId?: string;
@@ -68,6 +73,7 @@ const WARM_ONLY = { revalidateOnFocus: false, revalidateOnReconnect: false };
 
 const ComposeModalContext = createContext<Context>({
   onOpen: async () => {},
+  openComposeTo: () => {},
   isOpen: false,
   popOutReply: () => {},
 });
@@ -83,6 +89,7 @@ export function ComposeModalProvider(props: { children: React.ReactNode }) {
   const [isExpanded, setIsExpanded] = useState(false);
   const [composerKey, setComposerKey] = useState(0);
   const [poppedOutReply, setPoppedOutReply] = useState<PoppedOutReply>();
+  const [addRecipients, setAddRecipients] = useState<string[]>();
   // A popped-out reply belongs to the account it was written from.
   const reply =
     poppedOutReply?.emailAccountId === emailAccountId
@@ -156,6 +163,17 @@ export function ComposeModalProvider(props: { children: React.ReactNode }) {
     setPoppedOutReply(undefined);
     openModal();
   }, [openModal, returnOpenReply]);
+  const openComposeTo = useCallback(
+    (addresses: string[], fromAccountId: string) => {
+      openCompose();
+      // A message already being written keeps its sender.
+      if (isAllAccountsMailView && !draftAccountId) {
+        setDraftAccountId(fromAccountId);
+      }
+      setAddRecipients(addresses);
+    },
+    [openCompose, isAllAccountsMailView, draftAccountId, setDraftAccountId],
+  );
   // Undo send reopens the message from the account it was written from.
   const restoreNewMessage = useCallback(
     (fromAccountId: string) => {
@@ -176,6 +194,8 @@ export function ComposeModalProvider(props: { children: React.ReactNode }) {
   );
   // Keeps the popped-out reply so undo send can reopen it.
   const closeCompose = useCallback(() => {
+    // A request the form never took must not reach a later new message.
+    setAddRecipients(undefined);
     setIsExpanded(false);
     closeModal();
   }, [closeModal]);
@@ -224,11 +244,12 @@ export function ComposeModalProvider(props: { children: React.ReactNode }) {
   const contextValue = useMemo(
     () => ({
       onOpen: openCompose,
+      openComposeTo,
       isOpen,
       popOutReply,
       poppedOutDraftSessionId: isOpen ? reply?.draftSessionId : undefined,
     }),
-    [openCompose, popOutReply, isOpen, reply?.draftSessionId],
+    [openCompose, openComposeTo, popOutReply, isOpen, reply?.draftSessionId],
   );
   useCloseComposeOnMailExit({ isMailView, closeCompose });
 
@@ -345,6 +366,8 @@ export function ComposeModalProvider(props: { children: React.ReactNode }) {
                   // The composer closes itself only once the message has left
                   // it: sent, scheduled or queued.
                   onClose={endNewMessage}
+                  addRecipients={addRecipients}
+                  onRecipientsAdded={() => setAddRecipients(undefined)}
                   onDiscard={() => {
                     endNewMessage();
                     return true;

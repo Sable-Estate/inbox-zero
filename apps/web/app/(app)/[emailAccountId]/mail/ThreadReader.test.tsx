@@ -1,8 +1,14 @@
 // @vitest-environment jsdom
 
-import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import {
+  cleanup,
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+} from "@testing-library/react";
 import type { ReactNode } from "react";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { ThreadReader } from "@/app/(app)/[emailAccountId]/mail/ThreadReader";
 import type { ThreadMessage } from "@/components/email-list/types";
 import { hideSendingDraftMessages } from "@/hooks/useHiddenDraftMessageIds";
@@ -11,21 +17,62 @@ vi.mock("@/env", () => ({
   env: { NEXT_PUBLIC_SUPPORT_EMAIL: "support@example.com" },
 }));
 vi.mock("@/providers/EmailAccountProvider", () => ({
-  useAccount: () => ({ emailAccountId: "account-1" }),
+  useAccount: () => ({
+    emailAccountId: "account-1",
+    userEmail: "owner@example.com",
+  }),
 }));
 vi.mock("@/app/(app)/[emailAccountId]/mail/ReaderToolbar", () => ({
-  ReaderToolbar: ({ subject }: { subject: string }) => <h1>{subject}</h1>,
+  ReaderToolbar: ({
+    subject,
+    participantsPanel,
+  }: {
+    subject: string;
+    participantsPanel?: { onToggle: () => void };
+  }) => (
+    <>
+      <h1>{subject}</h1>
+      <button onClick={participantsPanel?.onToggle} type="button">
+        people
+      </button>
+    </>
+  ),
 }));
 vi.mock("@/components/email-list/EmailThread", () => ({
-  EmailThread: ({ renderToolbar }: { renderToolbar: () => ReactNode }) =>
-    renderToolbar(),
+  EmailThread: ({
+    renderToolbar,
+    onOpenSenderContext,
+    messages,
+  }: {
+    renderToolbar: () => ReactNode;
+    onOpenSenderContext: (message: ThreadMessage) => void;
+    messages: ThreadMessage[];
+  }) => (
+    <>
+      {renderToolbar()}
+      <button onClick={() => onOpenSenderContext(messages[0])} type="button">
+        sender
+      </button>
+    </>
+  ),
+}));
+vi.mock("@/app/(app)/[emailAccountId]/mail/SenderContextPanel", () => ({
+  SenderContextPanel: () => <div data-testid="sender-context-panel" />,
 }));
 vi.mock("@/components/team-comments/PublisherDiscussion", () => ({
   PublisherDiscussion: () => null,
 }));
 
+let readerWidth = 1200;
+
 class MockResizeObserver {
-  observe() {}
+  readonly callback: (entries: unknown[]) => void;
+  constructor(callback: (entries: unknown[]) => void) {
+    this.callback = callback;
+  }
+  observe() {
+    this.callback([{ contentRect: { width: readerWidth } }]);
+  }
   unobserve() {}
   disconnect() {}
 }
@@ -34,7 +81,14 @@ class MockResizeObserver {
   MockResizeObserver;
 
 describe("ThreadReader", () => {
-  afterEach(cleanup);
+  beforeEach(() => {
+    readerWidth = 1200;
+    vi.stubGlobal("fetch", vi.fn().mockRejectedValue(new Error("engine off")));
+  });
+  afterEach(() => {
+    cleanup();
+    vi.unstubAllGlobals();
+  });
 
   it("explains a thread that failed to load and offers a retry", () => {
     const refetch = vi.fn();
@@ -86,16 +140,115 @@ describe("ThreadReader", () => {
   });
 });
 
-function renderReader({
+describe("ThreadReader people panel", () => {
+  const people = [createMessage("m1", "Plan", ["INBOX"])];
+  const panel = () => screen.queryByTestId("thread-participants-panel");
+
+  beforeEach(() => {
+    readerWidth = 1200;
+    vi.stubGlobal("fetch", vi.fn().mockRejectedValue(new Error("engine off")));
+  });
+  afterEach(() => {
+    cleanup();
+    vi.unstubAllGlobals();
+  });
+
+  it("opens and closes with the toolbar button", async () => {
+    renderReader({ refetch: vi.fn(), messages: people });
+    expect(panel()).toBeNull();
+    fireEvent.click(screen.getByText("people"));
+    expect(await screen.findByTestId("thread-participants-panel")).toBeTruthy();
+    fireEvent.click(screen.getByText("people"));
+    await waitFor(() => expect(panel()).toBeNull());
+  });
+
+  it("opening either panel closes the other", async () => {
+    renderReader({ refetch: vi.fn(), messages: people });
+    fireEvent.click(screen.getByText("people"));
+    await screen.findByTestId("thread-participants-panel");
+    fireEvent.click(screen.getByText("sender"));
+    await screen.findByTestId("sender-context-panel");
+    expect(panel()).toBeNull();
+    fireEvent.click(screen.getByText("people"));
+    await screen.findByTestId("thread-participants-panel");
+    expect(screen.queryByTestId("sender-context-panel")).toBeNull();
+  });
+
+  it("closes on another thread and reopens without the earlier selection", async () => {
+    const view = renderReader({ refetch: vi.fn(), messages: people });
+    fireEvent.click(screen.getByText("people"));
+    fireEvent.click(await screen.findByRole("checkbox", { name: /sender/ }));
+    expect(
+      screen
+        .getByRole("checkbox", { name: /sender/ })
+        .getAttribute("data-state"),
+    ).toBe("checked");
+
+    view.rerender(readerElement({ messages: people, threadId: "thread-2" }));
+    expect(panel()).toBeNull();
+    fireEvent.click(screen.getByText("people"));
+    const box = await screen.findByRole("checkbox", { name: /sender/ });
+    expect(box.getAttribute("data-state")).toBe("unchecked");
+  });
+
+  it("closes when one of its links is clicked", async () => {
+    renderReader({ refetch: vi.fn(), messages: people });
+    fireEvent.click(screen.getByText("people"));
+    fireEvent.click(
+      (await screen.findAllByRole("link", { name: "Other threads" }))[0],
+    );
+    await waitFor(() => expect(panel()).toBeNull());
+  });
+
+  it("closes on Escape without closing the reader", async () => {
+    const onBackToInbox = vi.fn();
+    const onDocumentKey = vi.fn();
+    document.addEventListener("keydown", onDocumentKey);
+    renderReader({ refetch: vi.fn(), messages: people, onBackToInbox });
+    fireEvent.click(screen.getByText("people"));
+    const aside = await screen.findByTestId("thread-participants-panel");
+    fireEvent.keyDown(aside, { key: "Escape" });
+    document.removeEventListener("keydown", onDocumentKey);
+    await waitFor(() => expect(panel()).toBeNull());
+    expect(onDocumentKey).not.toHaveBeenCalled();
+    expect(onBackToInbox).not.toHaveBeenCalled();
+    expect(screen.getByRole("heading", { name: "Plan" })).toBeTruthy();
+  });
+
+  it("is a sheet below the inline width and a pane from it", async () => {
+    readerWidth = 879;
+    const narrow = renderReader({ refetch: vi.fn(), messages: people });
+    fireEvent.click(screen.getByText("people"));
+    await screen.findByRole("dialog");
+    expect(panel()).toBeNull();
+    narrow.unmount();
+
+    readerWidth = 880;
+    renderReader({ refetch: vi.fn(), messages: people });
+    fireEvent.click(screen.getByText("people"));
+    await screen.findByTestId("thread-participants-panel");
+    expect(screen.queryByRole("dialog")).toBeNull();
+  });
+});
+
+function renderReader(props: Parameters<typeof readerElement>[0]) {
+  return render(readerElement(props));
+}
+
+function readerElement({
   error,
-  refetch,
+  refetch = vi.fn(),
   messages = [],
+  threadId = "thread-1",
+  onBackToInbox = vi.fn(),
 }: {
   error?: Parameters<typeof ThreadReader>[0]["error"];
-  refetch: () => void;
+  refetch?: () => void;
   messages?: ThreadMessage[];
+  threadId?: string;
+  onBackToInbox?: () => void;
 }) {
-  return render(
+  return (
     <ThreadReader
       detailSelectionSettled
       enableMessageNavigation={false}
@@ -109,12 +262,12 @@ function renderReader({
       isUnread={false}
       onMarkRead={vi.fn()}
       onMarkUnread={vi.fn()}
-      onBackToInbox={vi.fn()}
+      onBackToInbox={onBackToInbox}
       refetch={refetch}
       thread={null}
-      threadId="thread-1"
+      threadId={threadId}
       userLabels={{}}
-    />,
+    />
   );
 }
 
@@ -123,6 +276,11 @@ function createMessage(id: string, subject: string, labelIds: string[]) {
     id,
     threadId: "thread-1",
     labelIds,
-    headers: { subject, from: "sender@example.com", date: "" },
+    headers: {
+      subject,
+      from: "sender@example.com",
+      to: "owner@example.com",
+      date: "",
+    },
   } as unknown as ThreadMessage;
 }

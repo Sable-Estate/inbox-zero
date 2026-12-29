@@ -14,6 +14,7 @@ import {
   MessageCircleIcon,
   MailIcon,
   MailOpenIcon,
+  UsersIcon,
   Trash2Icon,
   FolderInputIcon,
   ChevronUpIcon,
@@ -73,6 +74,8 @@ type ReaderToolbarProps = {
     canExpand: boolean;
     onToggleAll: () => void;
   };
+  /** Shows or hides the panel of everyone on the thread. */
+  participantsPanel?: { isOpen: boolean; onToggle: () => void };
 };
 
 /**
@@ -100,6 +103,7 @@ export function ReaderToolbar({
   showActionShortcuts = true,
   showChat = true,
   messageExpansion,
+  participantsPanel,
 }: ReaderToolbarProps) {
   const { t, i18n } = useLingui();
   const { toggleSidebar } = useSidebar();
@@ -176,6 +180,19 @@ export function ReaderToolbar({
               <MessageCircleIcon className="size-3.5" />
             </Button>
           )}
+          {participantsPanel ? (
+            <Button
+              aria-label={t`Everyone on this thread`}
+              aria-pressed={participantsPanel.isOpen}
+              className={touchTarget}
+              onClick={participantsPanel.onToggle}
+              size="iconXs"
+              title={t`Everyone on this thread`}
+              variant="ghost"
+            >
+              <UsersIcon className="size-3.5" />
+            </Button>
+          ) : null}
           {menu}
           {position ? (
             <div className="ml-auto flex items-center gap-1 text-muted-foreground text-xs">
