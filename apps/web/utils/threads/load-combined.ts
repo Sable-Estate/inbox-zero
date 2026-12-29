@@ -14,6 +14,8 @@ export type CombinedThreadsAccount = {
   email: string;
   name: string | null;
   image: string | null;
+  mailboxName?: string | null;
+  mailboxColor?: string | null;
   provider: string;
 };
 
@@ -23,6 +25,7 @@ export type CombinedListThread = ThreadListItem & {
 
 export async function loadCombinedThreads({
   accounts,
+  concurrency = ACCOUNT_CONCURRENCY,
   cursor,
   limit,
   loadPage,
@@ -30,6 +33,7 @@ export async function loadCombinedThreads({
   pageBuffer,
 }: {
   accounts: CombinedThreadsAccount[];
+  concurrency?: number;
   cursor: string | null;
   limit: number;
   loadPage: (input: {
@@ -49,7 +53,7 @@ export async function loadCombinedThreads({
       pageBuffer,
       cursor,
       limit,
-      concurrency: ACCOUNT_CONCURRENCY,
+      concurrency: Math.max(1, concurrency),
       compare: (left, right) =>
         getThreadTimestamp(right) - getThreadTimestamp(left),
       getItemId: (thread: CombinedListThread) => thread.id,

@@ -13,11 +13,15 @@ import { getEmailAccount, createTestLogger } from "@/__tests__/helpers";
 import { createEmailProvider } from "@/utils/email/provider";
 import { handleOutboundMessage } from "@/utils/reply-tracker/handle-outbound";
 import { handleLabelRemovedEvent } from "@/utils/webhook/google/process-label-removed-event";
+import { matchSentMessageOpen } from "@/utils/email/sent-message-open/sent-message-open-match.server";
+import { runRules } from "@/utils/ai/choose-rule/run-rules";
 
 const logger = createTestLogger();
 
 vi.mock("@/utils/prisma");
-vi.mock("@/utils/redis", () => ({ redis: { set: vi.fn(), eval: vi.fn() } }));
+vi.mock("@/utils/redis", () => ({
+  redis: { set: vi.fn(), get: vi.fn(), eval: vi.fn() },
+}));
 
 vi.mock("@/utils/gmail/thread", () => ({
   getThreadMessages: vi.fn().mockImplementation(async (_gmail, threadId) => [
@@ -98,6 +102,13 @@ vi.mock("@/utils/rule/learned-patterns", () => ({
   saveLearnedPatterns: vi.fn().mockResolvedValue(undefined),
 }));
 
+vi.mock(
+  "@/utils/email/sent-message-open/sent-message-open-match.server",
+  () => ({
+    matchSentMessageOpen: vi.fn().mockResolvedValue(undefined),
+  }),
+);
+
 vi.mock("@/utils/webhook/google/process-label-removed-event", () => ({
   handleLabelRemovedEvent: vi.fn().mockResolvedValue(undefined),
 }));
@@ -155,6 +166,7 @@ describe("processHistoryItem", () => {
     gmail: {} as any,
     accessToken: "fake-token",
     hasAutomationRules: false,
+    matchingOnly: false,
     hasAiAccess: false,
     rules: [],
     history: [] as gmail_v1.Schema$History[],
@@ -201,15 +213,24 @@ describe("processHistoryItem", () => {
     expect(getMessage).toHaveBeenCalledTimes(2);
   });
 
-  it("should skip if message is already being processed", async () => {
+  it.each([
+    { done: null, outcome: "lock-held" },
+    { done: "1", outcome: "handled" },
+  ])("skips a message another run has, and tells $outcome", async ({
+    done,
+    outcome,
+  }) => {
     vi.mocked(redis.set).mockResolvedValueOnce(null);
+    vi.mocked(redis.get).mockResolvedValueOnce(done);
 
     const options = {
       ...defaultOptions,
       emailAccount: getDefaultEmailAccount(),
     };
 
-    await processHistoryItem(createHistoryItem(), options, logger);
+    expect(await processHistoryItem(createHistoryItem(), options, logger)).toBe(
+      outcome,
+    );
   });
 
   it("handles outbound message-added events", async () => {
@@ -249,6 +270,168 @@ describe("processHistoryItem", () => {
       provider: mockProvider,
       logger: expect.anything(),
     });
+  });
+
+  describe("mailbox without rules (matching only)", () => {
+    const matchingOnlyOptions = () => ({
+      ...defaultOptions,
+      matchingOnly: true,
+      emailAccount: getDefaultEmailAccount(),
+    });
+
+    it("does not learn from label changes", async () => {
+      const provider = { getMessage: vi.fn(), isSentMessage: () => false };
+      vi.mocked(createEmailProvider).mockResolvedValue(provider as any);
+
+      const removed = await processHistoryItem(
+        createHistoryItem("123", "thread-123", HistoryEventType.LABEL_REMOVED, [
+          "Label_1",
+        ]),
+        matchingOnlyOptions(),
+        logger,
+      );
+      const added = await processHistoryItem(
+        createHistoryItem("123", "thread-123", HistoryEventType.LABEL_ADDED, [
+          GmailLabel.SPAM,
+        ]),
+        matchingOnlyOptions(),
+        logger,
+      );
+
+      expect([removed, added]).toEqual(["handled", "handled"]);
+      expect(handleLabelRemovedEvent).not.toHaveBeenCalled();
+      expect(provider.getMessage).not.toHaveBeenCalled();
+    });
+
+    it("reads and locks nothing for a received mail whose labels are given", async () => {
+      const getMessage = vi.fn();
+      vi.mocked(createEmailProvider).mockResolvedValue({
+        getMessage,
+        isSentMessage: () => false,
+      } as any);
+
+      const outcome = await processHistoryItem(
+        withLabels(createHistoryItem(), [GmailLabel.INBOX]),
+        matchingOnlyOptions(),
+        logger,
+      );
+
+      expect(outcome).toBe("handled");
+      expect(getMessage).not.toHaveBeenCalled();
+      expect(redis.set).not.toHaveBeenCalled();
+    });
+
+    it("reads once, and locks only for sent mail, when the labels are missing", async () => {
+      const received = vi.fn().mockResolvedValue({
+        id: "123",
+        threadId: "thread-123",
+        headers: { from: "other@example.com" },
+      });
+      vi.mocked(createEmailProvider).mockResolvedValue({
+        getMessage: received,
+        isSentMessage: () => false,
+      } as any);
+
+      await processHistoryItem(
+        createHistoryItem(),
+        matchingOnlyOptions(),
+        logger,
+      );
+
+      expect(received).toHaveBeenCalledTimes(1);
+      expect(redis.set).not.toHaveBeenCalled();
+    });
+
+    it("reads a label-less item whose mail is a sent one once and passes it on", async () => {
+      const sent = {
+        id: "123",
+        threadId: "thread-123",
+        internalDate: String(Date.now()),
+        headers: { from: "user@example.com", to: "someone@example.com" },
+      };
+      const getMessage = vi.fn().mockResolvedValue(sent);
+      vi.mocked(createEmailProvider).mockResolvedValue({
+        getMessage,
+        isSentMessage: () => true,
+      } as any);
+
+      const outcome = await processHistoryItem(
+        createHistoryItem(),
+        matchingOnlyOptions(),
+        logger,
+      );
+
+      expect(outcome).toBe("handled");
+      expect(getMessage).toHaveBeenCalledTimes(1);
+      expect(redis.set).toHaveBeenCalled();
+      expect(matchSentMessageOpen).toHaveBeenCalledWith(
+        expect.objectContaining({ message: sent }),
+      );
+    });
+
+    it("handles a label-less item whose mail is not found", async () => {
+      const getMessage = vi
+        .fn()
+        .mockRejectedValue(new Error("Requested entity was not found."));
+      vi.mocked(createEmailProvider).mockResolvedValue({
+        getMessage,
+        isSentMessage: () => true,
+      } as any);
+
+      const outcome = await processHistoryItem(
+        createHistoryItem(),
+        matchingOnlyOptions(),
+        logger,
+      );
+
+      expect(outcome).toBe("handled");
+      expect(getMessage).toHaveBeenCalledTimes(1);
+      expect(redis.set).not.toHaveBeenCalled();
+      expect(matchSentMessageOpen).not.toHaveBeenCalled();
+    });
+
+    it("goes on for a message added with SENT, and for a SENT label added", async () => {
+      const getMessage = vi.fn().mockResolvedValue({
+        id: "123",
+        threadId: "thread-123",
+        internalDate: String(Date.now()),
+        headers: { from: "user@example.com", to: "someone@example.com" },
+      });
+      vi.mocked(createEmailProvider).mockResolvedValue({
+        getMessage,
+        isSentMessage: () => true,
+      } as any);
+
+      await processHistoryItem(
+        withLabels(createHistoryItem(), [GmailLabel.SENT]),
+        matchingOnlyOptions(),
+        logger,
+      );
+      await processHistoryItem(
+        createHistoryItem("124", "thread-124", HistoryEventType.LABEL_ADDED, [
+          GmailLabel.SENT,
+        ]),
+        matchingOnlyOptions(),
+        logger,
+      );
+
+      expect(getMessage).toHaveBeenCalledTimes(2);
+      expect(redis.set).toHaveBeenCalled();
+      expect(handleOutboundMessage).not.toHaveBeenCalled();
+    });
+
+    function withLabels<T extends { item: { message?: object | null } }>(
+      historyItem: T,
+      labelIds: string[],
+    ): T {
+      return {
+        ...historyItem,
+        item: {
+          ...historyItem.item,
+          message: { ...historyItem.item.message, labelIds },
+        },
+      };
+    }
   });
 
   it("handles SENT label-added events as outbound messages", async () => {
@@ -300,6 +483,42 @@ describe("processHistoryItem", () => {
       provider: mockProvider,
       logger: expect.anything(),
     });
+  });
+
+  it("marks mail that is put into the inbox, and runs no rules on it", async () => {
+    const options = {
+      ...defaultOptions,
+      emailAccount: getDefaultEmailAccount(),
+    };
+    const outcome = await processHistoryItem(
+      createHistoryItem("moved-1", "thread-1", HistoryEventType.LABEL_ADDED, [
+        GmailLabel.INBOX,
+      ]),
+      options,
+      logger,
+    );
+
+    expect(outcome).toBe("handled");
+    expect(redis.set).toHaveBeenCalledWith(
+      `message-moved-in:${options.emailAccount.email}:moved-1`,
+      "1",
+      expect.objectContaining({ ex: expect.any(Number) }),
+    );
+    expect(runRules).not.toHaveBeenCalled();
+  });
+
+  it("goes on with learning when the moved mark can't be written", async () => {
+    vi.mocked(redis.set).mockRejectedValueOnce(new Error("Redis down"));
+    const outcome = await processHistoryItem(
+      createHistoryItem("moved-2", "thread-1", HistoryEventType.LABEL_ADDED, [
+        GmailLabel.INBOX,
+      ]),
+      { ...defaultOptions, emailAccount: getDefaultEmailAccount() },
+      logger,
+    );
+
+    expect(outcome).toBe("handled");
+    expect(runRules).not.toHaveBeenCalled();
   });
 
   it("passes bulk-removal context to label-removal learning", async () => {

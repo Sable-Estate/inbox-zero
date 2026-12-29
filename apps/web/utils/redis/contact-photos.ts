@@ -53,6 +53,6 @@ export async function setFailedContactPhotoSweep(
   }
 }
 
-function getContactPhotosKey(emailAccountId: string) {
+export function getContactPhotosKey(emailAccountId: string) {
   return `contact-photos:${emailAccountId}`;
 }

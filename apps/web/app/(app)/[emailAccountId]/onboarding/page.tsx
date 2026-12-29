@@ -33,6 +33,7 @@ export default async function OnboardingPage(props: {
     force?: string | string[];
   }>;
 }) {
+  await initLingui();
   const [searchParams, { emailAccountId }, cookieStore] = await Promise.all([
     props.searchParams,
     props.params,
@@ -62,7 +63,10 @@ export default async function OnboardingPage(props: {
         <ConversionQueryParamEvents />
       </Suspense>
       <ConversionAnalyticsScript />
-      <OnboardingPermissionsGate step={step}>
+      <OnboardingPermissionsGate
+        step={step}
+        signupIntent={user?.signupIntent ?? null}
+      >
         <Suspense>
           <Onboarding step={step} signupIntent={user?.signupIntent ?? null} />
         </Suspense>

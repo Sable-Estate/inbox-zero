@@ -12,25 +12,10 @@ import type { Logger } from "@/utils/logger";
 import { SafeError } from "@/utils/error";
 import type { CalendarEvent } from "@/utils/calendar/event-types";
 import { partitionAttendeesForBriefing } from "./attendees";
-
-export type EmailAccountForBrief = {
-  id: string;
-  userId: string;
-  email: string;
-  about: string | null;
-  multiRuleSelectionEnabled: boolean;
-  sensitiveDataPolicy: string | null;
-  timezone: string | null;
-  calendarBookingLink: string | null;
-  user: {
-    aiProvider: string | null;
-    aiModel: string | null;
-    aiApiKey: string | null;
-  };
-  account: {
-    provider: string;
-  };
-};
+import {
+  emailAccountWithAiSelect,
+  type EmailAccountWithAI,
+} from "@/utils/llms/types";
 
 export async function processMeetingBriefings({
   emailAccountId,
@@ -91,28 +76,7 @@ export async function processMeetingBriefings({
   // Get full email account for AI generation
   const emailAccount = await prisma.emailAccount.findUnique({
     where: { id: emailAccountId },
-    select: {
-      id: true,
-      userId: true,
-      email: true,
-      about: true,
-      multiRuleSelectionEnabled: true,
-      sensitiveDataPolicy: true,
-      timezone: true,
-      calendarBookingLink: true,
-      user: {
-        select: {
-          aiProvider: true,
-          aiModel: true,
-          aiApiKey: true,
-        },
-      },
-      account: {
-        select: {
-          provider: true,
-        },
-      },
-    },
+    select: emailAccountWithAiSelect,
   });
 
   if (!emailAccount) {
@@ -146,7 +110,7 @@ export async function runMeetingBrief({
   isTestSend,
 }: {
   event: CalendarEvent;
-  emailAccount: EmailAccountForBrief;
+  emailAccount: EmailAccountWithAI;
   emailAccountId: string;
   logger: Logger;
   isTestSend: boolean;
@@ -238,7 +202,9 @@ export async function runMeetingBrief({
         "Skipping meeting briefing for account without refresh token",
       );
     } else {
-      eventLog.error("Failed to process meeting briefing", { error });
+      eventLog.error("Failed to process meeting briefing", {
+        errorType: error instanceof Error ? error.name : "unknown",
+      });
     }
 
     if (!isTestSend) {

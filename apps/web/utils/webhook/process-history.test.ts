@@ -4,7 +4,7 @@ import prisma from "@/utils/prisma";
 import { processProviderHistory } from "@/utils/webhook/process-history";
 import { processHistoryForUser as processGoogleHistoryForUser } from "@/utils/webhook/google/process-history";
 import { processHistoryForUser as processOutlookHistoryForUser } from "@/utils/webhook/outlook/process-history";
-import { backfillRecentOutlookMessages } from "@/utils/outlook/backfill-recent-messages";
+import { requestMailCheck } from "@/utils/mail-work/request";
 
 vi.mock("@/utils/prisma", () => ({
   default: {
@@ -19,8 +19,9 @@ vi.mock("@/utils/webhook/google/process-history", () => ({
 vi.mock("@/utils/webhook/outlook/process-history", () => ({
   processHistoryForUser: vi.fn(),
 }));
-vi.mock("@/utils/outlook/backfill-recent-messages", () => ({
-  backfillRecentOutlookMessages: vi.fn(),
+vi.mock("@/utils/mail-work/request", async (importActual) => ({
+  ...(await importActual<typeof import("@/utils/mail-work/request")>()),
+  requestMailCheck: vi.fn(),
 }));
 
 describe("processProviderHistory", () => {
@@ -30,30 +31,23 @@ describe("processProviderHistory", () => {
     vi.clearAllMocks();
   });
 
-  it("reconciles recent Outlook messages when no specific resource data is provided", async () => {
+  it("starts a mail check for Outlook when no specific resource data is provided", async () => {
     vi.mocked(prisma.emailAccount.findUnique).mockResolvedValue({
       id: "email-account-id",
     } as any);
-    vi.mocked(backfillRecentOutlookMessages).mockResolvedValue({
-      processedCount: 2,
-      candidateCount: 3,
-    });
 
-    await processProviderHistory({
+    const outcome = await processProviderHistory({
       provider: "microsoft",
       emailAddress: "user@example.com",
       subscriptionId: "subscription-id",
       logger,
     });
 
-    expect(backfillRecentOutlookMessages).toHaveBeenCalledWith(
-      expect.objectContaining({
-        emailAccountId: "email-account-id",
-        emailAddress: "user@example.com",
-        subscriptionId: "subscription-id",
-        maxMessages: 100,
-      }),
-    );
+    expect(outcome).toBe("mail-check-started");
+    expect(requestMailCheck).toHaveBeenCalledWith({
+      emailAccountId: "email-account-id",
+      from: expect.any(Date),
+    });
     expect(processOutlookHistoryForUser).not.toHaveBeenCalled();
   });
 
@@ -77,7 +71,7 @@ describe("processProviderHistory", () => {
       },
       logger,
     });
-    expect(backfillRecentOutlookMessages).not.toHaveBeenCalled();
+    expect(requestMailCheck).not.toHaveBeenCalled();
   });
 
   it("keeps the Google history path unchanged", async () => {

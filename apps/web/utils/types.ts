@@ -52,12 +52,15 @@ export type ThreadWithPayloadMessages = gmail_v1.Schema$Thread & {
 
 export interface ParsedMessage {
   attachments?: Attachment[];
+  automatic?: boolean;
   bodyContentType?: "text" | "html"; // For Outlook: indicates which format the body was originally in
   calendarContent?: string;
   // For Outlook: the event the mailbox created on the user's calendar for this invitation
   calendarEventId?: string;
   conversationIndex?: string | null;
   date: string;
+  // Not known (undefined) when the provider did not hand over enough to tell.
+  deliveryFailed?: boolean;
   externalUrl?: string;
   hasAttachment?: boolean;
   headers: ParsedMessageHeaders;
@@ -101,6 +104,7 @@ interface Headers {
 }
 
 export interface ParsedMessageHeaders {
+  "auto-submitted"?: string;
   bcc?: string;
   cc?: string;
   date: string; // the date supplied by the email. internally we rely on message.internalDate provided by the gmail api
@@ -109,10 +113,14 @@ export interface ParsedMessageHeaders {
   "list-unsubscribe"?: string;
   "list-unsubscribe-post"?: string;
   "message-id"?: string;
+  precedence?: string;
   references?: string;
   "reply-to"?: string;
   subject: string;
   to: string;
+  "x-autoreply"?: string;
+  "x-autorespond"?: string;
+  "x-failed-recipients"?: string;
 }
 
 // Note: use `getEmailForLLM(message)` to convert a `ParsedMessage` to an `EmailForLLM`

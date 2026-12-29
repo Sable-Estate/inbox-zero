@@ -23,6 +23,8 @@ import { formatShortDate } from "@/utils/date";
 import { ComposeEmailFormLazy } from "@/app/(app)/[emailAccountId]/compose/ComposeEmailFormLazy";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
+import { MessageHeaderActionsContext } from "@/components/email-list/message-header-actions";
+import { touchTargetMd } from "@/components/email-list/touch-target";
 import type { ParsedMessage } from "@/utils/types";
 import { forwardEmailHtml, forwardEmailSubject } from "@/utils/gmail/forward";
 import { extractDraftComposerContent } from "@/utils/parse/extract-reply.client";
@@ -38,7 +40,11 @@ import { EmailAttachments } from "@/components/email-list/EmailAttachments";
 import { useAccount } from "@/providers/EmailAccountProvider";
 import { useComposeModal } from "@/providers/ComposeModalProvider";
 import { formatReplySubject } from "@/utils/email/subject";
-import { buildReplyAllRecipients, formatCcList } from "@/utils/email/reply-all";
+import {
+  buildReplyAllRecipients,
+  canReplyAllTo,
+  formatCcList,
+} from "@/utils/email/reply-all";
 import { isTypingTarget } from "@/lib/shortcuts/registry";
 import { useContactPhoto } from "@/hooks/useContactPhoto";
 import { toastError } from "@/components/Toast";
@@ -55,11 +61,16 @@ import {
   SentMessageOpenStatus,
   type SentMessageOpenState,
 } from "@/components/email-list/SentMessageOpenStatus";
+import { countSentMessageRecipients } from "@/utils/email/sent-message-open/sent-message-open";
 import {
   getMessageTranslation,
   useThreadTranslation,
   useTranslateThread,
 } from "@/app/(app)/[emailAccountId]/mail/use-thread-translation";
+import {
+  NO_ASSISTANT_DRAFT,
+  type AssistantDraftStatus,
+} from "@/hooks/useAssistantDraftStatus";
 
 type ComposeSession = { id: number; mode: ReplyDraftMode };
 
@@ -71,6 +82,8 @@ export function EmailMessage({
   refetch,
   showReplyButton,
   defaultComposeMode,
+  autoReplyAll = false,
+  onComposerOpenChange,
   hideComposer,
   onStartCompose,
   draftMessages,
@@ -86,6 +99,9 @@ export function EmailMessage({
   onSelect,
   onNavigateMessage,
   sentMessageOpen,
+  notDeliveredAt,
+  notDeliveredToSome,
+  repliedAt,
   replyAnchor,
   composerSessionMessageId,
   onReplySent,
@@ -93,6 +109,7 @@ export function EmailMessage({
   awaitSentReply,
   sendOperationId,
   concealed,
+  assistantDraftStatus = NO_ASSISTANT_DRAFT,
 }: {
   message: ThreadMessage;
   bodyAvailable?: boolean;
@@ -102,6 +119,10 @@ export function EmailMessage({
   refetch: () => void;
   showReplyButton: boolean;
   defaultComposeMode?: ReplyDraftMode;
+  /** Opens the default reply as a reply-all, for the persistent reply bar. */
+  autoReplyAll?: boolean;
+  /** Whether this message currently has an open composer or visible draft. */
+  onComposerOpenChange?: (open: boolean) => void;
   hideComposer?: boolean;
   onStartCompose?: () => void;
   expanded: boolean;
@@ -125,6 +146,9 @@ export function EmailMessage({
   onSelect?: () => void;
   onNavigateMessage?: (direction: -1 | 1) => void;
   sentMessageOpen?: SentMessageOpenState;
+  notDeliveredAt?: string;
+  notDeliveredToSome?: { address?: string };
+  repliedAt?: string;
   /** For a reply the provider hasn't sent yet: the message replies thread on. */
   replyAnchor?: ThreadMessage;
   /** Keeps a composer's draft when this message's id changes under it. */
@@ -142,6 +166,14 @@ export function EmailMessage({
   sendOperationId?: string;
   /** Laid out but invisible, so its body loads before it replaces the composer that sent it. */
   concealed?: boolean;
+  /**
+   * Whether the thread's assistant-drafted reply, if any, is known yet.
+   * While unresolved, every mailbox draft on this message stays hidden
+   * instead of guessing which one it is; once resolved, the assistant's
+   * draft (if it is on this message) starts hidden behind "Review draft
+   * reply" instead of opening by itself, same as a draft is never known.
+   */
+  assistantDraftStatus?: AssistantDraftStatus;
 }) {
   const { emailAccountId } = useAccount();
   const { poppedOutDraftSessionId } = useComposeModal();
@@ -171,33 +203,65 @@ export function EmailMessage({
     message: draft,
     sessionMessageId: getDraftSessionMessageId(emailAccountId, draft.id),
   }));
-  const [dismissedDraftIds, setDismissedDraftIds] = useState(
-    () => new Set<string>(),
-  );
-  const setDraftDismissed = useCallback(
-    (sessionMessageId: string, dismissed: boolean) => {
-      setDismissedDraftIds((previous) => {
-        if (previous.has(sessionMessageId) === dismissed) return previous;
-        const next = new Set(previous);
-        if (dismissed) next.add(sessionMessageId);
-        else next.delete(sessionMessageId);
+  // Whether each mailbox draft on this message is open or closed, once the
+  // person has decided it themselves: Reply, Restore/Undo, closing it,
+  // popping it out, or their first real interaction with one that opened by
+  // itself (decideDraft is called from all of those below). A draft with no
+  // entry here is worked out fresh on every render instead: closed while it
+  // isn't yet known whether it's the assistant's, or while it is; open
+  // otherwise. Nothing here is ever "caught up" from a previous render, so
+  // it can't go stale regardless of whether the answer or the draft itself
+  // (for instance on a later refetch) showed up first.
+  const [decidedDraftIds, setDecidedDraftIds] = useState<
+    Map<string, "open" | "closed">
+  >(new Map());
+  const decideDraft = useCallback(
+    (sessionMessageId: string, decision: "open" | "closed") => {
+      setDecidedDraftIds((previous) => {
+        if (previous.get(sessionMessageId) === decision) return previous;
+        const next = new Map(previous);
+        next.set(sessionMessageId, decision);
         return next;
       });
     },
     [],
   );
+  const isDraftOpen = useCallback(
+    (draft: { message: ThreadMessage; sessionMessageId: string }) => {
+      const decision = decidedDraftIds.get(draft.sessionMessageId);
+      if (decision) return decision === "open";
+      // Not decided by the person: open once it's known this isn't the
+      // assistant's draft, closed while that's still unknown or while it is.
+      return (
+        assistantDraftStatus.resolved &&
+        draft.message.id !== assistantDraftStatus.draftMessageId
+      );
+    },
+    [decidedDraftIds, assistantDraftStatus],
+  );
   const visibleDrafts = serverDrafts.filter(
     (draft) =>
-      !dismissedDraftIds.has(draft.sessionMessageId) &&
+      isDraftOpen(draft) &&
       getReplyDraftSessionId(draft.sessionMessageId, "reply") !==
         poppedOutDraftSessionId,
   );
+  // A reply requested from outside (the persistent bar, its shortcut, or
+  // "Review draft reply") must resume a closed mailbox draft rather than
+  // open beside it as a new one. Counted into the same render's isNewReply
+  // below, rather than left for a second render, so a restore can't latch
+  // newReplyOpen true in between.
+  const closedServerDraft = serverDrafts.find((draft) => !isDraftOpen(draft));
+  if (composeMode === "reply" && closedServerDraft) {
+    decideDraft(closedServerDraft.sessionMessageId, "open");
+  }
+  const hasRestorableDraft =
+    visibleDrafts.length > 0 || Boolean(closedServerDraft);
   // A new reply's autosave can sync back as a mailbox draft before the thread
   // knows the open composer saved it. Once open, the new reply keeps the
   // editor instead of being swapped for that copy mid-sentence.
   const [newReplyOpen, setNewReplyOpen] = useState(false);
   const isNewReply =
-    composeMode === "reply" && (newReplyOpen || visibleDrafts.length === 0);
+    composeMode === "reply" && (newReplyOpen || !hasRestorableDraft);
   if (isNewReply !== newReplyOpen) setNewReplyOpen(isNewReply);
   const shownDrafts = isNewReply ? [] : visibleDrafts;
   const composingMailboxReply = composeMode === "reply" && !isNewReply;
@@ -210,6 +274,36 @@ export function EmailMessage({
   const composeSessionRef = useRef(0);
   const messageRef = useRef<HTMLLIElement>(null);
 
+  // A draft that opened by itself (undecided, above) is still the person's
+  // the moment they do anything real in it -- typing, pasting, changing a
+  // recipient or the subject, attaching a file, or placing focus there
+  // themselves -- and that has to be recorded before a later answer tries
+  // to close it. There's no dirty/autosave callback from the composer to
+  // hook into, so this listens on the message row instead, in the capture
+  // phase, and only for events a person causes: a plain `focus` (including
+  // autofocus) never reaches it, and neither does anything the composer
+  // does on its own while first loading a saved draft's body, since this
+  // only attaches once this component's own render has committed, after
+  // any such initial, synchronous setup inside the composer.
+  useEffect(() => {
+    const node = messageRef.current;
+    if (!node) return;
+    const onPersonInteraction = (event: Event) => {
+      const target = event.target;
+      if (!(target instanceof Element)) return;
+      const wrapper = target.closest<HTMLElement>("[data-draft-wrapper-id]");
+      const sessionMessageId = wrapper?.dataset.draftWrapperId;
+      if (sessionMessageId) decideDraft(sessionMessageId, "open");
+    };
+    const eventTypes = ["input", "paste", "pointerdown", "keydown"] as const;
+    for (const type of eventTypes)
+      node.addEventListener(type, onPersonInteraction, true);
+    return () => {
+      for (const type of eventTypes)
+        node.removeEventListener(type, onPersonInteraction, true);
+    };
+  }, [decideDraft]);
+
   // The selection a reply should quote, and which composer quotes it: a saved
   // draft by its session, or the new reply when unset.
   const [pendingQuote, setPendingQuote] = useState<{
@@ -218,6 +312,20 @@ export function EmailMessage({
   }>();
   const clearPendingQuote = useCallback(() => setPendingQuote(undefined), []);
   const [replyAll, setReplyAll] = useState(false);
+  // The persistent reply bar's "Reply all" opens this message's default
+  // reply, same as the bar's plain Reply, then marks it reply-all too.
+  useEffect(() => {
+    if (autoReplyAll && composeOverride === null && composeMode === "reply") {
+      setReplyAll(true);
+    }
+  }, [autoReplyAll, composeOverride, composeMode]);
+  useEffect(() => {
+    onComposerOpenChange?.(hasOpenComposer);
+    // Unmounting (e.g. the message scrolls out of a virtualized list) must
+    // report closed too, or the bar would stay hidden for a message that is
+    // no longer there to show a composer at all.
+    return () => onComposerOpenChange?.(false);
+  }, [hasOpenComposer, onComposerOpenChange]);
 
   const onReply = useCallback(
     (quote?: string) => {
@@ -231,7 +339,7 @@ export function EmailMessage({
           : undefined,
       );
       if (savedDraft) {
-        setDraftDismissed(savedDraft.sessionMessageId, false);
+        decideDraft(savedDraft.sessionMessageId, "open");
         setComposeOverride("closed");
         requestAnimationFrame(() => {
           messageRef.current
@@ -243,7 +351,7 @@ export function EmailMessage({
       }
       onExpand?.();
     },
-    [onExpand, onStartCompose, serverDrafts, setDraftDismissed],
+    [onExpand, onStartCompose, serverDrafts, decideDraft],
   );
   const onReplyAll = useCallback(() => {
     onReply();
@@ -263,7 +371,7 @@ export function EmailMessage({
   const closeMailboxDraft = (sessionMessageId: string) => {
     setPendingQuote(undefined);
     if (composeMode === "reply") onCloseCompose();
-    setDraftDismissed(sessionMessageId, true);
+    decideDraft(sessionMessageId, "closed");
   };
   const [composerKey, setComposerKey] = useState(0);
   const undoSendSessionRef = useRef<ComposeSession | null>(null);
@@ -357,7 +465,7 @@ export function EmailMessage({
         // Padding stays the same in both states so expanding doesn't shift
         // the header. The thread draws a sliding selection bar when it tracks
         // selection; otherwise the focused card draws its own.
-        "group/message relative min-w-0 rounded bg-card px-3 py-2.5 outline-none transition-colors sm:px-4",
+        "group/message relative min-w-0 rounded bg-card px-3 py-2.5 outline-none transition-colors md:px-4",
         selected === undefined &&
           "before:absolute before:inset-y-0 before:left-0 before:w-1 before:rounded-l before:bg-primary before:opacity-0 focus-within:before:opacity-100",
         concealed && "invisible absolute inset-x-0",
@@ -379,11 +487,14 @@ export function EmailMessage({
         toggleDetails={toggleDetails}
         hasDraft={hasDraft || visibleDrafts.length > 0}
         sentMessageOpen={sentMessageOpen}
+        notDeliveredAt={notDeliveredAt}
+        notDeliveredToSome={notDeliveredToSome}
+        repliedAt={repliedAt}
       />
 
       {expanded && (
         // Aligns the body with the sender's name rather than the avatar.
-        <div className="min-w-0 pt-3 sm:pl-9">
+        <div className="min-w-0 pt-3 md:pl-9">
           {isCalendarInvitationMessage(message) && (
             <CalendarInvitation key={message.id} messageId={message.id} />
           )}
@@ -430,40 +541,46 @@ export function EmailMessage({
           {message.attachments && <EmailAttachments message={message} />}
 
           {shownDrafts.map(({ message: draft, sessionMessageId }, index) => (
-            <ReplyPanel
+            <div
+              data-draft-wrapper-id={sessionMessageId}
               key={sessionMessageId}
-              autoScroll={!composeMode && index === shownDrafts.length - 1}
-              draftBodyAvailable={!missingBodyIds?.has(draft.id)}
-              draftMessage={draft}
-              draftSessionMessageId={sessionMessageId}
-              message={message}
-              onCloseCompose={() => closeMailboxDraft(sessionMessageId)}
-              onRestoreCompose={() =>
-                setDraftDismissed(sessionMessageId, false)
-              }
-              onRestore={() => setDraftDismissed(sessionMessageId, false)}
-              onSendSuccess={onSendSuccess}
-              onSent={onReplySent}
-              concealSentReply={concealSentReply}
-              awaitSentReply={awaitSentReply}
-              onMarkDone={onMarkDone}
-              onDraftDiscarded={onDraftDiscarded}
-              quote={
-                pendingQuote?.draftSessionMessageId === sessionMessageId
-                  ? pendingQuote.text
-                  : undefined
-              }
-              onQuoteInserted={clearPendingQuote}
-              onStartDiscard={() => {
-                closeMailboxDraft(sessionMessageId);
-                return {
-                  id: composeSessionRef.current,
-                  mode: "reply" as const,
-                };
-              }}
-              refetch={refetch}
-              composeMode="reply"
-            />
+            >
+              <ReplyPanel
+                autoScroll={!composeMode && index === shownDrafts.length - 1}
+                draftBodyAvailable={!missingBodyIds?.has(draft.id)}
+                draftMessage={draft}
+                draftSessionMessageId={sessionMessageId}
+                message={message}
+                onCloseCompose={() => closeMailboxDraft(sessionMessageId)}
+                onRestoreCompose={() => {
+                  decideDraft(sessionMessageId, "open");
+                }}
+                onRestore={() => {
+                  decideDraft(sessionMessageId, "open");
+                }}
+                onSendSuccess={onSendSuccess}
+                onSent={onReplySent}
+                concealSentReply={concealSentReply}
+                awaitSentReply={awaitSentReply}
+                onMarkDone={onMarkDone}
+                onDraftDiscarded={onDraftDiscarded}
+                quote={
+                  pendingQuote?.draftSessionMessageId === sessionMessageId
+                    ? pendingQuote.text
+                    : undefined
+                }
+                onQuoteInserted={clearPendingQuote}
+                onStartDiscard={() => {
+                  closeMailboxDraft(sessionMessageId);
+                  return {
+                    id: composeSessionRef.current,
+                    mode: "reply" as const,
+                  };
+                }}
+                refetch={refetch}
+                composeMode="reply"
+              />
+            </div>
           ))}
           {composeMode && !composingMailboxReply && (
             <ReplyPanel
@@ -519,6 +636,9 @@ function MessageHeader({
   onToggleKeyDown,
   hasDraft,
   sentMessageOpen,
+  notDeliveredAt,
+  notDeliveredToSome,
+  repliedAt,
 }: {
   message: ParsedMessage;
   menu?: React.ReactNode;
@@ -534,6 +654,9 @@ function MessageHeader({
   onToggleKeyDown: React.KeyboardEventHandler<HTMLElement>;
   hasDraft: boolean;
   sentMessageOpen?: SentMessageOpenState;
+  notDeliveredAt?: string;
+  notDeliveredToSome?: { address?: string };
+  repliedAt?: string;
 }) {
   const { t, i18n } = useLingui();
   const { emailAccount, emailAccountId, userEmail } = useAccount();
@@ -561,15 +684,7 @@ function MessageHeader({
     !isSent &&
     Boolean(senderEmail) &&
     !isSameEmailAddress(senderEmail, userEmail);
-  // A reply already keeps the CC list, so reply all only adds the other To
-  // recipients. Replies to the user's own mail already go to everyone.
-  const canReplyAll =
-    !isSent &&
-    splitRecipientList(message.headers.to ?? "").some(
-      (recipient) =>
-        !isSameEmailAddress(recipient, userEmail) &&
-        !isSameEmailAddress(recipient, message.headers.from),
-    );
+  const canReplyAll = canReplyAllTo(message, userEmail);
 
   // Collapsing is the thread's call, so a row is only interactive once it has
   // been handed a toggle.
@@ -607,7 +722,7 @@ function MessageHeader({
     "truncate text-sm",
     expanded
       ? "min-w-0 font-medium text-foreground"
-      : "w-24 shrink-0 font-medium text-secondary-foreground sm:w-28",
+      : "w-24 shrink-0 font-medium text-secondary-foreground md:w-28",
   );
 
   return (
@@ -616,7 +731,7 @@ function MessageHeader({
       className={cn(
         "flex min-w-0 gap-2 rounded-md outline-none focus-visible:ring-2 focus-visible:ring-ring",
         expanded && showDetails ? "items-start" : "items-center",
-        onToggle && "cursor-pointer",
+        onToggle && cn("cursor-pointer", touchTargetMd),
       )}
     >
       {expanded ? (
@@ -634,6 +749,7 @@ function MessageHeader({
                 <Button
                   aria-expanded
                   aria-label="Hide details"
+                  className={touchTargetMd}
                   onClick={toggleDetails}
                   size="iconXs"
                   variant="ghostMuted"
@@ -646,14 +762,17 @@ function MessageHeader({
             <button
               aria-expanded={false}
               aria-label="Show details"
-              className="group/details flex min-w-0 items-center gap-2 rounded-md text-left outline-none focus-visible:ring-2 focus-visible:ring-ring"
+              className={cn(
+                "group/details flex min-w-0 items-center gap-2 rounded-md text-left outline-none focus-visible:ring-2 focus-visible:ring-ring",
+                touchTargetMd,
+              )}
               onClick={toggleDetails}
               type="button"
             >
               {avatar}
               <span className={senderNameClassName}>{senderName}</span>
               {recipients && (
-                <span className="hidden min-w-0 shrink-[999] truncate text-muted-foreground text-sm sm:block">
+                <span className="hidden min-w-0 shrink-[999] truncate text-muted-foreground text-sm md:block">
                   <Trans>
                     to{" "}
                     <span className="font-medium text-foreground">
@@ -662,14 +781,17 @@ function MessageHeader({
                   </Trans>
                 </span>
               )}
-              <ChevronsUpDownIcon className="size-3.5 shrink-0 text-muted-foreground transition-opacity group-hover/message:opacity-100 group-focus-visible/details:opacity-100 sm:opacity-0" />
+              <ChevronsUpDownIcon className="size-3.5 shrink-0 text-muted-foreground transition-opacity group-hover/message:opacity-100 group-focus-visible/details:opacity-100 md:opacity-0" />
             </button>
           )}
           {canResearchSender && (
             <Tooltip content="View public profile">
               <Button
                 aria-label={`View public profile for ${senderName}`}
-                className="transition-opacity focus-visible:opacity-100 group-hover/message:opacity-100 sm:opacity-0"
+                className={cn(
+                  "transition-opacity focus-visible:opacity-100 group-hover/message:opacity-100 md:opacity-0",
+                  touchTargetMd,
+                )}
                 onClick={(event) => {
                   event.stopPropagation();
                   onOpenSenderContext?.(message);
@@ -699,11 +821,18 @@ function MessageHeader({
 
       <div className="ml-auto flex shrink-0 items-center gap-2">
         {(showReplyButton || menu) && (
-          <span className="flex shrink-0 items-center transition-opacity focus-within:opacity-100 group-hover/message:opacity-100 has-[[data-state=open]]:opacity-100 sm:opacity-0">
+          <span
+            className={cn(
+              "flex shrink-0 items-center transition-opacity focus-within:opacity-100 group-hover/message:opacity-100 has-[[data-state=open]]:opacity-100 md:opacity-0",
+              // A closed message gives its row to the text.
+              !expanded && "max-md:hidden",
+            )}
+          >
             {showReplyButton && (
               <>
                 <Tooltip shortcuts={["reply"]}>
                   <Button
+                    className={touchTargetMd}
                     onClick={compose(onReply)}
                     size="iconXs"
                     variant="ghostMuted"
@@ -715,6 +844,7 @@ function MessageHeader({
                 {canReplyAll && (
                   <Tooltip content="Reply all">
                     <Button
+                      className={cn(touchTargetMd, menu && "max-md:hidden")}
                       onClick={compose(onReplyAll)}
                       size="iconXs"
                       variant="ghostMuted"
@@ -726,6 +856,7 @@ function MessageHeader({
                 )}
                 <Tooltip shortcuts={["forward"]}>
                   <Button
+                    className={cn(touchTargetMd, menu && "max-md:hidden")}
                     onClick={compose(onForward)}
                     size="iconXs"
                     variant="ghostMuted"
@@ -736,12 +867,28 @@ function MessageHeader({
                 </Tooltip>
               </>
             )}
-            {menu}
+            <MessageHeaderActionsContext.Provider
+              value={{
+                onReplyAll:
+                  showReplyButton && canReplyAll
+                    ? () => onReplyAll()
+                    : undefined,
+                onForward: showReplyButton ? () => onForward() : undefined,
+              }}
+            >
+              {menu}
+            </MessageHeaderActionsContext.Provider>
           </span>
         )}
-        {isSent &&
-          !message.labelIds?.includes(GmailLabel.DRAFT) &&
-          sentMessageOpen && <SentMessageOpenStatus open={sentMessageOpen} />}
+        {isSent && !message.labelIds?.includes(GmailLabel.DRAFT) && (
+          <SentMessageOpenStatus
+            open={sentMessageOpen}
+            notDeliveredAt={notDeliveredAt}
+            notDeliveredToSome={notDeliveredToSome}
+            repliedAt={repliedAt}
+            recipientCount={countSentMessageRecipients(message.headers)}
+          />
+        )}
         <time
           className="shrink-0 whitespace-nowrap text-muted-foreground text-xs"
           dateTime={message.headers.date}
@@ -802,7 +949,7 @@ function ReplyPanel({
   quote?: string;
   onQuoteInserted?: () => void;
 }) {
-  const { emailAccountId, userEmail } = useAccount();
+  const { emailAccount, emailAccountId, userEmail } = useAccount();
   const { popOutReply } = useComposeModal();
   const [handingOffSend, setHandingOffSend] = useState(false);
   const handoffStarted = useRef(false);
@@ -859,10 +1006,15 @@ function ReplyPanel({
         threadOn: replyAnchor,
         replyAll,
         userEmail,
+        timeZone: emailAccount?.timezone,
       });
     }
     return forwardSource
-      ? prepareForwardingEmail(forwardSource, Boolean(replyAnchor))
+      ? prepareForwardingEmail(
+          forwardSource,
+          Boolean(replyAnchor),
+          emailAccount?.timezone,
+        )
       : undefined;
   }, [
     composeMode,
@@ -872,6 +1024,7 @@ function ReplyPanel({
     replyAnchor,
     replyAll,
     userEmail,
+    emailAccount?.timezone,
   ]);
 
   const client = useOptionalMailClient();
@@ -1016,15 +1169,20 @@ const prepareReplyingToEmail = ({
   threadOn = message,
   replyAll,
   userEmail,
+  timeZone,
 }: {
   message: ParsedMessage;
   threadOn?: ParsedMessage;
   replyAll: boolean;
   userEmail: string;
+  timeZone?: string | null;
 }): ReplyingToEmail => {
   const sentFromUser = message.labelIds?.includes("SENT");
 
-  const { html } = createReplyContent({ message });
+  const { html } = createReplyContent({
+    message,
+    timeZone: timeZone ?? undefined,
+  });
   const replyTo = message.headers["reply-to"] || message.headers.from;
   const replyAllCc =
     replyAll && !sentFromUser
@@ -1035,6 +1193,7 @@ const prepareReplyingToEmail = ({
     // If following an email from yourself, use original recipients, otherwise reply to sender
     to: sentFromUser ? message.headers.to : replyTo,
     fromHint: getFromHint(message),
+    replyAll: replyAll || undefined,
     // If following an email from yourself, don't add "Re:" prefix
     subject: sentFromUser
       ? message.headers.subject
@@ -1047,6 +1206,10 @@ const prepareReplyingToEmail = ({
     // Keep original BCC if available
     bcc: sentFromUser ? message.headers.bcc : "",
     references: threadOn.headers.references,
+    answered: {
+      headerMessageId: threadOn.headers["message-id"] || undefined,
+      references: threadOn.headers.references || undefined,
+    },
     draftHtml: "",
     quotedContentHtml: html,
   };
@@ -1055,6 +1218,7 @@ const prepareReplyingToEmail = ({
 const prepareForwardingEmail = (
   message: ParsedMessage,
   unsent = false,
+  timeZone?: string | null,
 ): ReplyingToEmail => ({
   to: "",
   fromHint: getFromHint(message),
@@ -1071,9 +1235,25 @@ const prepareForwardingEmail = (
   })),
   cc: "",
   references: "",
-  draftHtml: forwardEmailHtml({ content: "", message }),
+  draftHtml: forwardEmailHtml({
+    content: "",
+    message,
+    timeZone: timeZone ?? undefined,
+  }),
   quotedContentHtml: "",
 });
+
+// A saved reply carries its own Message-ID; the email it answers is named by
+// In-Reply-To, and References end with it.
+function getAnsweredHeaders(draft: ParsedMessage): ReplyingToEmail["answered"] {
+  const headerMessageId = draft.headers["in-reply-to"]?.trim();
+  if (!headerMessageId) return;
+  const references = (draft.headers.references ?? "")
+    .split(/\s+/)
+    .filter((id) => id && id !== headerMessageId)
+    .join(" ");
+  return { headerMessageId, references: references || undefined };
+}
 
 function prepareDraftReplyEmail(draft: ParsedMessage): ReplyingToEmail {
   const splitHtml = extractDraftComposerContent(
@@ -1091,6 +1271,7 @@ function prepareDraftReplyEmail(draft: ParsedMessage): ReplyingToEmail {
     cc: draft.headers.cc,
     bcc: draft.headers.bcc,
     references: draft.headers.references,
+    answered: getAnsweredHeaders(draft),
     draftHtml: splitHtml.draftHtml,
     quotedContentHtml: splitHtml.originalHtml,
     draftHasAttachments: Boolean(

@@ -91,6 +91,24 @@ async function auditPrismaOperation({
   }
 }
 
+// Prisma only intercepts the outer model operation for nested writes and
+// skips model hooks entirely for raw SQL.
+export function recordAdditionalWrite(
+  model: Prisma.ModelName,
+  operation: "create" | "update" | "updateMany",
+  startedAt: number,
+  resultCount = 1,
+) {
+  if (!isAuditLoggingEnabled()) return;
+  emitAuditEvent({
+    model,
+    operation,
+    status: "success",
+    durationMs: Date.now() - startedAt,
+    resultCount,
+  });
+}
+
 function emitAuditEvent({
   model,
   operation,

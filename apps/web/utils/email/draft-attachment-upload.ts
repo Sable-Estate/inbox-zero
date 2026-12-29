@@ -40,7 +40,7 @@ export function assertDraftAttachmentLimits(
       `Attach at most ${EMAIL_ATTACHMENT_LIMITS.maxFiles} files.`,
     );
   if (totalBytes > EMAIL_ATTACHMENT_LIMITS.maxTotalBytes)
-    throw new SafeError("Attachments must total 15 MB or less.");
+    throw new SafeError("Attachments must total 18 MB or less.");
 }
 
 export function usesDirectDraftAttachmentUpload(size: number) {

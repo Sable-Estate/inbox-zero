@@ -1,0 +1,3 @@
+-- Marks the start of the daily mail check's own window: Gmail's moved-in mark
+-- exists from this migration on, so older mail is neither counted nor saved.
+-- No schema change.

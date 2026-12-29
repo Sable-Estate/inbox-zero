@@ -14,6 +14,7 @@ import {
   CONVERSION_EVENT_ID_PARAM,
   CONVERSION_EVENT_PARAM,
 } from "@/utils/analytics/conversion-events";
+import { BRAND_NAME } from "@/utils/branding";
 import { createScopedLogger } from "@/utils/logger";
 import { trackStripeCheckoutCompleted } from "@/utils/posthog";
 import prisma from "@/utils/prisma";
@@ -106,26 +107,22 @@ function getCopy(status: string | undefined) {
     case "canceled":
       return {
         title: "Checkout canceled",
-        description:
-          "No charge was made. Switch back to the Inbox Zero app to pick a plan.",
+        description: `No charge was made. Switch back to the ${BRAND_NAME} app to pick a plan.`,
       };
     case "trial":
       return {
         title: "You're all set",
-        description:
-          "Your trial has started. Switch back to the Inbox Zero app, which will open your inbox.",
+        description: `Your trial has started. Switch back to the ${BRAND_NAME} app, which will open your inbox.`,
       };
     case "subscribed":
       return {
         title: "You're all set",
-        description:
-          "Your subscription is active. Switch back to the Inbox Zero app, which will open your inbox.",
+        description: `Your subscription is active. Switch back to the ${BRAND_NAME} app, which will open your inbox.`,
       };
     default:
       return {
-        title: "Switch back to Inbox Zero",
-        description:
-          "We're still confirming your checkout. Switch back to the Inbox Zero app, which will open your inbox once your plan is active.",
+        title: `Switch back to ${BRAND_NAME}`,
+        description: `We're still confirming your checkout. Switch back to the ${BRAND_NAME} app, which will open your inbox once your plan is active.`,
       };
   }
 }

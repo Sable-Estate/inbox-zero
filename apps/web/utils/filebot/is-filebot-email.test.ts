@@ -1,5 +1,8 @@
 import { describe, it, expect } from "vitest";
+import { BRAND_NAME } from "@/utils/branding";
 import {
+  getFilebotFrom,
+  getFilebotReplyTo,
   isFilebotEmail,
   getFilebotEmail,
   isFilebotNotificationMessage,
@@ -285,5 +288,41 @@ describe("isFilebotConversationMessage", () => {
     expect(
       isFilebotConversationMessage({ userEmail, message: { headers } }),
     ).toBe(expected);
+  });
+});
+
+describe("assistant display name", () => {
+  const userEmail = "john@example.com";
+
+  it("sends new mail under the current product name", () => {
+    expect(getFilebotFrom({ userEmail })).toBe(
+      `${BRAND_NAME} Assistant <john@example.com>`,
+    );
+    expect(getFilebotReplyTo({ userEmail })).toMatch(
+      new RegExp(`^${BRAND_NAME} Assistant <john\\+ai(-test)?@example.com>$`),
+    );
+  });
+
+  it.each([
+    BRAND_NAME,
+    "Inbox Zero",
+  ])("knows a notification sent as '%s Assistant'", (name) => {
+    expect(
+      isFilebotNotificationMessage({
+        userEmail,
+        from: `${name} Assistant <john@example.com>`,
+        to: "john@example.com",
+      }),
+    ).toBe(true);
+  });
+
+  it("does not take another display name for the assistant", () => {
+    expect(
+      isFilebotNotificationMessage({
+        userEmail,
+        from: "Someone Else <john@example.com>",
+        to: "john@example.com",
+      }),
+    ).toBe(false);
   });
 });

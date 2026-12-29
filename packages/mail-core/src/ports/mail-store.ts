@@ -39,6 +39,7 @@ import type {
   BodyObservation,
   ConversationMembershipPage,
   ProviderChange,
+  MessageSignals,
   SyncPage,
 } from "../sync";
 import type { MessageAttachmentDescriptor, MessageMetadata } from "../messages";
@@ -57,6 +58,8 @@ export type ConversationView = {
           text: string | null;
           attachments: MessageAttachmentDescriptor[];
           isMeetingInvitation: boolean;
+          /** Absent for a message stored before this was kept: not known. */
+          signals?: MessageSignals;
         };
     pendingOperationIds: string[];
     /** The send operation that produced this message, once it is confirmed. */
@@ -205,6 +208,25 @@ export type MailStoreInspectionInput = {
   limit?: number;
 };
 
+export type ContentRetentionPolicy = {
+  nowMs: number;
+  openConversations?: readonly ConversationKey[];
+};
+
+export type EvictExpiredContentInput = {
+  nowMs: number;
+  clockNowMs?: number;
+  batchSize?: number;
+  openConversations?: readonly ConversationKey[];
+};
+
+export type EvictExpiredContentResult = {
+  evictedBodies: number;
+  remaining: boolean;
+  accountIds: string[];
+  conversationIds: string[];
+};
+
 export interface MailStore {
   admitConversations(input: SubmitConversationCommand): Promise<Admission>;
   admitMetadata(input: SubmitMetadataCommand): Promise<Admission>;
@@ -227,6 +249,7 @@ export interface MailStore {
     requiredHydration: MessageKey[];
     bodies: BodyObservation[];
     ownerId: string;
+    contentRetention?: ContentRetentionPolicy;
   }): Promise<
     { status: "committed"; revision: LocalRevision } | { status: "stale" }
   >;
@@ -251,6 +274,7 @@ export interface MailStore {
     page: SyncPage;
     ownerId: string;
     bodies?: BodyObservation[];
+    contentRetention?: ContentRetentionPolicy;
   }): Promise<
     { status: "committed"; revision: LocalRevision } | { status: "stale" }
   >;
@@ -313,6 +337,9 @@ export interface MailStore {
     provider: "google" | "microsoft";
     generation: string;
   }): Promise<LocalRevision>;
+  evictExpiredContent(
+    input: EvictExpiredContentInput,
+  ): Promise<EvictExpiredContentResult>;
   evictReplaceableContent(): Promise<{ evictedBodies: number }>;
   failOperation(
     key: OperationKey,
@@ -347,6 +374,7 @@ export interface MailStore {
       status: OperationState["status"];
       kind: string;
       changeKind: string | null;
+      sendFromAccountId?: string;
       change: Record<string, unknown> | null;
       messageIds: string[];
       conversationIds: string[];
@@ -369,6 +397,7 @@ export interface MailStore {
   readConversation(
     key: ConversationKey,
     page: { after: string | null; pageSize: number },
+    options?: { nowMs?: number },
   ): Promise<{ revision: LocalRevision; view: ConversationView }>;
   readDraft(key: DraftKey): Promise<DraftReadResult>;
   /**
@@ -400,6 +429,10 @@ export interface MailStore {
     revision: LocalRevision;
     view: MailboxView;
   }>;
+  /** Newest received timestamp among synced messages, optionally capped at `notAfterMs`, or null when none exist. */
+  readNewestMessageAtMs(options?: {
+    notAfterMs?: number;
+  }): Promise<number | null>;
   readOperation(key: OperationKey): Promise<{
     revision: LocalRevision;
     operation: OperationState | null;

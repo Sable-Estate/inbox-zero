@@ -3,6 +3,7 @@ import { z } from "zod";
 import { captureException } from "@/utils/error";
 import { createScopedLogger } from "@/utils/logger";
 import { getQueueRetryBackoffSeconds } from "@/utils/queue/retry";
+import { withVercelQueueHost } from "@/utils/queue/vercel-queue-route";
 import { processFollowUpRemindersForEmailAccountId } from "@/utils/follow-up/process";
 
 export const maxDuration = 800;
@@ -58,4 +59,6 @@ const queueHandler = handleCallback<z.infer<typeof queuePayloadSchema>>(
   },
 );
 
-export const POST = (request: Request) => queueHandler(request);
+const queueRoute = withVercelQueueHost(queueHandler);
+
+export const { GET, HEAD, POST, PUT, PATCH, DELETE, OPTIONS } = queueRoute;

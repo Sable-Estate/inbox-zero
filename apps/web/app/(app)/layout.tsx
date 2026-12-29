@@ -1,3 +1,4 @@
+import { FeedbackEnabledProvider } from "@/components/FeedbackEnabledContext";
 import "../../styles/globals.css";
 import type { Metadata } from "next";
 import type React from "react";
@@ -12,11 +13,14 @@ import {
   CHAT_SIDEBAR_WIDTH_COOKIE,
 } from "@/components/chat-sidebar-width";
 import { auth } from "@/utils/auth";
+import { getSignedOutRedirect } from "@/utils/devices/signed-out-elsewhere";
+import { getEmailAccounts } from "@/utils/email-accounts.server";
 import { PostHogIdentify } from "@/providers/PostHogProvider";
 import { CommandK } from "@/components/CommandK";
 import { FeedbackDialog } from "@/components/FeedbackDialog";
+import { AddToProjectDialog } from "@/components/AddToProject";
 import { AppProviders } from "@/providers/AppProviders";
-import { LinguiClientProvider } from "@/providers/LinguiClientProvider";
+import { AppLinguiProvider } from "@/providers/AppLinguiProvider";
 import { AssessUser } from "@/app/(app)/[emailAccountId]/assess";
 import { SentryIdentify } from "@/app/(app)/sentry-identify";
 import { AiAutomationStatusBanner } from "@/app/(app)/AiAutomationStatusBanner";
@@ -35,7 +39,8 @@ import { parsePanelWidthCookie } from "@/utils/panel-width";
 import prisma from "@/utils/prisma";
 import { createScopedLogger } from "@/utils/logger";
 import { booleanString } from "@/utils/zod";
-import { getLocale, getMessages } from "@/utils/i18n/server";
+import { getLocale } from "@/utils/i18n/server";
+import { RavenDriveUploadPanel } from "@/app/(app)/[emailAccountId]/storage/RavenDriveUploadPanel";
 
 const logger = createScopedLogger("AppLayout");
 
@@ -56,10 +61,7 @@ export const metadata: Metadata = {
 export const viewport = {
   themeColor: "#FFF",
   // safe area for iOS PWA
-  userScalable: false,
   initialScale: 1,
-  maximumScale: 1,
-  minimumScale: 1,
   width: "device-width",
   height: "device-height",
   viewportFit: "cover",
@@ -72,10 +74,21 @@ export default async function AppLayout({
 }) {
   const session = await auth();
 
-  if (!session?.user.email) redirect("/login");
+  if (!session?.user.email) {
+    redirect(await getSignedOutRedirect((await cookies()).getAll()));
+  }
 
-  const locale = await getLocale();
-  const cookieStore = await cookies();
+  const [locale, cookieStore, initialEmailAccounts] = await Promise.all([
+    getLocale(),
+    cookies(),
+    getEmailAccounts({ userId: session.user.id }).catch((error) => {
+      logger.error("Failed to preload email accounts in AppLayout", {
+        userId: session.user.id,
+        error,
+      });
+      return null;
+    }),
+  ]);
   const isClosed = cookieStore.get("left-sidebar:state")?.value === "false";
   const chatSidebarWidth =
     parsePanelWidthCookie(
@@ -104,36 +117,40 @@ export default async function AppLayout({
   return (
     <div className={inter.variable}>
       <div className="font-inter">
-        <LinguiClientProvider locale={locale} messages={getMessages(locale)}>
-          <AppProviders>
-            <MailEngineRuntime>
-              <SideNavWithTopNav
-                defaultOpen={!isClosed}
-                feedbackEnabled={feedbackEnabled}
-                chatSidebarWidth={chatSidebarWidth}
-              >
-                <DesktopMailIndicators />
-                <DesktopUpdateToast />
-                <DesktopMailboxOpeningToast />
-                <AiAutomationStatusBanner />
-                <ErrorMessages />
-                <ProviderRateLimitBanner />
-                {children}
-              </SideNavWithTopNav>
-              <EmailViewer />
-              <SettingsDialog />
-              <AnnouncementDialog />
-              {feedbackEnabled && <FeedbackDialog />}
-              <ErrorBoundary extra={{ component: "AppLayout" }}>
-                <PostHogIdentify />
+        <AppLinguiProvider locale={locale}>
+          <AppProviders initialEmailAccounts={initialEmailAccounts}>
+            <FeedbackEnabledProvider enabled={feedbackEnabled}>
+              <MailEngineRuntime>
+                <SideNavWithTopNav
+                  defaultOpen={!isClosed}
+                  feedbackEnabled={feedbackEnabled}
+                  chatSidebarWidth={chatSidebarWidth}
+                >
+                  <DesktopMailIndicators />
+                  <DesktopUpdateToast />
+                  <DesktopMailboxOpeningToast />
+                  <AiAutomationStatusBanner />
+                  <ErrorMessages />
+                  <ProviderRateLimitBanner />
+                  {children}
+                </SideNavWithTopNav>
+                <EmailViewer />
+                <RavenDriveUploadPanel />
+                <SettingsDialog />
+                <AnnouncementDialog />
+                {feedbackEnabled && <FeedbackDialog />}
+                <AddToProjectDialog />
+                <ErrorBoundary extra={{ component: "AppLayout" }}>
+                  <PostHogIdentify />
 
-                <CommandK feedbackEnabled={feedbackEnabled} />
-                <AssessUser />
-                <SentryIdentify email={session.user.email} />
-              </ErrorBoundary>
-            </MailEngineRuntime>
+                  <CommandK feedbackEnabled={feedbackEnabled} />
+                  <AssessUser />
+                  <SentryIdentify email={session.user.email} />
+                </ErrorBoundary>
+              </MailEngineRuntime>
+            </FeedbackEnabledProvider>
           </AppProviders>
-        </LinguiClientProvider>
+        </AppLinguiProvider>
       </div>
     </div>
   );

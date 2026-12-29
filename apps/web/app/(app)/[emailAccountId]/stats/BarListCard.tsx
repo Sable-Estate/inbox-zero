@@ -64,7 +64,7 @@ export function BarListCard({ tabs, icon, title }: BarListCardProps) {
               <div className="text-muted-foreground text-sm">
                 <Trans>No data available</Trans>
               </div>
-              <p className="text-xs text-muted-foreground/70">
+              <p className="text-xs text-muted-foreground">
                 <Trans>Select a different time period to view statistics</Trans>
               </p>
             </div>

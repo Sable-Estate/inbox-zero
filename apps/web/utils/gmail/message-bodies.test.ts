@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { gmail_v1 } from "@googleapis/gmail";
+import { expectLinearGrowth } from "@/__tests__/helpers/cpu-time";
 import { parsedMessageBodyObservation } from "@/utils/mail-api/observations";
 import { parseMessage } from "./message";
 import { gmailMessageBodies } from "./message-bodies";
@@ -151,21 +152,28 @@ describe("Apple Mail message bodies", () => {
     expect(parsed.textPlain).toContain(shelf);
   });
 
-  it("reads a megabyte of unclosed tags quickly", () => {
-    const html = "<a".repeat(500_000);
-    const plain = `${"y".repeat(html.length)} tail`;
-    const start = performance.now();
-    const bodies = gmailMessageBodies(
-      {
-        mimeType: "multipart/alternative",
-        parts: [textPart("text/plain", plain), textPart("text/html", html)],
-      },
-      "y",
-    );
-    expect(performance.now() - start).toBeLessThan(1000);
-    expect(bodies.html).toBe(html);
+  it("reads a megabyte of unclosed tags in linear time", () => {
+    const payload = (count: number) => {
+      const html = "<a".repeat(count);
+      const plain = `${"y".repeat(html.length)} tail`;
+      return {
+        html,
+        payload: {
+          mimeType: "multipart/alternative",
+          parts: [textPart("text/plain", plain), textPart("text/html", html)],
+        },
+      };
+    };
+    const megabyte = payload(500_000);
+    const bodies = gmailMessageBodies(megabyte.payload, "y");
+    expect(bodies.html).toBe(megabyte.html);
     expect(bodies.plain).toContain("tail");
-  });
+
+    expectLinearGrowth((scale) => {
+      const { payload: part } = payload(31_250 * scale);
+      return () => gmailMessageBodies(part, "y");
+    });
+  }, 60_000);
 
   it("ignores a named text part and an attached message", () => {
     const parsed = parseMessage(

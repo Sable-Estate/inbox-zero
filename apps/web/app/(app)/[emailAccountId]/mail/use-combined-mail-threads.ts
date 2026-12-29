@@ -4,10 +4,13 @@ import { useMemo } from "react";
 import type { MailPredicate } from "@inboxzero/mail-core/queries";
 import useSWR from "swr";
 import { useSWRConfig } from "swr";
+import { useServerFolderThreads } from "@/app/(app)/[emailAccountId]/mail/use-server-folder-threads";
 import { useEngineMailThreads } from "@/app/(app)/[emailAccountId]/mail/use-engine-mail-threads";
 import type { LabelsResponse } from "@/app/api/labels/route";
 import type { EmailLabels } from "@/providers/email-label-types";
 import type { CombinedListThread } from "@/utils/threads/load-combined";
+import { mailTypeToThreadsQuery } from "@/utils/split-inbox/split-query";
+import { tagMessagePredicate } from "@/utils/mail-engine/threads-query";
 import type { ThreadsQuery } from "@/utils/threads/validation";
 
 const EMPTY_LABELS_BY_ACCOUNT: Record<string, EmailLabels> = {};
@@ -17,16 +20,22 @@ export function useCombinedMailThreads({
   accounts,
   emailAccountId,
   enabled,
+  folder,
   isUnread,
   labelNames,
   searchQuery,
+  tagMessageIds,
 }: {
   accounts: CombinedListThread["account"][];
   emailAccountId: string;
   enabled: boolean;
+  /** A folder of the picker (sent, draft, archive, snoozed, ...); inbox when absent. */
+  folder?: string | null;
   isUnread: boolean;
   labelNames?: string[];
   searchQuery?: string;
+  /** The emails that carry the chosen tag; the list shows their conversations. */
+  tagMessageIds?: string[];
 }) {
   const accountIds = useMemo(
     () => accounts.map((account) => account.id),
@@ -49,25 +58,54 @@ export function useCombinedMailThreads({
     [accountIds, labelNames, labelsByAccount],
   );
   const query = useMemo<ThreadsQuery>(() => {
-    if (searchQuery) return { q: searchQuery };
+    const tag = tagMessageIds ? { tagMessageIds } : {};
+    if (searchQuery) return { q: searchQuery, ...tag };
+    if (folder && folder !== "inbox")
+      return { ...mailTypeToThreadsQuery(folder), ...tag };
     if (labelNames?.length) {
-      return { type: "inbox" };
+      return { type: "inbox", ...tag };
     }
-    if (isUnread) return { type: "unread" };
-    return { type: "inbox" };
-  }, [isUnread, labelNames, searchQuery]);
-  const state = useEngineMailThreads({
+    if (isUnread) return { type: "unread", ...tag };
+    return { type: "inbox", ...tag };
+  }, [folder, isUnread, labelNames, searchQuery, tagMessageIds]);
+  const serverFolder =
+    !searchQuery && (folder === "trash" || folder === "spam")
+      ? folder
+      : undefined;
+  const folderState = useServerFolderThreads({
+    accountIds,
+    accounts: accountsById,
+    folder: serverFolder ?? "trash",
+    enabled: enabled && Boolean(serverFolder),
+    tagMessageIds,
+  });
+  const engineState = useEngineMailThreads({
     emailAccountId,
     accountIds: accountIds.length ? accountIds : [emailAccountId],
     accounts: accountsById,
     query,
-    predicate: searchQuery ? undefined : predicate,
-    enabled,
+    predicate:
+      searchQuery || isFolder(folder)
+        ? undefined
+        : withTagFilter(predicate, tagMessageIds),
+    enabled: enabled && !serverFolder,
   });
+  const state = serverFolder
+    ? { ...engineState, ...folderState, isSyncing: false }
+    : {
+        ...engineState,
+        removeRows: undefined,
+        restoreRows: undefined,
+        listProblem: undefined,
+      };
   return {
     ...state,
     labelsByAccount,
   };
+}
+
+function isFolder(folder: string | null | undefined) {
+  return Boolean(folder) && folder !== "inbox";
 }
 
 function useLabelsByAccount(accountIds: string[]): Record<string, EmailLabels> {
@@ -168,4 +206,15 @@ function anyPredicate(predicates: MailPredicate[]): MailPredicate {
     });
   }
   return { kind: "any", predicates: chunks };
+}
+
+function withTagFilter(
+  predicate: MailPredicate | undefined,
+  tagMessageIds: string[] | undefined,
+): MailPredicate | undefined {
+  if (!predicate || !tagMessageIds) return predicate;
+  return {
+    kind: "all",
+    predicates: [predicate, tagMessagePredicate(tagMessageIds)],
+  };
 }

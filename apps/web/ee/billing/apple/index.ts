@@ -716,27 +716,30 @@ export async function syncAppleSubscriptionToDb({
     },
   });
 
-  after(async () => {
-    const userIds = updatedPremium.users.map((user) => user.id);
-    const statusChanged =
-      previousPremium?.appleSubscriptionStatus !== state.status ||
-      previousPremium?.appleRevokedAt?.getTime() !==
-        state.revokedAt?.getTime() ||
-      previousPremium?.appleExpiresAt?.getTime() !==
-        state.expiresAt?.getTime() ||
-      previousPremium?.tier !== resolvedTier ||
-      previousPremium?.emailAccountsAccess !== resolvedEmailAccountsAccess;
+  const userIds = updatedPremium.users.map((user) => user.id);
+  const statusChanged =
+    previousPremium?.appleSubscriptionStatus !== state.status ||
+    previousPremium?.appleRevokedAt?.getTime() !== state.revokedAt?.getTime() ||
+    previousPremium?.appleExpiresAt?.getTime() !== state.expiresAt?.getTime() ||
+    previousPremium?.tier !== resolvedTier ||
+    previousPremium?.emailAccountsAccess !== resolvedEmailAccountsAccess;
 
-    if (userIds.length && (!previousPremium || statusChanged)) {
-      ensureEmailAccountsWatched({ userIds, logger }).catch((error) => {
+  // The watch has its own follow-up, so the conversion event never waits for it.
+  if (userIds.length && (!previousPremium || statusChanged)) {
+    after(async () => {
+      try {
+        await ensureEmailAccountsWatched({ userIds, logger });
+      } catch (error) {
         logger.error("Failed to ensure email watches after Apple sync", {
           error,
           originalTransactionId: state.originalTransactionId,
           userIds,
         });
-      });
-    }
+      }
+    });
+  }
 
+  after(async () => {
     await Promise.all(
       updatedPremium.users.map((user) =>
         trackServerConversionEvent({

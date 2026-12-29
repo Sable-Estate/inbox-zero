@@ -27,6 +27,7 @@ Reference for environment variables relevant to self-hosting Inbox Zero. Hosted-
 | `MICROSOFT_CLIENT_ID` | No | OAuth client ID from Azure Portal | — |
 | `MICROSOFT_CLIENT_SECRET` | No | OAuth client secret from Azure Portal | — |
 | `MICROSOFT_TENANT_ID` | No | Microsoft tenant used for OAuth (`common` for multi-tenant/personal-account support, or your tenant ID for single tenant) | `common` |
+| `MICROSOFT_ADDIN_CLIENT_ID` | No | Client ID of the app registration for the Outlook add-in. Without it the add-in addresses answer 404. See [Mail add-ons](/hosting/mail-add-ons) | — |
 | `MICROSOFT_WEBHOOK_CLIENT_STATE` | No | Secret for Microsoft webhook verification. Generate with `openssl rand -hex 32` | — |
 | **Slack** ||||
 | `SLACK_CLIENT_ID` | No | Slack OAuth client ID | — |
@@ -147,7 +148,9 @@ Reference for environment variables relevant to self-hosting Inbox Zero. Hosted-
 | `RECALL_BASE_URL` | No | Recall-compatible API base URL. Intended for local emulation; normal deployments should leave this unset. | Recall.ai regional API |
 | **Other** ||||
 | `API_KEY_SALT` | No* | Salt used to hash external API keys. Generate with `openssl rand -hex 32`. Required when `NEXT_PUBLIC_EXTERNAL_API_ENABLED=true`. | — |
-| `CRON_SECRET` | No | Shared secret that authenticates calls to the scheduled-task endpoints (`/api/cron/*`, `/api/watch/all`, `/api/meeting-briefs`, `/api/meeting-recorder/schedule`, `/api/follow-up-reminders`, `/api/resend/digest/all`). Required if you trigger these endpoints yourself instead of using the bundled Docker Compose `cron` container. Generate with `openssl rand -hex 32`. See [Scheduled Tasks](/hosting/self-hosting#scheduled-tasks). | — |
+| `CRON_SECRET` | No | Shared secret that authenticates calls to the scheduled-task endpoints (`/api/cron/*`, `/api/watch/all`, `/api/meeting-briefs`, `/api/meeting-recorder/schedule`, `/api/follow-up-reminders`, `/api/resend/digest/all`). The worker also needs it, because it makes these calls by itself. Required if you trigger these endpoints yourself instead of using the bundled Docker Compose `cron` container. Generate with `openssl rand -hex 32`. See [Scheduled Tasks](/hosting/self-hosting#scheduled-tasks). | — |
+| `REGULAR_CALLS_ENABLED` | No | The worker makes the regular calls of `vercel.json` by itself. Set to `false` (any capitals) on the worker if another timer, such as the Compose `cron` service or Helm CronJobs, makes them. Default: on. | `true` |
+| `INDEXNOW_KEY` | No | Key for [IndexNow](https://www.indexnow.org). When set, the app serves it at `/indexnow-key.txt` and the daily `/api/cron/indexnow` job tells Bing and other IndexNow search engines about sitemap URLs changed in the last three days. The job is scheduled on Vercel only; elsewhere, call it daily with `CRON_SECRET` from your own scheduler. It needs a public `/sitemap.xml` that lists URLs directly; sitemap index files are not followed. Use 8–128 letters, digits or dashes. Leave unset to disable. | — |
 | `HEALTH_API_KEY` | No | API key for health checks | — |
 | `WEBHOOK_URL` | No | External webhook URL | — |
 | `WEBHOOK_ALLOW_PRIVATE_IPS` | No | Allow rule webhooks to target private, loopback, link-local, or Tailscale addresses. This disables SSRF protection for webhook delivery; enable it only on a trusted single-tenant deployment. | `false` |
@@ -168,7 +171,8 @@ Reference for environment variables relevant to self-hosting Inbox Zero. Hosted-
 | `UNSUBSCRIBE_WORKER_SECRET` | No* | Shared secret (at least 32 characters). Required when `UNSUBSCRIBE_WORKER_URL` is set. | — |
 | `NEXT_PUBLIC_SELF_HOSTED_LOGIN_FOOTER_TEXT` | No | Self-hosted login footer notice. When unset, the default login footer notice is shown. Set to `none` to hide the notice. | Default notice |
 | **Feature Flags** ||||
-| `NEXT_PUBLIC_CONTACTS_ENABLED` | No | Enable Gmail and Outlook contact suggestions while composing | `false` |
+| `NEXT_PUBLIC_CONTACTS_ENABLED` | No | Ask for the address book on the consent screen when a mailbox is linked, and suggest contacts while composing | `true` |
+| `NEXT_PUBLIC_GMAIL_OTHER_CONTACTS_ENABLED` | No | Also ask for and read Gmail Other Contacts (people the person has written to) | `true` |
 | `NEXT_PUBLIC_COOKIE_CONSENT_ENABLED` | No | Show a cookie banner to visitors in EU, EEA, UK and Swiss time zones, and hold back ad tracking, attribution cookies and session recordings until they accept. Analytics keep running without storing anything on the device. | `false` |
 | `NEXT_PUBLIC_EMAIL_SEND_ENABLED` | No | Enable email sending | `true` |
 | `NEXT_PUBLIC_MAIL_APP_ENABLED` | No | Show the built-in email app (inbox, reading and compose). Set to `false` to hide it and keep only the AI assistant | `true` |
@@ -206,6 +210,86 @@ Reference for environment variables relevant to self-hosting Inbox Zero. Hosted-
 - `TELEGRAM_BOT_SECRET_TOKEN` is required only when `TELEGRAM_BOT_TOKEN` is set.
 - `RECALL_API_KEY` and `RECALL_WEBHOOK_SECRET` are both required when Meeting Recorder is enabled.
 - `GOOGLE_PUBSUB_VERIFICATION_TOKEN` is required when Gmail Pub/Sub push is enabled. If your deployment authenticates `/api/google/webhook` upstream, you can set it to an empty string to intentionally disable query-parameter verification.
+
+## When a `NEXT_PUBLIC_` setting takes effect
+
+Next.js fixes `NEXT_PUBLIC_` values into the browser files when the image is built, so the browser only sees what the build knew. The image therefore takes them in two ways.
+
+**At container start.** These 28 settings are built with a placeholder, and `docker/scripts/start.sh` replaces it with the value the container runs with. Set them on the running service; a change needs a restart, not a new build. Unset, they read as unset.
+
+- `NEXT_PUBLIC_BASE_URL`
+- `NEXT_PUBLIC_BYPASS_PREMIUM_CHECKS`
+- `NEXT_PUBLIC_EMAIL_SEND_ENABLED`
+- `NEXT_PUBLIC_MAIL_APP_ENABLED`
+- `NEXT_PUBLIC_SELF_HOSTED_LOGIN_FOOTER_TEXT`
+- `NEXT_PUBLIC_CLEANER_ENABLED`
+- `NEXT_PUBLIC_FOLLOW_UP_REMINDERS_ENABLED`
+- `NEXT_PUBLIC_AUTO_DRAFT_DISABLED`
+- `NEXT_PUBLIC_MEETING_BRIEFS_ENABLED`
+- `NEXT_PUBLIC_INTEGRATIONS_ENABLED`
+- `NEXT_PUBLIC_BOOKING_LINKS_ENABLED`
+- `NEXT_PUBLIC_SMART_FILING_ENABLED`
+- `NEXT_PUBLIC_DIGEST_ENABLED`
+- `NEXT_PUBLIC_WEBHOOK_ACTION_ENABLED`
+- `NEXT_PUBLIC_EXTERNAL_API_ENABLED`
+- `NEXT_PUBLIC_AI_MODEL_SETTINGS_DISABLED`
+- `NEXT_PUBLIC_IMAGE_PROXY_USE_APP_ROUTE`
+- `NEXT_PUBLIC_CONTACTS_ENABLED`
+- `NEXT_PUBLIC_GMAIL_OTHER_CONTACTS_ENABLED`
+- `NEXT_PUBLIC_DISABLE_REFERRAL_SIGNATURE`
+- `NEXT_PUBLIC_MEETING_RECORDER_ENABLED`
+- `NEXT_PUBLIC_VOICE_ENABLED`
+- `NEXT_PUBLIC_TEAMS_ENABLED`
+- `NEXT_PUBLIC_CHAT_READ_ENABLED`
+- `NEXT_PUBLIC_DELETE_EMAIL_ACTION_ENABLED`
+- `NEXT_PUBLIC_INTEGRATION_ACTION_ENABLED`
+- `NEXT_PUBLIC_SENSITIVE_DATA_POLICY_LOCKED`
+- `NEXT_PUBLIC_IS_RESEND_CONFIGURED`
+
+**At build only.** These 40 settings are build arguments (`--build-arg NAME=value`) with no placeholder. A value set only on the running container reaches the server but never the browser, so pass them when you build the image. The two marked with an asterisk are also read by pages that are built ahead of time.
+
+- `NEXT_PUBLIC_STRIPE_BUSINESS_MONTHLY_PRICE_ID`
+- `NEXT_PUBLIC_STRIPE_BUSINESS_ANNUALLY_PRICE_ID`
+- `NEXT_PUBLIC_STRIPE_PLUS_MONTHLY_PRICE_ID`
+- `NEXT_PUBLIC_STRIPE_PLUS_ANNUALLY_PRICE_ID`
+- `NEXT_PUBLIC_STRIPE_BUSINESS_PLUS_MONTHLY_PRICE_ID`
+- `NEXT_PUBLIC_STRIPE_BUSINESS_PLUS_ANNUALLY_PRICE_ID`
+- `NEXT_PUBLIC_APPLE_IAP_STARTER_MONTHLY_PRODUCT_ID`
+- `NEXT_PUBLIC_APPLE_IAP_STARTER_ANNUALLY_PRODUCT_ID`
+- `NEXT_PUBLIC_LEMON_STORE_ID`
+- `NEXT_PUBLIC_BASIC_MONTHLY_VARIANT_ID`
+- `NEXT_PUBLIC_BASIC_ANNUALLY_VARIANT_ID`
+- `NEXT_PUBLIC_PRO_MONTHLY_VARIANT_ID`
+- `NEXT_PUBLIC_PRO_ANNUALLY_VARIANT_ID`
+- `NEXT_PUBLIC_BUSINESS_MONTHLY_VARIANT_ID`
+- `NEXT_PUBLIC_BUSINESS_ANNUALLY_VARIANT_ID`
+- `NEXT_PUBLIC_COPILOT_MONTHLY_VARIANT_ID`
+- `NEXT_PUBLIC_FREE_UNSUBSCRIBE_CREDITS`
+- `NEXT_PUBLIC_CALL_LINK`
+- `NEXT_PUBLIC_POSTHOG_KEY`
+- `NEXT_PUBLIC_POSTHOG_API_HOST`
+- `NEXT_PUBLIC_POSTHOG_ONBOARDING_SURVEY_ID`
+- `NEXT_PUBLIC_IMAGE_PROXY_BASE_URL`
+- `NEXT_PUBLIC_BRAND_NAME`
+- `NEXT_PUBLIC_BRAND_LOGO_URL`
+- `NEXT_PUBLIC_BRAND_ICON_URL`
+- `NEXT_PUBLIC_SLACK_BOT_NAME`
+- `NEXT_PUBLIC_EXTENSION_URL`
+- `NEXT_PUBLIC_TELEGRAM_BOT_URL`
+- `NEXT_PUBLIC_COOKIE_CONSENT_ENABLED \*`
+- `NEXT_PUBLIC_SENTRY_DSN`
+- `NEXT_PUBLIC_SUPPORT_EMAIL`
+- `NEXT_PUBLIC_GTM_ID`
+- `NEXT_PUBLIC_CONVERSION_ANALYTICS_SCRIPT_URL`
+- `NEXT_PUBLIC_CRISP_WEBSITE_ID`
+- `NEXT_PUBLIC_AXIOM_DATASET`
+- `NEXT_PUBLIC_AXIOM_TOKEN`
+- `NEXT_PUBLIC_LOG_SCOPES`
+- `NEXT_PUBLIC_DUB_REFER_DOMAIN`
+- `NEXT_PUBLIC_USE_AEONIK_FONT \*`
+- `NEXT_PUBLIC_TABS_EXTENSION_ID`
+
+`NEXT_PUBLIC_MAIL_ENGINE_TEST_INSPECT` is for tests and is not set in images.
 
 ## Setup Guides
 

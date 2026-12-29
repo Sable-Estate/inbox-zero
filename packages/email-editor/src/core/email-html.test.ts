@@ -232,6 +232,7 @@ describe("portable composer helpers", () => {
     expect(createInlineContentId("mobile.inboxzero")).toMatch(
       /^[^<>\s]+@mobile\.inboxzero$/u,
     );
+    expect(createInlineContentId()).toMatch(/^[^<>\s]+@ravenelite\.local$/u);
     expect(() => createInlineContentId("invalid domain")).toThrow(
       "Content-ID domain is invalid.",
     );
@@ -270,7 +271,7 @@ describe("validateEmailAttachments", () => {
     });
     expect(validateEmailAttachments([oversized])).toEqual({
       valid: false,
-      error: "Inline images must be 3 MB or smaller.",
+      error: `Inline images must be ${EMAIL_ATTACHMENT_LIMITS.maxInlineBytes / (1024 * 1024)} MB or smaller.`,
     });
 
     const first = attachment({
@@ -331,3 +332,25 @@ function attachment(
     ...overrides,
   };
 }
+
+describe("pictures in drafts saved with an older Content-ID", () => {
+  const oldId = "11111111-2222-3333-4444-555555555555@inboxzero.local";
+
+  it("still sends the picture in the body", () => {
+    const html = finalizeEditableEmailHtml({
+      mode: "edited",
+      html: `<p>See</p><img data-content-id="${oldId}" src="blob:https://app.example.test/1">`,
+      inlineAttachments: [{ disposition: "inline", contentId: oldId }],
+    });
+
+    expect(html).toContain(`src="cid:${oldId}"`);
+  });
+
+  it("still accepts the picture as an attachment", () => {
+    expect(
+      validateEmailAttachments([
+        attachment({ id: "old", disposition: "inline", contentId: oldId }),
+      ]),
+    ).toEqual({ valid: true });
+  });
+});

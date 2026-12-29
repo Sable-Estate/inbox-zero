@@ -14,6 +14,7 @@ import type { Provider } from "@inboxzero/mail-core/identities";
 import {
   type BodyObservation,
   bodyObservationSchema,
+  type MessageSignals,
   MAX_BODY_ATTACHMENTS,
   MAX_BODY_LENGTH,
   type ProviderChange,
@@ -115,14 +116,43 @@ export function parsedMessageBodyObservation(
   ) {
     return null;
   }
+  const html = message.textHtml?.slice(0, MAX_BODY_LENGTH) ?? null;
+  // Local storage drops the plain-text copy whenever HTML is present, so
+  // omitting it here avoids sending a duplicate body over the wire.
+  const text = html
+    ? null
+    : (message.textPlain?.slice(0, MAX_BODY_LENGTH) ?? null);
   return withinProtocolLimits(bodyObservationSchema, accountId, message.id, {
     key: { accountId, messageId: message.id },
     version: message.historyId || null,
-    html: message.textHtml?.slice(0, MAX_BODY_LENGTH) ?? null,
-    text: message.textPlain?.slice(0, MAX_BODY_LENGTH) ?? null,
+    html,
+    text,
     attachments: attachments.slice(0, MAX_BODY_ATTACHMENTS),
     isMeetingInvitation,
+    signals: parsedMessageSignals(message),
   });
+}
+
+function parsedMessageSignals(
+  message: ParsedMessage,
+): MessageSignals | undefined {
+  const messageId = shortHeader(message.headers?.["message-id"]);
+  const inReplyTo = shortHeader(message.headers?.["in-reply-to"]);
+  const signals: MessageSignals = {
+    ...(message.deliveryFailed === true ? { deliveryFailed: true } : {}),
+    ...(typeof message.automatic === "boolean"
+      ? { automatic: message.automatic }
+      : {}),
+    ...(messageId ? { messageId } : {}),
+    ...(inReplyTo ? { inReplyTo } : {}),
+  };
+  return Object.keys(signals).length > 0 ? signals : undefined;
+}
+
+// A header that is cut would name another message, so one that is too long is left out.
+function shortHeader(value: string | undefined) {
+  const trimmed = value?.trim();
+  return trimmed && trimmed.length <= 998 ? trimmed : undefined;
 }
 
 // Each response is validated as a whole, so one message the protocol cannot

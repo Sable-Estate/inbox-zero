@@ -7,9 +7,11 @@ import {
   ArrowBigUpIcon,
   ArchiveRestoreIcon,
   ExternalLinkIcon,
+  ForwardIcon,
   FolderInputIcon,
   LanguagesIcon,
   MailXIcon,
+  MessageCircleIcon,
   MessageSquareIcon,
   MoreHorizontalIcon,
   PrinterIcon,
@@ -19,13 +21,16 @@ import {
   StarOffIcon,
   Trash2Icon,
   TagIcon,
+  TagsIcon,
   WandSparklesIcon,
 } from "lucide-react";
 import { RuleDialog } from "@/app/(app)/[emailAccountId]/assistant/RuleDialog";
 import { useSenderCommands } from "@/app/(app)/[emailAccountId]/mail/use-sender-commands";
 import { getEmailMessageCellActions } from "@/components/EmailMessageCellActions";
+import { AddToProjectMenuItem } from "@/components/AddToProject";
 import { Kbd } from "@/components/Kbd";
 import { Button } from "@/components/ui/button";
+import { touchTarget } from "@/components/email-list/touch-target";
 import { Tooltip } from "@/components/Tooltip";
 import {
   DropdownMenu,
@@ -40,6 +45,8 @@ import {
   type ShortcutId,
 } from "@/lib/shortcuts/registry";
 import { useAccount } from "@/providers/EmailAccountProvider";
+import { isGoogleProvider } from "@/utils/email/provider-types";
+import { useIsMobile } from "@/hooks/use-mobile";
 import { ConditionType } from "@/utils/config";
 import { extractEmailAddress, extractNameFromEmail } from "@/utils/email";
 import { getOpenInMailboxLabel } from "@/utils/url";
@@ -49,16 +56,23 @@ export type ThreadActionsMenuProps = {
   message: ParsedMessage | null;
   /** The newest message someone else sent, whose sender a new rule targets. */
   receivedMessage: ParsedMessage | null;
+  showActionShortcuts?: boolean;
   isStarred: boolean;
   onToggleStar: () => void;
   onMarkSpam: () => void;
   onDelete: () => void;
   onLabel?: () => void;
+  /** Omitted when tags are off or this conversation cannot carry one. */
+  onTags?: () => void;
   onMove?: () => void;
   onTranslate?: () => void;
   onComment?: () => void;
   onPrint?: () => void;
   onCopy?: () => void;
+  /** On phone, the reply bar drops Forward here instead of showing it. */
+  onForward?: () => void;
+  /** On phone, the toolbar drops the chat button here instead of showing it. */
+  onChat?: () => void;
   open?: boolean;
   onOpenChange?: (open: boolean) => void;
 };
@@ -69,21 +83,26 @@ export type ThreadActionsMenuProps = {
 export function ThreadActionsMenu({
   message,
   receivedMessage,
+  showActionShortcuts = true,
   isStarred,
   onToggleStar,
   onMarkSpam,
   onDelete,
   onLabel,
+  onTags,
   onMove,
   onTranslate,
   onComment,
   onPrint,
   onCopy,
+  onForward,
+  onChat,
   open,
   onOpenChange,
 }: ThreadActionsMenuProps) {
   const { t } = useLingui();
-  const { provider, userEmail } = useAccount();
+  const { provider, userEmail, emailAccountId } = useAccount();
+  const isMobile = useIsMobile();
   const [isRuleDialogOpen, setIsRuleDialogOpen] = useState(false);
   const senderFrom = receivedMessage?.headers.from ?? "";
   const senderEmail = extractEmailAddress(senderFrom);
@@ -112,8 +131,9 @@ export function ThreadActionsMenu({
   return (
     <>
       {canUnsubscribe ? (
-        <Tooltip shortcuts={["unsubscribe"]}>
+        <Tooltip hide={!showActionShortcuts} shortcuts={["unsubscribe"]}>
           <Button
+            className={touchTarget}
             disabled={isUnsubscribeDisabled}
             onClick={onUnsubscribe}
             size="xs-2"
@@ -127,7 +147,12 @@ export function ThreadActionsMenu({
 
       <DropdownMenu onOpenChange={onOpenChange} open={open}>
         <DropdownMenuTrigger asChild>
-          <Button aria-label={t`More actions`} size="iconXs" variant="ghost">
+          <Button
+            aria-label={t`More actions`}
+            className={touchTarget}
+            size="iconXs"
+            variant="ghost"
+          >
             <MoreHorizontalIcon className="size-3.5" />
           </Button>
         </DropdownMenuTrigger>
@@ -137,11 +162,34 @@ export function ThreadActionsMenu({
           className="w-80 max-w-[calc(100vw-1rem)]"
           onEscapeKeyDown={(event) => event.stopPropagation()}
         >
+          {isMobile && onForward && (
+            <DropdownMenuItem onSelect={onForward}>
+              <ForwardIcon className="mr-2 size-4" />
+              <Trans>Forward</Trans>
+              {showActionShortcuts && <MenuShortcut id="forward" />}
+            </DropdownMenuItem>
+          )}
+
+          {isMobile && onChat && (
+            <DropdownMenuItem onSelect={onChat}>
+              <MessageCircleIcon className="mr-2 size-4" />
+              <Trans>Chat about this email</Trans>
+            </DropdownMenuItem>
+          )}
+
           {onLabel && (
             <DropdownMenuItem onSelect={onLabel}>
               <TagIcon className="mr-2 size-4" />
               <Trans>Label</Trans>
-              <MenuShortcut id="label" />
+              {showActionShortcuts && <MenuShortcut id="label" />}
+            </DropdownMenuItem>
+          )}
+
+          {onTags && (
+            <DropdownMenuItem onSelect={onTags}>
+              <TagsIcon className="mr-2 size-4" />
+              <Trans>Tags</Trans>
+              {showActionShortcuts && <MenuShortcut id="tags" />}
             </DropdownMenuItem>
           )}
 
@@ -149,8 +197,24 @@ export function ThreadActionsMenu({
             <DropdownMenuItem onSelect={onMove}>
               <FolderInputIcon className="mr-2 size-4" />
               <Trans>Move</Trans>
-              <MenuShortcut id="move" />
+              {showActionShortcuts && <MenuShortcut id="move" />}
             </DropdownMenuItem>
+          )}
+
+          {message && (
+            <AddToProjectMenuItem
+              target={{
+                kind: "thread",
+                emailAccountId,
+                id: message.threadId,
+              }}
+              source={isGoogleProvider(provider) ? "gmail" : "microsoft_mail"}
+              canAdd={
+                !(message.labelIds ?? []).some((label) =>
+                  ["DRAFT", "SPAM", "TRASH"].includes(label),
+                )
+              }
+            />
           )}
 
           <DropdownMenuItem onSelect={onToggleStar}>
@@ -160,7 +224,7 @@ export function ThreadActionsMenu({
               <StarIcon className="mr-2 size-4" />
             )}
             {isStarred ? <Trans>Unstar</Trans> : <Trans>Star</Trans>}
-            <MenuShortcut id="star" />
+            {showActionShortcuts && <MenuShortcut id="star" />}
           </DropdownMenuItem>
 
           <DropdownMenuSeparator />
@@ -168,13 +232,13 @@ export function ThreadActionsMenu({
           <DropdownMenuItem onSelect={onDelete}>
             <Trash2Icon aria-hidden className="mr-2 size-4" />
             <Trans>Delete</Trans>
-            <MenuShortcut id="delete" />
+            {showActionShortcuts && <MenuShortcut id="delete" />}
           </DropdownMenuItem>
 
           <DropdownMenuItem onSelect={onMarkSpam}>
             <ShieldAlertIcon className="mr-2 size-4" />
             <Trans>Mark as spam</Trans>
-            <MenuShortcut id="markSpam" />
+            {showActionShortcuts && <MenuShortcut id="markSpam" />}
           </DropdownMenuItem>
 
           {canManageAutoArchive ? (
@@ -184,7 +248,7 @@ export function ThreadActionsMenu({
             >
               <MailXIcon className="mr-2 size-4" />
               {unsubscribeLabel}
-              <MenuShortcut id="unsubscribe" />
+              {showActionShortcuts && <MenuShortcut id="unsubscribe" />}
             </DropdownMenuItem>
           ) : null}
 
@@ -218,7 +282,7 @@ export function ThreadActionsMenu({
               ) : (
                 <Trans>Auto archive future emails</Trans>
               )}
-              <MenuShortcut id="toggleAutoArchive" />
+              {showActionShortcuts && <MenuShortcut id="toggleAutoArchive" />}
             </DropdownMenuItem>
           ) : null}
 
@@ -259,7 +323,7 @@ export function ThreadActionsMenu({
               <a href={openUrl} rel="noopener noreferrer" target="_blank">
                 <ExternalLinkIcon className="mr-2 size-4" />
                 {getOpenInMailboxLabel(provider) ?? t`Open in email provider`}
-                <MenuShortcut id="openExternal" />
+                {showActionShortcuts && <MenuShortcut id="openExternal" />}
               </a>
             </DropdownMenuItem>
           ) : null}

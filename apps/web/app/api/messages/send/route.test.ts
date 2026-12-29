@@ -9,6 +9,8 @@ import { EMAIL_SEND_LIMITS } from "@/utils/types/mail";
 import { createScopedLogger, type Logger } from "@/utils/logger";
 import { POST } from "./route";
 
+const MB = 1024 * 1024;
+
 const executeDurableEmailSend = vi.hoisted(() => vi.fn());
 const findEmailAccount = vi.hoisted(() => vi.fn());
 const createEmailProvider = vi.hoisted(() => vi.fn());
@@ -364,7 +366,7 @@ describe("POST /api/messages/send", () => {
     ]);
 
     await expect(postMultipart(input, [])).rejects.toThrow(
-      "Attachments must total 15 MB or less.",
+      `Attachments must total ${EMAIL_ATTACHMENT_LIMITS.maxTotalBytes / MB} MB or less.`,
     );
     expect(executeDurableEmailSend).not.toHaveBeenCalled();
   });
@@ -410,7 +412,9 @@ describe("POST /api/messages/send", () => {
       postMultipart(input, [
         new File([new Uint8Array(size)], "notes.txt", { type: "text/plain" }),
       ]),
-    ).rejects.toThrow("Attachments must be 10 MB or smaller.");
+    ).rejects.toThrow(
+      `Attachments must be ${EMAIL_ATTACHMENT_LIMITS.maxFileBytes / MB} MB or smaller.`,
+    );
     expect(executeDurableEmailSend).not.toHaveBeenCalled();
   });
 

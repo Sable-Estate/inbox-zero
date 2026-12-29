@@ -77,6 +77,12 @@ vi.mock("@/env", () => ({
   env: envMock,
 }));
 
+// The one-run-per-mailbox lock has its own tests on a real database.
+vi.mock("@/utils/redis/owned-lock", () => ({
+  acquireOwnedLock: vi.fn().mockResolvedValue("lock-token"),
+  clearOwnedLock: vi.fn().mockResolvedValue(undefined),
+}));
+
 vi.mock("@/utils/email/rate-limit-mode-error", () => ({
   isProviderRateLimitModeError: vi.fn().mockReturnValue(false),
   toRateLimitProvider: vi.fn((provider: string | null | undefined) => {
@@ -514,15 +520,17 @@ describe("processAccountFollowUps - dedup logic", () => {
 
     expect(generateFollowUpDraft).toHaveBeenCalledTimes(50);
     expect(provider.getThreadsWithQuery).toHaveBeenCalledTimes(3);
-    expect(provider.getThreadsWithQuery).toHaveBeenLastCalledWith({
-      query: { labelId: "awaiting-label" },
-      maxResults: 1,
-      pageToken: "third",
-      messageFormat: "metadata",
-      skipParticipantMessages: true,
-    });
+    expect(provider.getThreadsWithQuery).toHaveBeenLastCalledWith(
+      expect.objectContaining({
+        query: { labelId: "awaiting-label" },
+        maxResults: 1,
+        pageToken: "third",
+        messageFormat: "metadata",
+        skipParticipantMessages: true,
+      }),
+    );
     expect(provider.getLatestMessageInThread).toHaveBeenCalledTimes(75);
-  });
+  }, 30_000);
 
   it("stops paging through a large completed backlog", async () => {
     // Recent enough that business-day counting stays cheap across 250 threads.

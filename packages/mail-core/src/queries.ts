@@ -138,7 +138,25 @@ export const conversationSummarySchema = z.object({
   preview: z.string(),
   from: z.string(),
   to: z.string(),
-  senders: z.array(z.string()).max(500),
+  senders: z.array(z.string()),
+  // Desktop and other tabs can serve snapshots from a different engine version.
+  previewMessage: z
+    .object({
+      subject: z.string(),
+      labelIds: z.array(z.string().max(256)).max(500),
+      isDraft: z.boolean(),
+    })
+    .optional(),
+  messageParticipants: z
+    .array(
+      z.object({
+        from: z.string(),
+        to: z.string(),
+        isDraft: z.boolean(),
+      }),
+    )
+    .min(1)
+    .optional(),
   latestMessageAtMs: z.number().int(),
   unread: z.boolean(),
   starred: z.boolean(),
@@ -247,3 +265,55 @@ export type ContactSuggestionQuery = {
   ownAddresses: string[];
   excludeEmails: string[];
 };
+
+export function getConversationParticipants(summary: ConversationSummary) {
+  if (summary.messageParticipants) return summary.messageParticipants;
+
+  // Older engines omitted blank senders but kept the latest message's headers.
+  const senders = summary.senders;
+  const fromAddresses =
+    summary.from && senders.length ? senders : [...senders, summary.from];
+  return fromAddresses.map((from, index) => ({
+    from,
+    to: index === fromAddresses.length - 1 ? summary.to : "",
+    isDraft: false,
+  }));
+}
+
+const CONVERSATION_MAILBOXES: readonly WellKnownMailbox[] = [
+  "archive",
+  "all",
+  "snoozed",
+];
+
+/**
+ * Archive, All mail and Snoozed are decided on a whole conversation, not on
+ * one message. Another condition (a tag, say) may sit beside them in an `all`;
+ * this splits the mailbox from the rest so both readers keep the rule.
+ */
+export function splitConversationMailbox(
+  predicate: MailPredicate,
+): { mailbox: WellKnownMailbox; rest: MailPredicate | null } | null {
+  if (predicate.kind === "mailbox") {
+    return CONVERSATION_MAILBOXES.includes(predicate.mailbox)
+      ? { mailbox: predicate.mailbox, rest: null }
+      : null;
+  }
+  if (predicate.kind !== "all") return null;
+  // A label or folder view with "all mail" beside it leaves Trash and Spam out
+  // message by message, as Gmail does; that stays as it is.
+  if (predicate.predicates.some((child) => child.kind === "membership"))
+    return null;
+  const index = predicate.predicates.findIndex(
+    (child) =>
+      child.kind === "mailbox" &&
+      CONVERSATION_MAILBOXES.includes(child.mailbox),
+  );
+  const found = predicate.predicates[index];
+  if (found?.kind !== "mailbox") return null;
+  const others = predicate.predicates.filter((_, i) => i !== index);
+  return {
+    mailbox: found.mailbox,
+    rest: others.length ? { kind: "all", predicates: others } : null,
+  };
+}

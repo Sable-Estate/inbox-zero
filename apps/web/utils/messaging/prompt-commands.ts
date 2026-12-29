@@ -1,4 +1,5 @@
 import type { MessagingPlatform } from "@/utils/messaging/platforms";
+import { BRAND_NAME } from "@/utils/branding";
 
 const SLASH_COMMAND_REGEX = /^\/([a-z0-9_]+)(?:@[A-Za-z0-9_]+)?(?:\s+.*)?$/i;
 const HELP_COMMAND_REGEX = /^\/help(?:@[A-Za-z0-9_]+)?\s*$/i;
@@ -12,17 +13,17 @@ export const PROMPT_COMMANDS: Record<string, string> = {
 };
 
 const ACCOUNT_COMMAND_LINES = [
-  "/connect <code> - Link your Inbox Zero account",
-  "/switch - List linked accounts",
-  "/switch <number> - Switch active account",
+  `connect <code> - Link your ${BRAND_NAME} account`,
+  "switch - List linked accounts",
+  "switch <number> - Switch active account",
 ];
 
 const COMMAND_LINES = [
-  "/help - Show help and supported commands",
-  "/cleanup - Help me clean up my inbox today",
-  "/summary - Summarize what needs attention today",
-  "/draftreply - Draft a response to my most urgent unread email",
-  "/followups - Show emails I should follow up on this week",
+  "help - Show help and supported commands",
+  "cleanup - Help me clean up my inbox today",
+  "summary - Summarize what needs attention today",
+  "draftreply - Draft a response to my most urgent unread email",
+  "followups - Show emails I should follow up on this week",
 ];
 
 const SUPPORTED_COMMANDS = new Set([
@@ -44,7 +45,14 @@ type HelpTextOptions = {
   supportEmail: string;
 };
 
-export function expandPromptCommand(text: string): string {
+export function expandPromptCommand(
+  text: string,
+  platform?: MessagingPlatform,
+): string {
+  const plain = text.trim().toLowerCase();
+  if (platform === "teams" && Object.hasOwn(PROMPT_COMMANDS, plain)) {
+    return PROMPT_COMMANDS[plain];
+  }
   const command = parseSlashCommand(text);
   if (!command) return text;
 
@@ -71,16 +79,22 @@ export function getHelpText(
   const normalizedBaseUrl = baseUrl.replace(/\/$/, "");
   const accountCommands = platform === "slack" ? [] : ACCOUNT_COMMAND_LINES;
 
+  const commands = [...accountCommands, ...COMMAND_LINES];
+  if (platform === "teams") {
+    commands.push(
+      `disconnect - Unlink all your ${BRAND_NAME} accounts in this Teams organization`,
+    );
+  }
+
   return [
     PLATFORM_INTRO[platform],
-    "An active Inbox Zero account is required.",
+    `An active ${BRAND_NAME} account is required.`,
     `Get started: ${normalizedBaseUrl}/channels`,
     `Help: ${normalizedBaseUrl}/docs/essentials/channels`,
     `Contact support: ${supportEmail}`,
     "",
     "Commands:",
-    ...accountCommands,
-    ...COMMAND_LINES,
+    ...commands.map((line) => (platform === "teams" ? line : `/${line}`)),
   ].join("\n");
 }
 

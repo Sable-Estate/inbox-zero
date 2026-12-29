@@ -1,10 +1,14 @@
 "use client";
 
-import { type ComponentProps, memo, useCallback } from "react";
+import { type ComponentProps, memo, useCallback, useState } from "react";
 import { Trans, useLingui } from "@lingui/react/macro";
+import { OpenTagChips } from "@/components/tags/OpenTagChips";
+import { PlaceSuggestions } from "@/components/tags/PlaceSuggestions";
+import type { TagPlace } from "@/utils/engine/tags/place-types";
 import { BufferedThreadReader } from "@/app/(app)/[emailAccountId]/mail/BufferedThreadReader";
 import { MailPanelErrorBoundary } from "@/app/(app)/[emailAccountId]/mail/MailPanelErrorBoundary";
 import { MessageActionsMenu } from "@/app/(app)/[emailAccountId]/mail/MessageActionsMenu";
+import { useSidebar } from "@/components/ui/sidebar";
 import { ThreadActionsMenu } from "@/app/(app)/[emailAccountId]/mail/ThreadActionsMenu";
 import {
   ThreadReader,
@@ -40,6 +44,8 @@ export const MailReaderPane = memo(function MailReaderPane({
   onMarkSpam,
   onDelete,
   onLabel,
+  onTags,
+  tagPlace,
   onMove,
   onTranslate,
   onComment,
@@ -47,6 +53,7 @@ export const MailReaderPane = memo(function MailReaderPane({
   onCopy,
   isMenuOpen,
   onMenuOpenChange,
+  onForward,
   ...readerProps
 }: Omit<ThreadReaderProps, "onBackToInbox" | "menu" | "renderMessageMenu"> & {
   /** Undefined while the account owning the open thread is still loading. */
@@ -66,6 +73,9 @@ export const MailReaderPane = memo(function MailReaderPane({
   onMarkSpam: () => void;
   onDelete: () => void;
   onLabel?: () => void;
+  onTags?: () => void;
+  /** The open conversation, when tags are on and it can carry one. */
+  tagPlace?: TagPlace | null;
   onMove?: () => void;
   onTranslate?: () => void;
   onComment?: () => void;
@@ -75,20 +85,33 @@ export const MailReaderPane = memo(function MailReaderPane({
   onMenuOpenChange: (open: boolean) => void;
 }) {
   const { t } = useLingui();
-  const { data: planData } = useThreadPlans({
-    threadId: planSelection?.threadId,
-    emailAccountId: planSelection?.emailAccountId,
+  const { toggleSidebar } = useSidebar();
+  const planKey = planSelection
+    ? `${planSelection.emailAccountId}:${planSelection.threadId}`
+    : null;
+  const [requestedPlanKey, setRequestedPlanKey] = useState<string | null>(null);
+  const shouldFetchPlans = Boolean(planKey && requestedPlanKey === planKey);
+  const { data: planData, isLoading: isLoadingPlans } = useThreadPlans({
+    threadId: shouldFetchPlans ? planSelection?.threadId : undefined,
+    emailAccountId: shouldFetchPlans
+      ? planSelection?.emailAccountId
+      : undefined,
   });
   const plans = planData?.plans ?? NO_PLANS;
+  const requestPlans = useCallback(() => {
+    if (planKey) setRequestedPlanKey(planKey);
+  }, [planKey]);
   const renderMessageMenu = useCallback(
     (message: ThreadMessage) => (
       <MessageActionsMenu
         message={message}
         plans={plans}
+        isLoadingPlans={shouldFetchPlans && isLoadingPlans}
+        onOpenMenu={requestPlans}
         showFixWithChat={showFixWithChat}
       />
     ),
-    [plans, showFixWithChat],
+    [plans, shouldFetchPlans, isLoadingPlans, requestPlans, showFixWithChat],
   );
 
   if (readerKey && !readerEmailAccount) {
@@ -119,26 +142,43 @@ export const MailReaderPane = memo(function MailReaderPane({
         >
           <ThreadReader
             {...readerProps}
+            onForward={onForward}
+            onDelete={onDelete}
+            onMove={onMove}
             showChat={showFixWithChat}
             onBackToInbox={onClose}
             renderMessageMenu={renderMessageMenu}
             menu={
-              <ThreadActionsMenu
-                message={lastMessage}
-                receivedMessage={lastReceivedMessage}
-                isStarred={isStarred}
-                onToggleStar={onToggleStar}
-                onMarkSpam={onMarkSpam}
-                onDelete={onDelete}
-                onLabel={onLabel}
-                onMove={onMove}
-                onTranslate={onTranslate}
-                onComment={onComment}
-                onPrint={onPrint}
-                onCopy={onCopy}
-                open={isMenuOpen}
-                onOpenChange={onMenuOpenChange}
-              />
+              <>
+                {tagPlace ? <OpenTagChips enabled place={tagPlace} /> : null}
+                {tagPlace ? (
+                  <PlaceSuggestions enabled place={tagPlace} />
+                ) : null}
+                <ThreadActionsMenu
+                  showActionShortcuts={readerProps.showActionShortcuts}
+                  message={lastMessage}
+                  receivedMessage={lastReceivedMessage}
+                  isStarred={isStarred}
+                  onToggleStar={onToggleStar}
+                  onMarkSpam={onMarkSpam}
+                  onDelete={onDelete}
+                  onLabel={onLabel}
+                  onTags={onTags}
+                  onMove={onMove}
+                  onTranslate={onTranslate}
+                  onComment={onComment}
+                  onPrint={onPrint}
+                  onCopy={onCopy}
+                  onForward={onForward}
+                  onChat={
+                    showFixWithChat
+                      ? () => toggleSidebar(["chat-sidebar"])
+                      : undefined
+                  }
+                  open={isMenuOpen}
+                  onOpenChange={onMenuOpenChange}
+                />
+              </>
             }
           />
         </BufferedThreadReader>

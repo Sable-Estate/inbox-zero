@@ -21,7 +21,12 @@ export function getReplyToEmailPayload(
     | undefined,
 ): SendEmailBody["replyToEmail"] | undefined {
   const threadId = replyingToEmail?.threadId?.trim();
-  if (!threadId) return;
+  if (!threadId) {
+    const headerMessageId = replyingToEmail?.headerMessageId?.trim();
+    if (!headerMessageId) return;
+    const references = replyingToEmail?.references;
+    return { headerMessageId, ...(references ? { references } : {}) };
+  }
 
   const headerMessageId = replyingToEmail?.headerMessageId?.trim();
   const references = replyingToEmail?.references;

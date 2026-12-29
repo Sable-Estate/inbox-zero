@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const prisma = vi.hoisted(() => ({
-  emailSendOperation: { findUnique: vi.fn() },
+  emailSendOperation: { findUnique: vi.fn(), deleteMany: vi.fn() },
 }));
 
 vi.mock("@/utils/middleware", async () => {
@@ -42,6 +42,8 @@ describe("email send operation route", () => {
         },
       },
       select: {
+        id: true,
+        processingStartedAt: true,
         result: true,
         status: true,
         emailAccount: {
@@ -49,6 +51,35 @@ describe("email send operation route", () => {
         },
       },
     });
+  });
+
+  it("answers missing, and releases the row, for a send that stopped before it sent", async () => {
+    prisma.emailSendOperation.findUnique.mockResolvedValue(
+      operation({
+        status: "PROCESSING",
+        processingStartedAt: new Date(Date.now() - 10 * 60_000),
+        result: { stage: "copy" },
+      }),
+    );
+    prisma.emailSendOperation.deleteMany.mockResolvedValue({ count: 1 });
+
+    const response = await requestOperation("mutation-1");
+
+    await expect(response.json()).resolves.toEqual({ status: "missing" });
+    expect(prisma.emailSendOperation.deleteMany).toHaveBeenCalled();
+  });
+
+  it("keeps answering uncertain for a send that stopped while sending", async () => {
+    prisma.emailSendOperation.findUnique.mockResolvedValue(
+      operation({
+        status: "PROCESSING",
+        processingStartedAt: new Date(Date.now() - 10 * 60_000),
+        result: { stage: "send" },
+      }),
+    );
+    const response = await requestOperation("mutation-1");
+    await expect(response.json()).resolves.toEqual({ status: "processing" });
+    expect(prisma.emailSendOperation.deleteMany).not.toHaveBeenCalled();
   });
 
   it.each([
@@ -86,16 +117,23 @@ function requestOperation(mutationId: string) {
 function operation({
   ownerId = "user-1",
   status,
+  processingStartedAt = new Date(),
+  result,
 }: {
   ownerId?: string;
   status: "SENT" | "PROCESSING" | "UNCERTAIN";
+  processingStartedAt?: Date;
+  result?: unknown;
 }) {
   return {
+    id: "operation-1",
+    processingStartedAt,
     emailAccount: { account: { userId: ownerId } },
     result:
-      status === "SENT"
+      result ??
+      (status === "SENT"
         ? { messageId: "message-1", threadId: "thread-1" }
-        : undefined,
+        : undefined),
     status,
   };
 }

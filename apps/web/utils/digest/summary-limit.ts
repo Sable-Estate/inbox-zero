@@ -148,7 +148,7 @@ async function countDigestSummariesInWindow({
   });
 }
 
-function getDigestSummaryLimitKey(emailAccountId: string) {
+export function getDigestSummaryLimitKey(emailAccountId: string) {
   return `${DIGEST_SUMMARY_LIMIT_KEY_PREFIX}:${emailAccountId}`;
 }
 

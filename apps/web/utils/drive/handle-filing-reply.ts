@@ -1,3 +1,4 @@
+import { BRAND_NAME } from "@/utils/branding";
 import prisma from "@/utils/prisma";
 import type { ParsedMessage } from "@/utils/types";
 import type { EmailProvider } from "@/utils/email/types";
@@ -20,7 +21,13 @@ import {
   getFilebotReplyTo,
 } from "@/utils/filebot/is-filebot-email";
 import { emailToContentForAI } from "@/utils/ai/content-sanitizer";
+import {
+  claimFilingReplyAnswer,
+  getFilingReplyAnswerKey,
+} from "@/utils/redis/message-processing";
+import { clearOwnedLock } from "@/utils/redis/owned-lock";
 import { escapeHtml } from "@/utils/string";
+import { picturesAsAltText } from "@/utils/email/pictures-as-alt-text";
 
 interface ProcessFilingReplyArgs {
   emailAccount: EmailAccountWithAI;
@@ -144,13 +151,51 @@ export async function processFilingReply({
     ? FILING_ACTION_FAILURE_REPLY
     : parseResult.reply;
   if (reply) {
+    const claim = { emailAccountId, messageId: message.id };
+    const lockToken = await claimFilingReplyAnswer(claim);
+    if (!lockToken) {
+      logger.info("Filing reply was already answered");
+      return;
+    }
     const filebotReplyTo = getFilebotReplyTo({ userEmail });
     const filebotFrom = getFilebotFrom({ userEmail });
-    await emailProvider.replyToEmail(message, escapeHtml(reply), {
-      replyTo: filebotReplyTo,
-      from: filebotFrom,
-    });
+    try {
+      await emailProvider.replyToEmail(
+        message,
+        escapeHtml(picturesAsAltText(reply)),
+        {
+          replyTo: filebotReplyTo,
+          from: filebotFrom,
+        },
+      );
+    } catch (error) {
+      if (wasRejectedByProvider(error)) {
+        try {
+          await clearOwnedLock({
+            key: getFilingReplyAnswerKey(claim),
+            lockToken,
+          });
+        } catch (clearError) {
+          logger.warn("Failed to free the claim on a filing reply", {
+            error: clearError,
+          });
+        }
+      }
+      throw error;
+    }
   }
+}
+
+// Only a clear refusal proves that nothing was sent. After a timeout (408 too),
+// a broken connection or a server error the reply may be on its way.
+function wasRejectedByProvider(error: unknown) {
+  if (typeof error !== "object" || error === null) return false;
+  const { status, statusCode } = error as {
+    status?: unknown;
+    statusCode?: unknown;
+  };
+  const code = Number(status ?? statusCode);
+  return code >= 400 && code <= 499 && code !== 408;
 }
 
 function verifyUserSentEmail({
@@ -182,7 +227,9 @@ async function handleApprove(filingId: string): Promise<void> {
   });
 }
 
-const TO_DELETE_FOLDER = "Inbox Zero - To Delete";
+const TO_DELETE_FOLDER = `${BRAND_NAME} - To Delete`;
+/** Folder name drives got before the product was renamed. */
+const LEGACY_TO_DELETE_FOLDER = "Inbox Zero - To Delete";
 
 async function handleUndo({
   filingId,
@@ -207,7 +254,9 @@ async function handleUndo({
 
       // Get or create the "To Delete" folder at root
       const folders = await driveProvider.listFolders();
-      let toDeleteFolder = folders.find((f) => f.name === TO_DELETE_FOLDER);
+      let toDeleteFolder =
+        folders.find((f) => f.name === TO_DELETE_FOLDER) ??
+        folders.find((f) => f.name === LEGACY_TO_DELETE_FOLDER);
 
       if (!toDeleteFolder) {
         toDeleteFolder = await driveProvider.createFolder(TO_DELETE_FOLDER);

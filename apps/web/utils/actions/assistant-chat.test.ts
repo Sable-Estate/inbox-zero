@@ -1,15 +1,19 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import prisma from "@/utils/__mocks__/prisma";
+import { getChatMemoryId } from "@/utils/ai/assistant/save-chat-memory";
 import { createEmailProvider } from "@/utils/email/provider";
 import {
   confirmAssistantEmailAction,
   confirmAssistantSaveMemory,
 } from "@/utils/actions/assistant-chat";
 import {
+  AssistantEmailSendInProgressError,
+  AssistantEmailSendUncertainError,
   confirmAssistantEmailActionForAccount,
   confirmAssistantSaveMemoryForAccount,
 } from "@/utils/actions/assistant-chat-confirmation";
 import { createTestLogger } from "@/__tests__/helpers";
+import { mockEmailSendOperationStore } from "@/__tests__/mocks/email-send-operation-store";
 
 vi.mock("@/utils/prisma");
 vi.mock("@/utils/email/provider");
@@ -17,8 +21,13 @@ vi.mock("@/utils/auth", () => ({
   auth: vi.fn(async () => ({ user: { id: "u1", email: "owner@example.com" } })),
 }));
 
+let sendOperations: ReturnType<typeof mockEmailSendOperationStore>;
+const IN_PROGRESS = new AssistantEmailSendInProgressError().message;
+const UNCERTAIN = new AssistantEmailSendUncertainError().message;
+
 describe("confirmAssistantEmailAction", () => {
   beforeEach(() => {
+    sendOperations = mockEmailSendOperationStore(prisma as never);
     vi.clearAllMocks();
   });
 
@@ -468,7 +477,7 @@ describe("confirmAssistantEmailAction", () => {
     expect(replyToEmail).toHaveBeenCalledWith(
       sourceMessage,
       "Thanks! Reach me at &lt;owner@example.com&gt;",
-      { from: "Owner <owner@example.com>" },
+      { from: "Owner <owner@example.com>", finishHtml: expect.any(Function) },
     );
     if (provider === "microsoft") {
       expect(result?.data?.confirmationResult?.externalUrl).toBe(
@@ -548,6 +557,7 @@ describe("confirmAssistantEmailAction", () => {
       bcc: undefined,
       content: "FYI",
       from: "Owner <owner@example.com>",
+      finishHtml: expect.any(Function),
     });
     if (provider === "microsoft") {
       expect(result?.data?.confirmationResult?.externalUrl).toBe(
@@ -650,14 +660,37 @@ describe("confirmAssistantEmailAction", () => {
       } as any,
     );
 
-    expect(result?.serverError).toBe(
-      "Email action confirmation already in progress",
-    );
+    expect(result?.serverError).toBe(IN_PROGRESS);
     expect(createEmailProvider).not.toHaveBeenCalled();
     expect(prisma.chatMessage.updateMany).not.toHaveBeenCalled();
+    expect(sendOperations.rows).toHaveLength(0);
   });
 
-  it("reclaims stale processing state and sends once", async () => {
+  it("answers uncertain and sends nothing for an old mark without a send record", async () => {
+    (prisma.emailAccount.findUnique as any).mockResolvedValue({
+      email: "owner@example.com",
+      account: { userId: "u1", provider: "google" },
+    });
+    prisma.chatMessage.findFirst.mockResolvedValue({
+      id: "chat-message-1",
+      chatId: "chat-1",
+      updatedAt: new Date("2026-02-23T00:00:00.000Z"),
+      parts: [
+        buildProcessingSendPart({
+          processingAt: "2025-01-01T00:00:00.000Z",
+        }),
+      ],
+    } as any);
+
+    const result = await confirmPendingSendEmail();
+
+    expect(result?.serverError).toBe(UNCERTAIN);
+    expect(createEmailProvider).not.toHaveBeenCalled();
+    expect(prisma.chatMessage.updateMany).not.toHaveBeenCalled();
+    expect(sendOperations.rows).toHaveLength(0);
+  });
+
+  it("takes over an expired record that had not sent and sends once", async () => {
     (prisma.emailAccount.findUnique as any)
       .mockResolvedValueOnce({
         email: "owner@example.com",
@@ -674,10 +707,22 @@ describe("confirmAssistantEmailAction", () => {
       updatedAt: new Date("2026-02-23T00:00:00.000Z"),
       parts: [
         buildProcessingSendPart({
-          processingAt: "2025-01-01T00:00:00.000Z",
+          processingAt: new Date(Date.now() - 60 * 1000).toISOString(),
         }),
       ],
     } as any);
+    const stoppedAt = new Date(Date.now() - 3 * 60 * 1000);
+    sendOperations.rows.push({
+      id: "stopped",
+      createdAt: stoppedAt,
+      updatedAt: stoppedAt,
+      clientMutationId: "assistant:chat-message-1:tool-1",
+      payloadHash: "hash-of-the-stopped-attempt",
+      status: "PROCESSING",
+      processingStartedAt: stoppedAt,
+      result: { stage: "copy" },
+      emailAccountId: "ea_1",
+    });
 
     prisma.chatMessage.updateMany.mockResolvedValue({ count: 1 } as any);
 
@@ -702,6 +747,9 @@ describe("confirmAssistantEmailAction", () => {
     expect(sendEmailWithHtml).toHaveBeenCalledTimes(1);
     expect(prisma.chatMessage.updateMany).toHaveBeenCalledTimes(2);
     expect(result?.data?.confirmationState).toBe("confirmed");
+    expect(sendOperations.rows).toMatchObject([
+      { id: "stopped", status: "SENT", result: { messageId: "msg-1" } },
+    ]);
   });
 
   it("blocks duplicate send when reservation race is lost", async () => {
@@ -734,10 +782,9 @@ describe("confirmAssistantEmailAction", () => {
       } as any,
     );
 
-    expect(result?.serverError).toBe(
-      "Email action confirmation already in progress",
-    );
+    expect(result?.serverError).toBe(IN_PROGRESS);
     expect(createEmailProvider).not.toHaveBeenCalled();
+    expect(sendOperations.rows).toHaveLength(0);
   });
 
   it("falls back to matching assistant message when chat message id is stale", async () => {
@@ -1219,17 +1266,17 @@ describe("confirmAssistantEmailAction", () => {
     expect(prisma.chatMessage.updateMany).not.toHaveBeenCalled();
   });
 
-  it("clears processing state when provider send fails", async () => {
+  it("answers uncertain and keeps the mark when the provider error leaves the outcome unknown", async () => {
     mockPendingSendFailure(new Error("send failed"), "google");
 
     const result = await confirmPendingSendEmail();
 
-    expect(result?.serverError).toBe("Failed to send email");
-    expect(prisma.chatMessage.updateMany).toHaveBeenCalledTimes(2);
-    const revertedParts = (
-      prisma.chatMessage.updateMany.mock.calls[1][0] as any
-    ).data.parts as any[];
-    expect(revertedParts[0].output.confirmationState).toBe("pending");
+    expect(result?.serverError).toBe(UNCERTAIN);
+    expect(prisma.chatMessage.updateMany).toHaveBeenCalledTimes(1);
+    const markedParts = (prisma.chatMessage.updateMany.mock.calls[0][0] as any)
+      .data.parts as any[];
+    expect(markedParts[0].output.confirmationState).toBe("processing");
+    expect(sendOperations.rows).toMatchObject([{ status: "UNCERTAIN" }]);
   });
 
   it("shows a sanitized provider reason when an email send is rejected", async () => {
@@ -1547,6 +1594,10 @@ describe("confirmAssistantSaveMemory", () => {
 
     expect(prisma.chatMemory.create).toHaveBeenCalledWith({
       data: {
+        id: getChatMemoryId(
+          "ea_1",
+          "Prefer formal replies with the standard confidential footer.",
+        ),
         content: "Prefer formal replies with the standard confidential footer.",
         chatId: "chat-1",
         emailAccountId: "ea_1",
@@ -1851,3 +1902,247 @@ function buildProcessingSaveMemoryPart({
     },
   };
 }
+
+describe("emails confirmed in the assistant chat get the read status", () => {
+  const owner = { email: "owner@example.com" };
+  const sourceMessage = {
+    id: "source-message-1",
+    threadId: "thread-1",
+    headers: {
+      from: "sender@example.com",
+      "reply-to": "reply-to@example.com",
+      subject: "Original subject",
+    },
+    subject: "Original subject",
+  };
+
+  beforeEach(() => {
+    sendOperations = mockEmailSendOperationStore(prisma as never);
+    vi.clearAllMocks();
+    // The mailbox lookups of the confirmation, then the setting of the tracking.
+    (prisma.emailAccount.findUnique as any).mockImplementation(
+      async (args: { select?: Record<string, unknown> }) => {
+        if (args.select?.sentMessageOpenTrackingChoice) {
+          return { sentMessageOpenTrackingChoice: true, user: owner };
+        }
+        if (args.select?.name) return { name: "Owner", email: owner.email };
+        return { ...owner, account: { userId: "u1", provider: "google" } };
+      },
+    );
+    prisma.chatMessage.updateMany.mockResolvedValue({ count: 1 } as any);
+    prisma.sentMessageOpen.create.mockResolvedValue({ id: "open-1" } as any);
+    prisma.sentMessageOpen.update.mockResolvedValue({ id: "open-1" } as any);
+  });
+
+  function pending(part: object) {
+    prisma.chatMessage.findFirst.mockResolvedValue({
+      id: "chat-message-1",
+      chatId: "chat-1",
+      updatedAt: new Date("2026-02-23T00:00:00.000Z"),
+      parts: [part],
+    } as any);
+  }
+
+  function confirm(actionType: "send_email" | "reply_email" | "forward_email") {
+    return confirmAssistantEmailAction(
+      "ea_1" as any,
+      {
+        chatId: "chat-1",
+        chatMessageId: "chat-message-1",
+        toolCallId: "tool-1",
+        actionType,
+      } as any,
+    );
+  }
+
+  it("adds the picture to a new email and ties it to the sent message", async () => {
+    pending(buildPendingSendPart());
+    const sendEmailWithHtml = vi
+      .fn()
+      .mockResolvedValue({ messageId: "msg-1", threadId: "thr-1" });
+    vi.mocked(createEmailProvider).mockResolvedValue({
+      sendEmailWithHtml,
+    } as any);
+
+    const result = await confirm("send_email");
+
+    expect(sendEmailWithHtml).toHaveBeenCalledTimes(1);
+    expect(sendEmailWithHtml.mock.calls[0][0].messageHtml).toMatch(
+      /^<p>Hi there<\/p><img src="https?:\/\/[^"]+\/t\/[A-Za-z0-9_-]{32}"/,
+    );
+    expect(prisma.sentMessageOpen.update).toHaveBeenCalledWith({
+      where: { token: expect.any(String) },
+      data: { messageId: "msg-1", threadId: "thr-1" },
+    });
+    expect(result?.data?.confirmationState).toBe("confirmed");
+  });
+
+  it("uses the message id that is found afterwards when the provider gives none", async () => {
+    pending(buildPendingSendPart());
+    const sendEmailWithHtml = vi
+      .fn()
+      .mockResolvedValue({ messageId: "", threadId: "thr-1" });
+    vi.mocked(createEmailProvider).mockResolvedValue({
+      sendEmailWithHtml,
+      getSentMessageIds: vi.fn().mockResolvedValue({
+        messages: [{ id: "found-1", threadId: "thr-1" }],
+      }),
+    } as any);
+
+    const result = await confirm("send_email");
+
+    expect(prisma.sentMessageOpen.update).toHaveBeenCalledWith({
+      where: { token: expect.any(String) },
+      data: { messageId: "found-1", threadId: "thr-1" },
+    });
+    expect(result?.data?.confirmationResult).toMatchObject({
+      messageId: "found-1",
+    });
+  });
+
+  it("adds the picture to a reply, drops an older one from the quote, and keeps the options", async () => {
+    pending(buildPendingReplyPart("Thanks!"));
+    const replyToEmail = vi
+      .fn()
+      .mockImplementation(async (_message, _content, options) => {
+        const html = await options.finishHtml(
+          '<p>Thanks!</p><blockquote><img src="https://app.example.com/t/abcdefghijklmnopqrstuvwxyz012345" width="1" height="1"></blockquote>',
+        );
+        replyToEmail.html = html;
+        return { messageId: "reply-1" };
+      }) as ReturnType<typeof vi.fn> & { html?: string };
+    vi.mocked(createEmailProvider).mockResolvedValue({
+      getMessage: vi.fn().mockResolvedValue(sourceMessage),
+      replyToEmail,
+      getSentMessageIds: vi.fn().mockResolvedValue({
+        messages: [{ id: "reply-message-2", threadId: "thread-1" }],
+      }),
+    } as any);
+
+    const result = await confirm("reply_email");
+
+    expect(replyToEmail.html).not.toContain("abcdefghijklmnopqrstuvwxyz012345");
+    expect(replyToEmail.html).toMatch(/\/t\/[A-Za-z0-9_-]{32}"/);
+    expect(prisma.sentMessageOpen.update).toHaveBeenCalledWith({
+      where: { token: expect.any(String) },
+      data: { messageId: "reply-1", threadId: "thread-1" },
+    });
+    expect(result?.data?.confirmationState).toBe("confirmed");
+  });
+
+  it("confirms a reply the provider accepted without giving an id, and ties it to the id found afterwards", async () => {
+    pending(buildPendingReplyPart("Thanks!"));
+    const replyToEmail = vi
+      .fn()
+      .mockImplementation(async (_message, _content, options) => {
+        await options.finishHtml("<p>Thanks!</p>");
+        return { messageId: "" };
+      });
+    vi.mocked(createEmailProvider).mockResolvedValue({
+      getMessage: vi.fn().mockResolvedValue(sourceMessage),
+      replyToEmail,
+      getSentMessageIds: vi.fn().mockResolvedValue({
+        messages: [{ id: "found-reply", threadId: "thread-1" }],
+      }),
+    } as any);
+
+    const result = await confirm("reply_email");
+
+    expect(replyToEmail).toHaveBeenCalledTimes(1);
+    expect(prisma.sentMessageOpen.update).toHaveBeenCalledWith({
+      where: { token: expect.any(String) },
+      data: { messageId: "found-reply", threadId: "thread-1" },
+    });
+    expect(result?.data?.confirmationState).toBe("confirmed");
+  });
+
+  it("adds the picture to a forward", async () => {
+    pending(buildPendingForwardPart());
+    const forwardEmail = vi.fn().mockImplementation(async (_message, args) => {
+      forwardEmail.html = await args.finishHtml("<p>FYI</p>");
+      return { messageId: "forward-1" };
+    }) as ReturnType<typeof vi.fn> & { html?: string };
+    vi.mocked(createEmailProvider).mockResolvedValue({
+      getMessage: vi.fn().mockResolvedValue(sourceMessage),
+      forwardEmail,
+      getSentMessageIds: vi.fn().mockResolvedValue({
+        messages: [{ id: "forward-message-2", threadId: "thread-1" }],
+      }),
+    } as any);
+
+    const result = await confirm("forward_email");
+
+    expect(forwardEmail.html).toMatch(/<p>FYI<\/p><img src="[^"]+\/t\//);
+    expect(prisma.sentMessageOpen.update).toHaveBeenCalledWith({
+      where: { token: expect.any(String) },
+      data: { messageId: "forward-1", threadId: "thread-1" },
+    });
+    expect(result?.data?.confirmationState).toBe("confirmed");
+  });
+
+  it.each([
+    "send_email",
+    "reply_email",
+    "forward_email",
+  ] as const)("looks up the id of a confirmed %s once and no second time after giving up", async (actionType) => {
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date("2026-02-23T00:00:00.000Z"));
+    pending(
+      {
+        send_email: buildPendingSendPart,
+        reply_email: () => buildPendingReplyPart("Thanks!"),
+        forward_email: buildPendingForwardPart,
+      }[actionType](),
+    );
+    const send = vi
+      .fn()
+      .mockResolvedValue({ messageId: "", threadId: "thr-1" });
+    const getSentMessageIds = vi.fn().mockResolvedValue({ messages: [] });
+    vi.mocked(createEmailProvider).mockResolvedValue({
+      sendEmailWithHtml: send,
+      replyToEmail: send,
+      forwardEmail: send,
+      getMessage: vi.fn().mockResolvedValue(sourceMessage),
+      getSentMessageIds,
+    } as any);
+
+    const resultPromise = confirm(actionType);
+    await vi.runAllTimersAsync();
+    const result = await resultPromise;
+
+    expect(getSentMessageIds).toHaveBeenCalledTimes(5);
+    expect(result?.data?.confirmationResult).toMatchObject({ messageId: null });
+  });
+
+  it.each([
+    "send_email",
+    "reply_email",
+    "forward_email",
+  ] as const)("still confirms %s once when tying the email fails", async (actionType) => {
+    pending(
+      {
+        send_email: buildPendingSendPart,
+        reply_email: () => buildPendingReplyPart("Thanks!"),
+        forward_email: buildPendingForwardPart,
+      }[actionType](),
+    );
+    prisma.sentMessageOpen.update.mockRejectedValue(new Error("down"));
+    const send = vi.fn().mockImplementation(async (...args: any[]) => {
+      const finish = args.at(-1)?.finishHtml;
+      if (finish) await finish("<p>x</p>");
+      return { messageId: "m-1", threadId: "thr-1" };
+    });
+    vi.mocked(createEmailProvider).mockResolvedValue({
+      sendEmailWithHtml: send,
+      replyToEmail: send,
+      forwardEmail: send,
+      getMessage: vi.fn().mockResolvedValue(sourceMessage),
+      getSentMessageIds: vi.fn().mockResolvedValue({ messages: [] }),
+    } as any);
+
+    const result = await confirm(actionType);
+
+    expect(send).toHaveBeenCalledTimes(1);
+    expect(result?.data?.confirmationState).toBe("confirmed");
+  });
+});

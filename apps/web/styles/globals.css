@@ -10,7 +10,7 @@
     --foreground: 222.2 47.4% 11.2%; /* slate-900 */
 
     --muted: 210 40% 96.1%; /* slate-100 */
-    --muted-foreground: 215.4 16.3% 46.9%; /* slate-500 */
+    --muted-foreground: 215.4 16.3% 42%; /* a step darker than slate-500, 4.5:1 on every light surface */
 
     --popover: 0 0% 100%; /* white */
     --popover-foreground: 222.2 47.4% 11.2%; /* slate-900 */
@@ -113,7 +113,7 @@
     --foreground: 0 0% 14.1%; /* #242424 */
 
     --muted: 0 0% 96.5%; /* #F6F6F6 */
-    --muted-foreground: 0 0% 51.8%; /* #848484 */
+    --muted-foreground: 0 0% 40%; /* #666666, 4.5:1 on every light surface */
 
     --popover: 0 0% 100%; /* #FFFFFF */
     --popover-foreground: 0 0% 14.1%;

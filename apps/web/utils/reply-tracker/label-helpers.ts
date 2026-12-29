@@ -24,13 +24,17 @@ export async function removeConflictingThreadStatusLabels({
   threadId,
   systemType,
   provider,
+  only,
   dbLabels: providedDbLabels,
   providerLabels: providedProviderLabels,
   logger,
 }: {
   emailAccountId: string;
   threadId: string;
-  systemType: ConversationStatus;
+  // The status label to keep; null removes every status label.
+  systemType: ConversationStatus | null;
+  // Removes just this status label and leaves the others (and systemType) alone.
+  only?: ConversationStatus;
   provider: EmailProvider;
   dbLabels?: LabelIds;
   providerLabels?: EmailLabel[];
@@ -47,7 +51,7 @@ export async function removeConflictingThreadStatusLabels({
   const providerLabelIds = new Set(providerLabels.map((l) => l.id));
 
   for (const type of CONVERSATION_STATUS_TYPES) {
-    if (type === systemType) continue;
+    if (only ? type !== only : type === systemType) continue;
 
     let label = dbLabels[type as ConversationStatus];
 

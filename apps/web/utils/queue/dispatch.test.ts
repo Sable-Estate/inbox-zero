@@ -11,10 +11,12 @@ async function loadDispatchModule({
   queueBackend,
   qstashToken,
   redisUrl,
+  workerQueues,
 }: {
   queueBackend?: "bullmq" | "internal" | "qstash";
   qstashToken?: string;
   redisUrl?: string;
+  workerQueues?: string;
 }) {
   vi.resetModules();
   vi.clearAllMocks();
@@ -28,6 +30,7 @@ async function loadDispatchModule({
       QUEUE_BACKEND: queueBackend,
       QSTASH_TOKEN: qstashToken,
       REDIS_URL: redisUrl,
+      WORKER_QUEUES: workerQueues,
     },
   }));
 
@@ -78,6 +81,49 @@ describe("enqueueBackgroundJob", () => {
       headers: undefined,
     });
     expect(mockPublishToQstashQueue).not.toHaveBeenCalled();
+  });
+
+  it("accepts a queue named only in WORKER_QUEUES", async () => {
+    const { enqueueBackgroundJob } = await loadDispatchModule({
+      queueBackend: "bullmq",
+      redisUrl: "redis://localhost:6379",
+      workerQueues: "custom-queue:2",
+    });
+
+    await expect(
+      enqueueBackgroundJob({
+        topic: "topic",
+        body: { id: "job-custom" },
+        qstash: {
+          queueName: "custom-queue",
+          parallelism: 2,
+          path: "/api/custom-queue",
+        },
+        logger: createTestLogger(),
+      }),
+    ).resolves.toBe("bullmq");
+  });
+
+  it("refuses a queue no worker runs", async () => {
+    const { enqueueBackgroundJob } = await loadDispatchModule({
+      queueBackend: "bullmq",
+      redisUrl: "redis://localhost:6379",
+      workerQueues: "custom-queue:2",
+    });
+
+    await expect(
+      enqueueBackgroundJob({
+        topic: "topic",
+        body: { id: "job-unknown" },
+        qstash: {
+          queueName: "unknown-queue",
+          parallelism: 1,
+          path: "/api/unknown-queue",
+        },
+        logger: createTestLogger(),
+      }),
+    ).rejects.toThrow("No worker is configured for queue unknown-queue");
+    expect(mockEnqueueBullmqHttpJob).not.toHaveBeenCalled();
   });
 
   it("falls back to QStash when BullMQ is selected without Redis", async () => {

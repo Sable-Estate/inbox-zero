@@ -466,6 +466,10 @@ const firedFirstTimeEvents = new Map<string, true>();
  * Uses User.email as distinctId (not EmailAccount.email) so the event attaches
  * to the same PostHog person as signup/billing events.
  */
+export function getFirstEventKey(emailAccountId: string, event: string) {
+  return `first-event:${emailAccountId}:${event}`;
+}
+
 export async function trackFirstTimeEvent({
   emailAccountId,
   event,
@@ -475,7 +479,7 @@ export async function trackFirstTimeEvent({
   event: FirstTimeEvent;
   properties?: Record<string, unknown>;
 }) {
-  const key = `first-event:${emailAccountId}:${event}`;
+  const key = getFirstEventKey(emailAccountId, event);
   if (markFirstTimeEventCacheHit(key)) return;
 
   try {

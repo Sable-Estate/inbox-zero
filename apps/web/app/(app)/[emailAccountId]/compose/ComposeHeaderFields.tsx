@@ -4,8 +4,14 @@ import type { MessageDescriptor } from "@lingui/core";
 import { msg } from "@lingui/core/macro";
 import { Trans, useLingui } from "@lingui/react/macro";
 import { ChevronDownIcon } from "lucide-react";
-import { type ReactNode, type RefObject, useRef, useState } from "react";
-import type { FieldError, UseFormRegisterReturn } from "react-hook-form";
+import {
+  type ReactNode,
+  type RefObject,
+  useEffect,
+  useRef,
+  useState,
+} from "react";
+import type { UseFormRegisterReturn } from "react-hook-form";
 import type { GetEmailAccountsResponse } from "@/app/api/user/email-accounts/route";
 import { Input } from "@/components/Input";
 import { toastError } from "@/components/Toast";
@@ -33,8 +39,11 @@ export function ComposeHeaderFields({
   fromAccounts,
   accountProvider,
   selectedEmailAccountId,
+  senderAccountId,
   onSelectEmailAccount,
   sendingAddress,
+  senderAddress,
+  senderIsOtherMailbox,
   sendAsAddresses,
   selectedSendAs,
   sendAsDisabled,
@@ -42,10 +51,10 @@ export function ComposeHeaderFields({
   recipients,
   onRecipientsChange,
   pendingRecipientsRef,
+  focusIncompleteRecipientFieldRef,
   onPendingRecipientChange,
   focusRecipientField,
   subjectRegisterProps,
-  subjectError,
   popOutButton,
 }: {
   isComposeWindow: boolean;
@@ -53,9 +62,14 @@ export function ComposeHeaderFields({
   replyingToEmail?: { to: string; cc?: string };
   fromAccounts?: GetEmailAccountsResponse["emailAccounts"];
   accountProvider: string;
+  /** The mailbox that holds the letter: contacts and files stay with it. */
   selectedEmailAccountId: string;
+  /** The mailbox the letter is sent from. */
+  senderAccountId: string;
   onSelectEmailAccount: (emailAccountId: string) => void;
   sendingAddress: string;
+  senderAddress: string;
+  senderIsOtherMailbox: boolean;
   sendAsAddresses: SendAsAddress[];
   selectedSendAs?: SendAsAddress;
   sendAsDisabled: boolean;
@@ -66,13 +80,15 @@ export function ComposeHeaderFields({
     recipients: string,
   ) => void;
   pendingRecipientsRef: RefObject<Record<ComposeRecipientField, string>>;
+  focusIncompleteRecipientFieldRef: RefObject<
+    (field: ComposeRecipientField) => void
+  >;
   onPendingRecipientChange: (
     field: ComposeRecipientField,
     query: string,
   ) => void;
   focusRecipientField: boolean;
   subjectRegisterProps: UseFormRegisterReturn<"subject">;
-  subjectError?: FieldError;
   popOutButton: ReactNode;
 }) {
   const { t, i18n } = useLingui();
@@ -113,7 +129,7 @@ export function ComposeHeaderFields({
 
   const recipientFieldProps = {
     emailAccountId: selectedEmailAccountId,
-    ownAddresses: [sendingAddress],
+    ownAddresses: [sendingAddress, senderAddress].filter(Boolean),
     isReconnectingContacts,
     onActivate: setActiveRecipientField,
     onReconnectContacts: reconnectContacts,
@@ -130,10 +146,12 @@ export function ComposeHeaderFields({
     reconnectRequired: contactsReconnectRequired,
   };
 
-  const showAccountPicker = Boolean(fromAccounts?.length) && !replyingToEmail;
   const canCollapseInlineReplyFields =
     isInlineReply && Boolean(replyingToEmail?.to);
   const showInlineReplySummary = canCollapseInlineReplyFields && !editReply;
+  // The short form of an inline reply names the sender instead of the picker.
+  const showAccountPicker =
+    Boolean(fromAccounts?.length) && !showInlineReplySummary;
   const openInlineReplyFields = () => {
     setEditReply(true);
     requestAnimationFrame(() =>
@@ -156,15 +174,21 @@ export function ComposeHeaderFields({
     );
     const focusField = showCcBcc ? unfinishedField : "cc";
     if (!focusField) setCcBccRequested(false);
-    else {
-      setCcBccRequested(true);
-      requestAnimationFrame(() =>
-        containerRef.current
-          ?.querySelector<HTMLInputElement>(`#${focusField}`)
-          ?.focus(),
-      );
-    }
+    else focusRecipientRow(focusField);
   };
+
+  const focusRecipientRow = (field: ComposeRecipientField) => {
+    if (field !== "to") setCcBccRequested(true);
+    requestAnimationFrame(() =>
+      containerRef.current
+        ?.querySelector<HTMLInputElement>(`#${field}`)
+        ?.focus(),
+    );
+  };
+
+  useEffect(() => {
+    focusIncompleteRecipientFieldRef.current = focusRecipientRow;
+  });
 
   const summaryRecipients =
     formatRecipientNames(
@@ -189,7 +213,7 @@ export function ComposeHeaderFields({
             value={
               selectedSendAs
                 ? `alias:${selectedSendAs.email}`
-                : `account:${selectedEmailAccountId}`
+                : `account:${senderAccountId}`
             }
             onValueChange={(value) => {
               const [kind, id] = splitFromOption(value);
@@ -206,7 +230,7 @@ export function ComposeHeaderFields({
             </SelectTrigger>
             <SelectContent>
               {fromAccounts?.flatMap((account) =>
-                account.id === selectedEmailAccountId && selectedSendAs
+                account.id === senderAccountId && selectedSendAs
                   ? sendAsAddresses.map((address) => (
                       <SelectItem
                         key={address.email}
@@ -244,9 +268,10 @@ export function ComposeHeaderFields({
             <span className="min-w-0 truncate">
               <Trans>to {summaryRecipients}</Trans>
             </span>
-            {selectedSendAs && !selectedSendAs.isDefault && (
+            {((selectedSendAs && !selectedSendAs.isDefault) ||
+              senderIsOtherMailbox) && (
               <span className="min-w-0 truncate font-normal text-muted-foreground">
-                <Trans>from {selectedSendAs.email}</Trans>
+                <Trans>from {selectedSendAs?.email ?? senderAddress}</Trans>
               </span>
             )}
             <ChevronDownIcon className="size-3 shrink-0 text-muted-foreground" />
@@ -332,7 +357,6 @@ export function ComposeHeaderFields({
               type="text"
               name="subject"
               registerProps={subjectRegisterProps}
-              error={subjectError}
               placeholder={t`Subject`}
               className="h-8 rounded-none border-0 bg-transparent p-0 text-sm font-medium text-foreground shadow-none focus:border-transparent focus:ring-0 sm:text-sm"
             />

@@ -28,7 +28,9 @@ vi.mock("@/utils/email/provider", () => ({
   createEmailProvider: vi.fn(),
 }));
 
-vi.mock("@/utils/redis", () => ({ redis: { set: vi.fn(), eval: vi.fn() } }));
+vi.mock("@/utils/redis", () => ({
+  redis: { set: vi.fn(), get: vi.fn(), eval: vi.fn() },
+}));
 
 vi.mock("@/utils/webhook/process-history-item", () => ({
   processHistoryItem: vi.fn(),
@@ -41,6 +43,7 @@ vi.mock("@/utils/prisma", () => ({
     executedRule: {
       findFirst: vi.fn().mockResolvedValue(null),
     },
+    mailWork: { deleteMany: vi.fn(), updateMany: vi.fn() },
   },
 }));
 
@@ -57,6 +60,7 @@ vi.mock("@/utils/redis/outlook-rate-limit-catch-up", () => ({
 }));
 vi.mock("@/utils/email/rate-limit", () => ({
   withRateLimitRecording: vi.fn(async (_context, operation) => operation()),
+  getProviderRateLimitRetryAfterSeconds: vi.fn(),
 }));
 
 describe("Outlook processHistoryForUser - Folder Filtering", () => {
@@ -96,6 +100,7 @@ describe("Outlook processHistoryForUser - Folder Filtering", () => {
       data: {
         emailAccount: mockEmailAccount,
         hasAutomationRules: true,
+        matchingOnly: false,
         hasAiAccess: true,
       },
     } as any);
@@ -335,6 +340,71 @@ describe("Outlook processHistoryForUser - Folder Filtering", () => {
     );
   });
 
+  it("matching only: a received mail costs no executedRule query and no lock", async () => {
+    const inboxMessage = getMockParsedMessage({
+      id: "message-123",
+      threadId: "thread-123",
+      labelIds: ["INBOX"],
+    });
+    vi.mocked(createEmailProvider).mockResolvedValue({
+      getMessage: vi.fn().mockResolvedValue(inboxMessage),
+    } as any);
+    vi.mocked(validateWebhookAccount).mockResolvedValue({
+      success: true,
+      data: {
+        emailAccount: mockEmailAccount,
+        hasAutomationRules: false,
+        matchingOnly: true,
+        hasAiAccess: true,
+      },
+    } as any);
+
+    const result = await processHistoryForUser({
+      subscriptionId: "sub-123",
+      resourceData: mockResourceData as any,
+      logger,
+    });
+
+    expect(await result.json()).toEqual({ ok: true });
+    expect(prisma.executedRule.findFirst).not.toHaveBeenCalled();
+    expect(redis.set).not.toHaveBeenCalled();
+    expect(processHistoryItem).not.toHaveBeenCalled();
+  });
+
+  it("matching only: a sent mail takes the lock, skips the executedRule query and hands the flag on", async () => {
+    const sentMessage = getMockParsedMessage({
+      id: "message-123",
+      threadId: "thread-123",
+      labelIds: ["SENT"],
+    });
+    vi.mocked(createEmailProvider).mockResolvedValue({
+      getMessage: vi.fn().mockResolvedValue(sentMessage),
+    } as any);
+    vi.mocked(validateWebhookAccount).mockResolvedValue({
+      success: true,
+      data: {
+        emailAccount: mockEmailAccount,
+        hasAutomationRules: false,
+        matchingOnly: true,
+        hasAiAccess: true,
+      },
+    } as any);
+
+    await processHistoryForUser({
+      subscriptionId: "sub-123",
+      resourceData: mockResourceData as any,
+      logger,
+    });
+
+    expect(redis.set).toHaveBeenCalled();
+    expect(prisma.executedRule.findFirst).not.toHaveBeenCalled();
+    expect(learnFromOutlookLabelRemoval).not.toHaveBeenCalled();
+    expect(processHistoryItem).toHaveBeenCalledWith(
+      expect.anything(),
+      expect.objectContaining({ matchingOnly: true }),
+    );
+  });
+
   it("learns from Outlook label removal and continues shared processing when rule already exists", async () => {
     const inboxMessage = getMockParsedMessage({
       id: "message-123",
@@ -491,6 +561,100 @@ describe("Outlook processHistoryForUser - Folder Filtering", () => {
       const jsonResponse = await result.json();
       expect(jsonResponse).toEqual({ error: true });
       expect(captureException).toHaveBeenCalled();
+    });
+
+    it("passes fresh preloaded OAuth tokens to createEmailProvider to avoid a redundant DB read", async () => {
+      const expiresAt = new Date(Date.now() + 30 * 60 * 1000);
+      const accountWithTokens = {
+        ...mockEmailAccount,
+        account: {
+          provider: "microsoft",
+          access_token: "access-tok",
+          refresh_token: "refresh-tok",
+          expires_at: expiresAt,
+        },
+      };
+      vi.mocked(getWebhookEmailAccount).mockResolvedValue(
+        accountWithTokens as any,
+      );
+      vi.mocked(validateWebhookAccount).mockResolvedValue({
+        success: true,
+        data: {
+          emailAccount: accountWithTokens,
+          hasAutomationRules: true,
+          matchingOnly: false,
+          hasAiAccess: true,
+        },
+      } as any);
+      vi.mocked(createEmailProvider).mockResolvedValue({
+        getMessage: vi.fn().mockResolvedValue(
+          getMockParsedMessage({
+            id: "message-123",
+            labelIds: ["DRAFTS"],
+          }),
+        ),
+      } as any);
+
+      await processHistoryForUser({
+        subscriptionId: "sub-123",
+        resourceData: mockResourceData as any,
+        logger,
+      });
+
+      expect(createEmailProvider).toHaveBeenCalledWith(
+        expect.objectContaining({
+          emailAccountId: "account-123",
+          provider: "microsoft",
+          tokens: {
+            accessToken: "access-tok",
+            refreshToken: "refresh-tok",
+            expiresAt: expiresAt.getTime(),
+          },
+        }),
+      );
+    });
+
+    it("omits preloaded OAuth tokens when expiring soon so refreshed tokens are read from DB", async () => {
+      const expiringSoon = new Date(Date.now() + 2 * 60 * 1000);
+      const accountWithExpiringTokens = {
+        ...mockEmailAccount,
+        account: {
+          provider: "microsoft",
+          access_token: "stale-tok",
+          refresh_token: "refresh-tok",
+          expires_at: expiringSoon,
+        },
+      };
+      vi.mocked(getWebhookEmailAccount).mockResolvedValue(
+        accountWithExpiringTokens as any,
+      );
+      vi.mocked(validateWebhookAccount).mockResolvedValue({
+        success: true,
+        data: {
+          emailAccount: accountWithExpiringTokens,
+          hasAutomationRules: true,
+          matchingOnly: false,
+          hasAiAccess: true,
+        },
+      } as any);
+      vi.mocked(createEmailProvider).mockResolvedValue({
+        getMessage: vi.fn().mockResolvedValue(
+          getMockParsedMessage({
+            id: "message-123",
+            labelIds: ["DRAFTS"],
+          }),
+        ),
+      } as any);
+
+      await processHistoryForUser({
+        subscriptionId: "sub-123",
+        resourceData: mockResourceData as any,
+        logger,
+      });
+
+      const call = vi.mocked(createEmailProvider).mock.calls[0]?.[0];
+      expect(call).toBeDefined();
+      expect(call).not.toHaveProperty("tokens");
     });
   });
 });

@@ -16,6 +16,7 @@ import {
 import { msg } from "@lingui/core/macro";
 import { Trans, useLingui } from "@lingui/react/macro";
 import { MailboxThreadList } from "@inboxzero/mail-ui/MailboxSurface";
+import type { ThreadRowAction } from "@/app/(app)/[emailAccountId]/mail/ThreadRowActions";
 import { ThreadRow } from "@/app/(app)/[emailAccountId]/mail/ThreadRow";
 import { useAccount } from "@/providers/EmailAccountProvider";
 import {
@@ -60,6 +61,11 @@ export type ThreadListProps = {
   selectedCount: number;
   onOpenThread: (index: number) => void;
   onHoverThread?: (thread: ListThread) => void;
+  /** Until when each thread is snoozed, by `accountId:threadId`; set only in the Snoozed list. */
+  snoozedUntilByKey?: Map<string, Date>;
+  onRowAction?: (action: ThreadRowAction, thread: ListThread) => void;
+  /** The view is Trash or Spam, where every row can only be put back. */
+  putBackView?: boolean;
   onToggleSelect: (index: number) => void;
   onSelectRangeTo: (index: number) => void;
   showLoadMore: boolean;
@@ -88,6 +94,9 @@ export const ThreadList = memo(function ThreadList({
   selectedCount,
   onOpenThread,
   onHoverThread,
+  onRowAction,
+  putBackView = false,
+  snoozedUntilByKey,
   onToggleSelect,
   onSelectRangeTo,
   showLoadMore,
@@ -170,6 +179,7 @@ export const ThreadList = memo(function ThreadList({
       isLoadingMore={isLoadingMore}
       isSelected={isSelected}
       items={threads}
+      listClassName="max-[820px]:pb-20"
       listKey={listKey}
       loadMoreButton={
         <Button onClick={onLoadMore} size="sm" variant="outline">
@@ -211,6 +221,8 @@ export const ThreadList = memo(function ThreadList({
                 rowRef={row.rowRef}
                 selectionEnabled={row.selectionEnabled}
                 userEmail={userEmail}
+                userLabels={userLabels}
+                labelsByAccount={labelsByAccount}
               />
             </div>
           );
@@ -244,6 +256,9 @@ export const ThreadList = memo(function ThreadList({
               isSelected={row.isSelected}
               layout={layout}
               onOpen={row.onOpen}
+              onRowAction={onRowAction}
+              putBackView={putBackView}
+              snoozedUntil={snoozedUntilByKey?.get(getListThreadKey(row.item))}
               onSelectRangeTo={row.onSelectRangeTo}
               onToggleSelect={row.onToggleSelect}
               rowRef={row.rowRef}

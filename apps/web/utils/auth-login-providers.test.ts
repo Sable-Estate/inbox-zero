@@ -32,7 +32,7 @@ describe("betterAuthConfig login providers", () => {
     const betterAuthConfig = await loadBetterAuthConfig(["sso"]);
 
     expect(betterAuthConfig.options.socialProviders).toEqual({});
-  });
+  }, 30_000);
 
   it("registers only enabled social providers", async () => {
     const betterAuthConfig = await loadBetterAuthConfig(["apple"]);

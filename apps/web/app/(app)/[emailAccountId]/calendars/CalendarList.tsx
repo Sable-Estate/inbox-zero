@@ -1,6 +1,6 @@
 "use client";
 
-import { Trans } from "@lingui/react/macro";
+import { Trans, useLingui } from "@lingui/react/macro";
 import { Toggle } from "@/components/Toggle";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent } from "@/components/ui/card";
@@ -11,13 +11,16 @@ type Calendar = GetCalendarsResponse["connections"][0]["calendars"][0];
 
 interface CalendarListProps {
   calendars: Calendar[];
+  disabled: boolean;
   onToggleCalendar: (calendarId: string, isEnabled: boolean) => void;
 }
 
 export function CalendarList({
   calendars,
+  disabled,
   onToggleCalendar,
 }: CalendarListProps) {
+  const { t } = useLingui();
   return (
     <div className="space-y-2">
       {calendars.map((calendar) => (
@@ -50,7 +53,9 @@ export function CalendarList({
               </div>
               <div className="flex items-center gap-2 flex-shrink-0">
                 <Toggle
+                  disabled={disabled}
                   name={`calendar-${calendar.id}`}
+                  ariaLabel={t`Use ${calendar.name}`}
                   enabled={calendar.isEnabled}
                   onChange={(checked) => onToggleCalendar(calendar.id, checked)}
                 />

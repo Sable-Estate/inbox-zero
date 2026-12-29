@@ -111,7 +111,10 @@ export const updateSentMessageOpenTrackingAction = actionClient
 
       await prisma.emailAccount.update({
         where: { id: emailAccountId },
-        data: { sentMessageOpenTrackingEnabled: enabled },
+        data: {
+          sentMessageOpenTrackingChoice: enabled,
+          sentMessageOpenTrackingEnabled: enabled,
+        },
       });
     },
   );

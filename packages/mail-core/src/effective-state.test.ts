@@ -34,6 +34,63 @@ describe("applyMetadataChange", () => {
     expect(restored.roles).toEqual(["inbox"]);
   });
 
+  it("puts a trashed message back in the inbox unless only the Trash label is lifted", () => {
+    const trashed = applyMetadataChange(confirmed, { kind: "trash" });
+    expect(
+      applyMetadataChange(trashed, { kind: "restore_from_trash" }).roles,
+    ).toEqual(["inbox"]);
+    expect(
+      applyMetadataChange(trashed, {
+        kind: "restore_from_trash",
+        toInbox: false,
+      }).roles,
+    ).toEqual([]);
+  });
+
+  it("never puts a sent mail or a draft back in the inbox", () => {
+    for (const own of ["sent", "draft"] as const) {
+      const ownMail = { ...confirmed, roles: [own, "trash" as const] };
+      expect(
+        applyMetadataChange(ownMail, { kind: "restore_from_trash" }).roles,
+      ).toEqual([own]);
+    }
+  });
+
+  it("shows a sent mail or draft outside the inbox while Delete and its Undo are both pending", () => {
+    for (const own of ["sent", "draft"] as const) {
+      const ownMail = {
+        ...confirmed,
+        roles: [own],
+        accountId: "a",
+        messageId: "m",
+        conversationId: "c",
+        version: null,
+        deleted: false,
+      };
+      const targets = [{ accountId: "a", messageId: "m" }];
+      for (const undo of [
+        { kind: "restore_from_trash" },
+        { kind: "restore_from_trash", toInbox: false },
+      ] as const) {
+        const shown = deriveEffectiveMessage(ownMail, [
+          { operationId: "1", change: { kind: "trash" }, targets },
+          { operationId: "2", change: undo, targets },
+        ]);
+        expect(shown.roles).toEqual([own]);
+      }
+    }
+  });
+
+  it("puts a restored mail back in the folder it is sent to", () => {
+    const trashed = applyMetadataChange(confirmed, { kind: "trash" });
+    const restored = applyMetadataChange(trashed, {
+      kind: "restore_from_trash",
+      folderId: "folder-a",
+    });
+    expect(restored.roles).toEqual([]);
+    expect(restored.folderId).toBe("folder-a");
+  });
+
   it("applies read, star, trash, and spam changes", () => {
     expect(
       applyMetadataChange(confirmed, { kind: "set_read", read: true }).read,

@@ -33,7 +33,11 @@ import {
   updateMcpServerAccessAction,
 } from "@/utils/actions/api-key";
 import { getActionErrorMessage } from "@/utils/error";
-import { MCP_GUIDE_URL } from "@/utils/mcp/config";
+import { MCP_GUIDE_URL, type MCP_SCOPES } from "@/utils/mcp/config";
+import {
+  getMcpPermissionLabel,
+  type McpToolSwitches,
+} from "@/utils/mcp/permission-label";
 
 export function McpSection() {
   const { t } = useLingui();
@@ -84,13 +88,14 @@ export function McpSection() {
     [data, executeUpdateMcpServerAccess, mutate],
   );
 
-  if (!(mcpAvailable || mcpEnabled)) return null;
+  if (!(data && (mcpAvailable || mcpEnabled))) return null;
 
   return (
     <>
       <McpAccessItem
         enabled={mcpEnabled}
         connections={mcpConnections}
+        toolSwitches={data.mcpToolSwitches}
         isLoading={isLoading}
         isExecuting={isExecuting}
         error={error}
@@ -105,6 +110,7 @@ export function McpSection() {
 function McpAccessItem({
   enabled,
   connections,
+  toolSwitches,
   isLoading,
   isExecuting,
   error,
@@ -113,6 +119,7 @@ function McpAccessItem({
 }: {
   enabled: boolean;
   connections: ApiKeyResponse["mcpConnections"];
+  toolSwitches: McpToolSwitches;
   isLoading: boolean;
   isExecuting: boolean;
   error: ComponentProps<typeof LoadingContent>["error"];
@@ -131,6 +138,7 @@ function McpAccessItem({
         {connections.length > 0 && (
           <McpConnectionsDialog
             connections={connections}
+            toolSwitches={toolSwitches}
             isLoading={isLoading}
             error={error}
             mutate={mutate}
@@ -185,11 +193,13 @@ function McpAccessItem({
 
 function McpConnectionsDialog({
   connections,
+  toolSwitches,
   isLoading,
   error,
   mutate,
 }: {
   connections: ApiKeyResponse["mcpConnections"];
+  toolSwitches: McpToolSwitches;
   isLoading: boolean;
   error: ComponentProps<typeof LoadingContent>["error"];
   mutate: () => void;
@@ -270,6 +280,7 @@ function McpConnectionsDialog({
                 </div>
                 <McpPermissionControls
                   connection={connection}
+                  toolSwitches={toolSwitches}
                   disabled={isExecuting}
                   onReduce={(scopes) =>
                     executeReduce({ clientId: connection.clientId, scopes })
@@ -286,20 +297,34 @@ function McpConnectionsDialog({
 
 function McpPermissionControls({
   connection,
+  toolSwitches,
   disabled,
   onReduce,
 }: {
   connection: ApiKeyResponse["mcpConnections"][number];
+  toolSwitches: McpToolSwitches;
   disabled: boolean;
-  onReduce: (scopes: (typeof MCP_PERMISSIONS)[number]["scope"][]) => void;
+  onReduce: (scopes: (typeof MCP_SCOPES)[number][]) => void;
 }) {
   const { i18n, t } = useLingui();
-  const granted = MCP_PERMISSIONS.map((p) => p.scope).filter((scope) =>
-    connection.scopes.includes(scope),
-  );
+  const permissions = [
+    {
+      scope: "mcp:read",
+      label: getMcpPermissionLabel("mcp:read", toolSwitches),
+    },
+    {
+      scope: "mcp:write",
+      label: getMcpPermissionLabel("mcp:write", toolSwitches),
+    },
+    { scope: "mcp:send", label: msg`Send email` },
+    { scope: "offline_access", label: msg`Offline access` },
+  ] as const;
+  const granted = permissions
+    .map(({ scope }) => scope)
+    .filter((scope) => connection.scopes.includes(scope));
   return (
     <div className="space-y-2">
-      {MCP_PERMISSIONS.map(({ scope, label }) => {
+      {permissions.map(({ scope, label }) => {
         const labelText = i18n._(label);
         return (
           <div
@@ -326,10 +351,3 @@ function McpPermissionControls({
     </div>
   );
 }
-
-const MCP_PERMISSIONS = [
-  { scope: "mcp:read", label: msg`Read and search mail` },
-  { scope: "mcp:write", label: msg`Drafts, organization, and rules` },
-  { scope: "mcp:send", label: msg`Send email` },
-  { scope: "offline_access", label: msg`Offline access` },
-] as const;

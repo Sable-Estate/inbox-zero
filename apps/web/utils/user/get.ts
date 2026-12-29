@@ -1,35 +1,26 @@
 import prisma from "@/utils/prisma";
-import type { EmailAccountWithAI } from "@/utils/llms/types";
+import {
+  emailAccountWithAiSelect,
+  type EmailAccountWithAI,
+} from "@/utils/llms/types";
 import type { Prisma } from "@/generated/prisma/client";
 import type { DraftReplyConfidence } from "@/generated/prisma/enums";
 import { env } from "@/env";
 
+const emailAccountWithAiAndTokensSelect = {
+  ...emailAccountWithAiSelect,
+  account: {
+    select: {
+      access_token: true,
+      refresh_token: true,
+      expires_at: true,
+      provider: true,
+    },
+  },
+} satisfies Prisma.EmailAccountSelect;
+
 export type EmailAccountWithAIAndTokens = Prisma.EmailAccountGetPayload<{
-  select: {
-    id: true;
-    userId: true;
-    email: true;
-    about: true;
-    multiRuleSelectionEnabled: true;
-    sensitiveDataPolicy: true;
-    timezone: true;
-    calendarBookingLink: true;
-    user: {
-      select: {
-        aiProvider: true;
-        aiModel: true;
-        aiApiKey: true;
-      };
-    };
-    account: {
-      select: {
-        access_token: true;
-        refresh_token: true;
-        expires_at: true;
-        provider: true;
-      };
-    };
-  };
+  select: typeof emailAccountWithAiAndTokensSelect;
 }> & {
   tokens: {
     access_token: string | null;
@@ -46,27 +37,8 @@ export async function getEmailAccountWithAi({
   return prisma.emailAccount.findUnique({
     where: { id: emailAccountId },
     select: {
-      id: true,
-      userId: true,
-      email: true,
-      about: true,
-      multiRuleSelectionEnabled: true,
-      sensitiveDataPolicy: true,
-      timezone: true,
-      calendarBookingLink: true,
+      ...emailAccountWithAiSelect,
       name: true,
-      user: {
-        select: {
-          aiProvider: true,
-          aiModel: true,
-          aiApiKey: true,
-        },
-      },
-      account: {
-        select: {
-          provider: true,
-        },
-      },
     },
   });
 }
@@ -84,28 +56,9 @@ export async function getEmailAccountForRuleExecution({
   return prisma.emailAccount.findUnique({
     where: { id: emailAccountId },
     select: {
-      id: true,
-      userId: true,
-      email: true,
-      about: true,
-      multiRuleSelectionEnabled: true,
-      sensitiveDataPolicy: true,
-      timezone: true,
-      calendarBookingLink: true,
+      ...emailAccountWithAiSelect,
       name: true,
       draftReplyConfidence: true,
-      user: {
-        select: {
-          aiProvider: true,
-          aiModel: true,
-          aiApiKey: true,
-        },
-      },
-      account: {
-        select: {
-          provider: true,
-        },
-      },
     },
   });
 }
@@ -117,31 +70,7 @@ export async function getEmailAccountWithAiAndTokens({
 }): Promise<EmailAccountWithAIAndTokens | null> {
   const emailAccount = await prisma.emailAccount.findUnique({
     where: { id: emailAccountId },
-    select: {
-      id: true,
-      userId: true,
-      email: true,
-      about: true,
-      multiRuleSelectionEnabled: true,
-      sensitiveDataPolicy: true,
-      timezone: true,
-      calendarBookingLink: true,
-      user: {
-        select: {
-          aiProvider: true,
-          aiModel: true,
-          aiApiKey: true,
-        },
-      },
-      account: {
-        select: {
-          access_token: true,
-          refresh_token: true,
-          expires_at: true,
-          provider: true,
-        },
-      },
-    },
+    select: emailAccountWithAiAndTokensSelect,
   });
 
   if (!emailAccount) return null;

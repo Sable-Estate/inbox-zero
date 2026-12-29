@@ -147,7 +147,7 @@ describe("startDesktopAutoUpdate", () => {
     expect(onUpdateReady).toHaveBeenCalledWith("0.2.0");
     expect(notificationOptions).toEqual([
       {
-        body: "Restart Inbox Zero to finish updating to 0.2.0.",
+        body: "Restart Raven Elite to finish updating to 0.2.0.",
         title: "Update ready to install",
       },
     ]);
@@ -221,7 +221,7 @@ describe("checkForDesktopUpdatesManually", () => {
 
     expect(dialog.showMessageBox).toHaveBeenCalledWith(
       expect.objectContaining({
-        detail: "Inbox Zero 0.1.0 is the latest version.",
+        detail: "Raven Elite 0.1.0 is the latest version.",
         message: "You're up to date",
       }),
     );
@@ -241,8 +241,8 @@ describe("checkForDesktopUpdatesManually", () => {
     expect(dialog.showMessageBox).toHaveBeenCalledWith(
       expect.objectContaining({
         detail:
-          "You can keep using Inbox Zero. Restart to Update will appear in the app menu when it's ready.",
-        message: "Downloading Inbox Zero 0.2.0",
+          "You can keep using Raven Elite. Restart to Update will appear in the app menu when it's ready.",
+        message: "Downloading Raven Elite 0.2.0",
       }),
     );
     expect(autoUpdater.downloadUpdate).not.toHaveBeenCalled();
@@ -394,6 +394,117 @@ describe("checkForDesktopUpdatesManually", () => {
       }),
     );
   });
+
+  it("does not clear progress when a manual check finds no update or fails", async () => {
+    const onDownloadProgress = vi.fn();
+    autoUpdater.checkForUpdates.mockResolvedValueOnce(null);
+    await startDesktopAutoUpdate(true, { onDownloadProgress });
+
+    autoUpdater.checkForUpdates.mockResolvedValueOnce({
+      isUpdateAvailable: false,
+      updateInfo: { version: "0.1.0" },
+    });
+    await checkForDesktopUpdatesManually(vi.fn(), { isPackaged: true });
+
+    autoUpdater.checkForUpdates.mockRejectedValueOnce(new Error("offline"));
+    await checkForDesktopUpdatesManually(vi.fn(), { isPackaged: true });
+
+    expect(onDownloadProgress).not.toHaveBeenCalled();
+  });
+
+  it("keeps active download progress intact when checked again mid-download", async () => {
+    const onDownloadProgress = vi.fn();
+    autoUpdater.checkForUpdates.mockResolvedValueOnce(null);
+    await startDesktopAutoUpdate(true, { onDownloadProgress });
+
+    autoUpdater.checkForUpdates.mockResolvedValueOnce({
+      downloadPromise: new Promise(() => {}),
+      isUpdateAvailable: true,
+      updateInfo: { version: "0.2.0" },
+    });
+    await checkForDesktopUpdatesManually(vi.fn(), {
+      isPackaged: true,
+      showsProgressInApp: () => true,
+    });
+    expect(onDownloadProgress).toHaveBeenCalledWith({
+      percent: 0,
+      version: "0.2.0",
+    });
+
+    // A second manual check while downloading must not re-run checkForUpdates or clear progress.
+    autoUpdater.checkForUpdates.mockRejectedValueOnce(
+      new Error("check failed"),
+    );
+    await expect(
+      checkForDesktopUpdatesManually(vi.fn(), {
+        isPackaged: true,
+        showsProgressInApp: () => true,
+      }),
+    ).resolves.toBe(true);
+
+    expect(autoUpdater.checkForUpdates).toHaveBeenCalledTimes(2);
+    expect(onDownloadProgress).toHaveBeenCalledTimes(1);
+    expect(onDownloadProgress).not.toHaveBeenCalledWith(null);
+  });
+
+  it("coalesces concurrent manual update checks into a single check", async () => {
+    let resolveCheck: ((value: unknown) => void) | undefined;
+    autoUpdater.checkForUpdates.mockImplementationOnce(
+      () =>
+        new Promise((resolve) => {
+          resolveCheck = resolve;
+        }),
+    );
+
+    const first = checkForDesktopUpdatesManually(vi.fn(), { isPackaged: true });
+    const second = checkForDesktopUpdatesManually(vi.fn(), {
+      isPackaged: true,
+    });
+    await vi.waitFor(() =>
+      expect(autoUpdater.checkForUpdates).toHaveBeenCalledTimes(1),
+    );
+    resolveCheck?.({
+      isUpdateAvailable: false,
+      updateInfo: { version: "0.1.0" },
+    });
+
+    await expect(Promise.all([first, second])).resolves.toEqual([true, true]);
+    expect(autoUpdater.checkForUpdates).toHaveBeenCalledTimes(1);
+    expect(dialog.showMessageBox).toHaveBeenCalledTimes(1);
+  });
+
+  it("shows at most one install prompt dialog when checked concurrently after download", async () => {
+    let notifyDownloaded: ((info: { version: string }) => void) | undefined;
+    autoUpdater.on.mockImplementation((event, listener) => {
+      if (event === "update-downloaded") notifyDownloaded = listener;
+    });
+    autoUpdater.checkForUpdates.mockResolvedValue(null);
+    await startDesktopAutoUpdate(true);
+    notifyDownloaded?.({ version: "0.2.0" });
+
+    let resolveDialog:
+      | ((value: { checkboxChecked: boolean; response: number }) => void)
+      | undefined;
+    dialog.showMessageBox.mockImplementationOnce(
+      () =>
+        new Promise((resolve) => {
+          resolveDialog = resolve;
+        }),
+    );
+
+    const first = checkForDesktopUpdatesManually(vi.fn(), { isPackaged: true });
+    const second = checkForDesktopUpdatesManually(vi.fn(), {
+      isPackaged: true,
+    });
+    await vi.waitFor(() =>
+      expect(dialog.showMessageBox).toHaveBeenCalledTimes(1),
+    );
+    await expect(second).resolves.toBe(true);
+    expect(dialog.showMessageBox).toHaveBeenCalledTimes(1);
+
+    resolveDialog?.({ checkboxChecked: false, response: 1 });
+    await expect(first).resolves.toBe(true);
+  });
 });
 
 describe("installDownloadedDesktopUpdate", () => {
@@ -427,6 +538,27 @@ describe("installDownloadedDesktopUpdate", () => {
   it("does nothing when no update has been downloaded", async () => {
     await expect(installDownloadedDesktopUpdate(vi.fn())).resolves.toBe(false);
     expect(autoUpdater.quitAndInstall).not.toHaveBeenCalled();
+  });
+
+  it("prevents concurrent install attempts from calling quitAndInstall twice", async () => {
+    const beforeInstall = vi.fn();
+    let notifyDownloaded: ((info: { version: string }) => void) | undefined;
+    autoUpdater.on.mockImplementation((event, listener) => {
+      if (event === "update-downloaded") notifyDownloaded = listener;
+    });
+    autoUpdater.checkForUpdates.mockResolvedValue(null);
+
+    await startDesktopAutoUpdate(true);
+    notifyDownloaded?.({ version: "0.2.0" });
+
+    const [first, second] = await Promise.all([
+      installDownloadedDesktopUpdate(beforeInstall),
+      installDownloadedDesktopUpdate(beforeInstall),
+    ]);
+
+    expect([first, second]).toEqual([true, false]);
+    expect(beforeInstall).toHaveBeenCalledOnce();
+    expect(autoUpdater.quitAndInstall).toHaveBeenCalledOnce();
   });
 });
 

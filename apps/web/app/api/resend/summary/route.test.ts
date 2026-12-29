@@ -140,6 +140,7 @@ describe("summary email route", () => {
         },
       ]);
     prisma.emailAccount.update.mockResolvedValue({});
+    prisma.emailAccount.updateMany.mockResolvedValue({ count: 1 });
     mockCreateEmailProvider.mockResolvedValue({ getMessagesBatch });
 
     const response = await POST(
@@ -203,8 +204,8 @@ describe("summary email route", () => {
         unsubscribeToken: "unsubscribe-token",
       }),
     });
-    expect(prisma.emailAccount.update).toHaveBeenCalledWith({
-      where: { id: "email-account-id" },
+    expect(prisma.emailAccount.updateMany).toHaveBeenCalledWith({
+      where: { id: "email-account-id", lastSummaryEmailAt: null },
       data: { lastSummaryEmailAt: expect.any(Date) },
     });
   });
@@ -229,6 +230,7 @@ describe("summary email route", () => {
     prisma.executedAction.count.mockResolvedValue(0);
     prisma.executedAction.findMany.mockResolvedValue([]);
     prisma.emailAccount.update.mockResolvedValue({});
+    prisma.emailAccount.updateMany.mockResolvedValue({ count: 1 });
 
     const response = await POST(
       new NextRequest("http://localhost:3000/api/resend/summary", {
@@ -260,6 +262,7 @@ describe("summary email route", () => {
     prisma.executedAction.count.mockResolvedValue(0);
     prisma.executedAction.findMany.mockResolvedValue([]);
     prisma.emailAccount.update.mockResolvedValue({});
+    prisma.emailAccount.updateMany.mockResolvedValue({ count: 1 });
 
     const response = await POST(
       new NextRequest("http://localhost:3000/api/resend/summary", {
@@ -303,6 +306,7 @@ describe("summary email route", () => {
       ])
       .mockResolvedValueOnce([]);
     prisma.emailAccount.update.mockResolvedValue({});
+    prisma.emailAccount.updateMany.mockResolvedValue({ count: 1 });
 
     const response = await POST(
       new NextRequest("http://localhost:3000/api/resend/summary", {
@@ -374,6 +378,7 @@ describe("summary email route", () => {
     prisma.executedAction.count.mockResolvedValue(0);
     prisma.executedAction.findMany.mockResolvedValue([]);
     prisma.emailAccount.update.mockResolvedValue({});
+    prisma.emailAccount.updateMany.mockResolvedValue({ count: 1 });
     mockCreateEmailProvider.mockResolvedValue({ getMessagesBatch });
 
     const response = await POST(
@@ -430,6 +435,7 @@ describe("summary email route", () => {
     prisma.executedAction.count.mockResolvedValue(0);
     prisma.executedAction.findMany.mockResolvedValue([]);
     prisma.emailAccount.update.mockResolvedValue({});
+    prisma.emailAccount.updateMany.mockResolvedValue({ count: 1 });
 
     await POST(
       new NextRequest("http://localhost:3000/api/resend/summary", {

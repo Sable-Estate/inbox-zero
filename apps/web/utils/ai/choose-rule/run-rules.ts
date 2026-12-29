@@ -9,7 +9,12 @@ import {
 } from "@/generated/prisma/enums";
 import type { Prisma, Rule } from "@/generated/prisma/client";
 import type { ActionItem } from "@/utils/ai/types";
-import { findMatchingRules } from "@/utils/ai/choose-rule/match-rules";
+import {
+  AI_LABELS_OFF_REASON,
+  findMatchingRules,
+} from "@/utils/ai/choose-rule/match-rules";
+import { hasVariables } from "@/utils/template";
+import { hasPreviousConversationStatusRule } from "@/utils/ai/choose-rule/conversation-labels";
 import {
   getActionItemsWithAiArgs,
   type EmailAccountForDrafting,
@@ -35,7 +40,6 @@ import groupBy from "lodash/groupBy";
 import type { EmailProvider } from "@/utils/email/types";
 import type { ModelType } from "@/utils/llms/model";
 import {
-  CONVERSATION_STATUS_TYPES,
   CONVERSATION_TRACKING_INSTRUCTIONS,
   CONVERSATION_TRACKING_META_RULE_ID,
   isConversationStatusType,
@@ -44,6 +48,7 @@ import {
   determineConversationStatus,
   updateThreadTrackers,
 } from "@/utils/reply-tracker/handle-conversation-status";
+import { getAutomaticKind } from "@/utils/reply-tracker/automatic-message";
 import { removeConflictingThreadStatusLabels } from "@/utils/reply-tracker/label-helpers";
 import { shouldLearnAiSenderPatterns } from "@/utils/rule/ai-sender-pattern-learning";
 import {
@@ -53,6 +58,10 @@ import {
 import { internalDateToDate } from "@/utils/date";
 import { ConditionType } from "@/utils/config";
 import type { Logger } from "@/utils/logger";
+import {
+  isOrganizationRuleActionTypeAllowed,
+  ORGANIZATION_RULE_BLOCKED_ACTION_MESSAGE,
+} from "@/utils/organizations/rule-action-types";
 import {
   getBlockedLowTrustStaticFromActionTypes,
   LOW_TRUST_STATIC_FROM_OUTBOUND_MESSAGE,
@@ -64,6 +73,16 @@ import {
 } from "@/utils/actions/draft-reply";
 
 const MODULE = "ai/choose-rule";
+
+export const AI_LABEL_ACTIONS_SKIPPED_REASON =
+  "AI labels are off, so actions that need an AI-filled label were skipped";
+
+const INBOX_LEAVING_ACTION_TYPES = new Set<ActionType>([
+  ActionType.ARCHIVE,
+  ActionType.MOVE_FOLDER,
+  ActionType.MARK_SPAM,
+  ActionType.DELETE,
+]);
 
 export type RunRulesResult = {
   rule?: Pick<
@@ -98,6 +117,7 @@ export async function runRules({
   logger,
   skipArchive,
   skipDraftReplies,
+  signal,
 }: {
   provider: EmailProvider;
   message: ParsedMessage;
@@ -108,6 +128,8 @@ export async function runRules({
   logger: Logger;
   skipArchive?: boolean;
   skipDraftReplies?: boolean;
+  // Asked before each rule's result is written.
+  signal?: AbortSignal;
 }): Promise<RunRulesResult[]> {
   const batchTimestamp = new Date(); // Single timestamp for this batch execution
   const { regularRules, conversationRules } = prepareRulesWithMetaRule(rules);
@@ -159,7 +181,9 @@ export async function runRules({
 
   let skippedConversationReason: string | undefined;
 
-  if (conversationMatch) {
+  if (conversationMatch && emailAccount.aiLabelsEnabled === false) {
+    skippedConversationReason = AI_LABELS_OFF_REASON;
+  } else if (conversationMatch) {
     const { rule, reason } = await determineConversationStatus({
       conversationRules,
       message,
@@ -184,7 +208,13 @@ export async function runRules({
   const executableMatches = skipDraftReplies
     ? removeDraftReplyActionsFromMatches(matchesWithFlags)
     : matchesWithFlags;
-  const finalMatches = limitDraftEmailActions(executableMatches, logger);
+  // Filter before drafts are combined: a personal rule's channel draft can
+  // move onto a matched team rule's draft, and must survive the team filter.
+  const teamFilteredMatches = filterOrganizationRuleActions(
+    executableMatches,
+    logger,
+  );
+  const finalMatches = limitDraftEmailActions(teamFilteredMatches, logger);
 
   logger.trace("Matching rule", () => ({
     module: MODULE,
@@ -242,6 +272,7 @@ export async function runRules({
       });
     }
 
+    signal?.throwIfAborted();
     const executedRule = await executeMatchedRule(
       ruleToExecute,
       message,
@@ -255,6 +286,7 @@ export async function runRules({
       logger,
       skipArchive,
       skipDraftReplies,
+      result.skippedTeamActions,
     );
 
     executedRules.push({
@@ -335,7 +367,11 @@ export function ensureConversationRuleForAiCalendarMatch<
           reason.type === ConditionType.PRESET &&
           reason.systemType === SystemType.CALENDAR,
       ) &&
-      match.matchReasons?.some((reason) => reason.type === ConditionType.AI),
+      match.matchReasons?.some(
+        (reason) =>
+          reason.type === ConditionType.AI ||
+          reason.type === ConditionType.CONVERSATION,
+      ),
   );
 
   if (!hasAiCalendarMatch) {
@@ -365,7 +401,7 @@ export function ensureConversationRuleForAiCalendarMatch<
 }
 
 async function executeMatchedRule(
-  rule: RuleWithActions,
+  matchedRule: RuleWithActions,
   message: ParsedMessage,
   emailAccount: EmailAccountForDrafting,
   client: EmailProvider,
@@ -377,7 +413,12 @@ async function executeMatchedRule(
   logger: Logger,
   skipArchive?: boolean,
   skipDraftReplies?: boolean,
+  skippedTeamActions?: boolean,
 ) {
+  const rule =
+    emailAccount.aiLabelsEnabled === false
+      ? withoutAiLabelActions(matchedRule)
+      : matchedRule;
   const blockedActionTypes = getBlockedLowTrustStaticFromActionTypes(
     rule.from,
     rule.actions.map((action) => action.type),
@@ -414,13 +455,23 @@ async function executeMatchedRule(
   });
 
   const skippedDraftOnlyRule = skipDraftReplies && rule.actions.length === 0;
+  const skippedAiLabelActions =
+    rule.actions.length === 0 && matchedRule.actions.length > 0;
+
   if (
     actionItems.length === 0 &&
-    (blockedActionTypes.length || skippedDraftOnlyRule)
+    (blockedActionTypes.length ||
+      skippedDraftOnlyRule ||
+      skippedTeamActions ||
+      skippedAiLabelActions)
   ) {
-    const skipReason = skippedDraftOnlyRule
-      ? "Draft replies were disabled for this bulk run"
-      : LOW_TRUST_STATIC_FROM_OUTBOUND_MESSAGE;
+    const skipReason = skippedTeamActions
+      ? ORGANIZATION_RULE_BLOCKED_ACTION_MESSAGE
+      : skippedAiLabelActions
+        ? AI_LABELS_OFF_REASON
+        : skippedDraftOnlyRule
+          ? "Draft replies were disabled for this bulk run"
+          : LOW_TRUST_STATIC_FROM_OUTBOUND_MESSAGE;
     const reasonToUse = reason ? `${reason}. ${skipReason}` : skipReason;
     let executedRule = null;
 
@@ -434,6 +485,7 @@ async function executeMatchedRule(
           reason: reasonToUse,
           matchMetadata: serializeMatchReasons(matchReasons),
           rule: rule?.id ? { connect: { id: rule.id } } : undefined,
+          fromOrganizationRule: Boolean(rule?.organizationRuleId),
           emailAccount: { connect: { id: emailAccount.id } },
           createdAt: batchTimestamp,
         },
@@ -451,6 +503,11 @@ async function executeMatchedRule(
     };
   }
 
+  const executionReason =
+    rule.actions.length < matchedRule.actions.length
+      ? [reason, AI_LABEL_ACTIONS_SKIPPED_REASON].filter(Boolean).join(". ")
+      : reason;
+
   // The scheduler skips non-delayable types, so a delay stored on one (e.g.
   // from older rule data) would silently drop the action. Run it now instead.
   const { immediateActions, delayedActions } = groupBy(actionItems, (item) =>
@@ -466,7 +523,7 @@ async function executeMatchedRule(
       rule,
       actionItems,
       executedRule: null,
-      reason,
+      reason: executionReason,
       matchReasons,
       createdAt: batchTimestamp,
     };
@@ -519,9 +576,10 @@ async function executeMatchedRule(
           threadId: message.threadId,
           automated: true,
           status: ExecutedRuleStatus.APPLYING, // Changed from PENDING - rules are now always automated
-          reason,
+          reason: executionReason,
           matchMetadata: serializeMatchReasons(matchReasons),
           rule: rule?.id ? { connect: { id: rule.id } } : undefined,
+          fromOrganizationRule: Boolean(rule?.organizationRuleId),
           emailAccount: { connect: { id: emailAccount.id } },
           createdAt: batchTimestamp, // Use batch timestamp for grouping
         },
@@ -598,6 +656,10 @@ async function executeMatchedRule(
         messageId: message.id,
         sentAt: internalDateToDate(message.internalDate),
         status: rule.systemType,
+        // Neither an automatic answer nor a failed delivery notice is an answer:
+        // the wait goes on, and reading the conversation decides whether the
+        // notice names a main recipient.
+        keepAwaiting: getAutomaticKind(message) !== null,
       }),
     ]);
   }
@@ -656,7 +718,7 @@ async function executeMatchedRule(
     rule,
     actionItems,
     executedRule,
-    reason,
+    reason: executionReason,
     matchReasons,
     status: finalStatus,
     createdAt: batchTimestamp,
@@ -741,7 +803,8 @@ async function analyzeSenderPatternIfAiMatch({
   }
 }
 
-function shouldAnalyzeSenderPattern({
+/** @internal Exported for testing */
+export function shouldAnalyzeSenderPattern({
   isTest,
   result,
   emailAccount,
@@ -753,6 +816,8 @@ function shouldAnalyzeSenderPattern({
   modelType: ModelType;
 }) {
   if (isTest) return false;
+  // The analysis asks a model; a preset match such as a calendar invite needs none.
+  if (emailAccount.aiLabelsEnabled === false) return false;
   if (
     !shouldLearnAiSenderPatterns({
       user: emailAccount.user,
@@ -767,6 +832,15 @@ function shouldAnalyzeSenderPattern({
   // Cold email blocker has its own AI analysis and stores senders in ColdEmail table
   // No need for learned pattern analysis
   if (result.rule.systemType === SystemType.COLD_EMAIL) return false;
+
+  // A copy of an earlier label teaches nothing about the sender
+  if (
+    result.matchReasons?.some(
+      (reason) => reason.type === ConditionType.CONVERSATION,
+    )
+  ) {
+    return false;
+  }
 
   // skip if we already matched for static reasons
   // learnings only needed for rules that would run through an ai
@@ -805,29 +879,6 @@ async function isSenderPatternAlreadyAnalyzed({
 }
 
 /**
- * Checks if a conversation status rule was previously applied to any email in this thread.
- */
-async function checkPreviousConversationRuleInThread({
-  emailAccountId,
-  threadId,
-}: {
-  emailAccountId: string;
-  threadId: string;
-}): Promise<boolean> {
-  const previousConversationRule = await prisma.executedRule.findFirst({
-    where: {
-      emailAccountId,
-      threadId,
-      status: ExecutedRuleStatus.APPLIED,
-      rule: { systemType: { in: CONVERSATION_STATUS_TYPES } },
-    },
-    select: { id: true },
-  });
-
-  return !!previousConversationRule;
-}
-
-/**
  * Ensures conversation tracking continues throughout a thread.
  * If a conversation meta rule was previously applied to any email in this thread,
  * we automatically add it to matches even if the AI didn't select it.
@@ -859,11 +910,10 @@ export async function ensureConversationRuleContinuity({
     return matches;
   }
 
-  const hadConversationRuleInThread =
-    await checkPreviousConversationRuleInThread({
-      emailAccountId,
-      threadId,
-    });
+  const hadConversationRuleInThread = await hasPreviousConversationStatusRule({
+    emailAccountId,
+    threadId,
+  });
 
   if (!hadConversationRuleInThread) {
     return matches;
@@ -1033,6 +1083,63 @@ function collectMessagingChannelsFromOtherRules<
   }
 
   return actions;
+}
+
+// Copies of team rules sort and draft; a stored action the allow list does not
+// name is not run. The match carries whether the filter emptied the rule, so
+// the result is still recorded as skipped with the team-rule reason.
+function filterOrganizationRuleActions<T extends { rule: RuleWithActions }>(
+  matches: T[],
+  logger: Logger,
+): (T & { skippedTeamActions: boolean })[] {
+  return matches.map((match) => {
+    if (!match.rule.organizationRuleId)
+      return { ...match, skippedTeamActions: false };
+    const actions = match.rule.actions.filter((action) =>
+      isOrganizationRuleActionTypeAllowed(action.type),
+    );
+    const skipped = match.rule.actions.filter(
+      (action) => !isOrganizationRuleActionTypeAllowed(action.type),
+    );
+    if (skipped.length) {
+      logger.info("Skipping team rule actions that are not allowed", {
+        module: MODULE,
+        ruleId: match.rule.id,
+        actionTypes: skipped.map((action) => action.type),
+      });
+    }
+    return {
+      ...match,
+      rule: { ...match.rule, actions },
+      skippedTeamActions: match.rule.actions.length > 0 && actions.length === 0,
+    };
+  });
+}
+
+// Without AI a label name with a variable can't be filled in, so those LABEL
+// actions are dropped. The rule for the others: ARCHIVE, MOVE_FOLDER, MARK_SPAM
+// and DELETE are dropped only when the rule had a LABEL and dropping left it
+// with none, so mail never leaves the inbox without the label the rule meant to
+// give it. A rule that never had a LABEL (only ARCHIVE, say) needs no AI and
+// keeps all its actions; so does a rule that still has a fixed LABEL.
+function withoutAiLabelActions(rule: RuleWithActions): RuleWithActions {
+  const hadLabel = rule.actions.some(
+    (action) => action.type === ActionType.LABEL,
+  );
+  const actions = rule.actions.filter(
+    (action) =>
+      !(action.type === ActionType.LABEL && hasVariables(action.label)),
+  );
+  const hasLabelLeft = actions.some(
+    (action) => action.type === ActionType.LABEL,
+  );
+  if (!hadLabel || hasLabelLeft) return { ...rule, actions };
+  return {
+    ...rule,
+    actions: actions.filter(
+      (action) => !INBOX_LEAVING_ACTION_TYPES.has(action.type),
+    ),
+  };
 }
 
 function removeDraftReplyActionsFromMatches<

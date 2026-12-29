@@ -1,6 +1,13 @@
 "use client";
 
-import { type CSSProperties, Suspense, useCallback, useRef } from "react";
+import {
+  type CSSProperties,
+  Suspense,
+  useCallback,
+  useEffect,
+  useRef,
+  useState,
+} from "react";
 import dynamic from "next/dynamic";
 import { usePathname } from "next/navigation";
 import {
@@ -9,18 +16,30 @@ import {
   SidebarTrigger,
   useSidebar,
 } from "@/components/ui/sidebar";
+import { SearchEverythingBox } from "@/components/SearchEverythingBox";
 import { SideNav } from "@/components/SideNav";
+import { showsMobileCompose } from "@/components/app-navigation";
+import { MobileAppNavigation } from "@/components/MobileAppNavigation";
 import { SidebarRight } from "@/components/SidebarRight";
 import { chatSidebarWidthCss } from "@/components/chat-sidebar-width";
 import { cn } from "@/utils";
 
-const CrispWithNoSSR = dynamic(() => import("@/components/CrispChat"));
+const CrispWithNoSSR = dynamic(() => import("@/components/CrispChat"), {
+  ssr: false,
+});
 
 function ContentWrapper({ children }: { children: React.ReactNode }) {
   const { state } = useSidebar();
   const pathname = usePathname();
   const isAssistantRoute = pathname?.includes("/assistant");
   const isMailRoute = pathname?.includes("/mail");
+  // These screens fill what is left above the bottom bar, so they keep only
+  // the bar's own height; the list keeps its own room for the compose button.
+  const fillsAboveBottomBar = isMailRoute || pathname?.includes("/contacts");
+  const [shouldLoadCrisp, setShouldLoadCrisp] = useState(!isMailRoute);
+  useEffect(() => {
+    if (!isMailRoute) setShouldLoadCrisp(true);
+  }, [isMailRoute]);
   const isRightSidebarOpen =
     !isAssistantRoute && state.includes("chat-sidebar");
 
@@ -38,17 +57,28 @@ function ContentWrapper({ children }: { children: React.ReactNode }) {
           // clip, not hidden: hidden makes this a scroll container, which
           // stops sticky descendants from sticking to the page scroll
           "overflow-clip bg-background max-w-full",
+          // Room for the bottom bar, and for the compose button where it floats.
+          fillsAboveBottomBar
+            ? "max-[820px]:pb-[calc(3.0625rem+env(safe-area-inset-bottom))]"
+            : pathname && showsMobileCompose(pathname)
+              ? "max-[820px]:pb-[calc(9rem+env(safe-area-inset-bottom))]"
+              : "max-[820px]:pb-[calc(6rem+env(safe-area-inset-bottom))]",
           hasMobileHeader && "pt-9",
           // The mail page fills the viewport and scrolls its thread list
           // internally, so layout banners shrink it instead of overflowing
           isMailRoute && "h-svh pt-[var(--mail-account-tabs-height,0px)]",
         )}
       >
+        {(!isMailRoute || pathname?.includes("/mail/chats")) && (
+          <SearchEverythingBox mode="page" />
+        )}
         {children}
       </SidebarInset>
-      <Suspense>
-        <CrispWithNoSSR />
-      </Suspense>
+      {shouldLoadCrisp ? (
+        <Suspense>
+          <CrispWithNoSSR />
+        </Suspense>
+      ) : null}
     </div>
   );
 }
@@ -79,8 +109,7 @@ export function SideNavWithTopNav({
   if (!pathname) return null;
 
   const isAssistantRoute = pathname.includes("/assistant");
-  // The mail screen ships its own sidebar, so this one would be a second copy.
-  const isMailRoute = pathname.includes("/mail");
+  const hasOwnMailSidebar = pathname.endsWith("/mail");
 
   // Ugly code. May change the onboarding path later so we don't need to do this.
   // Only return children for the onboarding or onboarding-brief pages: /[emailAccountId]/onboarding or /[emailAccountId]/onboarding-brief
@@ -97,20 +126,21 @@ export function SideNavWithTopNav({
       style={
         {
           "--chat-sidebar-width": chatSidebarWidthCss(chatSidebarWidth),
+          "--sidebar-width": "220px",
         } as CSSProperties
       }
       defaultOpen={defaultOpen ? ["left-sidebar"] : []}
       sidebarNames={["left-sidebar", "chat-sidebar"]}
       keyboardShortcutName="left-sidebar"
     >
-      {/* Mail supplies its own sidebar and trigger for this shared state, so
-          the global navigation and its mobile header would be duplicates. */}
-      {!isMailRoute && (
+      {/* The mail screen owns mailbox rows; shared navigation stays global. */}
+      {!hasOwnMailSidebar && (
         <>
           <MobileHeader />
           <SideNav name="left-sidebar" feedbackEnabled={feedbackEnabled} />
         </>
       )}
+      <MobileAppNavigation />
       <ContentWrapper>{children}</ContentWrapper>
       {!isAssistantRoute ? (
         <SidebarRight name="chat-sidebar" onResize={setChatSidebarWidth} />

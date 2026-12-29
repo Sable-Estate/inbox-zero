@@ -7,12 +7,17 @@ import {
 import { trackRuleEvent } from "@/utils/analytics/rule-events.server";
 import { ConditionType } from "@/utils/config";
 
-const { createEmailProviderMock, createRuleHistoryMock, setRuleEnabledMock } =
-  vi.hoisted(() => ({
-    createEmailProviderMock: vi.fn(),
-    createRuleHistoryMock: vi.fn(),
-    setRuleEnabledMock: vi.fn(),
-  }));
+const {
+  createEmailProviderMock,
+  createRuleHistoryMock,
+  setRuleEnabledMock,
+  validateUserAndAiAccessMock,
+} = vi.hoisted(() => ({
+  createEmailProviderMock: vi.fn(),
+  createRuleHistoryMock: vi.fn(),
+  setRuleEnabledMock: vi.fn(),
+  validateUserAndAiAccessMock: vi.fn(),
+}));
 
 vi.mock("@/utils/rule/rule", async (importOriginal) => {
   const actual = await importOriginal<typeof import("@/utils/rule/rule")>();
@@ -29,11 +34,17 @@ vi.mock("@/utils/analytics/rule-events.server", () => ({
 
 vi.mock("next/cache", () => ({ revalidatePath: vi.fn() }));
 vi.mock("@/utils/prisma");
+vi.mock("@/utils/scheduled-actions/cancel-inactive-rule-actions", () => ({
+  writeAndCancelInactiveRuleActions: vi.fn(({ write }) => Promise.all(write)),
+}));
 vi.mock("@/utils/email/provider", () => ({
   createEmailProvider: createEmailProviderMock,
 }));
 vi.mock("@/utils/rule/rule-history", () => ({
   createRuleHistory: createRuleHistoryMock,
+}));
+vi.mock("@/utils/user/validate", () => ({
+  validateUserAndAiAccess: validateUserAndAiAccessMock,
 }));
 vi.mock("@/utils/auth", () => ({
   auth: vi.fn(async () => ({ user: { id: "u1", email: "owner@example.com" } })),
@@ -44,6 +55,7 @@ import { createEmailProvider } from "@/utils/email/provider";
 import {
   createRulesOnboardingAction,
   deleteRuleAction,
+  enableAiLabelsAction,
   enableDraftRepliesAction,
   importRulesAction,
   toggleRuleAction,
@@ -136,6 +148,43 @@ describe("enableDraftRepliesAction", () => {
     expect(prisma.emailAccount.update).toHaveBeenCalledWith({
       where: { id: "ea_1" },
       data: { followUpAutoDraftEnabled: false },
+    });
+  });
+});
+
+describe("enableAiLabelsAction", () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    (
+      prisma.emailAccount.findUnique as ReturnType<typeof vi.fn>
+    ).mockResolvedValue({
+      email: "owner@example.com",
+      account: { userId: "u1", provider: "google" },
+    });
+  });
+
+  it("refuses the change without AI access", async () => {
+    validateUserAndAiAccessMock.mockRejectedValue(
+      new SafeError("Please upgrade for AI access", 403),
+    );
+
+    const result = await enableAiLabelsAction("ea_1", { enable: true });
+
+    expect(result?.serverError).toBe("Please upgrade for AI access");
+    expect(prisma.emailAccount.update).not.toHaveBeenCalled();
+  });
+
+  it("stores the switch for the signed-in mailbox with AI access", async () => {
+    validateUserAndAiAccessMock.mockResolvedValue({});
+
+    await enableAiLabelsAction("ea_1", { enable: false });
+
+    expect(validateUserAndAiAccessMock).toHaveBeenCalledWith({
+      emailAccountId: "ea_1",
+    });
+    expect(prisma.emailAccount.update).toHaveBeenCalledWith({
+      where: { id: "ea_1" },
+      data: { aiLabelsEnabled: false },
     });
   });
 });
@@ -463,6 +512,38 @@ describe("createRulesOnboardingAction", () => {
   });
 });
 
+describe("createRulesOnboardingAction start mark", () => {
+  it("marks the mailbox as settled even when no category is chosen", async () => {
+    vi.clearAllMocks();
+    (
+      prisma.emailAccount.findUnique as ReturnType<typeof vi.fn>
+    ).mockResolvedValue({
+      id: "ea_1",
+      email: "owner@example.com",
+      account: { userId: "u1", provider: "google" },
+    });
+    vi.mocked(createEmailProvider).mockResolvedValue({} as any);
+    prisma.rule.findUnique.mockResolvedValue(null);
+
+    await createRulesOnboardingAction(
+      "ea_1" as never,
+      [
+        {
+          key: SystemType.TO_REPLY,
+          name: "To Reply",
+          description: "",
+          action: "none",
+        },
+      ] as never,
+    );
+
+    expect(prisma.emailAccount.updateMany).toHaveBeenCalledWith({
+      where: { id: "ea_1" },
+      data: { startRulesAt: expect.any(Date) },
+    });
+  });
+});
+
 describe("toggleAllRulesAction analytics", () => {
   beforeEach(() => {
     vi.clearAllMocks();
@@ -477,9 +558,7 @@ describe("toggleAllRulesAction analytics", () => {
     true,
     false,
   ])("does not report a failed bulk toggle to %s", async (enabled) => {
-    if (enabled)
-      prisma.rule.updateMany.mockRejectedValue(new Error("Update failed"));
-    else prisma.$transaction.mockRejectedValue(new Error("Update failed"));
+    prisma.rule.updateMany.mockRejectedValue(new Error("Update failed"));
 
     const result = await toggleAllRulesAction("ea_1", { enabled });
 

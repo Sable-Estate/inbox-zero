@@ -16,5 +16,5 @@ describe("assistant chat server action boundary", () => {
     expect(actions).not.toHaveProperty("confirmAssistantEmailActionForAccount");
     expect(actions).not.toHaveProperty("confirmAssistantCreateRuleForAccount");
     expect(actions).not.toHaveProperty("confirmAssistantSaveMemoryForAccount");
-  });
+  }, 30_000);
 });

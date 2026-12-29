@@ -1,7 +1,16 @@
+import { clearAccountDisconnectedErrorIfResolved } from "@/utils/error-messages";
+import {
+  readStoredLink,
+  revokeInBackground,
+} from "@/utils/crm/salesforce/link";
 import prisma from "@/utils/prisma";
 import { getPremiumTransferOperations } from "@/utils/user/merge-premium";
 import type { Logger } from "@/utils/logger";
 import { invalidateAccountValidation } from "@/utils/redis/account-validation";
+import {
+  assertPartialReassignSafe,
+  prepareProjectsForMerge,
+} from "@/utils/projects/merge";
 
 interface MergeAccountOptions {
   email: string;
@@ -47,6 +56,12 @@ export async function mergeAccount({
       },
     );
 
+    await assertPartialReassignSafe({
+      sourceUserId,
+      targetUserId,
+      emailAccountId: accountBeingMoved.id,
+    });
+
     const isPrimaryAccount = accountBeingMoved.email === sourceUser?.email;
 
     const accountUpdate = prisma.account.update({
@@ -87,8 +102,17 @@ export async function mergeAccount({
       userId: sourceUserId,
       emailAccountId: accountBeingMoved.id,
     });
+    await clearAccountDisconnectedErrorIfResolved({
+      userId: sourceUserId,
+      logger,
+    });
     return "partial_reassign";
   }
+
+  const projectOperations = await prepareProjectsForMerge({
+    sourceUserId,
+    targetUserId,
+  });
 
   const premiumOperations = await getPremiumTransferOperations({
     sourceUserId,
@@ -96,11 +120,16 @@ export async function mergeAccount({
     logger,
   });
 
+  // The source user's Salesforce link goes with the user; its token is revoked
+  // afterwards.
+  const salesforceLink = await readStoredLink(sourceUserId);
+
   await prisma.$transaction([
     // Foreign-key checks for new links must finish before the deletion check,
     // or wait until this transaction has committed.
     prisma.$queryRaw`SELECT id FROM "User" WHERE id = ${sourceUserId} FOR UPDATE`,
     ...premiumOperations,
+    ...projectOperations,
     prisma.account.update({
       where: { id: sourceAccountId },
       data: { userId: targetUserId },
@@ -113,6 +142,33 @@ export async function mergeAccount({
         email,
       },
     }),
+    // When both users saved the same reply, requestKey is unique per user, so
+    // only one copy can stay: the surviving user's, unless only that one is
+    // deleted.
+    prisma.$executeRaw`
+      DELETE FROM "SavedOutput" AS target
+      USING "SavedOutput" AS source
+      WHERE target."userId" = ${targetUserId}
+        AND source."userId" = ${sourceUserId}
+        AND target."requestKey" = source."requestKey"
+        AND target."deletedAt" IS NOT NULL
+        AND source."deletedAt" IS NULL`,
+    prisma.$executeRaw`
+      DELETE FROM "SavedOutput" AS source
+      USING "SavedOutput" AS target
+      WHERE source."userId" = ${sourceUserId}
+        AND target."userId" = ${targetUserId}
+        AND source."requestKey" = target."requestKey"`,
+    // Move saved outputs to the surviving user before the old one is deleted.
+    prisma.savedOutput.updateMany({
+      where: { userId: sourceUserId },
+      data: { userId: targetUserId },
+    }),
+    // The permanent sign-in history goes to the surviving user.
+    prisma.signInLog.updateMany({
+      where: { userId: sourceUserId },
+      data: { userId: targetUserId },
+    }),
     prisma.user.delete({
       where: {
         id: sourceUserId,
@@ -121,6 +177,8 @@ export async function mergeAccount({
       },
     }),
   ]);
+
+  if (salesforceLink) revokeInBackground(salesforceLink);
 
   await invalidateAccountValidation({
     userId: sourceUserId,

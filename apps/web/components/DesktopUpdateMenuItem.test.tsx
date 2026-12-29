@@ -13,6 +13,7 @@ import type {
 } from "@/utils/desktop-app";
 import { DesktopUpdateMenuItem } from "./DesktopUpdateMenuItem";
 import { DesktopUpdateToast } from "@/app/(app)/DesktopUpdateToast";
+import { BRAND_NAME } from "@/utils/branding";
 import { toast } from "sonner";
 
 vi.mock("@/components/ui/sidebar", () => ({
@@ -86,7 +87,7 @@ describe("desktop update footer", () => {
     vi.mocked(toast).mockClear();
     act(() => push({ state: "ready", version: "1.2" }));
     expect(toast).toHaveBeenCalledWith(
-      "Inbox Zero 1.2 is ready",
+      `${BRAND_NAME} 1.2 is ready`,
       expect.objectContaining({ id: "desktop-app-update" }),
     );
     vi.mocked(toast).mockClear();
@@ -116,7 +117,7 @@ describe("desktop update footer", () => {
 
     act(() => setVisibility("visible"));
     expect(toast).toHaveBeenCalledWith(
-      "Inbox Zero 1.3 is ready",
+      `${BRAND_NAME} 1.3 is ready`,
       expect.objectContaining({ id: "desktop-app-update" }),
     );
   });

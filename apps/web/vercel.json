@@ -1,6 +1,6 @@
 {
-  "buildCommand": "cd ../.. && unset PRIVATE_BUILD_TOKEN && if [ \"$VERCEL_ENV\" = preview ] && [ \"$IS_OAUTH_PROXY_SERVER\" != true ]; then NEXT_PUBLIC_BASE_URL=https://$VERCEL_URL turbo run build --force --filter={apps/web}...; else turbo run build --filter={apps/web}...; fi",
-  "installCommand": "cd ../.. && node scripts/install-private-build.mjs && unset PRIVATE_BUILD_TOKEN && bash clone-marketing.sh && corepack pnpm install --filter '!@inboxzero/desktop' --no-frozen-lockfile",
+  "buildCommand": "bash scripts/vercel-build.sh",
+  "installCommand": "cd ../.. && export pnpm_config_enable_global_virtual_store=false && node scripts/install-private-build.mjs && unset PRIVATE_BUILD_TOKEN && bash clone-marketing.sh && corepack pnpm install --filter '!@inboxzero/desktop' --no-frozen-lockfile",
   "ignoreCommand": "bash scripts/vercel-ignore-build.sh",
   "functions": {
     "app/api/follow-up-reminders/account/queue/route.ts": {
@@ -117,7 +117,31 @@
   ],
   "crons": [
     {
+      "path": "/api/cron/imap-sync",
+      "schedule": "*/3 * * * *"
+    },
+    {
       "path": "/api/cron/scheduled-actions",
+      "schedule": "* * * * *"
+    },
+    {
+      "path": "/api/cron/engine-sync",
+      "schedule": "* * * * *"
+    },
+    {
+      "path": "/api/cron/engine-mail",
+      "schedule": "* * * * *"
+    },
+    {
+      "path": "/api/cron/engine-calendar",
+      "schedule": "* * * * *"
+    },
+    {
+      "path": "/api/cron/mail-work",
+      "schedule": "* * * * *"
+    },
+    {
+      "path": "/api/cron/workflows",
       "schedule": "* * * * *"
     },
     {
@@ -171,6 +195,22 @@
     {
       "path": "/api/cron/draft-cleanup",
       "schedule": "0 4 * * *"
+    },
+    {
+      "path": "/api/cron/mail-daily-check",
+      "schedule": "15 5 * * *"
+    },
+    {
+      "path": "/api/cron/indexnow",
+      "schedule": "30 6 * * *"
+    },
+    {
+      "path": "/api/cron/storage-sync",
+      "schedule": "*/15 * * * *"
+    },
+    {
+      "path": "/api/cron/chat-read-teams",
+      "schedule": "*/5 * * * *"
     }
   ]
 }

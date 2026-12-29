@@ -1,4 +1,5 @@
 import type { Message } from "@microsoft/microsoft-graph-types";
+import type { ParsedMessage } from "@/utils/types";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import * as outlookMessageModule from "@/utils/outlook/message";
 import * as outlookLabelModule from "@/utils/outlook/label";
@@ -21,6 +22,7 @@ const { envMock, outlookMailMock, getFolderIdsMock } = vi.hoisted(() => ({
     replyToEmail: vi.fn(),
     sendEmailWithPlainText: vi.fn(),
     sendEmailWithHtml: vi.fn(),
+    findMessageIdByInternetMessageId: vi.fn(),
   },
   getFolderIdsMock: vi.fn().mockResolvedValue({
     inbox: "inbox-folder-id",
@@ -195,6 +197,35 @@ describe("OutlookProvider.countMessages", () => {
     await expect(provider.countMessages({})).rejects.toThrow(
       "exact message count",
     );
+  });
+});
+
+describe("OutlookProvider.getMessageIdsInFolder", () => {
+  it.each([
+    ["inbox", "/me/mailFolders/inbox/messages"],
+    ["sent", "/me/mailFolders/sentitems/messages"],
+  ] as const)("lists the ids of the %s folder by the date received", async (folder, apiPath) => {
+    const client = createMockOutlookClient([
+      createMessage({ id: "message-1", conversationId: "thread-1" }),
+    ]);
+    const provider = new OutlookProvider(client);
+
+    const result = await provider.getMessageIdsInFolder({
+      folder,
+      after: new Date("2026-03-31T12:00:00.000Z"),
+      maxResults: 500,
+    });
+
+    expect(client.getRequestLog()).toEqual([
+      expect.objectContaining({
+        apiPath,
+        filter: "receivedDateTime ge 2026-03-31T12:00:00.000Z",
+      }),
+    ]);
+    expect(result).toEqual({
+      messages: [{ id: "message-1", threadId: "thread-1" }],
+      nextPageToken: undefined,
+    });
   });
 });
 
@@ -564,6 +595,21 @@ describe("OutlookProvider.sendEmail", () => {
     ).resolves.toEqual({ messageId: "sent-message-1" });
   });
 
+  it("does not fail a reply the provider accepted without an id", async () => {
+    outlookMailMock.replyToEmail.mockResolvedValueOnce({});
+    const provider = new OutlookProvider(
+      createMockOutlookClient([]),
+      createTestLogger(),
+    );
+
+    await expect(
+      provider.replyToEmail(
+        { id: "m1", threadId: "t1", headers: {} } as any,
+        "Hi",
+      ),
+    ).resolves.toEqual({ messageId: "" });
+  });
+
   it("fails when the provider omits the message ID", async () => {
     outlookMailMock.sendEmailWithPlainText.mockResolvedValueOnce({});
     const provider = new OutlookProvider(
@@ -845,7 +891,6 @@ describe("OutlookProvider snapshot mutations", () => {
     ["archiveMessages", "archive"],
     ["trashMessages", "deleteditems"],
     ["unarchiveMessages", "inbox"],
-    ["untrashMessages", "inbox"],
   ] as const)("%s moves each unique captured message", async (method, destinationId) => {
     const post = vi.fn().mockResolvedValue({});
     const api = vi.fn(() => ({ post }));
@@ -862,6 +907,135 @@ describe("OutlookProvider snapshot mutations", () => {
     ]);
     expect(post).toHaveBeenCalledTimes(2);
     expect(post).toHaveBeenCalledWith({ destinationId });
+  });
+
+  describe("untrashMessages", () => {
+    const OWN_ADDRESS = "owner@example.com";
+
+    function providerWith(
+      messages: Record<
+        string,
+        { isDraft?: boolean; from?: string } | "missing"
+      >,
+      aliases: string[] = [],
+    ) {
+      const moves: Array<[string, string]> = [];
+      const reads: string[] = [];
+      const api = vi.fn((path: string) => ({
+        select: () => ({
+          get: async () => {
+            if (path === "/me") {
+              return { mail: OWN_ADDRESS, proxyAddresses: aliases };
+            }
+            const id = path.split("/").pop() as string;
+            reads.push(id);
+            const message = messages[id];
+            if (message === "missing") {
+              throw Object.assign(new Error("gone"), { statusCode: 404 });
+            }
+            return {
+              isDraft: message.isDraft ?? false,
+              from: { emailAddress: { address: message.from } },
+            };
+          },
+        }),
+        post: async (body: { destinationId: string }) => {
+          moves.push([path.split("/")[3], body.destinationId]);
+        },
+      }));
+      const provider = new OutlookProvider(
+        { getClient: () => ({ api }) } as never,
+        createTestLogger(),
+      );
+      return { provider, moves, reads };
+    }
+
+    const mails = {
+      received: { from: "ada@example.com" },
+      sent: { from: OWN_ADDRESS.toUpperCase() },
+      draft: { isDraft: true, from: OWN_ADDRESS },
+    };
+
+    it("brings received mails to the inbox, sent mails to Sent Items and drafts to Drafts", async () => {
+      const { provider, moves } = providerWith(mails);
+      await provider.untrashMessages(["received", "sent", "draft"]);
+      expect(moves.sort()).toEqual([
+        ["draft", "drafts"],
+        ["received", "inbox"],
+        ["sent", "sentitems"],
+      ]);
+    });
+
+    it("leaves a mail whose folder is not known in Deleted Items when asked not to use the inbox", async () => {
+      const { provider, moves } = providerWith(mails);
+      await provider.untrashMessages(["received", "sent", "draft"], {
+        toInbox: false,
+      });
+      expect(moves.sort()).toEqual([
+        ["draft", "drafts"],
+        ["sent", "sentitems"],
+      ]);
+    });
+
+    it("puts every mail in the folder it is sent to without reading it", async () => {
+      const { provider, moves, reads } = providerWith(mails);
+      await provider.untrashMessages(["received", "sent"], {
+        folderId: "folder-a",
+      });
+      expect(moves.sort()).toEqual([
+        ["received", "folder-a"],
+        ["sent", "folder-a"],
+      ]);
+      expect(reads).toEqual([]);
+    });
+
+    it("brings a mail to the inbox when its folder is gone, and leaves a vanished mail alone", async () => {
+      const notFound = Object.assign(new Error("not found"), {
+        statusCode: 404,
+      });
+      const moves: Array<[string, string]> = [];
+      const api = vi.fn((path: string) => ({
+        select: () => ({
+          get: async () => {
+            if (path.endsWith("/vanished")) throw notFound;
+            return { id: "x" };
+          },
+        }),
+        post: async (body: { destinationId: string }) => {
+          if (body.destinationId === "folder-gone") throw notFound;
+          moves.push([path.split("/")[3], body.destinationId]);
+        },
+      }));
+      const provider = new OutlookProvider(
+        { getClient: () => ({ api }) } as never,
+        createTestLogger(),
+      );
+      await provider.untrashMessages(["kept", "vanished"], {
+        folderId: "folder-gone",
+      });
+      expect(moves).toEqual([["kept", "inbox"]]);
+    });
+
+    it("sends a mail written from an alias back to Sent Items", async () => {
+      const { provider, moves } = providerWith(
+        { aliased: { from: "Alias@Example.com" }, received: mails.received },
+        [`SMTP:${OWN_ADDRESS}`, "smtp:alias@example.com"],
+      );
+      await provider.untrashMessages(["aliased", "received"]);
+      expect(moves.sort()).toEqual([
+        ["aliased", "sentitems"],
+        ["received", "inbox"],
+      ]);
+    });
+
+    it("skips a mail that is gone", async () => {
+      const { provider, moves } = providerWith({
+        ...mails,
+        gone: "missing",
+      });
+      await provider.untrashMessages(["gone", "received"]);
+      expect(moves).toEqual([["received", "inbox"]]);
+    });
   });
 
   it.each([
@@ -1388,8 +1562,8 @@ describe("OutlookProvider.getThreadsWithQuery", () => {
     undefined,
     ["INBOX"],
   ])("bounds domain scans with local label filters %s", async (labelIds) => {
-    const next =
-      "https://graph.microsoft.com/v1.0/me/messages?$skiptoken=domain";
+    const next = (i: number) =>
+      `https://graph.microsoft.com/v1.0/me/messages?$skiptoken=domain${i}`;
     const miss = createMessage({
       id: "miss",
       parentFolderId: "inbox-folder-id",
@@ -1397,14 +1571,18 @@ describe("OutlookProvider.getThreadsWithQuery", () => {
     miss.from = { emailAddress: { address: "user@other.com" } };
     const client = createMockOutlookClient([], {
       responsesByApiPath: {
-        "/me/messages": { value: [miss], "@odata.nextLink": next },
-        [next]: { value: [miss], "@odata.nextLink": next },
+        ...Object.fromEntries(
+          Array.from({ length: 5 }, (_, i) => [
+            i ? next(i) : "/me/messages",
+            { value: [miss], "@odata.nextLink": next(i + 1) },
+          ]),
+        ),
       },
     });
     const result = await new OutlookProvider(client).getThreadsWithQuery({
       query: { type: "inbox", fromEmail: "@example.com", labelIds },
     });
-    expect(result).toEqual({ threads: [], nextPageToken: next });
+    expect(result).toEqual({ threads: [], nextPageToken: next(5) });
     expect(client.getRequestLog()).toHaveLength(5);
   });
 
@@ -1774,7 +1952,10 @@ describe("OutlookProvider.getThreadsWithQuery", () => {
     ]);
   });
 
-  it("returns a resumable token when a buffered page has more matches than fit in maxResults", async () => {
+  it.each([
+    false,
+    true,
+  ])("drains a buffered Graph page without replaying threads (temporarily missing first thread: %s)", async (temporarilyMissing) => {
     getFolderIdsMock.mockResolvedValue({
       inbox: "folder-inbox",
       archive: "folder-archive",
@@ -1787,6 +1968,7 @@ describe("OutlookProvider.getThreadsWithQuery", () => {
       new Map([["To Reply", "label-to-reply"]]),
     );
 
+    let visibleThreads = ["a", "b", "c"];
     const client = createMockOutlookClient([], {
       responsesByApiPath: {
         "/me/messages": {
@@ -1800,24 +1982,19 @@ describe("OutlookProvider.getThreadsWithQuery", () => {
           "@odata.nextLink":
             "https://graph.microsoft.com/v1.0/me/messages?$skiptoken=page-2",
         },
-        "https://graph.microsoft.com/v1.0/me/messages?$skiptoken=page-2": {
-          value: [
-            createMessage({
-              id: "message-second-page-a",
-              conversationId: "thread-second-page-a",
-              categories: ["To Reply"],
-              parentFolderId: "folder-inbox",
-            }),
-            createMessage({
-              id: "message-second-page-b",
-              conversationId: "thread-second-page-b",
-              categories: ["To Reply"],
-              parentFolderId: "folder-inbox",
-            }),
-          ],
-          "@odata.nextLink":
-            "https://graph.microsoft.com/v1.0/me/messages?$skiptoken=page-3",
-        },
+        "https://graph.microsoft.com/v1.0/me/messages?$skiptoken=page-2":
+          () => ({
+            value: visibleThreads.map((id) =>
+              createMessage({
+                id: `message-second-page-${id}`,
+                conversationId: `thread-second-page-${id}`,
+                categories: ["To Reply"],
+                parentFolderId: "folder-inbox",
+              }),
+            ),
+            "@odata.nextLink":
+              "https://graph.microsoft.com/v1.0/me/messages?$skiptoken=page-3",
+          }),
         "https://graph.microsoft.com/v1.0/me/messages?$skiptoken=page-3": {
           value: [],
         },
@@ -1835,6 +2012,7 @@ describe("OutlookProvider.getThreadsWithQuery", () => {
     ]);
     expect(firstPage.nextPageToken).toContain("outlook-threads:");
 
+    if (temporarilyMissing) visibleThreads = ["b", "c"];
     const secondPage = await provider.getThreadsWithQuery({
       query: { labelIds: ["label-to-reply"] },
       maxResults: 1,
@@ -1844,7 +2022,17 @@ describe("OutlookProvider.getThreadsWithQuery", () => {
     expect(secondPage.threads.map((thread) => thread.id)).toEqual([
       "thread-second-page-b",
     ]);
-    expect(secondPage.nextPageToken).toBe(
+    expect(secondPage.nextPageToken).toContain("outlook-threads:");
+    visibleThreads = ["a", "b", "c"];
+    const thirdPage = await provider.getThreadsWithQuery({
+      query: { labelIds: ["label-to-reply"] },
+      maxResults: 1,
+      pageToken: secondPage.nextPageToken,
+    });
+    expect(thirdPage.threads.map((thread) => thread.id)).toEqual([
+      "thread-second-page-c",
+    ]);
+    expect(thirdPage.nextPageToken).toBe(
       "https://graph.microsoft.com/v1.0/me/messages?$skiptoken=page-3",
     );
   });
@@ -2392,6 +2580,72 @@ describe("OutlookProvider.getThreadsWithParticipant", () => {
   });
 });
 
+describe("OutlookProvider.searchMessages format", () => {
+  const shownFields = (message: ParsedMessage) => ({
+    messageId: message.id,
+    threadId: message.threadId,
+    subject: message.subject,
+    from: message.headers.from,
+    to: message.headers.to,
+    date: message.date,
+    snippet: message.snippet,
+  });
+
+  it("selects list fields with bodyPreview and without body for a metadata search", async () => {
+    const client = createMockOutlookClient([
+      createMessage({
+        id: "message-1",
+        bodyPreview: "Preview",
+        bodyContent: "SECRET",
+      }),
+    ]);
+    const provider = new OutlookProvider(client, createTestLogger());
+
+    await provider.searchMessages({ query: "invoice", format: "metadata" });
+
+    expect(client.getSelectLog().at(-1)).toContain("bodyPreview");
+    expect(client.getSelectLog().at(-1)?.split(",")).not.toContain("body");
+  });
+
+  it("keeps the body in the select by default", async () => {
+    const client = createMockOutlookClient([
+      createMessage({ id: "message-1" }),
+    ]);
+    const provider = new OutlookProvider(client, createTestLogger());
+
+    await provider.searchMessages({ query: "invoice" });
+
+    expect(client.getSelectLog().at(-1)?.split(",")).toContain("body");
+  });
+
+  it("returns the same search fields without body as with it", async () => {
+    const withBody = createMessage({
+      id: "message-1",
+      bodyPreview: "Preview",
+      bodyContent: "SECRET",
+    });
+    const { body: _body, ...withoutBody } = withBody;
+    const fullProvider = new OutlookProvider(
+      createMockOutlookClient([withBody]),
+      createTestLogger(),
+    );
+    const metadataProvider = new OutlookProvider(
+      createMockOutlookClient([withoutBody as Message]),
+      createTestLogger(),
+    );
+
+    const full = await fullProvider.searchMessages({ query: "invoice" });
+    const metadata = await metadataProvider.searchMessages({
+      query: "invoice",
+      format: "metadata",
+    });
+
+    expect(metadata.messages.map(shownFields)).toEqual(
+      full.messages.map(shownFields),
+    );
+  });
+});
+
 function createMockOutlookClient(
   messages: Message[],
   options?: {
@@ -2576,6 +2830,51 @@ function createMessage(input: {
 }
 
 describe("OutlookProvider.createDraft", () => {
+  it("replies to the matching message of this mailbox when given headers", async () => {
+    outlookMailMock.findMessageIdByInternetMessageId.mockResolvedValue(
+      "local-1",
+    );
+    const post = vi.fn().mockResolvedValue({ id: "draft-1", body: {} });
+    const patch = vi.fn().mockResolvedValue({});
+    const api = vi.fn(() => ({ post, patch }));
+    const provider = new OutlookProvider(
+      { getClient: () => ({ api }) } as never,
+      createTestLogger(),
+    );
+
+    await provider.createDraft({
+      to: "alice@example.com",
+      subject: "Re: Notes",
+      messageHtml: "<p>Thanks</p>",
+      replyHeaders: { headerMessageId: "<parent@example.com>" },
+    });
+
+    expect(api).toHaveBeenCalledWith("/me/messages/local-1/createReply");
+  });
+
+  it("deletes a reply draft whose set-up failed instead of leaving it behind", async () => {
+    const post = vi.fn().mockResolvedValue({ id: "draft-1", body: {} });
+    const patch = vi.fn().mockRejectedValue(new Error("set-up failed"));
+    const del = vi.fn().mockResolvedValue(undefined);
+    const api = vi.fn(() => ({ post, patch, delete: del }));
+    const provider = new OutlookProvider(
+      { getClient: () => ({ api }) } as never,
+      createTestLogger(),
+    );
+
+    await expect(
+      provider.createDraft({
+        to: "alice@example.com",
+        subject: "Re: Notes",
+        messageHtml: "<p>Thanks</p>",
+        replyToMessageId: "m1",
+      }),
+    ).rejects.toThrow("set-up failed");
+
+    expect(api).toHaveBeenCalledWith("/me/messages/draft-1");
+    expect(del).toHaveBeenCalledTimes(1);
+  });
+
   it("addresses every recipient in a comma-separated list", async () => {
     const post = vi.fn().mockResolvedValue({ id: "draft-1" });
     const provider = new OutlookProvider(
@@ -2677,6 +2976,65 @@ describe("OutlookProvider.createDraft", () => {
       ccRecipients: [{ emailAddress: { address: "copied@example.com" } }],
       bccRecipients: [{ emailAddress: { address: "hidden@example.com" } }],
     });
+  });
+
+  it("puts the new text above Outlook's own quote when quoteSource is set", async () => {
+    const post = vi.fn().mockResolvedValue({
+      id: "reply-draft",
+      body: { content: "<div>From: Sender</div><img src='cid:logo'>" },
+    });
+    const patch = vi.fn().mockResolvedValue({});
+    const provider = new OutlookProvider(
+      { getClient: () => ({ api: () => ({ post, patch }) }) } as never,
+      createTestLogger(),
+    );
+
+    await provider.createDraft({
+      to: "recipient@example.com",
+      subject: "Re: Example",
+      messageHtml: "<p>New</p>",
+      replyToMessageId: "parent-1",
+      quoteSource: true,
+    });
+
+    const content = patch.mock.calls[0]?.[0].body.content as string;
+    expect(content.startsWith("<p>New</p>")).toBe(true);
+    expect(content).toContain("From: Sender");
+    expect(content).toContain("cid:logo");
+  });
+
+  it("drafts a forward from the forwarded message with the new text above the original", async () => {
+    const post = vi.fn().mockResolvedValue({
+      id: "forward-draft",
+      body: {
+        content:
+          "<div>From: Sender<br>Subject: Plan</div><p>Original body</p><img src='cid:logo'>",
+      },
+    });
+    const patch = vi.fn().mockResolvedValue({});
+    const api = vi.fn(() => ({ post, patch }));
+    const provider = new OutlookProvider(
+      { getClient: () => ({ api }) } as never,
+      createTestLogger(),
+    );
+
+    await provider.createDraft({
+      to: "recipient@example.com",
+      subject: "Fwd: Plan",
+      messageHtml: "<p>New</p>",
+      forwardedMessageId: "orig-1",
+      quoteSource: true,
+    });
+
+    expect(api).toHaveBeenCalledWith("/me/messages/orig-1/createForward");
+    const content = patch.mock.calls[0]?.[0].body.content as string;
+    expect(content.startsWith("<p>New</p>")).toBe(true);
+    expect(content.indexOf("<p>New</p>")).toBeLessThan(
+      content.indexOf("From: Sender"),
+    );
+    expect(content).toContain("Subject: Plan");
+    expect(content).toContain("Original body");
+    expect(content).toContain("cid:logo");
   });
 
   it("leaves the recipients createReply set when the draft has none yet", async () => {

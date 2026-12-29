@@ -18,8 +18,9 @@ if timeout "$MIGRATION_TIMEOUT_SECONDS" prisma migrate deploy --config=/app/dock
     echo "✅ Database migrations completed successfully"
 else
     EXIT_CODE=$?
-    if [ "$EXIT_CODE" -eq 124 ]; then
-        echo "⚠️  Migration timeout (${MIGRATION_TIMEOUT_SECONDS}s) exceeded"
+    # 124 comes from GNU timeout and 143 (SIGTERM) from the BusyBox one.
+    if [ "$EXIT_CODE" -eq 124 ] || [ "$EXIT_CODE" -eq 143 ]; then
+        echo "⚠️  Migration time limit (${MIGRATION_TIMEOUT_SECONDS}s) exceeded"
     else
         echo "⚠️  Migration failed with exit code $EXIT_CODE"
     fi

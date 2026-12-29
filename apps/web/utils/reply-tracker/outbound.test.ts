@@ -2,14 +2,21 @@ import { describe, it, expect, vi, beforeEach } from "vitest";
 import { handleOutboundReply } from "./outbound";
 import prisma from "@/utils/__mocks__/prisma";
 import { aiDetermineThreadStatus } from "@/utils/ai/reply/determine-thread-status";
-import { applyThreadStatusLabel } from "./label-helpers";
-import { updateThreadTrackers } from "@/utils/reply-tracker/handle-conversation-status";
+import {
+  applyThreadStatusLabel,
+  removeConflictingThreadStatusLabels,
+} from "./label-helpers";
+import {
+  messageFailsStatusRuleConditions,
+  updateThreadTrackers,
+} from "@/utils/reply-tracker/handle-conversation-status";
 import {
   getEmailAccount,
   getMockMessage,
   createTestLogger,
 } from "@/__tests__/helpers";
 import { SystemType } from "@/generated/prisma/enums";
+import { AnsweredStateNotClearedError } from "./clear-answered-state";
 import {
   acquireOutboundThreadStatusLock,
   clearOutboundThreadStatusLock,
@@ -31,6 +38,11 @@ describe("handleOutboundReply", () => {
   const emailAccount = getEmailAccount();
   const provider = {
     getThreadMessages: vi.fn(),
+    isSentMessage: vi.fn(
+      (message: { headers: { from: string } }) =>
+        message.headers.from === emailAccount.email,
+    ),
+    getSendAsAddresses: vi.fn().mockResolvedValue([]),
   };
 
   beforeEach(() => {
@@ -40,6 +52,58 @@ describe("handleOutboundReply", () => {
     );
     vi.mocked(markOutboundThreadStatusProcessed).mockResolvedValue(true);
     vi.mocked(clearOutboundThreadStatusLock).mockResolvedValue(true);
+  });
+
+  it("with AI labels off, asks no model and clears the answered To Reply", async () => {
+    const message = getMockMessage({ id: "sent-msg-1", threadId: "thread1" });
+    prisma.rule.findMany.mockResolvedValue([
+      { systemType: SystemType.TO_REPLY },
+    ] as any);
+    prisma.threadTracker.findMany.mockResolvedValue([
+      { id: "tracker-1" },
+    ] as any);
+    vi.mocked(removeConflictingThreadStatusLabels).mockResolvedValue(true);
+
+    await handleOutboundReply({
+      emailAccount: getEmailAccount({ aiLabelsEnabled: false }),
+      message,
+      provider: provider as any,
+      logger,
+    });
+
+    expect(aiDetermineThreadStatus).not.toHaveBeenCalled();
+    expect(applyThreadStatusLabel).not.toHaveBeenCalled();
+    expect(updateThreadTrackers).not.toHaveBeenCalled();
+    expect(removeConflictingThreadStatusLabels).toHaveBeenCalledWith(
+      expect.objectContaining({ only: "TO_REPLY" }),
+    );
+    expect(prisma.threadTracker.updateMany).toHaveBeenCalledWith(
+      expect.objectContaining({ data: { resolved: true } }),
+    );
+    expect(markOutboundThreadStatusProcessed).toHaveBeenCalled();
+  });
+
+  it("with AI labels off, a failed label removal throws and leaves the mail open for a retry", async () => {
+    prisma.rule.findMany.mockResolvedValue([
+      { systemType: SystemType.TO_REPLY },
+    ] as any);
+    prisma.threadTracker.findMany.mockResolvedValue([
+      { id: "tracker-1" },
+    ] as any);
+    vi.mocked(removeConflictingThreadStatusLabels).mockResolvedValue(false);
+
+    await expect(
+      handleOutboundReply({
+        emailAccount: getEmailAccount({ aiLabelsEnabled: false }),
+        message: getMockMessage({ id: "sent-msg-1", threadId: "thread1" }),
+        provider: provider as any,
+        logger,
+      }),
+    ).rejects.toBeInstanceOf(AnsweredStateNotClearedError);
+
+    expect(prisma.threadTracker.updateMany).not.toHaveBeenCalled();
+    expect(markOutboundThreadStatusProcessed).not.toHaveBeenCalled();
+    expect(clearOutboundThreadStatusLock).toHaveBeenCalled();
   });
 
   it("should proceed with processing even if the message is not the latest in the thread", async () => {
@@ -75,6 +139,8 @@ describe("handleOutboundReply", () => {
 
     // Verify it didn't return early
     expect(aiDetermineThreadStatus).toHaveBeenCalled();
+    expect(provider.getSendAsAddresses).not.toHaveBeenCalled();
+    expect(messageFailsStatusRuleConditions).not.toHaveBeenCalled();
     expect(applyThreadStatusLabel).toHaveBeenCalledWith(
       expect.objectContaining({
         systemType: SystemType.AWAITING_REPLY,
@@ -240,5 +306,118 @@ describe("handleOutboundReply", () => {
       .calls[0][0];
     expect(threadMessages.map((m) => m.id)).toEqual(["sent-msg-1"]);
     expect(applyThreadStatusLabel).toHaveBeenCalled();
+  });
+
+  it("skips the status when the correspondent fails that status rule's conditions", async () => {
+    const inbound = getMockMessage({
+      id: "inbound-1",
+      threadId: "thread1",
+      from: "chat@support.example",
+      to: emailAccount.email,
+    });
+    const reply = getMockMessage({
+      id: "sent-msg-1",
+      threadId: "thread1",
+      from: emailAccount.email,
+      to: "chat@support.example",
+    });
+    const awaitingRule = {
+      systemType: SystemType.AWAITING_REPLY,
+      groupId: "awaiting-group",
+    };
+    prisma.rule.findMany.mockResolvedValue([awaitingRule] as any);
+    provider.getThreadMessages.mockResolvedValue([inbound, reply]);
+    vi.mocked(aiDetermineThreadStatus).mockResolvedValue({
+      status: SystemType.AWAITING_REPLY,
+      rationale: "Waiting for response",
+    });
+    vi.mocked(messageFailsStatusRuleConditions).mockResolvedValue(true);
+
+    await handleOutboundReply({
+      emailAccount,
+      message: reply as any,
+      provider: provider as any,
+      logger,
+    });
+
+    expect(messageFailsStatusRuleConditions).toHaveBeenCalledWith(
+      expect.objectContaining(awaitingRule),
+      expect.objectContaining({ id: "inbound-1" }),
+    );
+    expect(applyThreadStatusLabel).not.toHaveBeenCalled();
+    expect(removeConflictingThreadStatusLabels).toHaveBeenCalledWith(
+      expect.objectContaining({
+        threadId: "thread1",
+        systemType: null,
+      }),
+    );
+    expect(updateThreadTrackers).toHaveBeenCalledWith(
+      expect.objectContaining({ threadId: "thread1", status: null }),
+    );
+    expect(markOutboundThreadStatusProcessed).toHaveBeenCalled();
+  });
+
+  it("applies the status without a condition check when no one else has written in the thread", async () => {
+    const newEmail = getMockMessage({
+      id: "sent-msg-1",
+      threadId: "thread1",
+      from: emailAccount.email,
+      to: "client@client.example",
+    });
+    prisma.rule.findMany.mockResolvedValue([
+      { systemType: SystemType.AWAITING_REPLY, from: "@client.example" },
+    ] as any);
+    provider.getThreadMessages.mockResolvedValue([newEmail]);
+    vi.mocked(aiDetermineThreadStatus).mockResolvedValue({
+      status: SystemType.AWAITING_REPLY,
+      rationale: "Waiting for response",
+    });
+
+    await handleOutboundReply({
+      emailAccount,
+      message: newEmail as any,
+      provider: provider as any,
+      logger,
+    });
+
+    expect(messageFailsStatusRuleConditions).not.toHaveBeenCalled();
+    expect(applyThreadStatusLabel).toHaveBeenCalledWith(
+      expect.objectContaining({ systemType: SystemType.AWAITING_REPLY }),
+    );
+  });
+
+  it("applies the status when the correspondent meets that status rule's conditions", async () => {
+    const inbound = getMockMessage({
+      id: "inbound-1",
+      threadId: "thread1",
+      from: "client@client.example",
+      to: emailAccount.email,
+    });
+    const reply = getMockMessage({
+      id: "sent-msg-1",
+      threadId: "thread1",
+      from: emailAccount.email,
+      to: "client@client.example",
+    });
+    prisma.rule.findMany.mockResolvedValue([
+      { systemType: SystemType.AWAITING_REPLY, groupId: "awaiting-group" },
+    ] as any);
+    provider.getThreadMessages.mockResolvedValue([inbound, reply]);
+    vi.mocked(aiDetermineThreadStatus).mockResolvedValue({
+      status: SystemType.AWAITING_REPLY,
+      rationale: "Waiting for response",
+    });
+    vi.mocked(messageFailsStatusRuleConditions).mockResolvedValue(false);
+
+    await handleOutboundReply({
+      emailAccount,
+      message: reply as any,
+      provider: provider as any,
+      logger,
+    });
+
+    expect(applyThreadStatusLabel).toHaveBeenCalledWith(
+      expect.objectContaining({ systemType: SystemType.AWAITING_REPLY }),
+    );
   });
 });

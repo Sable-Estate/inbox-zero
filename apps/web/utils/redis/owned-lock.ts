@@ -71,3 +71,13 @@ export async function clearOwnedLock({
 
   return result === 1;
 }
+
+export async function holdsOwnedLock({
+  key,
+  lockToken,
+}: {
+  key: string;
+  lockToken: string;
+}): Promise<boolean> {
+  return (await redis.get(key)) === lockToken;
+}

@@ -15,6 +15,11 @@ const COMPOSE_ERROR_MESSAGES: Record<string, MessageDescriptor> = {
   "Could not upload the attachment. Try again.": msg`Could not upload the attachment. Try again.`,
   "An attachment changed while it was being uploaded.": msg`An attachment changed while it was being uploaded.`,
   "Could not remove the attachment.": msg`Could not remove the attachment.`,
+  "The draft this letter was written in is gone. Nothing was sent.": msg`The draft this letter was written in is gone. Nothing was sent.`,
+  "Could not prepare the letter in the other mailbox. Nothing was sent.": msg`Could not prepare the letter in the other mailbox. Nothing was sent.`,
+  "This email may have been sent. Check Sent before sending again.": msg`This email may have been sent. Check Sent before sending again.`,
+  "Reconnect your email account to send this reply.": msg`Reconnect your email account to send this reply.`,
+  "Reload your other tabs, then send again.": msg`Reload your other tabs, then send again.`,
 };
 
 export function getComposeErrorMessage(
@@ -28,6 +33,30 @@ export function getComposeErrorMessage(
   else return fallback ?? "";
   const descriptor = COMPOSE_ERROR_MESSAGES[message];
   if (descriptor) return i18n._(descriptor);
+
+  const signIn = message.match(/^Sign in to (.+) again to send from it\.$/);
+  if (signIn) {
+    const address = signIn[1];
+    return i18n._(msg`Sign in to ${address} again to send from it.`);
+  }
+
+  const mayBeSent = message.match(
+    /^This email may have been sent\. Check Sent in (.+) before sending again\.$/,
+  );
+  if (mayBeSent) {
+    const address = mayBeSent[1];
+    return i18n._(
+      msg`This email may have been sent. Check Sent in ${address} before sending again.`,
+    );
+  }
+
+  const unreadable = message.match(
+    /^Could not read (.+)\. Nothing was sent\.$/,
+  );
+  if (unreadable) {
+    const filename = unreadable[1];
+    return i18n._(msg`Could not read ${filename}. Nothing was sent.`);
+  }
 
   const attachFailed = message.match(/^Could not attach (.+)\.$/);
   if (attachFailed) {

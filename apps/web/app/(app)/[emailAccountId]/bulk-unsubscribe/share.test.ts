@@ -1,5 +1,6 @@
 import { setupI18n } from "@lingui/core";
 import { describe, expect, it } from "vitest";
+import { BRAND_NAME } from "@/utils/branding";
 import {
   buildCelebrationSubline,
   buildLinkedInShareUrl,
@@ -19,7 +20,7 @@ describe("buildShareText", () => {
         i18n,
       }),
     ).toBe(
-      "I just unsubscribed from 12 email lists with Inbox Zero. https://www.getinboxzero.com",
+      `I just unsubscribed from 12 email lists with ${BRAND_NAME}. https://www.getinboxzero.com`,
     );
   });
 
@@ -31,7 +32,7 @@ describe("buildShareText", () => {
         i18n,
       }),
     ).toBe(
-      "I just unsubscribed from 1 email list with Inbox Zero. https://www.getinboxzero.com",
+      `I just unsubscribed from 1 email list with ${BRAND_NAME}. https://www.getinboxzero.com`,
     );
   });
 
@@ -44,7 +45,7 @@ describe("buildShareText", () => {
         yearlyEmails: 2400,
       }),
     ).toBe(
-      "I just unsubscribed from 12 email lists with Inbox Zero — that's ~2,400 fewer emails a year. https://www.getinboxzero.com",
+      `I just unsubscribed from 12 email lists with ${BRAND_NAME} — that's ~2,400 fewer emails a year. https://www.getinboxzero.com`,
     );
   });
 
@@ -57,7 +58,7 @@ describe("buildShareText", () => {
         yearlyEmails: 0,
       }),
     ).toBe(
-      "I just unsubscribed from 1 email list with Inbox Zero — that's ~0 fewer emails a year. https://www.getinboxzero.com",
+      `I just unsubscribed from 1 email list with ${BRAND_NAME} — that's ~0 fewer emails a year. https://www.getinboxzero.com`,
     );
   });
 });

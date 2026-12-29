@@ -6,6 +6,7 @@ import {
   getWebhookEmailAccount,
   validateWebhookAccount,
 } from "@/utils/webhook/validate-webhook-account";
+import { requestMailCheck } from "@/utils/mail-work/request";
 import prisma from "@/utils/prisma";
 import { getEmailProviderRateLimitState } from "@/utils/email/rate-limit";
 import { createTestLogger, getEmailAccount } from "@/__tests__/helpers";
@@ -28,6 +29,11 @@ vi.mock("@/utils/gmail/client", () => ({
   getGmailClientWithRefresh: vi.fn().mockResolvedValue({}),
 }));
 
+vi.mock("@/utils/mail-work/request", async (importActual) => ({
+  ...(await importActual<typeof import("@/utils/mail-work/request")>()),
+  requestMailCheck: vi.fn(),
+}));
+
 vi.mock("@/utils/gmail/history", () => ({
   getHistory: vi.fn(),
 }));
@@ -41,10 +47,12 @@ vi.mock("@/utils/prisma", () => ({
   default: {
     emailAccount: {
       update: vi.fn().mockResolvedValue({}),
+      findUnique: vi.fn().mockResolvedValue(null),
     },
     $executeRaw: vi.fn().mockResolvedValue(1),
     classificationFeedback: { count: vi.fn().mockResolvedValue(0) },
     executedRule: { findMany: vi.fn().mockResolvedValue([]) },
+    mailWork: { createMany: vi.fn() },
   },
 }));
 
@@ -58,6 +66,7 @@ vi.mock("@/utils/auth/cleanup-invalid-tokens", () => ({
 }));
 
 vi.mock("@/utils/email/rate-limit", () => ({
+  assertProviderNotRateLimited: vi.fn().mockResolvedValue(undefined),
   getEmailProviderRateLimitState: vi.fn().mockResolvedValue(null),
   withRateLimitRecording: vi.fn(async (context, operation) => {
     try {
@@ -76,7 +85,7 @@ vi.mock("@/utils/redis/gmail-history-catch-up", () => ({
 }));
 
 vi.mock("@/utils/webhook/google/process-history-item", () => ({
-  processHistoryItem: vi.fn().mockResolvedValue(undefined),
+  processHistoryItem: vi.fn().mockResolvedValue("handled"),
 }));
 
 vi.mock("@/utils/rule/learned-patterns", () => ({
@@ -94,7 +103,7 @@ vi.mock("@/utils/webhook/google/fetch-sender-from-message", () => ({
 describe("processHistoryForUser - 404 Handling", () => {
   beforeEach(() => {
     vi.clearAllMocks();
-    vi.mocked(processHistoryItem).mockResolvedValue(undefined);
+    vi.mocked(processHistoryItem).mockResolvedValue("handled");
     vi.mocked(prisma.classificationFeedback.count).mockResolvedValue(0);
     vi.mocked(getEmailProviderRateLimitState).mockResolvedValue(null);
   });
@@ -122,6 +131,7 @@ describe("processHistoryForUser - 404 Handling", () => {
           rules: [],
         },
         hasAutomationRules: false,
+        matchingOnly: false,
         hasAiAccess: false,
       },
     } as any);
@@ -142,6 +152,49 @@ describe("processHistoryForUser - 404 Handling", () => {
 
     // Verify lastSyncedHistoryId was updated to the current historyId via conditional update
     expect(prisma.$executeRaw).toHaveBeenCalled();
+  });
+
+  it("preserves the catch-up token when a stale 404 webhook does not advance the cursor", async () => {
+    const email = "user@test.com";
+    const emailAccount = {
+      id: "account-123",
+      email,
+      lastSyncedHistoryId: "1000",
+    };
+
+    vi.mocked(getWebhookEmailAccount).mockResolvedValue(emailAccount as any);
+    vi.mocked(validateWebhookAccount).mockResolvedValue({
+      success: true,
+      data: {
+        emailAccount: {
+          ...emailAccount,
+          account: {
+            access_token: "token",
+            refresh_token: "refresh",
+            expires_at: new Date(Date.now() + 3_600_000),
+          },
+          rules: [],
+        },
+        hasAutomationRules: false,
+        matchingOnly: false,
+        hasAiAccess: false,
+      },
+    } as any);
+    vi.mocked(getGmailHistoryCatchUp).mockResolvedValueOnce("catch-up-token");
+    vi.mocked(prisma.$executeRaw).mockResolvedValueOnce(0);
+
+    const error404 = new Error("Requested entity was not found");
+    (error404 as any).status = 404;
+    vi.mocked(getHistory).mockRejectedValueOnce(error404);
+
+    const result = await processHistoryForUser(
+      { emailAddress: email, historyId: 1000 },
+      {},
+      logger,
+    );
+
+    expect(await (result as any).json()).toEqual({ ok: true });
+    expect(clearGmailHistoryCatchUp).not.toHaveBeenCalled();
   });
 
   it("processes Gmail history", async () => {
@@ -165,6 +218,7 @@ describe("processHistoryForUser - 404 Handling", () => {
           rules: [],
         },
         hasAutomationRules: false,
+        matchingOnly: false,
         hasAiAccess: false,
       },
     } as any);
@@ -195,7 +249,7 @@ describe("processHistoryForUser - 404 Handling", () => {
       id: "account-bulk",
       email: "user@example.com",
       lastSyncedHistoryId: "1000",
-    });
+    } as any);
     vi.mocked(getWebhookEmailAccount).mockResolvedValue(emailAccount as any);
     vi.mocked(validateWebhookAccount).mockResolvedValue({
       success: true,
@@ -209,6 +263,7 @@ describe("processHistoryForUser - 404 Handling", () => {
           rules: [],
         },
         hasAutomationRules: true,
+        matchingOnly: false,
         hasAiAccess: true,
       },
     } as any);
@@ -243,6 +298,7 @@ describe("processHistoryForUser - 404 Handling", () => {
         },
         logger,
       );
+      return "handled";
     });
 
     let messageNumber = 0;
@@ -299,6 +355,7 @@ describe("processHistoryForUser - 404 Handling", () => {
           rules: [],
         },
         hasAutomationRules: false,
+        matchingOnly: false,
         hasAiAccess: false,
       },
     } as any);
@@ -346,6 +403,7 @@ describe("processHistoryForUser - 404 Handling", () => {
           rules: [],
         },
         hasAutomationRules: false,
+        matchingOnly: false,
         hasAiAccess: false,
       },
     } as any);
@@ -388,6 +446,7 @@ describe("processHistoryForUser - 404 Handling", () => {
           rules: [],
         },
         hasAutomationRules: false,
+        matchingOnly: false,
         hasAiAccess: false,
       },
     } as any);
@@ -426,6 +485,7 @@ describe("processHistoryForUser - 404 Handling", () => {
           rules: [],
         },
         hasAutomationRules: false,
+        matchingOnly: false,
         hasAiAccess: false,
       },
     } as any);
@@ -465,6 +525,7 @@ describe("processHistoryForUser - 404 Handling", () => {
           rules: [],
         },
         hasAutomationRules: false,
+        matchingOnly: false,
         hasAiAccess: false,
       },
     } as any);
@@ -509,6 +570,7 @@ describe("processHistoryForUser - 404 Handling", () => {
           rules: [],
         },
         hasAutomationRules: false,
+        matchingOnly: false,
         hasAiAccess: false,
       },
     } as any);
@@ -530,7 +592,7 @@ describe("processHistoryForUser - 404 Handling", () => {
       ],
     } as any);
     vi.mocked(processHistoryItem)
-      .mockResolvedValueOnce(undefined)
+      .mockResolvedValueOnce("handled")
       .mockRejectedValueOnce(
         new Error(
           "User-rate limit exceeded.  Retry after 2026-01-01T00:00:00Z",
@@ -550,6 +612,50 @@ describe("processHistoryForUser - 404 Handling", () => {
       "account-123",
       expect.anything(),
     );
+  });
+
+  it("without rules, passes on an added message that came without labels", async () => {
+    const email = "user@test.com";
+    const emailAccount = {
+      id: "account-123",
+      email,
+      lastSyncedHistoryId: "1000",
+    };
+    vi.mocked(getWebhookEmailAccount).mockResolvedValue(emailAccount as any);
+    vi.mocked(validateWebhookAccount).mockResolvedValue({
+      success: true,
+      data: {
+        emailAccount: {
+          ...emailAccount,
+          account: {
+            access_token: "token",
+            refresh_token: "refresh",
+            expires_at: new Date(Date.now() + 3_600_000),
+          },
+          rules: [],
+        },
+        hasAutomationRules: false,
+        matchingOnly: true,
+        hasAiAccess: false,
+      },
+    } as any);
+    vi.mocked(getHistory).mockResolvedValue({
+      history: [
+        {
+          id: "1100",
+          messagesAdded: [{ message: { id: "m1", threadId: "t1" } }],
+        },
+      ],
+    } as any);
+    vi.mocked(processHistoryItem).mockResolvedValue("handled");
+
+    await processHistoryForUser(
+      { emailAddress: email, historyId: 1100 },
+      {},
+      logger,
+    );
+
+    expect(processHistoryItem).toHaveBeenCalledTimes(1);
   });
 
   it("uses BigInt math for large Gmail history IDs", async () => {
@@ -575,6 +681,7 @@ describe("processHistoryForUser - 404 Handling", () => {
           rules: [],
         },
         hasAutomationRules: false,
+        matchingOnly: false,
         hasAiAccess: false,
       },
     } as any);
@@ -613,6 +720,7 @@ describe("processHistoryForUser - 404 Handling", () => {
           rules: [],
         },
         hasAutomationRules: false,
+        matchingOnly: false,
         hasAiAccess: false,
       },
     } as any);
@@ -674,6 +782,7 @@ describe("processHistoryForUser - authentication failures", () => {
           rules: [],
         },
         hasAutomationRules: false,
+        matchingOnly: false,
         hasAiAccess: false,
       },
     } as any);
@@ -762,4 +871,180 @@ describe("processHistoryForUser - authentication failures", () => {
 
     expect(cleanupInvalidTokens).not.toHaveBeenCalled();
   });
+
+  it("reuses one provider across history items and avoids trailing cursor rewrite", async () => {
+    vi.mocked(processHistoryItem).mockResolvedValue("handled");
+    vi.mocked(getHistory).mockResolvedValueOnce({
+      history: [
+        {
+          id: "1100",
+          messagesAdded: [
+            { message: { id: "m1", threadId: "t1", labelIds: ["INBOX"] } },
+          ],
+        },
+        {
+          id: "1200",
+          messagesAdded: [
+            { message: { id: "m2", threadId: "t2", labelIds: ["INBOX"] } },
+          ],
+        },
+      ],
+    } as any);
+
+    await processHistoryForUser(
+      { emailAddress: "user@example.com", historyId: 1200 },
+      {},
+      logger,
+    );
+
+    expect(getEmailProviderRateLimitState).toHaveBeenCalledTimes(1);
+    expect(processHistoryItem).toHaveBeenCalledTimes(2);
+    const firstProvider =
+      vi.mocked(processHistoryItem).mock.calls[0]?.[1].provider;
+    const secondProvider =
+      vi.mocked(processHistoryItem).mock.calls[1]?.[1].provider;
+    expect(firstProvider).toBeDefined();
+    expect(secondProvider).toBe(firstProvider);
+    expect(prisma.$executeRaw).toHaveBeenCalledTimes(2);
+  });
+
+  it.each([
+    {
+      name: "new mail",
+      history: { messagesAdded: [gmailEvent("INBOX")] },
+      error: new Error("AI unavailable"),
+      rows: 1,
+      cursorWrites: 1,
+    },
+    {
+      name: "sent mail",
+      history: { labelsAdded: [{ ...gmailEvent("SENT"), labelIds: ["SENT"] }] },
+      error: new Error("AI unavailable"),
+      rows: 1,
+      cursorWrites: 1,
+    },
+    {
+      name: "a label change to learn from",
+      history: {
+        labelsRemoved: [{ ...gmailEvent("INBOX"), labelIds: ["Label_1"] }],
+      },
+      error: new Error("AI unavailable"),
+      rows: 0,
+      cursorWrites: 1,
+    },
+    {
+      name: "an account problem",
+      history: { messagesAdded: [gmailEvent("INBOX")] },
+      error: new Error("invalid_grant"),
+      rows: 0,
+      cursorWrites: 0,
+    },
+  ])("after a failure with $name saves $rows and moves the cursor $cursorWrites times", async ({
+    history,
+    error,
+    rows,
+    cursorWrites,
+  }) => {
+    vi.mocked(processHistoryItem).mockRejectedValueOnce(error);
+    vi.mocked(getHistory).mockResolvedValueOnce({
+      history: [{ id: "1100", ...history }],
+    });
+
+    await processHistoryForUser(
+      { emailAddress: "user@example.com", historyId: 1100 },
+      {},
+      logger,
+    );
+
+    expect(prisma.mailWork.createMany).toHaveBeenCalledTimes(rows);
+    expect(prisma.$executeRaw).toHaveBeenCalledTimes(cursorWrites);
+  });
+});
+
+function gmailEvent(label: string) {
+  return { message: { id: "m1", threadId: "t1", labelIds: [label] } };
+}
+
+describe("processHistoryForUser - mail that no history tells of", () => {
+  const notFound = Object.assign(new Error("Not found"), { status: 404 });
+
+  beforeEach(() => {
+    vi.clearAllMocks();
+    vi.mocked(requestMailCheck).mockResolvedValue(undefined);
+    vi.mocked(getEmailProviderRateLimitState).mockResolvedValue(null);
+  });
+
+  it.each([
+    {
+      name: "a position that is too old",
+      history: () => Promise.reject(notFound),
+      historyId: 2000,
+    },
+    {
+      name: "a gap over the cap",
+      history: async () => ({ history: [] }),
+      historyId: 50_000,
+    },
+  ])("$name asks for the last day before the position moves", async ({
+    history,
+    historyId,
+  }) => {
+    vi.mocked(getHistory).mockImplementation(history as never);
+    await notice("1000", historyId);
+
+    const [[{ emailAccountId, from }]] = vi.mocked(requestMailCheck).mock.calls;
+    expect(emailAccountId).toBe("account-123");
+    expect(Date.now() - from.getTime()).toBeGreaterThanOrEqual(86_400_000);
+    expect(Date.now() - from.getTime()).toBeLessThan(86_460_000);
+    expect(prisma.$executeRaw).toHaveBeenCalledTimes(1);
+    expect(
+      vi.mocked(requestMailCheck).mock.invocationCallOrder[0],
+    ).toBeLessThan(vi.mocked(prisma.$executeRaw).mock.invocationCallOrder[0]);
+
+    // Not saved: the position stays.
+    vi.mocked(prisma.$executeRaw).mockClear();
+    vi.mocked(requestMailCheck).mockRejectedValue(new Error("db down"));
+    await notice("1000", historyId);
+    expect(prisma.$executeRaw).not.toHaveBeenCalled();
+  });
+
+  it("asks nothing for the first notice of a new mailbox", async () => {
+    vi.mocked(getHistory).mockResolvedValue({ history: [] });
+    await notice(null, 50_000);
+    expect(requestMailCheck).not.toHaveBeenCalled();
+    expect(prisma.$executeRaw).toHaveBeenCalledTimes(1);
+  });
+
+  it("asks nothing for a gap within the cap", async () => {
+    vi.mocked(getHistory).mockResolvedValue({ history: [] });
+    await notice("1000", 2000);
+    expect(requestMailCheck).not.toHaveBeenCalled();
+  });
+
+  async function notice(lastSyncedHistoryId: string | null, historyId: number) {
+    const emailAccount = {
+      id: "account-123",
+      email: "user@test.com",
+      lastSyncedHistoryId,
+    };
+    vi.mocked(getWebhookEmailAccount).mockResolvedValue(emailAccount as any);
+    vi.mocked(validateWebhookAccount).mockResolvedValue({
+      success: true,
+      data: {
+        emailAccount: {
+          ...emailAccount,
+          account: { access_token: "token", refresh_token: "refresh" },
+          rules: [],
+        },
+        hasAutomationRules: false,
+        matchingOnly: false,
+        hasAiAccess: false,
+      },
+    } as any);
+    await processHistoryForUser(
+      { emailAddress: emailAccount.email, historyId },
+      {},
+      logger,
+    );
+  }
 });

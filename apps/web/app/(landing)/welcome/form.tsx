@@ -3,11 +3,14 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { type SubmitHandler, useForm } from "react-hook-form";
 import { useRouter, useSearchParams } from "next/navigation";
+import { XIcon } from "lucide-react";
+import { useLingui } from "@lingui/react/macro";
 import { usePostHog } from "posthog-js/react";
 import type { Properties } from "posthog-js";
 import { survey } from "@/app/(landing)/welcome/survey";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/Input";
+import { toastError } from "@/components/Toast";
 import { env } from "@/env";
 import {
   completedOnboardingAction,
@@ -29,6 +32,8 @@ export const OnboardingForm = (props: { questionIndex: number }) => {
   const searchParams = useSearchParams();
   const [showOtherInput, setShowOtherInput] = useState(false);
   const { isPremium } = usePremium();
+  const { t } = useLingui();
+  const [closing, setClosing] = useState(false);
 
   const analytics = useOnboardingAnalytics("welcome");
   const hasTrackedStart = useRef(false);
@@ -158,8 +163,30 @@ export const OnboardingForm = (props: { questionIndex: number }) => {
 
   const question = currentQuestion;
 
+  const closeQuestions = useCallback(async () => {
+    if (closing) return;
+    setClosing(true);
+    try {
+      const result = await completedOnboardingAction();
+      if (result?.serverError) throw new Error(result.serverError);
+      router.push(isPremium ? "/setup" : "/welcome-upgrade");
+    } catch {
+      setClosing(false);
+      toastError({ description: t`Couldn't close the questions. Try again.` });
+    }
+  }, [closing, isPremium, router, t]);
+
   return (
     <form onSubmit={handleSubmit(onSubmit)} className="flex justify-center">
+      <button
+        type="button"
+        aria-label={t`Close`}
+        disabled={closing}
+        onClick={closeQuestions}
+        className="fixed top-4 right-4 z-50 rounded-md p-2 text-muted-foreground hover:bg-accent hover:text-foreground"
+      >
+        <XIcon className="size-5" />
+      </button>
       <div>
         <div className="my-4 text-lg">{question.question}</div>
         {question.choices && (

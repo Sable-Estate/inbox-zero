@@ -1,13 +1,17 @@
 "use client";
 
+import { AddToProjectMenuItem } from "@/components/AddToProject";
+import { isGoogleProvider } from "@/utils/email/provider-types";
 import { type ComponentProps, useState } from "react";
 import { Plural, Trans, useLingui } from "@lingui/react/macro";
 import {
   CodeIcon,
   CopyIcon,
   DownloadIcon,
+  ForwardIcon,
   MoreHorizontalIcon,
   PrinterIcon,
+  ReplyAllIcon,
   SparklesIcon,
 } from "lucide-react";
 import { FixWithChat } from "@/app/(app)/[emailAccountId]/assistant/FixWithChat";
@@ -25,6 +29,8 @@ import { printMessages } from "@/app/(app)/[emailAccountId]/mail/print-messages"
 import { copyMessages } from "@/app/(app)/[emailAccountId]/mail/copy-messages";
 import { toastError, toastSuccess } from "@/components/Toast";
 import { Button } from "@/components/ui/button";
+import { useMessageHeaderActions } from "@/components/email-list/message-header-actions";
+import { touchTargetMd } from "@/components/email-list/touch-target";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -45,14 +51,19 @@ type FixWithChatResults = ComponentProps<typeof FixWithChat>["results"];
 export function MessageActionsMenu({
   message,
   plans,
+  isLoadingPlans = false,
+  onOpenMenu,
   showFixWithChat,
 }: {
   message: ParsedMessage;
   plans: ThreadPlan[];
+  isLoadingPlans?: boolean;
+  onOpenMenu?: () => void;
   showFixWithChat: boolean;
 }) {
   const { t, i18n } = useLingui();
-  const { emailAccountId } = useAccount();
+  const { emailAccountId, provider } = useAccount();
+  const { onReplyAll, onForward } = useMessageHeaderActions();
   const [isSourceOpen, setIsSourceOpen] = useState(false);
   const messagePlans = plans.filter((plan) => plan.messageId === message.id);
   const subject = message.headers.subject ?? "";
@@ -80,10 +91,15 @@ export function MessageActionsMenu({
 
   return (
     <>
-      <DropdownMenu>
+      <DropdownMenu
+        onOpenChange={(open) => {
+          if (open) onOpenMenu?.();
+        }}
+      >
         <DropdownMenuTrigger asChild>
           <Button
             aria-label={t`More message actions`}
+            className={touchTargetMd}
             size="iconXs"
             variant="ghostMuted"
             onClick={(event) => event.stopPropagation()}
@@ -97,6 +113,19 @@ export function MessageActionsMenu({
           onKeyDown={(event) => event.stopPropagation()}
           onEscapeKeyDown={(event) => event.stopPropagation()}
         >
+          {/* On a phone the header keeps only Reply; the rest are here. */}
+          {onReplyAll ? (
+            <DropdownMenuItem className="md:hidden" onSelect={onReplyAll}>
+              <ReplyAllIcon className="mr-2 size-4" />
+              <Trans>Reply all</Trans>
+            </DropdownMenuItem>
+          ) : null}
+          {onForward ? (
+            <DropdownMenuItem className="md:hidden" onSelect={onForward}>
+              <ForwardIcon className="mr-2 size-4" />
+              <Trans>Forward</Trans>
+            </DropdownMenuItem>
+          ) : null}
           <DropdownMenuSub>
             <DropdownMenuSubTrigger>
               <SparklesIcon className="mr-2 size-4" />
@@ -108,7 +137,11 @@ export function MessageActionsMenu({
                 onClick={(event) => event.stopPropagation()}
                 onKeyDown={(event) => event.stopPropagation()}
               >
-                {messagePlans.length ? (
+                {isLoadingPlans ? (
+                  <p className="p-3 text-muted-foreground text-xs">
+                    <Trans>Loading…</Trans>
+                  </p>
+                ) : messagePlans.length ? (
                   messagePlans.map((plan) => (
                     <RuleAttribution
                       key={plan.id}
@@ -128,6 +161,15 @@ export function MessageActionsMenu({
 
           <DropdownMenuSeparator />
 
+          <AddToProjectMenuItem
+            target={{ kind: "message", emailAccountId, id: message.id }}
+            source={isGoogleProvider(provider) ? "gmail" : "microsoft_mail"}
+            canAdd={
+              !(message.labelIds ?? []).some((label) =>
+                ["DRAFT", "SPAM", "TRASH"].includes(label),
+              )
+            }
+          />
           <DropdownMenuItem onSelect={copyMessage}>
             <CopyIcon className="mr-2 size-4" />
             <Trans>Copy message</Trans>

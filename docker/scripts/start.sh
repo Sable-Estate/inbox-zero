@@ -13,8 +13,14 @@ echo "🚀 Starting Inbox Zero..."
 if [ "${SKIP_DB_MIGRATIONS:-false}" = "true" ]; then
     echo "Skipping database migrations during web startup."
 else
-    if ! /app/docker/scripts/migrate.sh; then
-        echo "⚠️  Continuing startup (database might be unavailable or migrations already applied)"
+    # New code must not run on a schema its migrations did not finish, so any
+    # failure stops the start with the exit code of migrate.sh and the platform
+    # restarts the copy.
+    MIGRATE_STATUS=0
+    /app/docker/scripts/migrate.sh || MIGRATE_STATUS=$?
+    if [ "$MIGRATE_STATUS" -ne 0 ]; then
+        echo "❌ Database migrations did not finish (exit code $MIGRATE_STATUS). Not starting the server."
+        exit "$MIGRATE_STATUS"
     fi
 fi
 

@@ -3,15 +3,88 @@
 import React from "react";
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { ThreadRow } from "./ThreadRow";
+import { ThreadRow, type ThreadRowProps } from "./ThreadRow";
+import { MailboxDisplayProvider } from "./MailboxDisplayContext";
+import { MAILBOX_COLORS } from "@/utils/mailbox/mailbox-display";
 import type { ListThread } from "./types";
 import type { EmailLabels } from "@/providers/email-label-types";
+
+vi.mock("@/components/tags/tag-actions", () => ({
+  acceptOrRefuse: vi.fn(),
+}));
+const tagState = vi.hoisted(() => ({
+  enabled: false,
+  tags: undefined as
+    | {
+        tags: { id: string; name: string; kind: string; suggested?: boolean }[];
+        available: boolean;
+      }
+    | undefined,
+  asked: [] as boolean[],
+}));
+vi.mock("@/components/tags/use-tags", () => ({
+  TAGS_CHANGED_EVENT: "raven:tags-changed",
+  withNames: (tags: unknown[]) => tags,
+  useTagMenu: () => ({
+    loaded: true,
+    enabled: tagState.enabled,
+    tags: [],
+    mailAfter: tagState.enabled ? { "acc-1": "2025-01-01T00:00:00.000Z" } : {},
+  }),
+  usePlaceTags: (_place: unknown, enabled: boolean) => {
+    tagState.asked.push(enabled);
+    return enabled ? tagState.tags : undefined;
+  },
+}));
+vi.mock("@/providers/EmailAccountProvider", () => ({
+  useAccount: () => ({ emailAccountId: "acc-1" }),
+}));
 
 (globalThis as { React?: typeof React }).React = React;
 
 afterEach(() => {
   cleanup();
   vi.unstubAllGlobals();
+});
+
+describe("ThreadRow tags", () => {
+  afterEach(() => {
+    tagState.enabled = false;
+    tagState.tags = undefined;
+    tagState.asked = [];
+  });
+
+  it("engine off: no chip and nothing asked", () => {
+    render(row(thread([false], "Subject", [])));
+    expect(tagState.asked.every((asked) => asked === false)).toBe(true);
+    expect(screen.queryByText("Acme")).toBeNull();
+  });
+
+  it("tags stand before mail labels, two on a row, then +1", () => {
+    tagState.enabled = true;
+    tagState.tags = {
+      available: true,
+      tags: [
+        { id: "1", name: "Acme", kind: "company" },
+        { id: "2", name: "Plan", kind: "project" },
+        { id: "3", name: "Extra", kind: "topic" },
+      ],
+    };
+    const label = { id: "Label_x", name: "Receipts" };
+    const { container } = render(
+      row(thread([false], "Subject", [label.id]), {
+        userLabels: { [label.id]: label },
+      }),
+    );
+    expect(screen.getByText("Acme")).toBeTruthy();
+    expect(screen.getByText("Plan")).toBeTruthy();
+    expect(screen.queryByText("Extra")).toBeNull();
+    expect(screen.getByText("+1")).toBeTruthy();
+    const text = container.textContent ?? "";
+    expect(text.indexOf("Acme")).toBeLessThan(text.indexOf("Receipts"));
+    // the mail label is unchanged
+    expect(screen.getByText("Receipts")).toBeTruthy();
+  });
 });
 
 describe("ThreadRow", () => {
@@ -122,6 +195,93 @@ describe("ThreadRow", () => {
   });
 });
 
+function secondMailboxThread(): ListThread {
+  return {
+    ...thread([false]),
+    account: {
+      id: "account-2",
+      email: "pat@work.example.com",
+      name: "Sender Name",
+      image: null,
+    },
+  } as ListThread;
+}
+
+describe("ThreadRow mailbox tag and actions", () => {
+  it("shows the mailbox name, not the sender's name, in a list of several mailboxes", () => {
+    render(
+      <MailboxDisplayProvider
+        value={{
+          "account-2": {
+            id: "account-2",
+            name: "<b>Work</b>",
+            color: MAILBOX_COLORS[0],
+          },
+        }}
+      >
+        {row(secondMailboxThread())}
+      </MailboxDisplayProvider>,
+    );
+    expect(screen.getByText("<b>Work</b>")).toBeTruthy();
+    expect(document.querySelector("b")).toBeNull();
+    expect(screen.queryByText("Sender Name")).toBeNull();
+  });
+
+  it("archives, snoozes and deletes the row's own thread without opening it", () => {
+    const onOpen = vi.fn();
+    const onRowAction = vi.fn();
+    const target = secondMailboxThread();
+    render(row(target, { onOpen, onRowAction }));
+    for (const name of ["Archive", "Snooze", "Delete"]) {
+      fireEvent.click(screen.getByRole("button", { name }));
+    }
+    expect(
+      onRowAction.mock.calls.map(([action, t]) => [action, t.account.id]),
+    ).toEqual([
+      ["archive", "account-2"],
+      ["snooze", "account-2"],
+      ["trash", "account-2"],
+    ]);
+    expect(onOpen).not.toHaveBeenCalled();
+  });
+
+  it("offers Back to inbox now in the Snoozed list, in place of Snooze, on the row's own mailbox", () => {
+    const onRowAction = vi.fn();
+    render(
+      row(secondMailboxThread(), {
+        onRowAction,
+        snoozedUntil: new Date("2026-12-26T09:00:00.000Z"),
+      }),
+    );
+    expect(screen.queryByRole("button", { name: "Snooze" })).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Back to inbox now" }));
+    expect(
+      onRowAction.mock.calls.map(([action, t]) => [action, t.account.id]),
+    ).toEqual([["unsnooze", "account-2"]]);
+  });
+
+  it("has no actions when the list gives none", () => {
+    render(row(thread([false])));
+    expect(screen.queryByRole("button", { name: "Archive" })).toBeNull();
+  });
+});
+
+describe("ThreadRow in Trash or Spam", () => {
+  it("offers only Put back, also for a conversation with a message outside the folder", () => {
+    const onRowAction = vi.fn();
+    render(
+      row(thread([false, false], "Subject", ["INBOX"]), {
+        onRowAction,
+        putBackView: true,
+      }),
+    );
+    expect(screen.queryByRole("button", { name: "Archive" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Snooze" })).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Put back" }));
+    expect(onRowAction).toHaveBeenCalledWith("putBack", expect.anything());
+  });
+});
+
 function row(
   listThread: ListThread,
   {
@@ -130,13 +290,19 @@ function row(
     onOpen = () => {},
     onSelectRangeTo = () => {},
     onToggleSelect,
+    onRowAction,
+    putBackView,
+    snoozedUntil,
     userLabels = {},
   }: {
+    snoozedUntil?: Date;
     hasAnySelection?: boolean;
     hasLocalDraft?: boolean;
     onOpen?: (index: number) => void;
     onSelectRangeTo?: (index: number) => void;
     onToggleSelect?: (index: number) => void;
+    onRowAction?: ThreadRowProps["onRowAction"];
+    putBackView?: boolean;
     userLabels?: EmailLabels;
   } = {},
 ) {
@@ -149,6 +315,9 @@ function row(
       isSelected={false}
       layout="list"
       onOpen={onOpen}
+      putBackView={putBackView}
+      onRowAction={onRowAction}
+      snoozedUntil={snoozedUntil}
       onSelectRangeTo={onSelectRangeTo}
       onToggleSelect={onToggleSelect ?? (() => {})}
       selectionEnabled={Boolean(onToggleSelect)}

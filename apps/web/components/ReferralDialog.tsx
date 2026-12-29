@@ -22,6 +22,7 @@ import type { GetReferralCodeResponse } from "@/app/api/referrals/code/route";
 import { ErrorDisplay } from "@/components/ErrorDisplay";
 import { generateReferralLink } from "@/utils/referral/referral-link";
 import { PageHeading, PageSubHeading } from "@/components/Typography";
+import { BRAND_NAME } from "@/utils/branding";
 
 export type ReferralSurface = "account_menu" | "refer_page" | "sidebar";
 
@@ -110,8 +111,8 @@ export function Referrals({ source }: { source: ReferralSurface }) {
     if (navigator.share) {
       try {
         await navigator.share({
-          title: t`Join Inbox Zero with my referral link`,
-          text: t`Use my referral link to get started with Inbox Zero!`,
+          title: t`Join ${BRAND_NAME} with my referral link`,
+          text: t`Use my referral link to get started with ${BRAND_NAME}!`,
           url: link,
         });
       } catch (error) {
@@ -143,7 +144,7 @@ export function Referrals({ source }: { source: ReferralSurface }) {
         </PageHeading>
         <PageSubHeading className="mt-2">
           <Trans>
-            Share Inbox Zero with friends and get a free month for each friend
+            Share {BRAND_NAME} with friends and get a free month for each friend
             who completes their trial
           </Trans>
         </PageSubHeading>

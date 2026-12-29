@@ -10,6 +10,8 @@ import { LoadingContent } from "@/components/LoadingContent";
 import { useScheduledEmailActions } from "@/hooks/useScheduledEmailActions";
 import { useAccount } from "@/providers/EmailAccountProvider";
 import { prefixPath } from "@/utils/path";
+import { CheckSentLink } from "@/components/email-list/ThreadDeliveryStatus";
+import { getComposeErrorMessage } from "@/app/(app)/[emailAccountId]/compose/compose-error-messages";
 import { useUpcomingScheduledEmails } from "@/hooks/useHiddenDraftMessageIds";
 
 type ScheduledEmail =
@@ -67,12 +69,14 @@ export function ScheduledEmailList() {
                     {row.status === "UNCERTAIN" && (
                       // Neither cancel nor retry accepts an uncertain row, so
                       // this is the only way to resolve one.
-                      <a
+                      <CheckSentLink
                         className="text-xs underline underline-offset-4"
-                        href={prefixPath(emailAccountId, "/mail?type=sent")}
-                      >
-                        <Trans>Check Sent</Trans>
-                      </a>
+                        emailAccountId={emailAccountId}
+                        href={(accountId) =>
+                          prefixPath(accountId, "/mail?type=sent")
+                        }
+                        mailbox={row.sentFrom}
+                      />
                     )}
                     {["BLOCKED_AUTH", "FAILED"].includes(row.status) && (
                       <InlineActionButton onClick={() => retrySend(row.id)}>
@@ -82,7 +86,7 @@ export function ScheduledEmailList() {
                   </div>
                   {row.error && (
                     <p className="basis-full text-destructive text-xs">
-                      {row.error}
+                      {getComposeErrorMessage(row.error, i18n)}
                     </p>
                   )}
                 </li>

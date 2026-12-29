@@ -30,6 +30,7 @@ vi.mock("@/utils/mcp/rate-limit", () => ({
 vi.mock("@/utils/mcp/verify-token", () => ({ verifyMcpToken }));
 vi.mock("@/utils/mcp/server", () => ({ handleMcpServerRequest }));
 
+import type { Logger } from "@/utils/logger";
 import {
   handleMcpOptionsRequest,
   handleMcpPostRequest,
@@ -111,5 +112,36 @@ describe("MCP HTTP helpers", () => {
     });
     expect(allowed.status).toBe(200);
     expect(allowed.headers.get("Access-Control-Allow-Origin")).toBe("*");
+  });
+
+  it("logs why a request is rejected without consuming the response", async () => {
+    const warn = vi.fn();
+    const logger = { info: vi.fn(), warn } as unknown as Logger;
+    verifyMcpToken.mockResolvedValue({
+      userId: "owner",
+      clientId: "client",
+      scopes: ["mcp:read"],
+    });
+    handleMcpServerRequest.mockResolvedValue(
+      new Response('{"error":{"message":"Unsupported protocol version"}}', {
+        status: 400,
+      }),
+    );
+    const response = await handleMcpPostRequest(
+      new Request("https://inbox.example.com/mcp", {
+        method: "POST",
+        headers: {
+          Authorization: "Bearer token",
+          "MCP-Protocol-Version": "2099-01-01",
+        },
+      }),
+      logger,
+    );
+    expect(response.status).toBe(400);
+    expect(await response.text()).toContain("Unsupported protocol version");
+    expect(warn).toHaveBeenCalledWith(
+      "MCP request failed",
+      expect.objectContaining({ status: 400, protocolVersion: "2099-01-01" }),
+    );
   });
 });

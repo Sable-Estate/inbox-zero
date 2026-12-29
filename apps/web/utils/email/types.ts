@@ -52,6 +52,12 @@ export type DraftAttachmentUploadStart =
       totalBytes: number;
     };
 
+/**
+ * Runs on the finished HTML of a reply or forward right before it is sent, so
+ * the caller can add what belongs in the sent mail (the open-tracking picture).
+ */
+export type FinishOutgoingHtml = (html: string) => Promise<string> | string;
+
 export type SendEmailOptions = {
   /** Keep the provider's reply subject when changing it would break threading. */
   preserveThreadSubject?: boolean;
@@ -140,6 +146,11 @@ export interface SentMessagePage {
   nextPageToken?: string;
 }
 
+export type MessageIdPage = {
+  messages: { id: string; threadId?: string }[];
+  nextPageToken?: string;
+};
+
 export type BulkArchiveThread = {
   threadId: string;
   messageIds: string[];
@@ -159,10 +170,15 @@ export type GetThreadOptions = {
   complete?: boolean;
   signal?: AbortSignal;
   includeDrafts?: boolean;
+  /** Outlook: also read each message's class, for the status line of the open email. */
+  includeMessageClass?: boolean;
 };
 
 export type ProviderMailboxSearch = {
   text?: Extract<MailPredicate, { kind: "text" }>;
+  person?: string;
+  after?: Date;
+  before?: Date;
   mailbox:
     | "all"
     | "inbox"
@@ -182,6 +198,7 @@ export interface EmailProvider {
   addDraftAttachment(
     draftId: string,
     attachment: DraftAttachmentMetadata & { content: Buffer },
+    options?: { onProgress?: () => Promise<void> },
   ): Promise<DraftAttachmentsResult & { attachmentId: string }>;
   archiveMessage(messageId: string): Promise<void>;
   archiveMessages(messageIds: string[], labelId?: string): Promise<void>;
@@ -235,8 +252,20 @@ export interface EmailProvider {
     subject: string;
     messageHtml: string;
     replyToMessageId?: string; // For proper threading
+    /**
+     * Threading for a reply to a message that is in another mailbox, so there
+     * is no message id to give: the draft is placed in the same conversation
+     * by the message's internet headers.
+     */
+    replyHeaders?: { headerMessageId: string; references?: string };
     /** Starts the draft as a forward of this message, carrying its files. */
     forwardedMessageId?: string;
+    /**
+     * With replyToMessageId or forwardedMessageId: messageHtml is only the new
+     * text, and the provider puts the original message (body, inline images)
+     * below it the way the mail screen does.
+     */
+    quoteSource?: boolean;
   }): Promise<{ id: string }>;
   createFilter(options: {
     from: string;
@@ -270,6 +299,7 @@ export interface EmailProvider {
       bcc?: string;
       content?: string;
       from?: string;
+      finishHtml?: FinishOutgoingHtml;
     },
   ): Promise<{ messageId: string }>;
   getAccessToken(): string;
@@ -288,7 +318,7 @@ export interface EmailProvider {
   getDraft(
     draftId: string,
     options?: { includeAttachments?: boolean },
-  ): Promise<ParsedMessage | null>;
+  ): Promise<(ParsedMessage & { draftVersion?: string }) | null>;
   getDraftAttachments(draftId: string): Promise<DraftAttachmentsResult | null>;
   getDraftReferenceForMessage(
     messageId: string,
@@ -300,9 +330,13 @@ export interface EmailProvider {
   getForwardingAddresses(): Promise<string[]>;
   getInboxMessages(maxResults?: number): Promise<ParsedMessage[]>;
   getInboxStats(): Promise<{ total: number; unread: number }>;
-  getLabelById(labelId: string): Promise<EmailLabel | null>;
+  getLabelById(
+    labelId: string,
+    options?: { throwOnError?: boolean },
+  ): Promise<EmailLabel | null>;
   getLabelByName(name: string): Promise<EmailLabel | null>;
   getLabels(options?: { includeHidden?: boolean }): Promise<EmailLabel[]>;
+  getLabelsByIds?(labelIds: string[]): Promise<Map<string, EmailLabel>>;
   getLatestMessageFromThreadSnapshot(
     thread: Pick<EmailThread, "id" | "messages">,
   ): Promise<ParsedMessage | null>;
@@ -312,15 +346,26 @@ export interface EmailProvider {
     cursor?: string;
     folderId?: string;
     limit: number;
+    includeBodies?: boolean;
     signal?: AbortSignal;
   }): Promise<MailboxSyncPage>;
   getMessage(
     messageId: string,
-    options?: { includeCalendarContent?: boolean },
+    options?: {
+      includeCalendarContent?: boolean;
+      format?: "full" | "metadata";
+    },
   ): Promise<ParsedMessage>;
   getMessageByRfc822MessageId(
     rfc822MessageId: string,
   ): Promise<ParsedMessage | null>;
+  /** Received at or after `after`. Reads no message; fails if a page can't be followed. */
+  getMessageIdsInFolder(options: {
+    folder: "inbox" | "sent";
+    after: Date;
+    maxResults: number;
+    pageToken?: string;
+  }): Promise<MessageIdPage>;
   /** The raw RFC 822 source of a message. */
   getMessageSource(messageId: string): Promise<Buffer>;
   getMessagesBatch(messageIds: string[]): Promise<ParsedMessage[]>;
@@ -381,7 +426,10 @@ export interface EmailProvider {
   getSnoozeFolderIds?(): Promise<SnoozeFolderIds | null>;
   // Thread messages are returned in chronological order with drafts excluded unless requested.
   getThread(threadId: string, options?: GetThreadOptions): Promise<EmailThread>;
-  getThreadMessages(threadId: string): Promise<ParsedMessage[]>;
+  getThreadMessages(
+    threadId: string,
+    options?: Pick<GetThreadOptions, "includeMessageClass">,
+  ): Promise<ParsedMessage[]>;
   getThreadMessagesInInbox(threadId: string): Promise<ParsedMessage[]>;
   getThreads(folderId?: string): Promise<EmailThread[]>;
   getThreadsFromSenderWithSubject(
@@ -405,9 +453,16 @@ export interface EmailProvider {
     // Outlook metadata pages otherwise make an extra Graph request per thread
     // to fill participantMessages for mail list rows.
     skipParticipantMessages?: boolean;
+    // Optional pre-hydration filter for providers that list thread stubs before
+    // fetching each thread (e.g. Gmail `threads.list` -> `threads.get`).
+    // Returns the subset of thread IDs that still need hydration.
+    filterThreadsBeforeHydration?: (
+      candidates: Array<{ id: string; historyId?: string }>,
+    ) => Promise<Set<string>>;
   }): Promise<{
     threads: EmailThread[];
     nextPageToken?: string;
+    notice?: "bodies_not_searched";
   }>;
   hasPreviousCommunicationsWithSenderOrDomain(options: {
     from: string;
@@ -436,7 +491,7 @@ export interface EmailProvider {
     ownerEmail: string,
     folderName: string,
   ): Promise<void>;
-  readonly name: "google" | "microsoft";
+  readonly name: "google" | "microsoft" | "imap";
   removeDraftAttachment(
     draftId: string,
     attachmentId: string,
@@ -454,6 +509,7 @@ export interface EmailProvider {
       cc?: string;
       bcc?: string;
       attachments?: MailAttachment[];
+      finishHtml?: FinishOutgoingHtml;
     },
   ): Promise<{ messageId: string }>;
   searchContacts(query: string): Promise<EmailContact[]>;
@@ -471,9 +527,16 @@ export interface EmailProvider {
     includeSpamTrash?: boolean;
     folder?: "spam" | "trash";
     mailboxSearch?: ProviderMailboxSearch;
+    /** Metadata skips message bodies; headers and snippets stay. Defaults to full. */
+    format?: "full" | "metadata";
+    retryRateLimits?: boolean;
+    signal?: AbortSignal;
+    onFolderError?: (folder: string, error: unknown) => void;
   }): Promise<{
     messages: ParsedMessage[];
     nextPageToken?: string;
+    /** Set when the mailbox could answer only from stored subjects and names. */
+    notice?: "bodies_not_searched";
   }>;
   /** Free-text search over the whole mailbox, like the provider's own search box. */
   searchThreads(options: {
@@ -528,9 +591,17 @@ export interface EmailProvider {
   ): Promise<void>;
   /**
    * Restores a trashed thread, to undo `trashThread`. Gmail puts it back under
-   * its pre-trash labels; Outlook has no such record and moves it to the inbox.
+   * its pre-trash labels; Outlook puts received mails in the inbox, sent mails in
+   * Sent Items and drafts in Drafts.
    */
-  untrashMessages(messageIds: string[]): Promise<void>;
+  /**
+   * `toInbox: false` lifts only the Trash label; Gmail otherwise also gets the
+   * inbox back. `folderId` puts the messages in that folder (Outlook only).
+   */
+  untrashMessages(
+    messageIds: string[],
+    options?: { toInbox?: boolean; folderId?: string },
+  ): Promise<void>;
   untrashThread(threadId: string): Promise<void>;
   unwatchEmails(subscriptionId?: string): Promise<void>;
   updateDraft(

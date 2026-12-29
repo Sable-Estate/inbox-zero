@@ -51,6 +51,36 @@ describe("conversationViewToThreadResponse", () => {
     expect(thread.thread.messages[0]?.isMeetingInvitation).toBe(true);
   });
 
+  it("hands the stored signals to the reader, and nothing when they are not known", () => {
+    const thread = conversationViewToThreadResponse(
+      view({
+        messages: [
+          message({
+            messageId: "m-known",
+            signals: {
+              automatic: true,
+              deliveryFailed: true,
+              messageId: "<a@example.com>",
+              inReplyTo: "<b@example.com>",
+            },
+          }),
+          message({ messageId: "m-old" }),
+        ],
+      }),
+    );
+    const [known, old] = thread.thread.messages;
+    expect(known).toMatchObject({
+      automatic: true,
+      deliveryFailed: true,
+      headers: {
+        "message-id": "<a@example.com>",
+        "in-reply-to": "<b@example.com>",
+      },
+    });
+    expect(old.automatic).toBeUndefined();
+    expect(old.deliveryFailed).toBeUndefined();
+  });
+
   it("hides draft messages unless includeDrafts is set", () => {
     const draftView = view({
       messages: [
@@ -79,6 +109,7 @@ describe("conversationViewToThreadResponse", () => {
       view({
         messages: [
           message({
+            html: '<img src="cid:logo@example.test">',
             attachments: [
               {
                 attachmentId: "gmail-part:0.1",
@@ -105,7 +136,55 @@ describe("conversationViewToThreadResponse", () => {
       thread.thread.messages[0].inline.map(
         (attachment) => attachment.headers["content-id"],
       ),
-    ).toEqual(["logo@example.test", ""]);
+    ).toEqual(["logo@example.test"]);
+    expect(
+      thread.thread.messages[0].attachments?.map(
+        (attachment) => attachment.headers["content-id"],
+      ),
+    ).toEqual([""]);
+  });
+
+  it("promotes cached inline PDFs and unreferenced inline files into reader attachments", () => {
+    const thread = conversationViewToThreadResponse(
+      view({
+        messages: [
+          message({
+            html: '<p>Hello <img src="cid:logo@example.test"></p>',
+            attachments: [
+              {
+                attachmentId: "inline-pdf",
+                filename: "dec3.pdf",
+                mimeType: "application/pdf",
+                size: 4096,
+                inline: true,
+                contentId: "pdf@apple.local",
+              },
+              {
+                attachmentId: "gmail-part:0.1",
+                filename: "logo.png",
+                mimeType: "image/png",
+                size: 4,
+                inline: true,
+                contentId: "logo@example.test",
+              },
+            ],
+          }),
+        ],
+      }),
+    );
+    expect(thread.thread.messages[0]?.attachments).toEqual([
+      expect.objectContaining({
+        attachmentId: "inline-pdf",
+        filename: "dec3.pdf",
+        mimeType: "application/pdf",
+      }),
+    ]);
+    expect(thread.thread.messages[0]?.inline).toEqual([
+      expect.objectContaining({
+        attachmentId: "gmail-part:0.1",
+        filename: "logo.png",
+      }),
+    ]);
   });
 });
 
@@ -145,8 +224,15 @@ function message(
     roles?: Array<"inbox" | "sent" | "draft" | "trash" | "spam">;
     read?: boolean;
     externalUrl?: string;
+    html?: string | null;
     attachments?: MessageAttachmentDescriptor[];
     isMeetingInvitation?: boolean;
+    signals?: {
+      deliveryFailed?: boolean;
+      automatic?: boolean;
+      messageId?: string;
+      inReplyTo?: string;
+    };
   } = {},
 ): ConversationView["messages"][number] {
   return {
@@ -174,10 +260,11 @@ function message(
     },
     content: {
       status: "available",
-      html: null,
+      html: overrides.html ?? null,
       text: "Hi there",
       attachments: overrides.attachments ?? [],
       isMeetingInvitation: overrides.isMeetingInvitation ?? false,
+      signals: overrides.signals,
     },
     pendingOperationIds: [],
   };

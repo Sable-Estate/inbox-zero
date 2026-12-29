@@ -48,7 +48,11 @@ export function toastInfo(options: {
 
 type ToastUndoHandler = () => void | Promise<void>;
 
-let latestToastUndo: { id: string; onUndo: ToastUndoHandler } | null = null;
+let latestToastUndo: {
+  id: string;
+  onUndo: ToastUndoHandler;
+  markUndone: () => void;
+} | null = null;
 let undoToastCount = 0;
 let latestDefaultUndoToastId: string | null = null;
 
@@ -58,12 +62,25 @@ export function toastUndo(options: {
   shortcut?: string;
   duration?: number;
   onUndo: ToastUndoHandler;
+  /** Runs once when the notice is gone by time, its X or a newer notice, never after an Undo. */
+  onGone?: () => void;
 }) {
   const id = options.id ?? nextUndoToastId();
-  const onUndo = options.onUndo;
-  latestToastUndo = { id, onUndo };
+  let undone = false;
+  let gone = false;
+  const markUndone = () => {
+    undone = true;
+  };
+  const onUndo = () => {
+    markUndone();
+    return options.onUndo();
+  };
+  latestToastUndo = { id, onUndo, markUndone };
   const release = () => {
     if (latestToastUndo?.onUndo === onUndo) latestToastUndo = null;
+    if (gone) return;
+    gone = true;
+    if (!undone) options.onGone?.();
   };
   return toast.success(options.message, {
     id,
@@ -96,6 +113,8 @@ export async function undoLatestToast() {
   const current = latestToastUndo;
   if (!current) return false;
   latestToastUndo = null;
+  // Closing the notice is part of the Undo here, not a reason to act.
+  current.markUndone();
   toast.dismiss(current.id);
   await current.onUndo();
   return true;
@@ -132,7 +151,7 @@ export function Toaster() {
           cancelButton:
             "inline-flex shrink-0 items-center rounded px-1.5 py-1 text-sm font-medium text-muted-foreground hover:bg-muted",
           closeButton:
-            "order-last inline-flex shrink-0 items-center rounded p-1.5 text-muted-foreground/70 hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+            "order-last inline-flex shrink-0 items-center rounded p-1.5 text-muted-foreground hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
         },
       }}
     />

@@ -1,3 +1,7 @@
+import {
+  readStoredLink,
+  revokeInBackground,
+} from "@/utils/crm/salesforce/link";
 import prisma from "@/utils/prisma";
 import type { Logger } from "@/utils/logger";
 
@@ -27,10 +31,12 @@ export async function cleanupOrphanedAccount(
   });
 
   if (userEmailAccountCount === 0) {
+    const salesforceLink = await readStoredLink(orphanedAccount.userId);
     await prisma.$transaction([
       prisma.account.delete({ where: { id: orphanedAccount.id } }),
       prisma.user.delete({ where: { id: orphanedAccount.userId } }),
     ]);
+    if (salesforceLink) revokeInBackground(salesforceLink);
     logger.info("Deleted orphaned Account and User");
   } else {
     await prisma.account.delete({ where: { id: orphanedAccount.id } });

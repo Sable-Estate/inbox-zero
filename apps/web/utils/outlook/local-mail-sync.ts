@@ -1,3 +1,4 @@
+import { GraphPagination } from "@/utils/outlook/page-token";
 import { redis } from "@/utils/redis";
 import { WELL_KNOWN_FOLDERS } from "@/utils/outlook/constants";
 import { RetryHandlerOptions } from "@microsoft/microsoft-graph-client";
@@ -83,6 +84,14 @@ type Page<T> = {
   "@odata.deltaLink"?: string;
 };
 
+export function localMailFolderIdKey(emailAccountId: string, name: string) {
+  return `local-mail-folder-id:${emailAccountId}:${name}`;
+}
+
+export function localMailCategoriesKey(emailAccountId: string) {
+  return `local-mail-categories:${emailAccountId}`;
+}
+
 export async function resolveOutlookLocalMailFolderIds(
   input: Pick<BaseInput, "client" | "emailAccountId">,
 ) {
@@ -90,7 +99,7 @@ export async function resolveOutlookLocalMailFolderIds(
     throw new Error("Outlook local mail identity is required");
   const folderIds: Record<string, string> = {};
   for (const name of Object.keys(WELL_KNOWN_FOLDERS)) {
-    const key = `local-mail-folder-id:${input.emailAccountId}:${name}`;
+    const key = localMailFolderIdKey(input.emailAccountId, name);
     let cached: { id: string | null } | null;
     try {
       cached = await redis.get<{ id: string | null }>(key);
@@ -184,7 +193,7 @@ export async function getOutlookMailFoldersPage(
         .get();
     },
   );
-  validatePage(response);
+  validatePage(response, link);
   const folders = response.value.map((folder) => {
     if (!folder.id) throw new Error("Outlook returned a folder without an ID");
     return {
@@ -250,7 +259,7 @@ export async function getOutlookMailFolderChangesPage(input: FolderInput) {
     if (!isExpiredState(error)) throw error;
     return { resetRequired: true as const };
   }
-  validatePage(response);
+  validatePage(response, link);
   const nextLink = response["@odata.nextLink"];
   const deltaLink = response["@odata.deltaLink"];
   if ((!nextLink && !deltaLink) || (nextLink && deltaLink))
@@ -346,7 +355,7 @@ export async function getOutlookMailBackfillPage(
     if (!isExpiredState(error)) throw error;
     return { resetRequired: true as const };
   }
-  validatePage(response);
+  validatePage(response, link);
   const retained = response.value.filter((message) => {
     const timestamp = messageTimestamp(message);
     return (
@@ -429,7 +438,7 @@ async function resolveLocalMailCategories(
     messages.flatMap((message) => message.categories ?? []),
   );
   if (!names.size) return new Map<string, string>();
-  const key = `local-mail-categories:${input.emailAccountId}`;
+  const key = localMailCategoriesKey(input.emailAccountId);
   let cached: z.infer<typeof categoryCacheSchema> | null;
   try {
     const value = await redis.get(key);
@@ -466,7 +475,7 @@ async function resolveLocalMailCategories(
         .get();
     },
   );
-  validatePage(response);
+  validatePage(response, link);
   for (const category of response.value) {
     if (
       typeof category.id !== "string" ||
@@ -724,7 +733,9 @@ function validateLink(cursor: Cursor) {
   )
     invalid();
 }
-function validatePage<T>(response: Page<T>) {
+function validatePage<T>(response: Page<T>, current: string | undefined) {
   if (!Array.isArray(response.value))
     throw new Error("Outlook local mail response omitted its records");
+  if (current)
+    new GraphPagination(current).requireNext(response["@odata.nextLink"]);
 }

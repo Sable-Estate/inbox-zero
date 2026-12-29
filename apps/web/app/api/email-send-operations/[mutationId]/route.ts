@@ -3,6 +3,8 @@ import { EMAIL_ACCOUNT_HEADER } from "@/utils/config";
 import { emailSendOperationResponse } from "@/utils/email/email-send-operation";
 import { withAuth } from "@/utils/middleware";
 import prisma from "@/utils/prisma";
+import { createScopedLogger } from "@/utils/logger";
+import { releaseStaleCopyOperation } from "@/utils/email/send-operation-stage";
 
 export const GET = withAuth(
   "email-send-operation",
@@ -18,6 +20,8 @@ export const GET = withAuth(
         },
       },
       select: {
+        id: true,
+        processingStartedAt: true,
         result: true,
         status: true,
         emailAccount: {
@@ -29,6 +33,16 @@ export const GET = withAuth(
     if (
       !operation ||
       operation.emailAccount.account.userId !== request.auth.userId
+    )
+      return missingOperationResponse();
+    // A send that stopped before it sent is released: nothing left, so the
+    // client may send it again.
+    if (
+      await releaseStaleCopyOperation({
+        emailAccountId,
+        operation,
+        logger: createScopedLogger("email-send-operation"),
+      })
     )
       return missingOperationResponse();
     if (operation.status === EmailSendOperationStatus.SENT) {
