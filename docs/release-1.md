@@ -82,9 +82,10 @@ workers.
 
 How it behaves: a time that comes while the same address is still running is
 skipped (one log line). Times missed while the worker was down lead to one call on
-return; on the very first start nothing counts as missed. A refused or unresolved
-connection, 502 or 503 is retried every 30 seconds for up to 10 minutes, then
-logged as failed; any other answer is not retried. One log line per call:
+return; on the very first start nothing counts as missed. A connection that can't be
+made, for any reason, is retried like a 502 or 503: every 30 seconds for up to 10
+minutes, then logged as failed. Once it is made, only 502 and 503 are retried; any
+other answer or error is not. One log line per call:
 address, status or error name, seconds.
 
 | Address | How often |

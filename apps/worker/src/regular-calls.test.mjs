@@ -520,7 +520,7 @@ function nextSecondIn(seconds) {
 async function waitFor(condition, timeoutMs) {
   const until = Date.now() + timeoutMs;
   while (Date.now() < until) {
-    if (condition()) return;
+    if (await condition()) return;
     await sleep(50);
   }
   assert.fail("timed out waiting");

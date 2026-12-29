@@ -6,7 +6,7 @@ export const LEASE_SECONDS = 60;
 const RENEW_EVERY_MS = 20_000;
 const RETRY_EVERY_MS = 30_000;
 const RETRY_FOR_MS = 600_000;
-const RETRYABLE_CODES = new Set(["ECONNREFUSED", "ENOTFOUND", "EAI_AGAIN"]);
+const ADDRESS_CONNECT_MS = 5000;
 
 const RENEW_SCRIPT = `
 local holder = redis.call("GET", KEYS[1])
@@ -65,11 +65,14 @@ export async function runRegularCall({
     connection
       .eval(RENEW_SCRIPT, 1, key, token, String(leaseMs))
       .then((reply) => {
-        if (Number(reply) === 2) {
+        if (reply === 1) return;
+        if (reply === 2) {
           log(`[regular-calls] lease taken again ${call.path}`);
-        } else if (Number(reply) === 0) {
+        } else if (reply === 0) {
           clearInterval(renewTimer);
           logError(`[regular-calls] lease lost ${call.path}\n`);
+        } else {
+          reportNotRenewed("UnexpectedReply");
         }
       })
       .catch((error) => reportNotRenewed(error?.code ?? error?.name ?? "Error"))
@@ -147,6 +150,7 @@ function requestOnce({ url, cronSecret, timeLimitMs, signal }) {
         method: "GET",
         headers: { authorization: `Bearer ${cronSecret}` },
         signal: combined,
+        autoSelectFamilyAttemptTimeout: ADDRESS_CONNECT_MS,
       },
       (response) => {
         response.resume();
@@ -160,28 +164,44 @@ function requestOnce({ url, cronSecret, timeLimitMs, signal }) {
           });
         });
         response.on("aborted", () =>
-          resolve({ ok: false, error: abortName(signal, timeoutSignal) }),
+          resolve({ ok: false, error: abortName(signal) }),
         );
       },
     );
 
-    request.on("error", (error) => {
-      if (combined.aborted) {
-        return resolve({ ok: false, error: abortName(signal, timeoutSignal) });
+    // Until the connection is ready the web app has received nothing, so a
+    // failure before that point is safe to try again, whatever its code.
+    let connected = false;
+    request.on("socket", (socket) => {
+      if (request.reusedSocket) {
+        connected = true;
+        return;
       }
-      const code = error.code ?? error.name ?? "Error";
+      socket.once(
+        target.protocol === "https:" ? "secureConnect" : "connect",
+        () => {
+          connected = true;
+        },
+      );
+    });
+
+    request.on("error", (error) => {
+      if (signal?.aborted) return resolve({ ok: false, error: "Aborted" });
+      if (combined.aborted) {
+        return resolve({ ok: false, error: "TimeLimit", retryable: !connected });
+      }
       resolve({
         ok: false,
-        error: code,
-        retryable: RETRYABLE_CODES.has(code),
+        error: error.code ?? error.name ?? "Error",
+        retryable: !connected,
       });
     });
     request.end();
   });
 }
 
-function abortName(signal, timeoutSignal) {
-  return signal?.aborted && !timeoutSignal.aborted ? "Aborted" : "TimeLimit";
+function abortName(signal) {
+  return signal?.aborted ? "Aborted" : "TimeLimit";
 }
 
 function sleep(ms, signal) {
