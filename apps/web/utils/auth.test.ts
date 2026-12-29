@@ -892,6 +892,30 @@ describe("autoJoinOrganization", () => {
     expect(prisma.user.update).not.toHaveBeenCalled();
   });
 
+  it("clears the drive attempt time when the join happens", async () => {
+    mockGoogleProfile("one.example.com");
+    prisma.organization.findMany.mockResolvedValue([
+      organization("org_1", "one.example.com"),
+    ] as never);
+
+    await handleLinkAccount(getGoogleAccount("one.example.com"));
+
+    expect(prisma.user.updateMany).toHaveBeenCalledWith({
+      where: { id: expect.any(String) },
+      data: { driveProvisioningAttemptedAt: null },
+    });
+  });
+
+  it("leaves the drive attempt time alone when no company matches", async () => {
+    mockGoogleProfile("one.example.com");
+    prisma.organization.findMany.mockResolvedValue([] as never);
+
+    await handleLinkAccount(getGoogleAccount("one.example.com"));
+
+    expect(prisma.member.upsert).not.toHaveBeenCalled();
+    expect(prisma.user.updateMany).not.toHaveBeenCalled();
+  });
+
   it("joins through a managed owner mailbox when no SSO domain matches", async () => {
     mockGoogleProfile();
     prisma.organization.findMany.mockResolvedValue([

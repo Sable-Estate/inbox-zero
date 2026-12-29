@@ -102,6 +102,10 @@ describe("mergeAccount", () => {
         where: { id: sourceUserId },
         data: { email: "secondary@test.com" },
       });
+      expect(prisma.user.updateMany).toHaveBeenCalledWith({
+        where: { id: targetUserId },
+        data: { driveProvisioningAttemptedAt: null },
+      });
       expect(prisma.user.delete).not.toHaveBeenCalled();
     });
 
@@ -154,6 +158,10 @@ describe("mergeAccount", () => {
         },
       });
       expect(prisma.user.update).not.toHaveBeenCalled();
+      expect(prisma.user.updateMany).toHaveBeenCalledWith({
+        where: { id: targetUserId },
+        data: { driveProvisioningAttemptedAt: null },
+      });
       expect(prisma.user.delete).not.toHaveBeenCalled();
     });
 
@@ -288,6 +296,10 @@ describe("mergeAccount", () => {
         logger,
       });
 
+      expect(prisma.user.updateMany).toHaveBeenCalledWith({
+        where: { id: targetUserId },
+        data: { driveProvisioningAttemptedAt: null },
+      });
       expect(result).toBe("full_merge");
       expect(readStoredLink).toHaveBeenCalledWith(sourceUserId);
       expect(revokeInBackground).toHaveBeenCalledWith(stored);
