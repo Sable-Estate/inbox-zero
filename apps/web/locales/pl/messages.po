@@ -11077,6 +11077,10 @@ msgstr "Nie znaleziono połączeń z dyskiem"
 msgid "No Drive files found"
 msgstr "Nie znaleziono plików na dysku"
 
+#: app/(app)/settings/RavenDriveSection.tsx
+msgid "No drive is linked yet. Turn this off and on to try again, or ask your administrator."
+msgstr "Żaden dysk nie jest jeszcze połączony. Wyłącz i ponownie włącz tę opcję, aby spróbować jeszcze raz, lub zapytaj administratora."
+
 #: utils/mcp/tool-specs-messages.ts
 msgid "No due date"
 msgstr "Brak terminu"
@@ -11334,6 +11338,11 @@ msgstr "Na razie brak projektów."
 #: app/(app)/[emailAccountId]/mail/SenderContextPanel.tsx
 msgid "No public context"
 msgstr "Brak publicznego kontekstu"
+
+#: app/(app)/[emailAccountId]/compose/RavenDrivePickerDialog.tsx
+#: app/(app)/[emailAccountId]/storage/raven-drive/RavenDriveScreen.tsx
+msgid "No Raven Drive is linked yet. Turn Raven Drive off and on in Settings to set it up. If that doesn't help, ask your administrator."
+msgstr "Żaden Raven Drive nie jest jeszcze połączony. Wyłącz i ponownie włącz Raven Drive w Ustawieniach, aby go skonfigurować. Jeśli to nie pomoże, zapytaj administratora."
 
 #: app/(app)/[emailAccountId]/drive/FilingActivity.tsx
 msgid "No recently filed documents."

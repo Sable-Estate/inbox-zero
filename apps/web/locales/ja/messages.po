@@ -11077,6 +11077,10 @@ msgstr "ドライブ接続が見つかりません"
 msgid "No Drive files found"
 msgstr "Driveのファイルが見つかりません"
 
+#: app/(app)/settings/RavenDriveSection.tsx
+msgid "No drive is linked yet. Turn this off and on to try again, or ask your administrator."
+msgstr "ドライブはまだリンクされていません。オフにしてからもう一度オンにして再試行するか、管理者にお問い合わせください。"
+
 #: utils/mcp/tool-specs-messages.ts
 msgid "No due date"
 msgstr "期限なし"
@@ -11334,6 +11338,11 @@ msgstr "まだプロジェクトがありません。"
 #: app/(app)/[emailAccountId]/mail/SenderContextPanel.tsx
 msgid "No public context"
 msgstr "公開情報なし"
+
+#: app/(app)/[emailAccountId]/compose/RavenDrivePickerDialog.tsx
+#: app/(app)/[emailAccountId]/storage/raven-drive/RavenDriveScreen.tsx
+msgid "No Raven Drive is linked yet. Turn Raven Drive off and on in Settings to set it up. If that doesn't help, ask your administrator."
+msgstr "Raven Drive はまだリンクされていません。設定で Raven Drive をオフにしてからオンにすると設定できます。それでも解決しない場合は、管理者にお問い合わせください。"
 
 #: app/(app)/[emailAccountId]/drive/FilingActivity.tsx
 msgid "No recently filed documents."

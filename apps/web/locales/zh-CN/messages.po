@@ -11077,6 +11077,10 @@ msgstr "未找到云盘连接"
 msgid "No Drive files found"
 msgstr "未找到云盘文件"
 
+#: app/(app)/settings/RavenDriveSection.tsx
+msgid "No drive is linked yet. Turn this off and on to try again, or ask your administrator."
+msgstr "尚未关联任何云盘。请关闭后重新开启以重试，或联系管理员。"
+
 #: utils/mcp/tool-specs-messages.ts
 msgid "No due date"
 msgstr "无截止日期"
@@ -11334,6 +11338,11 @@ msgstr "这里还没有项目。"
 #: app/(app)/[emailAccountId]/mail/SenderContextPanel.tsx
 msgid "No public context"
 msgstr "无公开背景信息"
+
+#: app/(app)/[emailAccountId]/compose/RavenDrivePickerDialog.tsx
+#: app/(app)/[emailAccountId]/storage/raven-drive/RavenDriveScreen.tsx
+msgid "No Raven Drive is linked yet. Turn Raven Drive off and on in Settings to set it up. If that doesn't help, ask your administrator."
+msgstr "尚未关联 Raven Drive。请在“设置”中关闭后重新开启 Raven Drive 进行设置。如果仍无法解决，请联系管理员。"
 
 #: app/(app)/[emailAccountId]/drive/FilingActivity.tsx
 msgid "No recently filed documents."
