@@ -196,7 +196,11 @@ describe("a regular call that cannot connect", () => {
 
   // Wraps the client's request; `firstOptions` apply to the first try only,
   // and every later try resolves its host name to the local server.
-  function spy(client, firstOptions = {}, laterOptions = { lookup: goodLookup }) {
+  function spy(
+    client,
+    firstOptions = {},
+    laterOptions = { lookup: goodLookup },
+  ) {
     const requests = [];
     const original = client.request;
     mock.method(client, "request", (target, options, callback) => {
@@ -278,10 +282,7 @@ describe("a regular call that cannot connect", () => {
     await assert.rejects(t.result, /failed/);
     assert.ok(requests.length > 1);
     assert.ok(connections > 1);
-    assert.equal(
-      t.lines.error.filter((l) => l.includes("failed")).length,
-      1,
-    );
+    assert.equal(t.lines.error.filter((l) => l.includes("failed")).length, 1);
   });
 
   test("the request gives each address 5 seconds to connect", async () => {

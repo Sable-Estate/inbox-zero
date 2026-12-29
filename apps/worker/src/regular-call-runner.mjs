@@ -188,7 +188,11 @@ function requestOnce({ url, cronSecret, timeLimitMs, signal }) {
     request.on("error", (error) => {
       if (signal?.aborted) return resolve({ ok: false, error: "Aborted" });
       if (combined.aborted) {
-        return resolve({ ok: false, error: "TimeLimit", retryable: !connected });
+        return resolve({
+          ok: false,
+          error: "TimeLimit",
+          retryable: !connected,
+        });
       }
       resolve({
         ok: false,
