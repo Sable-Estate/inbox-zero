@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { getUnlinkedDriveStatus } from "@/utils/mcp/drive-access";
 import { withAuth } from "@/utils/middleware";
 import { getPdsConfig } from "@/utils/mcp/pds";
 import { canUseSharedDriveKey } from "@/utils/mcp/save-to-drive";
@@ -7,8 +8,6 @@ import prisma from "@/utils/prisma";
 export type RavenDrivePreferenceResponse = Awaited<
   ReturnType<typeof getPreference>
 >;
-
-const STALE_CLAIM_MS = 10 * 60_000;
 
 export const GET = withAuth("user/raven-drive/preference", async (request) =>
   NextResponse.json(await getPreference(request.auth.userId), {
@@ -60,10 +59,8 @@ function getStatus(
   )
     return "unavailable" as const;
 
-  const running =
-    user.driveProvisioningAt &&
-    Date.now() - user.driveProvisioningAt.getTime() < STALE_CLAIM_MS;
-  if (user.driveProvisioningAttemptedAt && !running)
-    return "unavailable" as const;
-  return "setting-up" as const;
+  return getUnlinkedDriveStatus({
+    ...user,
+    mailboxCount: user.emailAccounts.length,
+  });
 }

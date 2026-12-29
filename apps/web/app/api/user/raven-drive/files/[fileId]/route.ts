@@ -5,6 +5,7 @@ import { EMAIL_ACCOUNT_HEADER } from "@/utils/config";
 import { getEmailAccount } from "@/utils/redis/account-validation";
 import {
   DRIVE_OFF_MESSAGE,
+  DRIVE_NOT_LINKED_MESSAGE,
   DRIVE_SETUP_MESSAGE,
 } from "@/utils/mcp/drive-access";
 import {
@@ -60,9 +61,11 @@ export const GET = withAuth(
                   error: "Raven Drive is not available for this account.",
                   status: 403,
                 }
-              : availability.reason === "not_linked"
+              : availability.reason === "setting_up"
                 ? { error: DRIVE_SETUP_MESSAGE, status: 503 }
-                : {
+                : availability.reason === "not_linked"
+                  ? { error: DRIVE_NOT_LINKED_MESSAGE, status: 503 }
+                  : {
                     error: "Raven Drive is not set up on this server.",
                     status: 503,
                   };
@@ -137,9 +140,13 @@ export const GET = withAuth(
         );
       }
 
-      if (error instanceof Error && error.message === DRIVE_SETUP_MESSAGE) {
+      if (
+        error instanceof Error &&
+        (error.message === DRIVE_SETUP_MESSAGE ||
+          error.message === DRIVE_NOT_LINKED_MESSAGE)
+      ) {
         return NextResponse.json(
-          { error: DRIVE_SETUP_MESSAGE },
+          { error: error.message },
           { status: 503, headers: NO_STORE_HEADERS },
         );
       }

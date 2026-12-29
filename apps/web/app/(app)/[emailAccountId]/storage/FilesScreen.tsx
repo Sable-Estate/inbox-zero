@@ -378,6 +378,7 @@ export function FilesScreen() {
                 onChange={(value) => setParams({ drive: value, file: null })}
                 hasRavenDrive={Boolean(
                   ravenDriveSpaces?.spaces?.length ||
+                    ravenDriveSpaces?.availability === "setting_up" ||
                     ravenDriveSpaces?.availability === "not_linked",
                 )}
                 ravenDriveHref={`/${emailAccountId}/storage/raven-drive`}

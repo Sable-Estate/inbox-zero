@@ -101,6 +101,13 @@ function Description({
   if (data.status === "ready") return <Trans>Your own space for files.</Trans>;
   if (data.status === "unavailable")
     return <Trans>Your drive isn't ready yet. Ask your administrator.</Trans>;
+  if (data.status === "not-linked")
+    return (
+      <Trans>
+        No drive is linked yet. Turn this off and on to try again, or ask your
+        administrator.
+      </Trans>
+    );
   if (!pollOver) return <Trans>Raven Drive is being set up</Trans>;
   return <Trans>Setting up is taking longer. It will finish on its own.</Trans>;
 }

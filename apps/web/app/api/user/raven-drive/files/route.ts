@@ -3,6 +3,7 @@ import { z } from "zod";
 import { withEmailAccount } from "@/utils/middleware";
 import {
   DRIVE_OFF_MESSAGE,
+  DRIVE_NOT_LINKED_MESSAGE,
   DRIVE_SETUP_MESSAGE,
 } from "@/utils/mcp/drive-access";
 import {
@@ -100,9 +101,13 @@ export const GET = withEmailAccount(
           { status: 404, headers: NO_STORE_HEADERS },
         );
       }
-      if (error instanceof Error && error.message === DRIVE_SETUP_MESSAGE) {
+      if (
+        error instanceof Error &&
+        (error.message === DRIVE_SETUP_MESSAGE ||
+          error.message === DRIVE_NOT_LINKED_MESSAGE)
+      ) {
         return NextResponse.json(
-          { error: DRIVE_SETUP_MESSAGE },
+          { error: error.message },
           { status: 503, headers: NO_STORE_HEADERS },
         );
       }
@@ -132,9 +137,14 @@ function unavailableResponse(
         { error: "Raven Drive is not available for this account." },
         { status: 403, headers: NO_STORE_HEADERS },
       );
-    case "not_linked":
+    case "setting_up":
       return NextResponse.json(
         { error: DRIVE_SETUP_MESSAGE },
+        { status: 503, headers: NO_STORE_HEADERS },
+      );
+    case "not_linked":
+      return NextResponse.json(
+        { error: DRIVE_NOT_LINKED_MESSAGE },
         { status: 503, headers: NO_STORE_HEADERS },
       );
     case "unconfigured":

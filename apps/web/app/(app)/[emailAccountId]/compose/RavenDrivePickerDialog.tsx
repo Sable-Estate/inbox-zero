@@ -664,6 +664,7 @@ const DRIVE_UNAVAILABLE_MESSAGES: Record<string, MessageDescriptor> = {
   "Raven Drive can be added in settings.": msg`Raven Drive is turned off. You can turn it on in settings.`,
   "Raven Drive is not available for this account.": msg`Raven Drive is not available for this account.`,
   "Raven Drive is being set up. Try again in a minute.": msg`Raven Drive is being set up. Try again in a minute.`,
+  "No Raven Drive is linked yet. Turn Raven Drive off and on in Settings to set it up. If that doesn't help, ask your administrator.": msg`No Raven Drive is linked yet. Turn Raven Drive off and on in Settings to set it up. If that doesn't help, ask your administrator.`,
   "Raven Drive is not set up on this server.": msg`Raven Drive is not set up on this server.`,
 };
 

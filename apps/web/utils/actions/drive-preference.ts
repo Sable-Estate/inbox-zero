@@ -7,6 +7,8 @@ import { provisionDriveForUser } from "@/utils/mcp/drive-provisioning";
 import prisma from "@/utils/prisma";
 import { getPdsConfig } from "@/utils/mcp/pds";
 import { SafeError } from "@/utils/error";
+import { getRavenDriveStatus } from "@/utils/mcp/drive-access";
+import type { Logger } from "@/utils/logger";
 
 export const updateRavenDrivePreferenceAction = actionClientUser
   .metadata({ name: "updateRavenDrivePreference" })
@@ -21,9 +23,7 @@ export const updateRavenDrivePreferenceAction = actionClientUser
         : { ravenDriveEnabled: false },
     });
     if (enabled) {
-      after(() =>
-        provisionDriveForUser({ userId, logger }).then(() => undefined),
-      );
+      after(() => provisionAfterTurningOn({ userId, logger }));
     }
     return { enabled };
   });
@@ -36,4 +36,25 @@ async function assertDriveCanBeEnabled(userId: string) {
   });
   if (person?.driveLinkEndedAt)
     throw new SafeError("Ask your administrator to turn on Raven Drive.");
+}
+
+// The sweep's link-only claim may already be running; wait it out, then make
+// the drive ourselves if it left none, or the "on" would create nothing.
+async function provisionAfterTurningOn({
+  userId,
+  logger,
+}: {
+  userId: string;
+  logger: Logger;
+}) {
+  const result = await provisionDriveForUser({ userId, logger });
+  if (result.status !== "already-provisioning") return;
+  for (let attempt = 0; attempt < 20; attempt += 1) {
+    const status = await getRavenDriveStatus(userId);
+    if (status !== "setting-up") {
+      if (status === "not-linked") await provisionDriveForUser({ userId, logger });
+      return;
+    }
+    await new Promise((resolve) => setTimeout(resolve, 1000));
+  }
 }

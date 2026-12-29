@@ -258,7 +258,7 @@ function RavenDriveInner() {
       setParams((current) => ({ ...current, space: space.id }));
   }, [space, params.space, setParams]);
   useEffect(() => {
-    if (spaceData?.availability === "not_linked" && spaces.length === 0) {
+    if (spaceData?.availability === "setting_up" && spaces.length === 0) {
       const timer = setTimeout(() => mutateSpaces(), 5000);
       return () => clearTimeout(timer);
     }
@@ -488,9 +488,14 @@ function RavenDriveInner() {
   if (spaceData && !space) {
     return (
       <div className="p-6 text-sm text-muted-foreground">
-        {spaceData.availability === "not_linked" ? (
+        {spaceData.availability === "setting_up" ? (
           <Trans>
             Raven Drive is being set up. This page will check again.
+          </Trans>
+        ) : spaceData.availability === "not_linked" ? (
+          <Trans>
+            No Raven Drive is linked yet. Turn Raven Drive off and on in
+            Settings to set it up. If that doesn't help, ask your administrator.
           </Trans>
         ) : (
           <Trans>Raven Drive is not available.</Trans>

@@ -2,8 +2,12 @@ import { resolveTeamSpaceConfig } from "@/utils/mcp/team-spaces";
 import { provisionDriveForUser } from "@/utils/mcp/drive-provisioning";
 import {
   assertRavenDriveEnabled,
+  DRIVE_NOT_LINKED_MESSAGE,
+  DRIVE_OFF_MESSAGE,
+  DRIVE_SAVE_FAILED_MESSAGE,
   DRIVE_SETUP_MESSAGE,
   getRavenDriveStatus,
+  getUnlinkedDriveMessage,
 } from "@/utils/mcp/drive-access";
 import { z } from "zod";
 import { EMAIL_ATTACHMENT_LIMITS } from "@inboxzero/email-editor/core";
@@ -97,15 +101,22 @@ export async function resolveUserDriveConfig({
     throw new Error(
       "Your own Raven Drive space is not set up yet, so files cannot be saved to Raven Drive for this mailbox.",
     );
-  if (!person?.pdsUserId) throw new Error(DRIVE_SETUP_MESSAGE);
+  if (!person?.pdsUserId) {
+    const status = await getRavenDriveStatus(userId);
+    throw new Error(
+      status === "off" || status === "ready"
+        ? DRIVE_NOT_LINKED_MESSAGE
+        : getUnlinkedDriveMessage(status),
+    );
+  }
   const drives = await pdsCall<{ items?: { drive_id: string }[] }>(
-    config,
+    { ...config, apiKey: undefined },
     "/v2/drive/list",
     { owner: person.pdsUserId, owner_type: "user", limit: 10 },
     fetchFn ?? fetch,
   );
   const driveId = drives.items?.[0]?.drive_id;
-  if (!driveId) throw new Error(DRIVE_SETUP_MESSAGE);
+  if (!driveId) throw new Error(DRIVE_NOT_LINKED_MESSAGE);
   return {
     ...config,
     apiKey: undefined,
@@ -365,11 +376,29 @@ async function resolveReadyDriveConfig({
   )
     return resolveUserDriveConfig({ config, userId, email, fetchFn });
 
-  await provisionDriveForUser({ userId, fetchFn, logger });
-  for (let attempt = 0; attempt < 20; attempt += 1) {
-    if ((await getRavenDriveStatus(userId)) === "ready")
+  let result = await provisionDriveForUser({ userId, fetchFn, logger });
+  if (result.status === "already-provisioning") {
+    // Another process holds the claim, perhaps the sweep's link-only attempt.
+    const settled = await waitForClaimToEnd(userId);
+    if (settled === "ready")
       return resolveUserDriveConfig({ config, userId, email, fetchFn });
+    if (settled === "running") throw new Error(DRIVE_SETUP_MESSAGE);
+    result =
+      settled === "not-linked"
+        ? await provisionDriveForUser({ userId, fetchFn, logger })
+        : { status: "failed" };
+  }
+  if (result.status === "ready")
+    return resolveUserDriveConfig({ config, userId, email, fetchFn });
+  if (result.status === "disabled") throw new Error(DRIVE_OFF_MESSAGE);
+  throw new Error(DRIVE_SAVE_FAILED_MESSAGE);
+}
+
+async function waitForClaimToEnd(userId: string) {
+  for (let attempt = 0; attempt < 20; attempt += 1) {
+    const status = await getRavenDriveStatus(userId);
+    if (status !== "setting-up") return status;
     await new Promise((resolve) => setTimeout(resolve, 1000));
   }
-  throw new Error(DRIVE_SETUP_MESSAGE);
+  return "running" as const;
 }

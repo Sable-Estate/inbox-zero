@@ -16,8 +16,8 @@ import {
 import {
   assertRavenDriveEnabled,
   DRIVE_OFF_MESSAGE,
-  DRIVE_SETUP_MESSAGE,
   getRavenDriveStatus,
+  getUnlinkedDriveMessage,
 } from "@/utils/mcp/drive-access";
 import { assertDriveLinkActive } from "@/utils/mcp/drive-link";
 import {
@@ -153,7 +153,12 @@ export type PersonalRavenDriveAvailability =
   | { ready: true }
   | {
       ready: false;
-      reason: "unconfigured" | "off" | "link_ended" | "not_linked";
+      reason:
+        | "unconfigured"
+        | "off"
+        | "link_ended"
+        | "setting_up"
+        | "not_linked";
     };
 
 /**
@@ -187,9 +192,8 @@ export async function getPersonalRavenDriveAvailability({
     return { ready: false, reason: "unconfigured" };
   }
 
-  if (status !== "ready") {
-    return { ready: false, reason: "not_linked" };
-  }
+  if (status === "setting-up") return { ready: false, reason: "setting_up" };
+  if (status !== "ready") return { ready: false, reason: "not_linked" };
 
   return { ready: true };
 }
@@ -298,13 +302,15 @@ export async function listDriveSpacesForMcp({ logger, ...rest }: Base) {
     return { emailAccount, spaces: [], message: DRIVE_OFF_MESSAGE };
   const shared =
     !!getPdsConfig()?.apiKey && canUseSharedDriveKey(emailAccount.email);
-  if (status === "setting-up" && !shared) {
+  if (status !== "ready" && !shared) {
     const spaces = await listTeamSpaces(emailAccount.id);
     logger.info("Listed drive spaces", { count: spaces.length });
     return {
       emailAccount,
       spaces,
-      ...(spaces.length === 0 ? { message: DRIVE_SETUP_MESSAGE } : {}),
+      ...(spaces.length === 0
+        ? { message: getUnlinkedDriveMessage(status) }
+        : {}),
     };
   }
   const own = await ownDrive(rest);
@@ -402,7 +408,7 @@ async function driveListUnavailable(
   if (spaceId) return null;
   if (getPdsConfig()?.apiKey && canUseSharedDriveKey(emailAccount.email))
     return null;
-  return unavailable(DRIVE_SETUP_MESSAGE);
+  return unavailable(getUnlinkedDriveMessage(status));
 }
 
 export async function createDriveFolderForMcp({
