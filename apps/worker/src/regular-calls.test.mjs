@@ -420,6 +420,52 @@ describe("regular calls on a real Redis", { skip }, () => {
     assert.doesNotMatch(captured.join(""), new RegExp(SECRET));
   });
 
+  test("a lease deleted during the call comes back and is released after it", async () => {
+    let release;
+    const web = await server(
+      (_req, res) =>
+        new Promise((resolve) => (release = () => resolve(ok(_req, res)))),
+    );
+    capture();
+    const runtime = await start(web.url, [call("/api/held", "0 0 1 1 *", 10)], {
+      options: { renewEveryMs: 100 },
+    });
+    await runtime.regular.queue.add("/api/held", { path: "/api/held" });
+    const key = "regular-call:lease:/api/held";
+    await waitFor(() => web.hits.length === 1, 3000);
+    await redis.del(key);
+    await waitFor(
+      () => /lease taken again \/api\/held/.test(captured.join("")),
+      3000,
+    );
+    assert.ok((await redis.pttl(key)) > 0);
+    release();
+    await waitFor(() => /status 200/.test(captured.join("")), 3000);
+    await waitFor(async () => (await redis.exists(key)) === 0, 3000);
+  });
+
+  test("a lease taken by another holder is left alone and reported once", async () => {
+    let release;
+    const web = await server(
+      (_req, res) =>
+        new Promise((resolve) => (release = () => resolve(ok(_req, res)))),
+    );
+    capture();
+    const runtime = await start(web.url, [call("/api/held", "0 0 1 1 *", 10)], {
+      options: { renewEveryMs: 100 },
+    });
+    await runtime.regular.queue.add("/api/held", { path: "/api/held" });
+    const key = "regular-call:lease:/api/held";
+    await waitFor(() => web.hits.length === 1, 3000);
+    await redis.set(key, "someone-else");
+    await sleep(600);
+    assert.equal(await redis.get(key), "someone-else");
+    release();
+    await waitFor(() => /status 200/.test(captured.join("")), 3000);
+    assert.equal(await redis.get(key), "someone-else");
+    assert.equal(captured.join("").match(/lease lost \/api\/held/g).length, 1);
+  });
+
   test("502 and 503 are retried under the same lease", async () => {
     const web = await server(async (req, res, n) => {
       if (n <= 2) res.writeHead(n === 1 ? 502 : 503).end();

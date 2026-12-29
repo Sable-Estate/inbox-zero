@@ -1,3 +1,5 @@
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { createTestLogger } from "@/__tests__/helpers";
 import prisma from "@/utils/__mocks__/prisma";
@@ -15,6 +17,7 @@ import {
   lookAtFirstMails,
   startRulesForMailbox,
 } from "@/utils/rule/start-rules";
+import { acquireOwnedLock } from "@/utils/redis/owned-lock";
 import {
   ensureEmailAccountsWatched,
   stopWatchingEmailAccount,
@@ -154,6 +157,44 @@ describe("ensureEmailAccountsWatched", () => {
         errorDetails: "invalid_grant: token has been expired or revoked",
       },
     ]);
+  });
+
+  it("holds the mailbox lock longer than /api/watch/all may run", async () => {
+    vi.mocked(prisma.emailAccount.findMany).mockResolvedValue([
+      {
+        id: "email-account-id",
+        email: "account@example.com",
+        watchEmailsExpirationDate: new Date(Date.now() + 3_600_000),
+        watchEmailsSubscriptionId: null,
+        account: {
+          provider: "google",
+          access_token: "access-token",
+          refresh_token: "refresh-token",
+          expires_at: Date.now() + 3_600_000,
+          disconnectedAt: null,
+        },
+        user: { id: "user-id", aiApiKey: null, premium: null },
+      },
+    ] as any);
+    vi.mocked(createEmailProvider).mockResolvedValue({
+      name: "google",
+      getAccessToken: () => "access-token",
+      watchEmails: vi.fn().mockResolvedValue(null),
+    } as any);
+
+    await ensureEmailAccountsWatched({ userIds: null, logger });
+
+    const route = readFileSync(
+      join(import.meta.dirname, "../../app/api/watch/all/route.ts"),
+      "utf8",
+    );
+    const maxDuration = Number(
+      route.match(/export const maxDuration = (\d+)/)?.[1],
+    );
+    expect(maxDuration).toBeGreaterThan(0);
+    const { processingTtlSeconds } = vi.mocked(acquireOwnedLock).mock
+      .calls[0][0] as { processingTtlSeconds: number };
+    expect(processingTtlSeconds).toBeGreaterThan(maxDuration);
   });
 
   it("starts the rules of mailboxes without them and keeps the watch result when that fails", async () => {

@@ -9,8 +9,14 @@ const RETRY_FOR_MS = 600_000;
 const RETRYABLE_CODES = new Set(["ECONNREFUSED", "ENOTFOUND", "EAI_AGAIN"]);
 
 const RENEW_SCRIPT = `
-if redis.call("GET", KEYS[1]) == ARGV[1] then
-  return redis.call("PEXPIRE", KEYS[1], ARGV[2])
+local holder = redis.call("GET", KEYS[1])
+if holder == ARGV[1] then
+  redis.call("PEXPIRE", KEYS[1], ARGV[2])
+  return 1
+end
+if not holder then
+  redis.call("SET", KEYS[1], ARGV[1], "PX", ARGV[2])
+  return 2
 end
 return 0
 `;
@@ -46,10 +52,30 @@ export async function runRegularCall({
     return { skipped: true };
   }
 
+  let renewing = false;
+  let notRenewedReported = false;
+  const reportNotRenewed = (cause) => {
+    if (notRenewedReported) return;
+    notRenewedReported = true;
+    logError(`[regular-calls] lease not renewed ${call.path} ${cause}\n`);
+  };
   const renewTimer = setInterval(() => {
+    if (renewing) return reportNotRenewed("NoAnswer");
+    renewing = true;
     connection
       .eval(RENEW_SCRIPT, 1, key, token, String(leaseMs))
-      .catch(() => {});
+      .then((reply) => {
+        if (Number(reply) === 2) {
+          log(`[regular-calls] lease taken again ${call.path}`);
+        } else if (Number(reply) === 0) {
+          clearInterval(renewTimer);
+          logError(`[regular-calls] lease lost ${call.path}\n`);
+        }
+      })
+      .catch((error) => reportNotRenewed(error?.code ?? error?.name ?? "Error"))
+      .finally(() => {
+        renewing = false;
+      });
   }, renewEveryMs);
   renewTimer.unref?.();
 

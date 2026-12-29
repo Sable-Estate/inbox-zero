@@ -288,7 +288,8 @@ async function getEmailAccountsToWatch(userIds: string[] | null) {
   });
 }
 
-const WATCH_LOCK_SECONDS = 300;
+// Outlasts /api/watch/all, which may run 800 seconds.
+const WATCH_LOCK_SECONDS = 900;
 
 async function watchEmailAccounts(
   emailAccounts: Awaited<ReturnType<typeof getEmailAccountsToWatch>>,
