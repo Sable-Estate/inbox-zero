@@ -3,6 +3,7 @@ import { provisionDriveForUser } from "@/utils/mcp/drive-provisioning";
 import {
   assertRavenDriveEnabled,
   DRIVE_NOT_LINKED_MESSAGE,
+  DRIVE_LINK_ENDED_MESSAGE,
   DRIVE_OFF_MESSAGE,
   DRIVE_SAVE_FAILED_MESSAGE,
   DRIVE_SETUP_MESSAGE,
@@ -383,6 +384,8 @@ async function resolveReadyDriveConfig({
     if (settled === "ready")
       return resolveUserDriveConfig({ config, userId, email, fetchFn });
     if (settled === "running") throw new Error(DRIVE_SETUP_MESSAGE);
+    if (settled === "off") throw new Error(DRIVE_OFF_MESSAGE);
+    if (settled === "link-ended") throw new Error(DRIVE_LINK_ENDED_MESSAGE);
     result =
       settled === "not-linked"
         ? await provisionDriveForUser({ userId, fetchFn, logger })

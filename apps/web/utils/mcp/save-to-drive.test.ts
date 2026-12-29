@@ -525,6 +525,34 @@ describe("save drive availability", () => {
   });
 
   it.each([
+    ["off", { ravenDriveEnabled: false }, "can be added in settings"],
+    [
+      "link-ended",
+      { driveLinkEndedAt: new Date() },
+      "Ask an admin to add them back",
+    ],
+  ] as const)("tells a person the settled %s state after waiting for another attempt", async (_name, settledRow, message) => {
+    const row = (overrides = {}) => ({
+      pdsUserId: null,
+      ravenDriveEnabled: true,
+      driveProvisioningAt: null,
+      driveProvisioningAttemptedAt: new Date(),
+      driveLinkEndedAt: null,
+      _count: { emailAccounts: 1 },
+      ...overrides,
+    });
+    prisma.user.findUnique.mockResolvedValue(row() as never);
+    vi.mocked(provisionDriveForUser).mockImplementationOnce(async () => {
+      prisma.user.findUnique.mockResolvedValue(row(settledRow) as never);
+      return { status: "already-provisioning" };
+    });
+    mockSource(10);
+    await expect(save({})).rejects.toThrow(message);
+    expect(provisionDriveForUser).toHaveBeenCalledTimes(1);
+    expect(uploadToPds).not.toHaveBeenCalled();
+  });
+
+  it.each([
     "failed",
     "unmatched",
   ] as const)("answers a %s attempt with the failed-save line at once", async (status) => {
