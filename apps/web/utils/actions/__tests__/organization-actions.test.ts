@@ -35,6 +35,8 @@ vi.mock("@/env", async () => {
 describe("organization actions", () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    prisma.$transaction.mockImplementation(((operations: unknown[]) =>
+      Promise.all(operations)) as never);
     mockEnv.AUTO_ENABLE_ORG_ANALYTICS = false;
     (prisma.emailAccount.findUnique as any).mockResolvedValue({
       email: "test@test.com",
@@ -60,6 +62,10 @@ describe("organization actions", () => {
     expect(prisma.member.findFirst).toHaveBeenCalledWith({
       where: { emailAccountId: "ea_1" },
       select: { id: true },
+    });
+    expect(prisma.user.updateMany).toHaveBeenCalledWith({
+      where: { emailAccounts: { some: { id: "ea_1" } } },
+      data: { driveProvisioningAttemptedAt: null },
     });
     expect(prisma.organization.create).toHaveBeenCalledWith(
       expect.objectContaining({

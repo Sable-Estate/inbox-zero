@@ -81,6 +81,7 @@ describe("GET /api/user/signature", () => {
     vi.stubEnv("PDS_API_KEY_OWNER_EMAILS", "alice@example.com");
     prisma.user.findUnique.mockResolvedValue({
       pdsUserId: null,
+      _count: { emailAccounts: 1 },
       ravenDriveEnabled: true,
       driveLinkEndedAt: null,
       scimAccessDisabled: false,

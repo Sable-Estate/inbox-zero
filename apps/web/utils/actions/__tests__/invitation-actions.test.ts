@@ -42,6 +42,8 @@ vi.mock("@/env", async () => {
 describe("createInvitationAction", () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    prisma.$transaction.mockImplementation(((operations: unknown[]) =>
+      Promise.all(operations)) as never);
     mockEnv.AUTO_ENABLE_ORG_ANALYTICS = false;
     mockSendOrganizationInvitation.mockResolvedValue(undefined);
     (prisma.emailAccount.findUnique as any).mockResolvedValue({

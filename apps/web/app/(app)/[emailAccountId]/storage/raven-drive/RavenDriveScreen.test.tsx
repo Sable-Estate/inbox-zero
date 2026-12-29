@@ -563,7 +563,7 @@ describe("Raven Drive screen", () => {
     mocks.fetch.mockImplementation(
       async () =>
         new Response(
-          JSON.stringify({ ...spaces, spaces: [], availability: "not_linked" }),
+          JSON.stringify({ ...spaces, spaces: [], availability: "setting_up" }),
           { status: 200 },
         ),
     );
