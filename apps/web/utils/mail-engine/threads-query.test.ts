@@ -292,6 +292,18 @@ describe("threadsQueryToPredicate", () => {
     });
   });
 
+  it("finds a typed address in To or Cc, not only in From", () => {
+    const predicate = threadsQueryToPredicate({ q: "dana@example.com" });
+    const onlyTo = inboxMessage({ to: ["Dana <dana@example.com>"] });
+    const onlyCc = inboxMessage({ cc: ["DANA@example.com"] });
+    const fromThem = inboxMessage({ from: "Dana <dana@example.com>" });
+    const other = inboxMessage({ to: ["eli@example.com"] });
+    expect(messageMatchesPredicate(onlyTo, predicate)).toBe(true);
+    expect(messageMatchesPredicate(onlyCc, predicate)).toBe(true);
+    expect(messageMatchesPredicate(fromThem, predicate)).toBe(true);
+    expect(messageMatchesPredicate(other, predicate)).toBe(false);
+  });
+
   it("maps subject, from and to operators onto structured predicates", () => {
     expect(
       threadsQueryToPredicate({

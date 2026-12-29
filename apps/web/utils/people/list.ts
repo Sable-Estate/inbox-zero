@@ -2,7 +2,7 @@ import { findContacts } from "@/utils/engine/client";
 import { isMe, ownAddressesOf } from "@/utils/engine/contacts";
 import type { EngineContact } from "@/utils/engine/types";
 import { requireSubject, viaPeople } from "@/utils/people/access";
-import { isFullAddress } from "@/utils/search/engine-sources";
+import { isFullAddress } from "@/utils/email";
 
 const PAGE = 50;
 const MAX_READS = 5;

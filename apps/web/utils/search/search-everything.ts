@@ -1,6 +1,6 @@
 import type { ChatReadProvider } from "@/generated/prisma/enums";
 import { ImapConnectionError } from "@/utils/imap/errors";
-import { splitRecipientList } from "@/utils/email";
+import { isFullAddress, splitRecipientList } from "@/utils/email";
 import { getMessageTimestamp } from "@/utils/email/message-timestamp";
 import { createEmailProvider } from "@/utils/email/provider";
 import { classifyEmailAccountProviderIssue } from "@/utils/email/provider-health";
@@ -59,7 +59,6 @@ import {
   type EngineRowContext,
   type EngineSearchRow,
   fileLedgerKey,
-  isFullAddress,
   lineForSource,
   personWordsOf,
   searchFold,

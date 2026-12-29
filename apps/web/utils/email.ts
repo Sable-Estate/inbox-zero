@@ -78,6 +78,10 @@ export function extractEmailAddress(email: string): string {
   return "";
 }
 
+export function isFullAddress(value: string): boolean {
+  return /^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(value.trim());
+}
+
 export function canonicalizeEmailAddress(email: string): string {
   return extractEmailAddress(email).toLowerCase();
 }

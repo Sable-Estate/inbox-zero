@@ -69,10 +69,6 @@ export function searchFold(value: string): string {
     .replace(/ς/g, "σ");
 }
 
-export function isFullAddress(value: string): boolean {
-  return /^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(value.trim());
-}
-
 export function personWordsOf(person?: string): string[] {
   if (!person) return [];
   return person.split(/\s+/).filter(Boolean).map(searchFold);

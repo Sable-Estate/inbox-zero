@@ -100,6 +100,47 @@ describe("createEmailProviderMailboxSource", () => {
     });
   });
 
+  it("keeps a Cc-only provider hit for a typed address, listed or fetched", async () => {
+    const listed = {
+      ...searchMessage("cc-listed"),
+      subject: "other",
+      snippet: "other",
+      textPlain: "nothing here",
+      headers: {
+        from: "sender@example.com",
+        to: "user@example.com",
+        cc: "Dana <dana@example.com>",
+      },
+    };
+    const bare = { ...listed, id: "cc-fetched", textPlain: undefined };
+    const miss = {
+      ...listed,
+      id: "miss",
+      headers: { ...listed.headers, cc: "" },
+    };
+    const source = createEmailProviderMailboxSource({
+      accountId: "acc-1",
+      provider: {
+        name: "google",
+        searchMessages: vi.fn(async () => ({
+          messages: [listed, bare, miss],
+          nextPageToken: undefined,
+        })),
+        getMessage: vi.fn(async (id: string) =>
+          id === "cc-fetched" ? { ...bare, textPlain: "nothing here" } : miss,
+        ),
+      } as unknown as EmailProvider,
+    });
+    await expect(
+      source.search(searchInput("acc-1", { value: "dana@example.com" })),
+    ).resolves.toMatchObject({
+      status: "ok",
+      value: {
+        matches: [{ messageId: "cc-listed" }, { messageId: "cc-fetched" }],
+      },
+    });
+  });
+
   it("reports a search the provider rejects as unsupported so it is not retried", async () => {
     const source = createEmailProviderMailboxSource({
       accountId: "acc-1",

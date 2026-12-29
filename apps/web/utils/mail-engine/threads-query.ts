@@ -3,6 +3,7 @@ import {
   type ConversationQuery,
   type MailPredicate,
 } from "@inboxzero/mail-core/queries";
+import { isFullAddress } from "@/utils/email";
 import { isOutlookInboxSection } from "@/utils/outlook/inbox-sections";
 import { olderThanCutoff } from "@/utils/split-inbox/split-query";
 import { parseBooleanSearchValue } from "@/utils/tokenize-search-query";
@@ -266,12 +267,19 @@ function textQueryPredicates(query: string): MailPredicate[] {
   }
   remaining = stripGroupingParens(remaining);
   if (remaining) {
-    clauses.push({
+    const text: MailPredicate = {
       kind: "text",
       field: "any",
       value: remaining,
       match: "term",
-    });
+    };
+    // A text search covers From but not To or Cc, so a typed address would
+    // miss threads the person was only copied on.
+    clauses.push(
+      isFullAddress(remaining)
+        ? { kind: "any", predicates: [text, recipientPredicate(remaining)] }
+        : text,
+    );
   }
   return clauses;
 }

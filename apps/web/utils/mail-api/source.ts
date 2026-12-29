@@ -35,6 +35,7 @@ import { getRetryAfterDelayMs } from "@/utils/retry/provider-retry";
 import type { ParsedMessage } from "@/utils/types";
 import { mapWithConcurrency } from "@/utils/async";
 import { convertEmailHtmlToText } from "@/utils/mail";
+import { isFullAddress } from "@/utils/email";
 
 // Outlook allows four concurrent Graph requests per mailbox, shared with
 // webhook processing, so batched folder reads stay below that.
@@ -466,7 +467,7 @@ export function createEmailProviderMailboxSource(input: {
           const fields = searchMessageFields(accountId, message);
           if (!messageMatchesPredicate(fields, compiled.filter)) return null;
           const text = compiled.search.text;
-          if (!text || messageMatchesPredicate(fields, text)) return message;
+          if (!text || matchesSearchText(fields, text)) return message;
           if (
             text.field !== "any" ||
             message.textPlain != null ||
@@ -477,7 +478,7 @@ export function createEmailProviderMailboxSource(input: {
           const fullMessage = await provider.getMessage(message.id);
           const fullFields = searchMessageFields(accountId, fullMessage);
           return messageMatchesPredicate(fullFields, compiled.filter) &&
-            messageMatchesPredicate(fullFields, text)
+            matchesSearchText(fullFields, text)
             ? fullMessage
             : null;
         },
@@ -821,6 +822,24 @@ async function* streamToIterable(stream: ReadableStream<Uint8Array>) {
   } finally {
     await reader.cancel().catch(() => undefined);
   }
+}
+
+// A typed address also finds mail the person was only copied on: the provider
+// search returns those, and a text match alone would drop them.
+function matchesSearchText(
+  fields: ReturnType<typeof searchMessageFields>,
+  text: Extract<MailPredicate, { kind: "text" }>,
+) {
+  if (messageMatchesPredicate(fields, text)) return true;
+  if (text.field !== "any" || !isFullAddress(text.value)) return false;
+  return (["to", "cc"] as const).some((field) =>
+    messageMatchesPredicate(fields, {
+      kind: "address",
+      field,
+      value: text.value.trim(),
+      match: "address",
+    }),
+  );
 }
 
 function searchMessageFields(accountId: string, message: ParsedMessage) {
